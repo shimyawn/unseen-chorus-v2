@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMBRACE — Living Aura & Synth Loop</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for Warm Ambient Synth Loops -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- TensorFlow.js & MoveNet MultiPose -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.10.0/dist/tf-core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.10.0/dist/tf-converter.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.10.0/dist/tf-backend-webgl.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.0/dist/pose-detection.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Pretendard:wght@300;400;600;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: 'Inter', 'Pretendard', sans-serif;
+            color: #ffffff;
+        }
+        #raw-video {
+            position: fixed;
+            top: -9999px;
+            left: -9999px;
+            width: 640px;
+            height: 480px;
+            opacity: 0;
+            pointer-events: none;
+        }
+        #main-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            z-index: 1;
+        }
+        /* 불투명 솔리드 블랙 박스 & 화이트 타이포그래피 스타일 */
+        .solid-black-box {
+            background-color: #000000;
+            color: #ffffff;
+            border: 1px solid #262626;
+        }
+        .solid-black-btn {
+            background-color: #000000;
+            color: #ffffff;
+            border: 1px solid #ffffff;
+            transition: background-color 0.2s, color 0.2s;
+        }
+        .solid-black-btn:hover {
+            background-color: #ffffff;
+            color: #000000;
+        }
+        #ui-overlay {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background-color: #000000;
+            z-index: 100;
+            transition: opacity 0.5s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <video id="raw-video" width="640" height="480" playsinline autoplay muted></video>
+    <canvas id="main-canvas"></canvas>
+
+    <!-- 상단 미니멀 솔리드 블랙 바 (가상 모드 전용 버튼은 실제 카메라 모드에서 완전히 숨김) -->
+    <header id="hud-top" class="fixed top-5 left-5 right-5 z-30 flex items-center justify-between pointer-events-none opacity-0 transition-opacity duration-500">
+        <div class="solid-black-box px-4 py-2.5 flex items-center gap-4 pointer-events-auto">
+            <span class="w-2 h-2 rounded-full bg-white"></span>
+            <span class="text-xs font-bold tracking-widest uppercase">EMBRACE</span>
+            <span class="text-neutral-600">|</span>
+            <span id="hud-status" class="text-xs text-neutral-300">WAITING FOR PRESENCE</span>
+        </div>
+
+        <!-- 가상 시뮬레이션 모드에서만 보이는 컨트롤 박스로 분리 -->
+        <div id="sim-only-controls" class="hidden solid-black-box px-3 py-2 pointer-events-auto flex items-center gap-3">
+            <span class="text-[11px] text-neutral-400">SIMULATION MODE</span>
+            <button id="toggle-partner-btn" class="solid-black-btn px-3 py-1 text-xs font-medium cursor-pointer">
+                + ADD SECOND PERSON (HUG TEST)
+            </button>
+        </div>
+    </header>
+
+    <!-- 하단 미니멀 캡션 (불투명 블랙 박스) -->
+    <footer id="hud-bottom" class="fixed bottom-5 left-5 z-30 pointer-events-none opacity-0 transition-opacity duration-500">
+        <div class="solid-black-box px-4 py-2 text-xs tracking-wide">
+            <span id="harmony-text">The world is full of harmony, and every entity has its own aura.</span>
+        </div>
+    </footer>
+
+    <!-- 시작 화면 (솔리드 블랙 박스 디자인) -->
+    <div id="ui-overlay">
+        <div class="max-w-lg w-full mx-4 p-10 solid-black-box text-left">
+            <div class="text-[11px] font-semibold tracking-widest text-neutral-400 mb-2 uppercase">
+                Interactive Audiovisual Installation
+            </div>
+            <h1 class="text-4xl font-bold tracking-tight text-white mb-4">EMBRACE</h1>
+            <p class="text-sm text-neutral-300 leading-relaxed mb-8">
+                The world is full of harmony, and every entity has its own aura.<br>
+                Get closer to discover your friends.<br><br>
+                <span class="text-neutral-400 text-xs">
+                    카메라가 사람의 고유한 색을 읽어 따뜻한 빛의 입자와 아름다운 신스 루프(Synth Loop)를 피워냅니다. 두 사람이 가까워지면 서로의 빛과 화음이 하나로 어우러집니다.
+                </span>
+            </p>
+
+            <div class="flex flex-col gap-3">
+                <button id="start-btn" class="w-full py-3.5 bg-white text-black font-bold text-sm tracking-wide hover:bg-neutral-200 transition cursor-pointer">
+                    START EXHIBITION (CAMERA)
+                </button>
+                <button id="sim-start-btn" class="w-full py-3 solid-black-btn font-medium text-xs tracking-wide cursor-pointer">
+                    SIMULATION MODE (NO CAMERA)
+                </button>
+            </div>
+            <p id="error-msg" class="text-neutral-300 text-xs mt-4 hidden leading-relaxed border-t border-neutral-800 pt-3"></p>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================================
+        // 1. 핵심 상태 및 경량화된 픽셀 샘플러 (렉/프레임 드랍 완벽 방지)
+        // ============================================================================
+        const video = document.getElementById('raw-video');
+        const mainCanvas = document.getElementById('main-canvas');
+        const ctx = mainCanvas.getContext('2d', { alpha: false });
+
+        // 컬러 추출용 초경량 캔버스 (64x48 해상도로 낮추어 CPU 부하 0에 수렴)
+        const SAMPLE_W = 64;
+        const SAMPLE_H = 48;
+        const sampleCanvas = document.createElement('canvas');
+        sampleCanvas.width = SAMPLE_W;
+        sampleCanvas.height = SAMPLE_H;
+        const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+        let samplePixels = null;
+
+        let detector = null;
+        let isRunning = false;
+        let isSimMode = false;
+        let isDetecting = false;
+        let mousePos = { x: 320, y: 240 };
+
+        let viewTransform = { scale: 1, offsetX: 0, offsetY: 0, vidW: 640, vidH: 480 };
+
+        // 동양의 오색(Obangsaek)을 따뜻하고 세련되게 재해석한 팔레트 & 신스 코드/아르페지오 루프
+        const WARM_AURA_PALETTES = [
+            {
+                name: 'Warm Coral (적/홍)',
+                primary: { h: 12, s: 88, l: 66 },
+                secondary: { h: 38, s: 92, l: 72 },
+                padChord: ['F3', 'A3', 'C4', 'E4'],
+                arpNotes: ['A4', 'C5', 'E5', 'G5', 'F5', 'C5']
+            },
+            {
+                name: 'Golden Amber (황)',
+                primary: { h: 42, s: 92, l: 65 },
+                secondary: { h: 25, s: 88, l: 68 },
+                padChord: ['D3', 'F#3', 'A3', 'C#4'],
+                arpNotes: ['F#4', 'A4', 'C#5', 'E5', 'D5', 'A4']
+            },
+            {
+                name: 'Jade Mist (청/녹)',
+                primary: { h: 162, s: 75, l: 62 },
+                secondary: { h: 190, s: 82, l: 70 },
+                padChord: ['G3', 'B3', 'D4', 'F#4'],
+                arpNotes: ['B4', 'D5', 'F#5', 'A5', 'G5', 'D5']
+            },
+            {
+                name: 'Soft Lavender (현/자)',
+                primary: { h: 268, s: 78, l: 72 },
+                secondary: { h: 315, s: 80, l: 74 },
+                padChord: ['C3', 'E3', 'G3', 'B3'],
+                arpNotes: ['E4', 'G4', 'B4', 'D5', 'C5', 'G4']
+            },
+            {
+                name: 'Warm Pearl (백)',
+                primary: { h: 340, s: 75, l: 78 },
+                secondary: { h: 48, s: 88, l: 78 },
+                padChord: ['A3', 'C#4', 'E4', 'G#4'],
+                arpNotes: ['C#5', 'E5', 'G#5', 'B5', 'A5', 'E5']
+            }
+        ];
+
+        let trackedPeople = new Map();
+        let nextPersonId = 1;
+        let simPartner = null;
+        let isDraggingPartner = false;
+
+        // 끊임없이 피어오르는 따뜻한 빛 입자 & 꽃잎/오브 파티클 (오브젝트 개수 제한으로 렉 방지)
+        const MAX_PARTICLES = 140;
+        let risingParticles = [];
+        let embraceRipples = [];
+        let lastEmbraceChordTime = 0;
+
+        // ============================================================================
+        // 2. 아름다운 앰비언트 신스 루프 엔진 (Tone.js)
+        // ============================================================================
+        let audioReady = false;
+        let warmPadSynth, arpPluckSynth, embraceBloomSynth;
+        let masterLoop = null;
+        let loopStep = 0;
+
+        async function initAudioEngine() {
+            try {
+                await Tone.start();
+                Tone.Transport.bpm.value = 76;
+
+                const limiter = new Tone.Limiter(-3).toDestination();
+                const reverb = new Tone.Freeverb({ roomSize: 0.86, dampening: 2400, wet: 0.55 }).connect(limiter);
+                const delay = new Tone.FeedbackDelay({ delayTime: "8n.", feedback: 0.38, wet: 0.32 }).connect(reverb);
+                const warmFilter = new Tone.Filter({ frequency: 1800, type: "lowpass", rolloff: -12 }).connect(delay);
+
+                // 1) 부드럽고 따뜻한 신스 패드 (지속적인 화음 배경)
+                warmPadSynth = new Tone.PolySynth(Tone.Synth, {
+                    maxPolyphony: 12,
+                    oscillator: { type: "fatsine", count: 3, spread: 20 },
+                    envelope: { attack: 1.4, decay: 1.2, sustain: 0.8, release: 3.2 }
+                }).connect(reverb);
+                warmPadSynth.volume.value = -14;
+
+                // 2) 물방울처럼 영롱하게 계속 피어오르는 신스 아르페지오 루프
+                arpPluckSynth = new Tone.PolySynth(Tone.Synth, {
+                    maxPolyphony: 10,
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.03, decay: 0.6, sustain: 0.15, release: 1.8 }
+                }).connect(warmFilter);
+                arpPluckSynth.volume.value = -12;
+
+                // 3) 두 사람이 안았을 때(Embrace) 터져 나오는 황홀한 메이저 9th 공명 신스
+                embraceBloomSynth = new Tone.PolySynth(Tone.Synth, {
+                    maxPolyphony: 10,
+                    oscillator: { type: "fatsawtooth", count: 2, spread: 18 },
+                    envelope: { attack: 0.6, decay: 1.5, sustain: 0.5, release: 3.5 }
+                }).connect(warmFilter);
+                embraceBloomSynth.volume.value = -11;
+
+                // 실시간 신스 시퀀서 루프: 감지된 사람들의 아우라 음계를 기반으로 아름다운 멜로디 자동 연주
+                masterLoop = new Tone.Loop((time) => {
+                    const entities = getAllEntities();
+                    if (entities.length === 0) return;
+
+                    // 8분음표마다 각 사람의 고유 아르페지오 노트를 순차적으로 연주하여 신스 루프 형성
+                    const person = entities[loopStep % entities.length];
+                    const palette = person.palette;
+                    const note = palette.arpNotes[loopStep % palette.arpNotes.length];
+
+                    arpPluckSynth.triggerAttackRelease(note, "8n", time);
+
+                    // 1마디(8스텝)마다 따뜻한 배경 패드 화음 갱신
+                    if (loopStep % 8 === 0) {
+                        const chordNotes = [
+                            palette.padChord[0],
+                            palette.padChord[1],
+                            entities[(loopStep + 1) % entities.length].palette.padChord[2]
+                        ];
+                        warmPadSynth.triggerAttackRelease(chordNotes, "2m", time);
+                    }
+
+                    loopStep++;
+                }, "8n").start(0);
+
+                Tone.Transport.start();
+                audioReady = true;
+            } catch (e) {
+                console.warn("오디오 초기화 건너뜀:", e);
+            }
+        }
+
+        // ============================================================================
+        // 3. 좌표 변환 및 신체 색상 샘플링 (경량화)
+        // ============================================================================
+        function updateCanvasTransform() {
+            mainCanvas.width = window.innerWidth;
+            mainCanvas.height = window.innerHeight;
+
+            const vidW = video.videoWidth || 640;
+            const vidH = video.videoHeight || 480;
+            const scale = Math.max(mainCanvas.width / vidW, mainCanvas.height / vidH);
+            const offsetX = (mainCanvas.width - vidW * scale) / 2;
+            const offsetY = (mainCanvas.height - vidH * scale) / 2;
+
+            viewTransform = { scale, offsetX, offsetY, vidW, vidH };
+        }
+
+        function videoToCanvas(vx, vy) {
+            const mirroredVx = viewTransform.vidW - vx;
+            return {
+                x: viewTransform.offsetX + mirroredVx * viewTransform.scale,
+                y: viewTransform.offsetY + vy * viewTransform.scale
+            };
+        }
+
+        function refreshSamplePixels() {
+            if (isSimMode || video.readyState < 2) return;
+            sampleCtx.drawImage(video, 0, 0, SAMPLE_W, SAMPLE_H);
+            samplePixels = sampleCtx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data;
+        }
+
+        function rgbToHsl(r, g, b) {
+            r /= 255; g /= 255; b /= 255;
+            const max = Math.max(r, g, b), min = Math.min(r, g, b);
+            let h = 0, s = 0, l = (max + min) / 2;
+            if (max !== min) {
+                const d = max - min;
+                s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                switch (max) {
+                    case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                    case g: h = (b - r) / d + 2; break;
+                    case b: h = (r - g) / d + 4; break;
+                }
+                h /= 6;
+            }
+            return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+        }
+
+        // 사람의 옷/얼굴 색상을 읽어 가장 어울리는 따뜻한 오색 팔레트와 실제 컬러를 추출
+        function sampleWarmColorAt(vx, vy, fallbackIdx = 0) {
+            if (!samplePixels) {
+                const pal = WARM_AURA_PALETTES[fallbackIdx % WARM_AURA_PALETTES.length];
+                return { ...pal.primary, palette: pal };
+            }
+            const sx = Math.max(1, Math.min(SAMPLE_W - 2, Math.floor((vx / viewTransform.vidW) * SAMPLE_W)));
+            const sy = Math.max(1, Math.min(SAMPLE_H - 2, Math.floor((vy / viewTransform.vidH) * SAMPLE_H)));
+
+            let r = 0, g = 0, b = 0, count = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const idx = ((sy + dy) * SAMPLE_W + (sx + dx)) * 4;
+                    r += samplePixels[idx];
+                    g += samplePixels[idx + 1];
+                    b += samplePixels[idx + 2];
+                    count++;
+                }
+            }
+            const hsl = rgbToHsl(r / count, g / count, b / count);
+            const palIdx = Math.floor(((hsl.h % 360) / 360) * WARM_AURA_PALETTES.length);
+            const pal = WARM_AURA_PALETTES[palIdx];
+
+            // 추출된 실제 색상과 따뜻한 오색 아우라의 조화 블렌딩
+            return {
+                h: Math.round(hsl.h * 0.55 + pal.primary.h * 0.45),
+                s: Math.max(75, Math.min(95, hsl.s + 35)),
+                l: Math.max(62, Math.min(78, hsl.l + 18)),
+                palette: pal
+            };
+        }
+
+        // ============================================================================
+        // 4. 정확한 사람 인식 (배경 오인식 완벽 차단 & 비동기 락으로 렉 제거)
+        // ============================================================================
+        async function initPoseDetector() {
+            try {
+                await tf.setBackend('webgl');
+                await tf.ready();
+                detector = await poseDetection.createDetector(
+                    poseDetection.SupportedModels.MoveNet,
+                    {
+                        modelType: poseDetection.movenet.modelType.MULTIPOSE_LIGHTNING,
+                        enableSmoothing: true,
+                        minPoseScore: 0.32 // 신뢰도 기준을 높여 사물/배경 오인식 원천 차단
+                    }
+                );
+            } catch (e) {
+                console.warn("MoveNet 초기화 에러:", e);
+            }
+        }
+
+        async function detectPeopleStep() {
+            if (!isRunning || isDetecting) return;
+            isDetecting = true;
+
+            try {
+                refreshSamplePixels();
+                const candidates = [];
+
+                if (isSimMode) {
+                    const vx = 640 - mousePos.x;
+                    const vy = mousePos.y;
+                    const headPt = videoToCanvas(vx, vy - 35);
+                    const torsoPt = videoToCanvas(vx, vy + 75);
+                    candidates.push({
+                        head: { x: headPt.x, y: headPt.y, vx, vy: vy - 35 },
+                        torso: { x: torsoPt.x, y: torsoPt.y, vx, vy: vy + 75 },
+                        radius: 145 * viewTransform.scale
+                    });
+                } else if (detector && video.readyState >= 2) {
+                    const poses = await detector.estimatePoses(video, { flipHorizontal: false });
+
+                    poses.forEach(pose => {
+                        // 전체 포즈 점수가 0.32 미만이면 사람이 아닌 배경으로 간주하고 즉시 무시
+                        if (pose.score !== undefined && pose.score < 0.32) return;
+
+                        const kp = {};
+                        let validFacePoints = 0;
+                        pose.keypoints.forEach(pt => {
+                            if (pt.score > 0.35) {
+                                kp[pt.name] = pt;
+                                if (['nose', 'left_eye', 'right_eye', 'left_ear', 'right_ear'].includes(pt.name)) {
+                                    validFacePoints++;
+                                }
+                            }
+                        });
+
+                        // 최소 2개 이상의 확실한 얼굴 특징점(눈, 코, 귀)이 있을 때만 실제 얼굴로 인정
+                        if (validFacePoints < 2) return;
+
+                        const faceAnchor = kp['nose'] || kp['left_eye'] || kp['right_eye'];
+                        if (!faceAnchor) return;
+
+                        const headCanvas = videoToCanvas(faceAnchor.x, faceAnchor.y);
+                        let torsoVx = faceAnchor.x;
+                        let torsoVy = Math.min(viewTransform.vidH - 25, faceAnchor.y + 115);
+                        let bodyRadius = 140 * viewTransform.scale;
+
+                        if (kp['left_shoulder'] && kp['right_shoulder']) {
+                            const ls = videoToCanvas(kp['left_shoulder'].x, kp['left_shoulder'].y);
+                            const rs = videoToCanvas(kp['right_shoulder'].x, kp['right_shoulder'].y);
+                            bodyRadius = Math.max(105, Math.hypot(ls.x - rs.x, ls.y - rs.y) * 0.95);
+                            torsoVx = (kp['left_shoulder'].x + kp['right_shoulder'].x) / 2;
+                            torsoVy = (kp['left_shoulder'].y + kp['right_shoulder'].y) / 2 + 55;
+                        }
+
+                        const torsoCanvas = videoToCanvas(torsoVx, torsoVy);
+                        candidates.push({
+                            head: { x: headCanvas.x, y: headCanvas.y, vx: faceAnchor.x, vy: faceAnchor.y },
+                            torso: { x: torsoCanvas.x, y: torsoCanvas.y, vx: torsoVx, vy: torsoVy },
+                            radius: bodyRadius
+                        });
+                    });
+                }
+
+                // 기존 추적 대상과 부드럽게 매칭
+                for (const p of trackedPeople.values()) p.matched = false;
+
+                candidates.forEach(cand => {
+                    let bestId = null;
+                    let minDist = 280;
+                    for (const [id, p] of trackedPeople.entries()) {
+                        if (p.matched) continue;
+                        const d = Math.hypot(p.head.x - cand.head.x, p.head.y - cand.head.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            bestId = id;
+                        }
+                    }
+
+                    if (bestId !== null) {
+                        const p = trackedPeople.get(bestId);
+                        p.targetHead = cand.head;
+                        p.targetTorso = cand.torso;
+                        p.targetRadius = cand.radius;
+                        p.confidence = Math.min(1.0, p.confidence + 0.2);
+                        p.matched = true;
+                    } else {
+                        const id = nextPersonId++;
+                        const sampled = sampleWarmColorAt(cand.torso.vx, cand.torso.vy, id);
+                        trackedPeople.set(id, {
+                            id,
+                            head: { ...cand.head },
+                            torso: { ...cand.torso },
+                            targetHead: { ...cand.head },
+                            targetTorso: { ...cand.torso },
+                            radius: cand.radius,
+                            targetRadius: cand.radius,
+                            confidence: 1.0,
+                            matched: true,
+                            color: { h: sampled.h, s: sampled.s, l: sampled.l },
+                            palette: sampled.palette,
+                            phase: Math.random() * Math.PI * 2
+                        });
+                    }
+                });
+
+                for (const [id, p] of trackedPeople.entries()) {
+                    if (!p.matched) {
+                        p.confidence -= 0.08;
+                        if (p.confidence <= 0) {
+                            trackedPeople.delete(id);
+                            continue;
+                        }
+                    } else {
+                        const sampled = sampleWarmColorAt(p.targetTorso.vx, p.targetTorso.vy, p.id);
+                        p.color.h += (sampled.h - p.color.h) * 0.15;
+                        p.palette = sampled.palette;
+                    }
+                }
+            } finally {
+                isDetecting = false;
+            }
+        }
+
+        // ============================================================================
+        // 5. 따뜻한 빛의 아우라 파티클 & 유기적 그래픽 생성
+        // ============================================================================
+        function spawnRisingAuraParticle(person, isEmbrace = false) {
+            if (risingParticles.length >= MAX_PARTICLES) {
+                risingParticles.shift();
+            }
+
+            const spread = person.radius * (isEmbrace ? 1.35 : 0.95);
+            const startX = person.torso.x + (Math.random() - 0.5) * spread * 1.6;
+            const startY = person.torso.y + (Math.random() - 0.3) * spread;
+
+            const sec = person.palette.secondary;
+            const usePrimary = Math.random() < 0.6;
+            const hue = usePrimary ? person.color.h : sec.h;
+            const sat = usePrimary ? person.color.s : sec.s;
+            const lit = usePrimary ? person.color.l : sec.l;
+
+            // 0: 따뜻한 소프트 오브(Orb), 1: 유기적 꽃잎(Petal), 2: 부드러운 빛의 고리(Warm Ring)
+            const shapeType = Math.floor(Math.random() * 3);
+
+            risingParticles.push({
+                x: startX,
+                y: startY,
+                vx: (Math.random() - 0.5) * 0.8,
+                vy: -(0.9 + Math.random() * (isEmbrace ? 2.6 : 1.6)),
+                swayAmp: 0.4 + Math.random() * 1.1,
+                swaySpeed: 0.02 + Math.random() * 0.03,
+                phase: Math.random() * Math.PI * 2,
+                size: (isEmbrace ? 14 : 8) + Math.random() * 18,
+                hue, sat, lit,
+                shapeType,
+                rotation: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 0.015,
+                life: 1.0,
+                decay: 0.008 + Math.random() * 0.007
+            });
+        }
+
+        function getAllEntities() {
+            const list = Array.from(trackedPeople.values());
+            if (isSimMode && simPartner) {
+                simPartner.phase += 0.025;
+                if (!isDraggingPartner) {
+                    simPartner.head.x += Math.sin(simPartner.phase * 0.8) * 0.7;
+                    simPartner.torso.x = simPartner.head.x;
+                }
+                list.push(simPartner);
+            }
+            return list;
+        }
+
+        // ============================================================================
+        // 6. 메인 렌더링 루프 (60FPS 보장, 따뜻하고 우아한 비주얼)
+        // ============================================================================
+        function renderLoop() {
+            requestAnimationFrame(renderLoop);
+            if (!isRunning) return;
+
+            const W = mainCanvas.width;
+            const H = mainCanvas.height;
+
+            // 1) 배경 및 카메라 프레임 렌더링
+            ctx.fillStyle = '#08070a';
+            ctx.fillRect(0, 0, W, H);
+
+            if (!isSimMode && video.readyState >= 2) {
+                ctx.save();
+                ctx.translate(viewTransform.offsetX + viewTransform.vidW * viewTransform.scale, viewTransform.offsetY);
+                ctx.scale(-viewTransform.scale, viewTransform.scale);
+                ctx.drawImage(video, 0, 0, viewTransform.vidW, viewTransform.vidH);
+                ctx.restore();
+
+                // 영상을 따뜻하고 차분하게 감싸는 소프트 톤 오버레이
+                ctx.fillStyle = 'rgba(14, 10, 16, 0.26)';
+                ctx.fillRect(0, 0, W, H);
+            } else if (isSimMode) {
+                // 시뮬레이션 모드용 따뜻한 웜톤 다크 정원 배경
+                const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 50, W * 0.5, H * 0.5, W * 0.7);
+                bgGrad.addColorStop(0, '#1c1624');
+                bgGrad.addColorStop(1, '#08060c');
+                ctx.fillStyle = bgGrad;
+                ctx.fillRect(0, 0, W, H);
+            }
+
+            const entities = getAllEntities();
+
+            // 2) 각 사람의 부드러운 좌표 보간 및 끊임없이 올라오는 따뜻한 파티클 생성
+            entities.forEach(p => {
+                if (p.targetHead) {
+                    p.head.x += (p.targetHead.x - p.head.x) * 0.22;
+                    p.head.y += (p.targetHead.y - p.head.y) * 0.22;
+                    p.torso.x += (p.targetTorso.x - p.torso.x) * 0.22;
+                    p.torso.y += (p.targetTorso.y - p.torso.y) * 0.22;
+                    p.radius += (p.targetRadius - p.radius) * 0.18;
+                }
+                p.phase += 0.02;
+
+                // 매 프레임마다 몸 주변에서 따뜻한 꽃잎/오브가 솟아오름
+                if (Math.random() < 0.65) {
+                    spawnRisingAuraParticle(p, false);
+                }
+
+                drawWarmPersonAura(p);
+            });
+
+            // 3) 두 사람이 가까워졌을 때(Embrace) 빛과 사운드의 융합
+            let isEmbracingNow = false;
+            for (let i = 0; i < entities.length; i++) {
+                for (let j = i + 1; j < entities.length; j++) {
+                    const e1 = entities[i];
+                    const e2 = entities[j];
+                    const dist = Math.hypot(e1.torso.x - e2.torso.x, e1.torso.y - e2.torso.y);
+                    const threshold = (e1.radius + e2.radius) * 1.15;
+
+                    if (dist < threshold) {
+                        isEmbracingNow = true;
+                        const closeness = Math.max(0, Math.min(1, 1 - (dist - 60) / threshold));
+                        drawWarmEmbraceConnection(e1, e2, closeness);
+
+                        if (Math.random() < 0.45) {
+                            spawnRisingAuraParticle(e1, true);
+                            spawnRisingAuraParticle(e2, true);
+                        }
+
+                        const now = performance.now();
+                        if (audioReady && now - lastEmbraceChordTime > 2200) {
+                            const unionChord = [
+                                e1.palette.padChord[0],
+                                e2.palette.padChord[2],
+                                e1.palette.arpNotes[0],
+                                e2.palette.arpNotes[2]
+                            ];
+                            embraceBloomSynth.triggerAttackRelease(unionChord, "1m");
+                            embraceRipples.push({
+                                x: (e1.torso.x + e2.torso.x) / 2,
+                                y: (e1.torso.y + e2.torso.y) / 2,
+                                r: 30,
+                                maxR: 320,
+                                h1: e1.color.h,
+                                h2: e2.color.h,
+                                life: 1.0
+                            });
+                            lastEmbraceChordTime = now;
+                        }
+                    }
+                }
+            }
+
+            // 4) 포옹 파동(Ripple) 및 피어오르는 아우라 입자들 그리기
+            drawEmbraceRipples();
+            updateAndDrawRisingParticles();
+
+            // 5) 상단 솔리드 블랙 상태바 텍스트 업데이트
+            updateMinimalHud(entities, isEmbracingNow);
+        }
+
+        // 사람의 얼굴과 몸을 감싸는 따뜻하고 부드러운 오색 아우라 및 FACE DETECTED 헤일로
+        function drawWarmPersonAura(p) {
+            ctx.save();
+            ctx.globalAlpha = p.confidence;
+
+            const hx = p.head.x, hy = p.head.y;
+            const tx = p.torso.x, ty = p.torso.y;
+            const r = p.radius;
+            const h = Math.round(p.color.h);
+            const secH = p.palette.secondary.h;
+
+            // 1) 몸 전체를 감싸는 따뜻한 다층 소프트 글로우 (Screen 블렌딩)
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+
+            const bodyGlow = ctx.createRadialGradient(tx, ty, r * 0.1, tx, ty, r * 1.55);
+            bodyGlow.addColorStop(0, `hsla(${h}, 90%, 68%, 0.50)`);
+            bodyGlow.addColorStop(0.5, `hsla(${secH}, 85%, 65%, 0.25)`);
+            bodyGlow.addColorStop(1, `hsla(${h}, 90%, 60%, 0)`);
+            ctx.fillStyle = bodyGlow;
+            ctx.beginPath();
+            ctx.arc(tx, ty, r * 1.55, 0, Math.PI * 2);
+            ctx.fill();
+
+            const headGlow = ctx.createRadialGradient(hx, hy, 5, hx, hy, r * 0.9);
+            headGlow.addColorStop(0, `hsla(${secH}, 95%, 76%, 0.55)`);
+            headGlow.addColorStop(1, `hsla(${h}, 90%, 65%, 0)`);
+            ctx.fillStyle = headGlow;
+            ctx.beginPath();
+            ctx.arc(hx, hy, r * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // 2) 몸 주변을 유영하는 유기적 하모니 곡선 (차갑고 각진 기계선 대신 부드러운 꽃잎 궤적)
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.strokeStyle = `hsla(${h}, 85%, 78%, 0.45)`;
+            ctx.lineWidth = 1.8;
+
+            for (let layer = 0; layer < 2; layer++) {
+                ctx.beginPath();
+                const steps = 48;
+                for (let i = 0; i <= steps; i++) {
+                    const ang = (i / steps) * Math.PI * 2;
+                    const wave = Math.sin(ang * 3 + p.phase * (layer === 0 ? 1.5 : -1.2)) * 14;
+                    const rad = r * (0.72 + layer * 0.18) + wave;
+                    const px = Math.cos(ang) * rad;
+                    const py = Math.sin(ang) * rad;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 3) 따뜻한 감성의 FACE DETECTED 헤일로 & 솔리드 블랙 태그
+            const haloR = r * 0.48 + Math.sin(p.phase * 2) * 4;
+            ctx.save();
+            ctx.strokeStyle = `hsla(${secH}, 90%, 82%, 0.75)`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(hx, hy, haloR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 머리 위 솔리드 블랙 미니 캡션 박스
+            const badgeText = `${p.palette.name}`;
+            ctx.font = '600 11px "Inter", "Pretendard", sans-serif';
+            const textW = ctx.measureText(badgeText).width;
+            const boxW = textW + 24;
+            const boxH = 24;
+            const boxX = hx - boxW / 2;
+            const boxY = hy - haloR - 34;
+
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(boxX, boxY, boxW, boxH);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+            // 컬러 도트 + 화이트 텍스트
+            ctx.fillStyle = `hsl(${h}, 90%, 68%)`;
+            ctx.beginPath();
+            ctx.arc(boxX + 10, boxY + boxH / 2, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(badgeText, boxX + 18, boxY + boxH / 2 + 0.5);
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        // 두 사람이 가까워졌을 때 서로의 빛이 따뜻하게 섞이는 공명 그래픽
+        function drawWarmEmbraceConnection(e1, e2, closeness) {
+            const midX = (e1.torso.x + e2.torso.x) / 2;
+            const midY = (e1.torso.y + e2.torso.y) / 2;
+            const h1 = Math.round(e1.color.h);
+            const h2 = Math.round(e2.color.h);
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+
+            // 두 사람 사이에서 피어나는 대형 오색 빛의 구름
+            const bloomR = 130 + closeness * 140;
+            const unionGrad = ctx.createRadialGradient(midX, midY, 10, midX, midY, bloomR);
+            unionGrad.addColorStop(0, 'rgba(255, 250, 240, 0.85)');
+            unionGrad.addColorStop(0.35, `hsla(${h1}, 92%, 70%, 0.55)`);
+            unionGrad.addColorStop(0.7, `hsla(${h2}, 92%, 70%, 0.45)`);
+            unionGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+            ctx.fillStyle = unionGrad;
+            ctx.beginPath();
+            ctx.arc(midX, midY, bloomR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 두 심장을 잇는 부드러운 빛의 파동 곡선
+            const lineGrad = ctx.createLinearGradient(e1.torso.x, e1.torso.y, e2.torso.x, e2.torso.y);
+            lineGrad.addColorStop(0, `hsl(${h1}, 90%, 72%)`);
+            lineGrad.addColorStop(0.5, '#ffffff');
+            lineGrad.addColorStop(1, `hsl(${h2}, 90%, 72%)`);
+
+            ctx.strokeStyle = lineGrad;
+            ctx.lineWidth = 2.2;
+            for (let i = -2; i <= 2; i++) {
+                ctx.beginPath();
+                ctx.moveTo(e1.torso.x, e1.torso.y);
+                const waveY = Math.sin(performance.now() * 0.004 + i) * 28 * i;
+                ctx.quadraticCurveTo(midX, midY + waveY, e2.torso.x, e2.torso.y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawEmbraceRipples() {
+            for (let i = embraceRipples.length - 1; i >= 0; i--) {
+                const rp = embraceRipples[i];
+                rp.r += (rp.maxR - rp.r) * 0.05;
+                rp.life -= 0.018;
+                if (rp.life <= 0) {
+                    embraceRipples.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = rp.life * 0.65;
+                ctx.strokeStyle = `hsl(${rp.h1}, 90%, 75%)`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        // 화면 위로 끊임없이 피어오르는 따뜻한 꽃잎, 빛방울, 소프트 링 렌더링
+        function updateAndDrawRisingParticles() {
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+
+            for (let i = risingParticles.length - 1; i >= 0; i--) {
+                const pt = risingParticles[i];
+                pt.phase += pt.swaySpeed;
+                pt.x += pt.vx + Math.sin(pt.phase) * pt.swayAmp;
+                pt.y += pt.vy;
+                pt.rotation += pt.rotSpeed;
+                pt.life -= pt.decay;
+
+                if (pt.life <= 0) {
+                    risingParticles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.save();
+                ctx.globalAlpha = Math.sin(pt.life * Math.PI) * 0.85;
+                ctx.translate(pt.x, pt.y);
+                ctx.rotate(pt.rotation);
+
+                const colorStr = `hsl(${Math.round(pt.hue)}, ${pt.sat}%, ${pt.lit}%)`;
+
+                if (pt.shapeType === 0) {
+                    // 부드러운 빛의 구체 (Warm Soft Orb)
+                    const radGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, pt.size);
+                    radGrad.addColorStop(0, '#ffffff');
+                    radGrad.addColorStop(0.4, colorStr);
+                    radGrad.addColorStop(1, `hsla(${Math.round(pt.hue)}, ${pt.sat}%, ${pt.lit}%, 0)`);
+                    ctx.fillStyle = radGrad;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, pt.size, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (pt.shapeType === 1) {
+                    // 유기적인 꽃잎 실루엣 (Warm Petal)
+                    ctx.fillStyle = colorStr;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, pt.size * 0.75, pt.size * 0.38, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // 은은한 하모니 고리 (Soft Ring)
+                    ctx.strokeStyle = colorStr;
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, pt.size * 0.65, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+
+        function updateMinimalHud(entities, isEmbracing) {
+            const statusEl = document.getElementById('hud-status');
+            if (isEmbracing) {
+                statusEl.innerText = `EMBRACE HARMONY ACTIVE (${entities.length} ENTITIES)`;
+            } else if (entities.length > 0) {
+                statusEl.innerText = `AURA DETECTED: ${entities.length} ${entities.length === 1 ? 'PERSON' : 'PEOPLE'} IN HARMONY`;
+            } else {
+                statusEl.innerText = 'STEP IN FRONT OF CAMERA TO REVEAL YOUR AURA';
+            }
+        }
+
+        // ============================================================================
+        // 7. 이벤트 및 모드 실행 (가상 기능은 가상 모드에서만 표시)
+        // ============================================================================
+        document.getElementById('toggle-partner-btn').addEventListener('click', (e) => {
+            const btn = e.currentTarget;
+            if (!simPartner) {
+                const pal = WARM_AURA_PALETTES[2];
+                simPartner = {
+                    id: 99,
+                    head: { x: mainCanvas.width * 0.36, y: mainCanvas.height * 0.42 },
+                    torso: { x: mainCanvas.width * 0.36, y: mainCanvas.height * 0.56 },
+                    radius: 135,
+                    confidence: 1.0,
+                    color: { ...pal.primary },
+                    palette: pal,
+                    phase: 0
+                };
+                btn.innerText = 'REMOVE SECOND PERSON';
+            } else {
+                simPartner = null;
+                btn.innerText = '+ ADD SECOND PERSON (HUG TEST)';
+            }
+        });
+
+        window.addEventListener('pointerdown', (e) => {
+            if (!isSimMode || !simPartner) return;
+            const d = Math.hypot(e.clientX - simPartner.torso.x, e.clientY - simPartner.torso.y);
+            if (d < 150) isDraggingPartner = true;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (viewTransform.scale > 0) {
+                mousePos.x = Math.max(80, Math.min(560, (e.clientX - viewTransform.offsetX) / viewTransform.scale));
+                mousePos.y = Math.max(80, Math.min(360, (e.clientY - viewTransform.offsetY) / viewTransform.scale));
+            }
+            if (isDraggingPartner && simPartner) {
+                simPartner.head.x = e.clientX;
+                simPartner.head.y = e.clientY - 55;
+                simPartner.torso.x = e.clientX;
+                simPartner.torso.y = e.clientY + 55;
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            isDraggingPartner = false;
+        });
+
+        window.addEventListener('resize', updateCanvasTransform);
+
+        async function startExhibition(simulation = false) {
+            isSimMode = simulation;
+            updateCanvasTransform();
+
+            const overlay = document.getElementById('ui-overlay');
+            overlay.style.opacity = '0';
+            setTimeout(() => overlay.style.display = 'none', 500);
+
+            document.getElementById('hud-top').style.opacity = '1';
+            document.getElementById('hud-bottom').style.opacity = '1';
+
+            // 가상 모드일 때만 가상 파트너 버튼을 표시하고, 실제 카메라 모드에서는 완전히 숨김
+            const simControls = document.getElementById('sim-only-controls');
+            if (isSimMode) {
+                simControls.classList.remove('hidden');
+            } else {
+                simControls.classList.add('hidden');
+            }
+
+            isRunning = true;
+            renderLoop();
+
+            await initAudioEngine();
+            if (!isSimMode) {
+                await initPoseDetector();
+            }
+
+            // 비전 루프: 이전 프레임 추적이 끝난 뒤에만 다음 추적을 실행하여 렉/병목 현상 원천 방지
+            async function scheduleDetection() {
+                if (!isRunning) return;
+                await detectPeopleStep();
+                setTimeout(scheduleDetection, 65);
+            }
+            scheduleDetection();
+        }
+
+        document.getElementById('sim-start-btn').addEventListener('click', () => {
+            startExhibition(true);
+        });
+
+        document.getElementById('start-btn').addEventListener('click', async () => {
+            const startBtn = document.getElementById('start-btn');
+            const errEl = document.getElementById('error-msg');
+            startBtn.innerText = "CONNECTING CAMERA...";
+            startBtn.disabled = true;
+            errEl.classList.add('hidden');
+
+            try {
+                let stream;
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 640 }, height: { ideal: 480 } },
+                        audio: false
+                    });
+                } catch (_) {
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                }
+
+                video.srcObject = stream;
+                await new Promise((resolve) => {
+                    let done = false;
+                    const finish = () => {
+                        if (done) return;
+                        done = true;
+                        video.play().catch(() => {});
+                        resolve();
+                    };
+                    if (video.readyState >= 1) finish();
+                    else {
+                        video.onloadedmetadata = finish;
+                        setTimeout(finish, 1200);
+                    }
+                });
+
+                await startExhibition(false);
+            } catch (err) {
+                errEl.innerHTML = `카메라 스트림에 접근할 수 없습니다 (<code>${err.name}</code>). 프리뷰 창 보안 제한일 경우 아래 <b>SIMULATION MODE</b> 버튼으로 즉시 감상하실 수 있습니다.`;
+                errEl.classList.remove('hidden');
+                startBtn.innerText = "RETRY CAMERA";
+                startBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

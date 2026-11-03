@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unseen Chorus — Join</title>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#3b3530; --paper:#efece6; --hand:'Gaegu','Gamja Flower',sans-serif; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--paper); color:var(--ink); font-family:var(--hand); overflow:hidden; user-select:none; }
+  #stage { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
+  .top { position:fixed; top:14px; left:18px; right:18px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+  .top h1 { margin:0; font-size:28px; line-height:1; }
+  .top p { margin:4px 0 0; font-size:16px; opacity:.65; }
+  .status { font-size:16px; padding:4px 12px; border:1.5px solid rgba(59,53,48,.55); border-radius:14px 18px 12px 16px; background:rgba(239,236,230,.85); }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:5px 4px 6px 4px; margin-right:6px; background:#d9a3a0; }
+  .dot.on { background:#9fc79a; }
+  .msg { position:fixed; left:0; right:0; bottom:104px; text-align:center; font-size:30px; font-weight:700; pointer-events:none; text-shadow:0 0 10px var(--paper),0 0 18px var(--paper); padding:0 20px; }
+  .sub { position:fixed; left:0; right:0; bottom:50px; text-align:center; font-size:19px; opacity:.75; pointer-events:none; padding:0 20px; }
+  .privacy { position:fixed; left:0; right:0; bottom:14px; text-align:center; font-size:15px; opacity:.6; pointer-events:none; }
+  .btns { position:fixed; right:18px; top:64px; display:flex; gap:8px; }
+  .btn { font-family:var(--hand); font-size:18px; color:var(--ink); background:rgba(239,236,230,.92); border:1.6px solid rgba(59,53,48,.7); padding:6px 14px 7px; cursor:pointer; border-radius:16px 12px 18px 11px / 12px 18px 11px 16px; box-shadow:1px 2px 0 rgba(59,53,48,.18); }
+  .btn.big { font-size:26px; padding:10px 24px 12px; font-weight:700; }
+  #start { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(239,236,230,.8); z-index:5; }
+  #start .card { text-align:center; padding:26px 30px; max-width:460px; margin:20px; background:var(--paper); border:2px solid rgba(59,53,48,.7); border-radius:28px 22px 30px 20px / 22px 30px 20px 28px; font-size:19px; }
+  #start h2 { margin:0 0 6px; font-size:32px; }
+  #start p { margin:6px 0; line-height:1.35; }
+  .palette { position:fixed; left:18px; bottom:14px; display:none; gap:6px; }
+  .palette span { width:30px; height:30px; border-radius:10px 13px 9px 12px; border:1.5px solid rgba(59,53,48,.5); cursor:pointer; }
+  .palette.on { display:flex; }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<video id="cam" playsinline muted style="display:none"></video>
+
+<div class="top">
+  <div><h1>Unseen Chorus</h1><p>Become a neighbour in the city</p></div>
+  <div class="status"><span class="dot" id="dot"></span><span id="link">City window: not connected</span></div>
+</div>
+<div class="msg" id="msg"></div>
+<div class="sub" id="sub"></div>
+<div class="privacy">No video is stored or sent. Your face only tells us someone is here — we read colours, never faces.</div>
+<div class="palette" id="pal"></div>
+<div class="btns">
+  <button class="btn" id="manual" style="display:none">Read my colour</button>
+</div>
+
+<div id="start"><div class="card">
+  <h2>Join the city</h2>
+  <p>Stand in front of the camera.<br>When the camera sees your face, we take the colour<br>it sees most and send you into the city as a neighbour.</p>
+  <p>Stand together with someone,<br>and you'll walk in hand in hand.</p>
+  <p style="opacity:.6;font-size:16px">Keep the city window (index.html) open in the same browser.</p>
+  <button class="btn big" id="go">Start camera</button>
+</div></div>
+
+<script>
+(() => {
+'use strict';
+// ───────────────────────── utils ─────────────────────────
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+function mulberry(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const R = mulberry(20261103);
+const rnd = (a = 1, b) => b === undefined ? R() * a : a + R() * (b - a);
+const pick = arr => arr[Math.floor(R() * arr.length)];
+function hsl(h, s, l, a = 1){ return `hsla(${h.toFixed(1)},${s.toFixed(1)}%,${l.toFixed(1)}%,${a})`; }
+const INK = 'rgba(59,53,48,0.86)';
+const INK_SOFT = 'rgba(59,53,48,0.45)';
+
+// 손그림 곡선: 점들을 지나는 Catmull-Rom → Bezier
+function curveThrough(ctx, pts, closed){
+  const n = pts.length; if (n < 2) return;
+  const P = i => closed ? pts[(i + n) % n] : pts[clamp(i, 0, n - 1)];
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  const last = closed ? n : n - 1;
+  for (let i = 0; i < last; i++){
+    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
+  }
+}
+// 떨리는 블롭(원 아님): 각도·반지름에 jitter
+function blobPts(cx, cy, rx, ry, n, jit, rr, squash){
+  const pts = []; const off = rr() * TAU;
+  for (let i = 0; i < n; i++){
+    const a = off + i / n * TAU + (rr() - .5) * .35;
+    const k = 1 + (rr() - .5) * jit;
+    let x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k;
+    if (squash && y > 0) x *= squash;
+    pts.push([cx + x, cy + y]);
+  }
+  return pts;
+}
+function fillBlob(ctx, pts, fill){ ctx.beginPath(); curveThrough(ctx, pts, true); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
+// 스케치 외곽선: 같은 모양을 살짝 어긋나게 두 번, 끝을 열어둠
+function sketchBlob(ctx, pts, rr, w, alpha = 1){
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = INK; ctx.globalAlpha *= alpha; ctx.lineWidth = w;
+  ctx.beginPath(); curveThrough(ctx, pts.concat([pts[0], pts[1]].map(p => [p[0] + (rr() - .5) * w, p[1] + (rr() - .5) * w])), false); ctx.stroke();
+  ctx.globalAlpha *= .45; ctx.lineWidth = w * .6;
+  ctx.beginPath(); curveThrough(ctx, pts.map(p => [p[0] + (rr() - .5) * w * 1.4, p[1] + (rr() - .5) * w * 1.4]), false); ctx.stroke();
+  ctx.restore();
+}
+// 떨리는 선
+function wline(ctx, x1, y1, x2, y2, rr, j = 1, w = 1, color = INK, alpha = 1){
+  const len = Math.hypot(x2 - x1, y2 - y1); const n = Math.max(2, Math.round(len / 16));
+  const nx = -(y2 - y1) / (len || 1), ny = (x2 - x1) / (len || 1);
+  const pts = [];
+  for (let i = 0; i <= n; i++){ const t = i / n; const o = (i === 0 || i === n) ? (rr() - .5) * j * .6 : (rr() - .5) * j; pts.push([lerp(x1, x2, t) + nx * o, lerp(y1, y2, t) + ny * o]); }
+  // 시작/끝 살짝 넘치게
+  ctx.save(); ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha *= alpha;
+  ctx.lineWidth = w; ctx.beginPath(); curveThrough(ctx, pts, false); ctx.stroke();
+  ctx.lineWidth = w * .5; ctx.globalAlpha *= .5; ctx.beginPath(); curveThrough(ctx, pts.map(p => [p[0] + (rr() - .5) * j, p[1] + (rr() - .5) * j]), false); ctx.stroke();
+  ctx.restore();
+}
+function wrect(ctx, x, y, w, h, rr, j, lw, color, alpha){
+  wline(ctx, x - 1, y, x + w + 1.5, y, rr, j, lw, color, alpha);
+  wline(ctx, x + w, y - 1, x + w, y + h + 1.5, rr, j, lw, color, alpha);
+  wline(ctx, x + w + 1, y + h, x - 1.5, y + h, rr, j, lw, color, alpha);
+  wline(ctx, x, y + h + 1, x, y - 1.5, rr, j, lw, color, alpha);
+}
+// 브러시 질감 채움: 반투명 짧은 스트로크 여러 겹
+function brushFill(ctx, x, y, w, h, color, rr, density = 1, alpha = .12){
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.strokeStyle = color; ctx.lineCap = 'round';
+  const n = Math.max(3, Math.floor(w * h / 90 * density));
+  for (let i = 0; i < n; i++){
+    const sx = x + rr() * w, sy = y + rr() * h, L = 6 + rr() * 16, a = -0.5 + (rr() - .5) * .5;
+    ctx.globalAlpha = alpha * (.4 + rr()); ctx.lineWidth = 1.5 + rr() * 3;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx + Math.cos(a) * L * .5 + (rr() - .5) * 3, sy + Math.sin(a) * L * .5 + (rr() - .5) * 3, sx + Math.cos(a) * L, sy + Math.sin(a) * L); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ───────────────────────── 팔레트 ─────────────────────────
+// 따뜻한 파스텔: 황금각 간격 hue
+const PASTEL = (i) => { const h = (i * 137.508 + 18) % 360; return { h, s: 48 + (i * 7 % 17), l: 76 + (i * 5 % 9) }; };
+const SKIN = ['#f7e4d4', '#f2d8c3', '#ecd0b6', '#e3c3a6', '#f5dccb'];
+const HAIRC = ['#4a3b33', '#5b4637', '#2f2a27', '#7a5a43', '#8c6a52', '#3d3431'];
+
+const STORIES = ["On the way home, tteokbokki for dinner", "Coming back from a job interview", "I should call Mum", "First day commuting alone", "Third lap walking the dog", "Running so I don't miss the bus", "Moved here a week ago", "Picking up my daughter's birthday cake", "I haven't said a word today", "30 minutes to deadline", "This song on repeat", "Looks like rain, no umbrella", "My first paycheck today", "Back from visiting Grandma at the hospital", "Should I confess or not", "A bag of tangerines from the market", "Night shift over, the sun is rising", "Seeing a friend after three years", "I don't know anyone in this city", "Third coffee today", "Exam tomorrow, but I'm out walking", "Breaking in new sneakers", "Day 100 of thinking about quitting", "Racing to school pickup", "Off to buy a little plant", "Going to post a letter", "Someone praised me today", "Pretending to be lost", "Waiting for a call", "My cat is waiting at home", "Who sang this song again?", "We said we'd call at the first snow", "Three deliveries left", "Looked up at the sky for once", "Just wanted to walk a little", "Same subway car as always", "Found an alley I want to photograph", "Stopped by the smell of bread", "Booked my ticket home", "Am I doing okay?"];
+
+// ───────────────────────── 사람 스프라이트 ─────────────────────────
+// 단위 박스 24 × 34, 발 위치 (12, 31)
+const UW = 26, UH = 36, FOOT_Y = 32;
+function makePerson(seed, opts = {}){
+  const rr = mulberry(seed);
+  const t = {
+    seed, skin: pick.call(null, SKIN) || SKIN[0], hair: HAIRC[Math.floor(rr() * HAIRC.length)],
+    hairStyle: Math.floor(rr() * 6), hat: rr() < .18 ? Math.floor(rr() * 2) : -1,
+    acc: ['none', 'bag', 'bag', 'phone', 'phone', 'umbrella', 'coffee', 'dog', 'backpack', 'none'][Math.floor(rr() * 10)],
+    bw: .9 + rr() * .3, tall: .9 + rr() * .22, colorIdx: opts.colorIdx ?? Math.floor(rr() * 240),
+  };
+  t.skin = SKIN[Math.floor(rr() * SKIN.length)];
+  if (opts.color) t.color = opts.color; else t.color = PASTEL(t.colorIdx);
+  t.accColor = PASTEL(t.colorIdx + 7);
+  return t;
+}
+function renderPersonFrame(g, t, f, colored){
+  const rr = mulberry(t.seed * 13 + f * 101 + (colored ? 7 : 0));
+  const c = t.color, ac = t.accColor;
+  const gray = (l, d = 0) => `rgb(${l + 3 + d},${l + 1 + d},${l - 3 + d})`;
+  const shirt = colored ? hsl(c.h, c.s, c.l) : gray(200 + Math.round((c.l - 80) * 1.5));
+  const shirtShade = colored ? hsl(c.h, c.s + 6, c.l - 12, .5) : 'rgba(120,115,110,.25)';
+  const pants = colored ? hsl((c.h + 200) % 360, 22, 52) : gray(150);
+  const hair = colored ? t.hair : gray(105);
+  const skin = colored ? t.skin : gray(228);
+  const acc = colored ? hsl(ac.h, ac.s + 8, ac.l - 6) : gray(178);
+  const swing = [-1, -.3, 1, .3][f];
+  g.save(); g.translate(UW / 2, FOOT_Y); g.scale(t.bw, t.tall); g.translate(-12, -FOOT_Y);
+  // 그림자 (블롭)
+  fillBlob(g, blobPts(12, FOOT_Y + .3, 6, 1.6, 7, .25, rr), 'rgba(59,53,48,.13)');
+  // 강아지
+  if (t.acc === 'dog'){
+    const dx = 21, dy = 29.5, bob = f % 2 ? -.4 : 0;
+    const dp = blobPts(dx, dy + bob, 3.2, 1.9, 7, .25, rr); fillBlob(g, dp, colored ? '#f1e2cf' : gray(222)); sketchBlob(g, dp, rr, .7);
+    const hp = blobPts(dx + 2.6, dy - 1.5 + bob, 1.7, 1.5, 6, .25, rr); fillBlob(g, hp, colored ? '#f1e2cf' : gray(222)); sketchBlob(g, hp, rr, .7);
+    wline(g, 15, 22, dx + 1, dy - 1, rr, .4, .45, INK_SOFT, .8);
+    wline(g, dx - 1.5, dy + 1.5, dx - 1.5 - swing * .6, dy + 3, rr, .2, .8, INK, .8); wline(g, dx + 1.6, dy + 1.5, dx + 1.6 + swing * .6, dy + 3, rr, .2, .8, INK, .8);
+  }
+  // 다리
+  g.lineCap = 'round';
+  const leg = (hx, s) => { g.strokeStyle = pants; g.lineWidth = 2.6; g.beginPath(); g.moveTo(hx, 23); g.quadraticCurveTo(hx + s * .8 + (rr() - .5) * .4, 27, hx + s * 1.8, FOOT_Y - .3); g.stroke();
+    g.strokeStyle = INK; g.lineWidth = .7; g.globalAlpha = .7; g.beginPath(); g.moveTo(hx + s * 1.8 - .8, FOOT_Y); g.lineTo(hx + s * 1.8 + 1.1, FOOT_Y - .1); g.stroke(); g.globalAlpha = 1; };
+  leg(10.6, -swing); leg(13.4, swing);
+  // 백팩 (몸 뒤)
+  if (t.acc === 'backpack'){ const bp = blobPts(16.6, 17.5, 2.6, 3.6, 7, .2, rr); fillBlob(g, bp, acc); sketchBlob(g, bp, rr, .8); }
+  // 몸통: 아래가 퍼지는 주머니
+  const body = blobPts(12, 18.6, 4.1, 5.2, 8, .14, rr, 1.22);
+  fillBlob(g, body, shirt);
+  g.save(); g.beginPath(); curveThrough(g, body, true); g.clip(); g.fillStyle = shirtShade; g.beginPath(); g.moveTo(14.5, 12); g.quadraticCurveTo(18, 18, 15, 25); g.lineTo(19, 25); g.lineTo(19, 12); g.fill();
+  brushFill(g, 6, 13, 12, 12, colored ? hsl(c.h, c.s, c.l + 8) : '#ffffff', rr, 3, .18); g.restore();
+  sketchBlob(g, body, rr, .85);
+  // 팔
+  const arm = (sx, s, up) => { g.strokeStyle = shirt; g.lineWidth = 2.1; g.beginPath(); g.moveTo(sx, 15.5);
+    if (up) g.quadraticCurveTo(sx + s * 2.2, 15.5, sx + s * .8, 11.6); else g.quadraticCurveTo(sx + s * 1.4, 18.5, sx + s * 1.1 + swing * s * .9, 21.5); g.stroke();
+    g.strokeStyle = INK; g.lineWidth = .55; g.globalAlpha = .55; g.stroke(); g.globalAlpha = 1; };
+  arm(8.4, -1, false); arm(15.6, 1, t.acc === 'phone' || t.acc === 'umbrella' || t.acc === 'coffee');
+  // 소품
+  if (t.acc === 'bag'){ const bp = blobPts(6.4, 21, 2, 2.2, 6, .2, rr); fillBlob(g, bp, acc); sketchBlob(g, bp, rr, .7); wline(g, 6.6, 18.7, 9, 14.6, rr, .3, .45, INK, .7); }
+  if (t.acc === 'phone'){ g.fillStyle = colored ? '#8fa3b8' : gray(130); g.save(); g.translate(16.6, 11.2); g.rotate(.3); g.fillRect(-.8, -1.3, 1.6, 2.6); g.restore(); }
+  if (t.acc === 'coffee'){ const cp = blobPts(16.8, 11.8, 1, 1.4, 5, .15, rr); fillBlob(g, cp, colored ? '#fff6ea' : gray(236)); sketchBlob(g, cp, rr, .5); }
+  // 머리
+  const head = blobPts(12, 8.6, 4.5, 4.2, 8, .1, rr);
+  // 뒷머리
+  if (t.hairStyle === 2 || t.hairStyle === 4){ const lh = blobPts(12, 10.6, 5, 4.6, 8, .14, rr, 1.05); fillBlob(g, lh, hair); }
+  if (t.hairStyle === 3){ const pt = blobPts(16.6, 9.5, 1.6, 2.4, 6, .2, rr); fillBlob(g, pt, hair); }
+  fillBlob(g, head, skin);
+  // 앞머리 (위 캡)
+  g.save(); g.beginPath(); curveThrough(g, head, true); g.clip();
+  const cap = blobPts(12 + (t.hairStyle === 1 ? -.8 : 0), 5.6 - (t.hairStyle === 5 ? -.6 : 0), 5.4, 3.6, 8, .22, rr);
+  fillBlob(g, cap, hair); g.restore();
+  if (t.hairStyle === 4){ const bun = blobPts(12, 3.6, 1.9, 1.6, 6, .2, rr); fillBlob(g, bun, hair); sketchBlob(g, bun, rr, .6); }
+  sketchBlob(g, head, rr, .85);
+  // 얼굴
+  g.fillStyle = INK; g.fillRect(10.1, 9.4, .75, 1.05); g.fillRect(13.3, 9.4, .75, 1.05);
+  if (colored){ fillBlob(g, blobPts(9.4, 11.3, 1, .6, 5, .2, rr), 'rgba(240,140,140,.45)'); fillBlob(g, blobPts(14.7, 11.3, 1, .6, 5, .2, rr), 'rgba(240,140,140,.45)'); }
+  // 모자
+  if (t.hat === 0){ const brim = blobPts(12, 5.4, 6.2, 1.3, 7, .15, rr); const crown = blobPts(12, 3.7, 3.6, 2.4, 7, .15, rr); fillBlob(g, crown, acc); fillBlob(g, brim, acc); sketchBlob(g, crown, rr, .7); sketchBlob(g, brim, rr, .6); }
+  if (t.hat === 1){ const bean = blobPts(12, 4.6, 4.8, 2.8, 8, .15, rr); fillBlob(g, bean, acc); sketchBlob(g, bean, rr, .7); }
+  // 우산
+  if (t.acc === 'umbrella'){
+    wline(g, 16.4, 12, 15.2, -1, rr, .2, .6, INK, .8);
+    g.beginPath(); g.moveTo(4, 0.8); g.bezierCurveTo(6, -6.6, 22, -7.4, 25.5, 0.6);
+    for (let k = 0; k < 4; k++){ const x0 = 25.5 - k * 5.4; g.quadraticCurveTo(x0 - 2.7, -1.4 + (rr() - .5) * .4, x0 - 5.4, 0.6 + (rr() - .5) * .4); }
+    g.closePath(); g.fillStyle = colored ? hsl(ac.h, ac.s + 12, ac.l - 2) : gray(190); g.fill();
+    g.strokeStyle = INK; g.lineWidth = .8; g.lineJoin = 'round'; g.stroke();
+  }
+  g.restore();
+}
+
+
+// ───────── helpers ─────────
+function rgbToHsl(r, g, b){ r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s = 0; const l = (mx + mn) / 2;
+  if (mx !== mn){ const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+  return { h, s: s * 100, l: l * 100 }; }
+const pastelize = c => ({ h: c.h, s: clamp(Math.max(c.s, 22), 30, 62), l: clamp(c.l + 22, 70, 84) });
+const $ = id => document.getElementById(id);
+
+// ───────── channel (same browser, same origin) ─────────
+const CH_NAME = 'unseen-chorus';
+let bc = null; try { bc = new BroadcastChannel(CH_NAME); } catch(e){}
+function send(msg){
+  msg.sentAt = Date.now();
+  if (bc) bc.postMessage(msg);
+  try { localStorage.setItem(CH_NAME + '-msg', JSON.stringify(msg)); } catch(e){} // fallback via storage event
+}
+let cityAlive = 0;
+function onMsg(m){ if (m && m.type === 'city-hello'){ cityAlive = Date.now(); } }
+if (bc) bc.onmessage = e => onMsg(e.data);
+window.addEventListener('storage', e => { if (e.key === CH_NAME + '-city'){ try { onMsg(JSON.parse(e.newValue)); } catch(_){} } });
+setInterval(() => { send({ type: 'join-ping' }); const on = Date.now() - cityAlive < 4000; $('dot').classList.toggle('on', on); $('link').textContent = on ? 'City window: connected' : 'City window: not connected'; }, 1500);
+
+// ───────── canvas ─────────
+const cv = $('stage'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize(){ DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+resize(); addEventListener('resize', resize);
+const small = document.createElement('canvas'); small.width = 40; small.height = 30; const smx = small.getContext('2d');
+const sample = document.createElement('canvas'); sample.width = 160; sample.height = 120; const sax = sample.getContext('2d', { willReadFrequently: true });
+const video = $('cam');
+
+// ───────── detection ─────────
+// 1) MediaPipe Face Detector: a face anywhere in frame = someone is here (no footprints needed)
+// 2) fallback when the model can't load: movement in front of the camera
+window.__dbg = () => ({ modelState, motionLevel }); let detector = null, modelState = 'none', noCam = false;
+async function loadModel(){
+  modelState = 'loading';
+  try {
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    detector = await vision.FaceDetector.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite', delegate: 'GPU' },
+      runningMode: 'VIDEO', minDetectionConfidence: .45,
+    });
+    modelState = 'ready';
+  } catch(e){ console.warn('face model failed, using motion', e); modelState = 'motion'; }
+}
+// faces → [{cx, cy, box}] in mirrored, normalized screen coords
+function readFaces(now){
+  if (!detector || video.readyState < 2) return [];
+  let res; try { res = detector.detectForVideo(video, now); } catch(e){ return []; }
+  const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+  return (res.detections || []).map(d => { const bb = d.boundingBox; const x0 = 1 - (bb.originX + bb.width) / vw, x1 = 1 - bb.originX / vw, y0 = bb.originY / vh, y1 = (bb.originY + bb.height) / vh;
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, box: { x0, x1, y0, y1 } }; }).sort((p, q) => p.cx - q.cx).slice(0, 2);
+}
+// motion fallback
+let prevFrame = null, motionLevel = 0; const CFG_MOTION = +(new URLSearchParams(location.search).get("motion") || 3);
+function readMotion(dt){
+  if (video.readyState < 2) return [];
+  const d = smx.getImageData(0, 0, small.width, small.height).data; let diff = 0;
+  if (prevFrame){ for (let i = 0; i < d.length; i += 4) diff += Math.abs(d[i] - prevFrame[i]) + Math.abs(d[i + 1] - prevFrame[i + 1]); diff /= (d.length / 4) * 2; }
+  prevFrame = new Uint8ClampedArray(d);
+  motionLevel = lerp(motionLevel, diff, Math.min(1, dt * 3));
+  return motionLevel > CFG_MOTION ? [{ cx: .5, cy: .4, box: null }] : [];
+}
+// the most visible colour in a region (hue histogram, faces excluded)
+function dominantColour(region, faces){
+  sax.save(); sax.scale(-1, 1); sax.drawImage(video, -sample.width, 0, sample.width, sample.height); sax.restore();
+  const d = sax.getImageData(0, 0, sample.width, sample.height).data;
+  const BINS = 18, cnt = new Array(BINS).fill(0), acc = Array.from({ length: BINS }, () => ({ x: 0, y: 0, s: 0, l: 0, n: 0 }));
+  let grey = { n: 0, l: 0 };
+  for (let y = 0; y < sample.height; y++) for (let x = 0; x < sample.width; x++){
+    const u = x / sample.width, v = y / sample.height;
+    if (u < region.x0 || u > region.x1) continue;
+    if (faces.some(f => f.box && u > f.box.x0 - .03 && u < f.box.x1 + .03 && v > f.box.y0 - .06 && v < f.box.y1 + .04)) continue;
+    const i = (y * sample.width + x) * 4; const c = rgbToHsl(d[i], d[i + 1], d[i + 2]);
+    if (c.l < 10 || c.l > 94) continue;
+    if (c.s < 18){ grey.n++; grey.l += c.l; continue; }
+    const b = Math.floor(c.h / 360 * BINS) % BINS; const w = c.s / 100;
+    cnt[b] += w; acc[b].x += Math.cos(c.h * Math.PI / 180); acc[b].y += Math.sin(c.h * Math.PI / 180); acc[b].s += c.s; acc[b].l += c.l; acc[b].n++;
+  }
+  let best = 0; for (let b = 1; b < BINS; b++) if (cnt[b] > cnt[best]) best = b;
+  if (cnt[best] < 8){ // almost everything is grey/black/white
+    return { h: (Date.now() / 50) % 360, s: 14, l: grey.n ? grey.l / grey.n : 60 };
+  }
+  let h = Math.atan2(acc[best].y, acc[best].x) * 180 / Math.PI; if (h < 0) h += 360;
+  const n = Math.max(1, acc[best].n);
+  return { h, s: acc[best].s / n, l: acc[best].l / n };
+}
+
+// ───────── flow ─────────
+// idle → detecting (hold still ~2s) → reading → preview (countdown) → sending (walk off) → cooldown
+let phase = 'idle', phaseT = 0, seen = [], avatars = [], holdStart = 0, lastNow = performance.now(), lostT = 0;
+function setPhase(p){ phase = p; phaseT = 0; }
+function setText(m, s){ $('msg').textContent = m; $('sub').textContent = s || ''; }
+
+function makeAvatar(i){ const t = makePerson(Math.floor(Math.random() * 1e6) + 1, { color: { h: 30, s: 40, l: 80 } }); return { t, mix: 0, x: 0, y: 0, scale: 1, sprites: null, colour: null }; }
+function bakeAvatar(a){
+  const S = 8; const frames = [];
+  for (let f = 0; f < 4; f++) for (const colored of [false, true]){
+    const c = document.createElement('canvas'); c.width = UW * S * DPR; c.height = (UH + 8) * S * DPR; const g = c.getContext('2d'); g.scale(S * DPR, S * DPR); g.translate(0, 8);
+    renderPersonFrame(g, a.t, f, colored); frames.push(c);
+  }
+  a.sprites = frames;
+}
+
+function captureColours(){
+  const faces = seen.slice();
+  for (let i = 0; i < avatars.length; i++){
+    // one person: the whole frame. two people: each takes their half
+    let region = { x0: 0, x1: 1 };
+    if (avatars.length > 1 && faces.length > 1){ const mid = (faces[0].cx + faces[1].cx) / 2; region = i ? { x0: mid, x1: 1 } : { x0: 0, x1: mid }; }
+    let c = video.readyState >= 2 ? dominantColour(region, faces) : null;
+    if (!c) c = { h: Math.random() * 360, s: 30, l: 60 };
+    const col = pastelize(c); avatars[i].colour = col; avatars[i].t.color = col; avatars[i].t.accColor = { h: (col.h + 40) % 360, s: col.s, l: col.l };
+    bakeAvatar(avatars[i]);
+  }
+}
+function sendAvatars(){
+  const pairId = avatars.length > 1 ? 'pair-' + Date.now().toString(36) : null;
+  avatars.forEach((a, i) => send({ type: 'resident', id: 'r' + Date.now().toString(36) + i, source: 'camera', color: a.colour, seed: a.t.seed, bw: a.t.bw, pair: pairId, createdAt: new Date().toISOString() }));
+  chime(avatars.map(a => a.colour));
+}
+
+function step(now){
+  const dt = clamp((now - lastNow) / 1000, 0, .05); lastNow = now; phaseT += dt;
+  if (modelState === 'ready'){ const f = readFaces(now); if (f.length){ seen = f; lostT = 0; } else { lostT += dt; if (lostT > .7) seen = []; } }
+  else if (modelState === 'motion') seen = readMotion(dt);
+  const n = seen.length;
+  switch (phase){
+    case 'idle':
+      setText(noCam ? 'Camera is not available' : modelState === 'loading' ? 'Waking up the camera…' : 'Look at the camera', noCam ? 'Pick a colour that feels like you today' : modelState === 'motion' ? 'Wave hello to the camera' : 'Come alone, or come together');
+      if (n > 0){ avatars = seen.map((_, i) => makeAvatar(i)); avatars.forEach(bakeAvatar); holdStart = now; setPhase('detecting'); }
+      break;
+    case 'detecting':
+      if (n === 0){ setPhase('idle'); break; }
+      if (n !== avatars.length){ avatars = seen.map((_, i) => makeAvatar(i)); avatars.forEach(bakeAvatar); phaseT = 0; }
+      setText(n > 1 ? 'Two of you — stay close…' : 'Hold still for a moment…', 'Reading the colour the camera sees most');
+      if (phaseT > 1.5){ captureColours(); setPhase('preview'); }
+      break;
+    case 'preview': {
+      const left = Math.ceil(4 - phaseT);
+      setText(avatars.length > 1 ? 'Your colours today' : 'Your colour today', left > 0 ? `Walking into the city in ${left}… you'll be grey until someone listens to you` : '');
+      for (const a of avatars) a.mix = Math.min(1, a.mix + dt / 1.2);
+      if (phaseT > 4){ sendAvatars(); setPhase('sending'); }
+      break; }
+    case 'sending':
+      setText(avatars.length > 1 ? 'You\'re walking in hand in hand' : 'You\'re on your way', 'Find yourself in the city window — you arrive by the subway exit');
+      if (phaseT > 3.5) setPhase('cooldown');
+      break;
+    case 'cooldown':
+      setText('See you in the city', 'Next person, please step in');
+      if (phaseT > 3 && n === 0) setPhase('idle');
+      if (phaseT > 9) setPhase('idle');
+      break;
+  }
+  draw(now, dt);
+  requestAnimationFrame(step);
+}
+
+// ───────── drawing ─────────
+function drawCamera(){
+  ctx.fillStyle = '#efece6'; ctx.fillRect(0, 0, W, H);
+  if (video.readyState >= 2){
+    smx.save(); smx.scale(-1, 1); smx.drawImage(video, -small.width, 0, small.width, small.height); smx.restore();
+    ctx.save(); ctx.globalAlpha = .28; ctx.imageSmoothingEnabled = true; const k = Math.max(W / 4, H / 3), vw = 4 * k, vh = 3 * k; ctx.drawImage(small, (W - vw) / 2, (H - vh) / 2, vw, vh); ctx.restore();
+    ctx.fillStyle = 'rgba(239,236,230,.35)'; ctx.fillRect(0, 0, W, H);
+  }
+}
+function drawFootprints(){
+  const rr = mulberry(4); const cy = H * .70;
+  for (const ox of [-.11, .11]){ for (const s of [-1, 1]){ const pts = blobPts(W / 2 + ox * W + s * 14, cy, 9, 17, 8, .25, rr); ctx.save(); ctx.globalAlpha = .35; fillBlob(ctx, pts, '#d7d1c7'); sketchBlob(ctx, pts, rr, 1.2, .8); ctx.restore(); } }
+}
+function drawAvatars(now, dt){
+  const walkOff = phase === 'sending' || phase === 'cooldown';
+  avatars.forEach((a, i) => {
+    const p = seen[i];
+    let tx = p ? p.cx * W : W * (avatars.length > 1 ? (i ? .62 : .38) : .5), ty = H * .70;
+    const sc = clamp(H / 900, .55, 1.2);
+    if (walkOff){ a.walk = (a.walk || 0) + dt * 260; tx = (a.x || tx) + a.walk; }
+    a.x = a.x ? lerp(a.x, tx, walkOff ? 1 : .18) : tx; a.y = ty;
+    const f = Math.floor(now / (walkOff ? 110 : 160)) % 4; if (!a.sprites) return;
+    const g = a.sprites[f * 2], c = a.sprites[f * 2 + 1];
+    const w = UW * 8 * sc, h = (UH + 8) * 8 * sc, x = a.x - w / 2, y = a.y - h * ((FOOT_Y + 8) / (UH + 8));
+    ctx.drawImage(g, x, y, w, h); if (a.mix > 0){ ctx.save(); ctx.globalAlpha = a.mix; ctx.drawImage(c, x, y, w, h); ctx.restore(); }
+  });
+  // holding hands
+  if (avatars.length > 1 && (phase === 'preview' || walkOff)){
+    const a = avatars[0], b = avatars[1]; const y = a.y - 9 * 8 * clamp(H / 900, .55, 1.2);
+    const rr = mulberry(Math.floor(now / 140)); wline(ctx, a.x + 40, y, b.x - 40, y, rr, 3, 3, 'rgba(59,53,48,.7)', 1);
+  }
+  // progress while detecting
+  if (phase === 'detecting'){
+    const k = clamp(phaseT / 1.5, 0, 1); const bw = 220, bx = W / 2 - bw / 2, by = H - 150; const rr = mulberry(Math.floor(now / 120));
+    ctx.save(); ctx.fillStyle = 'rgba(201,162,126,.45)'; ctx.fillRect(bx, by, bw * k, 10); ctx.restore(); wrect(ctx, bx, by, bw, 10, rr, .8, 1.2, INK, .7);
+  }
+}
+function draw(now, dt){ drawCamera(); drawFootprints(); drawAvatars(now, dt); }
+
+// ───────── sound (small chime) ─────────
+let AC = null;
+function chime(cols){
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ return; }
+  const notes = [60, 62, 64, 67, 69, 72, 74, 76];
+  cols.forEach((c, k) => [0, 2, 4].forEach((step, j) => {
+    const m = notes[(Math.floor(c.h / 45) + step) % notes.length] + 12 * k; const t = AC.currentTime + .05 + j * .18 + k * .09;
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + 1.2);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 1.3);
+  }));
+}
+
+// ───────── manual fallback ─────────
+$('manual').onclick = () => { if (phase !== 'idle' && phase !== 'detecting') return; seen = []; avatars = [makeAvatar(0)]; captureColours(); setPhase('preview'); };
+const PAL = [{ h: 6, s: 55, l: 78 }, { h: 32, s: 60, l: 78 }, { h: 52, s: 58, l: 80 }, { h: 110, s: 40, l: 76 }, { h: 195, s: 45, l: 78 }, { h: 255, s: 42, l: 80 }, { h: 320, s: 45, l: 80 }];
+PAL.forEach(c => { const s = document.createElement('span'); s.style.background = hsl(c.h, c.s, c.l); s.onclick = () => { if (phase !== 'idle') return; avatars = [makeAvatar(0)]; avatars[0].colour = c; avatars[0].t.color = c; bakeAvatar(avatars[0]); setPhase('preview'); }; $('pal').appendChild(s); });
+
+// ───────── start ─────────
+$('go').onclick = async () => {
+  $('go').disabled = true; $('go').textContent = 'Starting…';
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+    video.srcObject = stream; await video.play();
+    loadModel(); $('manual').style.display = '';
+  } catch(e){
+    console.warn('camera failed', e); modelState = 'failed'; noCam = true; $('pal').classList.add('on');
+    setText('Camera is not available', 'Pick a colour that feels like you today');
+  }
+  $('start').style.display = 'none';
+  requestAnimationFrame(step);
+};
+})();
+</script>
+</body>
+</html>
