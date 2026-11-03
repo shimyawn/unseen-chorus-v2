@@ -60,7 +60,7 @@
     .card .bars span em { display:block; }
     .card .mark > span { display:none; }
   }
-  @container (max-width: 250px){ .card .line, .card .sub { display:none; } }
+  @container (max-width: 210px){ .card .line, .card .sub { display:none; } }
   .card .mark { margin-top:clamp(10px,1.5vmin,18px); padding-top:clamp(8px,1.2vmin,12px); border-top:1px solid #222; display:flex; justify-content:space-between; align-items:baseline; font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
   .card .mark b { color:#fff; font-size:clamp(12px,1.5vmin,18px); letter-spacing:.06em; }
   /* v0.4 relation box over the strongest pair */
@@ -597,9 +597,10 @@ function updateDom(people, rel){
     if (!p.locked){ const k = clamp(p.seenFor / CONFIG.flow.readSec, 0, 1); key = 'r' + Math.round(k * 20); html = `READING YOUR AURA ${Math.round(k * 100)}%`; }
     else { const st = STEM[p.locked.stem], c = st.aura[0]; key = 's' + p.locked.stem; html = `<i style="background:hsl(${c.h},${c.s}%,${clamp(c.l, 50, 80)}%)"></i><span class="hz">${st.hanja}</span><span>${st.tag}</span>`; }
     if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; }
-    d.tag.style.left = B.head.x + 'px'; d.tag.style.top = (B.head.y - Math.max(B.faceR * 1.6, B.r * .55) - 10 * U) + 'px';
+    d.tagX = B.head.x; d.tagY = B.head.y - Math.max(B.faceR * 1.6, B.r * .55) - 10 * U;
     // the relation box names both spirits, so their own tags step aside while it shows
     d.tag.style.opacity = rel && (rel.a === p || rel.b === p) ? 0 : p.present ? 1 : .3;
+    d.tagOn = !(rel && (rel.a === p || rel.b === p));
     // card along the bottom, one slot per revealed person, left to right
     const i = revealed.indexOf(p);
     if (i >= 0){
@@ -607,6 +608,15 @@ function updateDom(people, rel){
       d.card.style.setProperty('--cw', cw + 'px'); d.card.style.left = (x0 + i * (cw + gap) + cw / 2) + 'px';
       d.card.classList.add('on');
     } else d.card.classList.remove('on');
+  }
+  // two heads close together: lift the right-hand tag so the tags never overlap
+  const tags = people.filter(p => p.geo && dom.has(p.id)).map(p => dom.get(p.id)).sort((a, b) => a.tagX - b.tagX);
+  let prev = null;
+  for (const d of tags){
+    const w = d.tag.offsetWidth, h = d.tag.offsetHeight;
+    if (prev && d.tagOn && prev.tagOn && d.tagX - w / 2 < prev.tagX + prev.w / 2 + 6 && Math.abs(d.tagY - prev.tagY) < h + 4) d.tagY = prev.tagY - h - 6;
+    d.tag.style.left = d.tagX + 'px'; d.tag.style.top = d.tagY + 'px'; d.w = w;
+    if (d.tagOn) prev = d;
   }
 }
 
