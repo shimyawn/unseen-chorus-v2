@@ -101,6 +101,7 @@
 import { STEMS as STEM_LIST, ELEMENTS as EL_DATA, ELEMENT_ORDER, STEM_ORDER, GENERATES, relation as relate } from './js/elements.js';
 import { createChannel } from './js/channel.js';
 import { openStore, residentRecord } from './js/store.js';
+import { FloorSense } from './js/floor.js';
 (() => {
 'use strict';
 // ───────────────────────── 10 STEMS — from js/elements.js (v0.4 field names kept for this file) ─────────────────────────
@@ -896,7 +897,47 @@ function drawChorus(now){
   ctx.fillStyle = '#000'; ctx.fillRect(bx, by, w, bh); ctx.strokeStyle = '#fff'; ctx.strokeRect(bx + .5, by + .5, w - 1, bh - 1);
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(l1, W / 2, by + 38); ctx.fillStyle = '#bdbdbd'; ctx.fillText(l2, W / 2, by + 72); ctx.restore();
 }
-function drawWorldOverlays(now){ drawChorus(now); drawShow(now); }
+// ───────────────────────── C8: standing in front of the wall (js/floor.js) ─────────────────────────
+// ?floor=1 uses a second camera looking at the floor (?floorcam=1 index, ?floorlabel=name);
+// ?floorsim=1 lets the operator test with the mouse in the bottom strip. Off otherwise.
+const FQ = new URLSearchParams(location.search);
+const FLOOR = { stillSec: 3, nearPx: 170, glowPx: 130 };
+const floor = new FloorSense({ mirror: FQ.has('floormirror') });
+let floorSpots = [];
+if (FQ.has('floor')) floor.start({ index: +(FQ.get('floorcam') || 1), label: FQ.get('floorlabel') });
+if (FQ.has('floorsim')){
+  floor.simulate(null);
+  addEventListener('pointermove', e => floor.simulate(e.clientY > H * .75 ? e.clientX / W : null));
+  document.documentElement.addEventListener('mouseleave', () => floor.simulate(null));
+}
+function updateFloor(now){
+  const before = new Map(floorSpots.map(s => [s.id, s]));
+  floorSpots = floor.step(now).map(s => ({ ...s, chosen: (before.get(s.id) || {}).chosen || null }));
+  // someone walked away: the person they were listening to goes back to grey
+  for (const [id, s] of before) if (s.chosen && !floorSpots.some(f => f.id === id)) s.chosen.held = false;
+  for (const s of floorSpots){
+    const cx = s.x * W;
+    // nearby crowd notices and turns toward them
+    for (const q of people){ if (q.resident || Math.abs(q.x - cx) > FLOOR.nearPx || q.y < H * .55) continue; if (R() < .02){ q.dir = cx > q.x ? 1 : -1; q.pause = Math.max(q.pause, 1.2); } }
+    // standing still for a while: the closest grey neighbour takes colour and sings (the early idea of listening)
+    if (s.still >= FLOOR.stillSec && !s.chosen){
+      let best = null, bd = 1e9;
+      for (const q of people){ if (q.resident || q.held || q.mix > .2) continue; const d = Math.hypot(q.x - cx, (q.y - H * .86) * 1.6); if (d < bd){ bd = d; best = q; } }
+      if (best){ s.chosen = best; best.held = true; best.holdT = 0; bloom(best.x, best.y + 1, best.t.color, .8);
+        if (AC){ const v = voice(best); playNote(noteMidi(v, 2), AC.currentTime + .01, .1, v.timbre, (best.x / W) * 1.6 - .8); } }
+    }
+  }
+}
+function drawFloor(now){
+  for (const s of floorSpots){
+    const cx = s.x * W, k = Math.min(1, .45 + s.still / FLOOR.stillSec * .55), R0 = FLOOR.glowPx * (1 + s.w * 2);
+    ctx.save(); ctx.globalCompositeOperation = 'multiply';
+    const g = ctx.createRadialGradient(cx, H, 10, cx, H, R0); g.addColorStop(0, `rgba(250,222,170,${.55 * k})`); g.addColorStop(1, 'rgba(250,222,170,0)');
+    ctx.fillStyle = g; ctx.fillRect(cx - R0, H - R0, R0 * 2, R0); ctx.restore();
+    ctx.save(); ctx.globalAlpha = .35 * k; const rr = mulberry(Math.floor(now / 160) + s.id); const pts = blobPts(cx, H - 6, R0 * .45, 14, 10, .12, rr); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); curveThrough(ctx, pts, true); ctx.stroke(); ctx.restore();
+  }
+}
+function drawWorldOverlays(now){ drawFloor(now); drawChorus(now); drawShow(now); }
 
 // HUD
 function w2Hud(){
@@ -924,14 +965,14 @@ function w2Update(dt, t){ updateShow(dt); updateChorus(dt); maybeChorus(t); prom
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 60, uiT = 0;
 function loop(now){
   const dt = clamp((now - last) / 1000, 0, .05); last = now;
-  update(dt, now); w2Update(dt, now / 1000); render(now); scheduler();
+  update(dt, now); updateFloor(now); w2Update(dt, now / 1000); render(now); scheduler();
   fpsAcc += dt; fpsN++; if (fpsAcc > .5){ fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   uiT -= dt; if (uiT <= 0){ uiT = .25;
     const voices = Math.min(CONFIG.maxVoices, people.filter(p => p.mix > .04).length);
     w2Hud();
     $('aPop').textContent = people.length; $('aAct').textContent = people.filter(p => p.mix > .04).length; $('aHar').textContent = Math.round(harmony * 100) + '%'; $('aFps').textContent = fps;
     $('soundNote').classList.toggle('on', !AC || AC.state !== 'running');
-    if ($('debug').classList.contains('on')){ const wr = walkingResidents(); $('debug').textContent = `WORLD  fps ${fps}\ncrowd ${people.length - wr.length}  residents ${wr.length}  stars ${stars.length}\nqueue ${arrivals.length}${show ? '  show ' + show.t.toFixed(1) + 's' : ''}${chorus ? '  chorus ' + chorus.t.toFixed(1) + 's' : ''}\nvoices ${voices}  harmony ${Math.round(harmony * 100)}%\naura link ${Date.now() - joinAlive < 4000 ? 'on' : 'off'}  audio ${AC ? AC.state : 'off'}  demo ${W2.demo ? 'on' : 'off'}`; }
+    if ($('debug').classList.contains('on')){ const wr = walkingResidents(); $('debug').textContent = `WORLD  fps ${fps}\ncrowd ${people.length - wr.length}  residents ${wr.length}  stars ${stars.length}\nqueue ${arrivals.length}${show ? '  show ' + show.t.toFixed(1) + 's' : ''}${chorus ? '  chorus ' + chorus.t.toFixed(1) + 's' : ''}\nvoices ${voices}  harmony ${Math.round(harmony * 100)}%\naura link ${Date.now() - joinAlive < 4000 ? 'on' : 'off'}  audio ${AC ? AC.state : 'off'}  demo ${W2.demo ? 'on' : 'off'}\nfloor ${floor.state}  spots ${floorSpots.map(s => s.x.toFixed(2) + (s.still > 0 ? '·' + s.still.toFixed(1) + 's' : '')).join(' ') || '-'}`; }
   }
   requestAnimationFrame(loop);
 }
