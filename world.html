@@ -100,6 +100,7 @@
 // The world is never clicked. Visitor-facing text is English; spirits are named in hanja (丁火).
 import { STEMS as STEM_LIST, ELEMENTS as EL_DATA, ELEMENT_ORDER, STEM_ORDER, GENERATES, relation as relate } from './js/elements.js';
 import { createChannel } from './js/channel.js';
+import { openStore, residentRecord } from './js/store.js';
 (() => {
 'use strict';
 // ───────────────────────── 10 STEMS — from js/elements.js (v0.4 field names kept for this file) ─────────────────────────
@@ -664,9 +665,23 @@ addEventListener('keydown', e => {
 
 // ───────────────────────── 관객 주민 ─────────────────────────
 let residents = [];
-// TODO(C7): store.js (IndexedDB)
-function saveResidents(){ try { localStorage.setItem('uc-residents', JSON.stringify(residents.map(r => ({ id: r.id, source: r.source, color: r.color, createdAt: r.createdAt, seed: r.seed, bw: r.bw || null, pair: r.pair || null, stem: r.stem || null, tag: r.tag || null, star: !!r.star })))); } catch(e){} renderResidents(); }
-function loadResidents(){ let list = []; try { list = JSON.parse(localStorage.getItem('uc-residents') || '[]'); } catch(e){} for (const r of list){ if (!r.stem || !STEMS[r.stem]) continue; if (r.star){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } }
+// residents live in IndexedDB (js/store.js); writes are batched so a busy hour stays cheap
+let store = null, saveT = null;
+const storeReady = openStore().then(s => (store = s));
+function saveResidents(){ renderResidents(); clearTimeout(saveT); saveT = setTimeout(() => { if (store) store.replaceAll(residents.map(residentRecord)).catch(e => console.warn('save failed', e)); }, 400); }
+async function loadResidents(){
+  await storeReady; const list = await store.loadAll();
+  for (const r of list){ if (!r.stem || !STEMS[r.stem]) continue; if (r.star){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); }
+  promoteStars(); renderResidents();
+}
+// admin.html (another window) can hide residents or clear the world
+const control = createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
+  if (m.type === 'hide'){ const r = residents.find(x => x.id === m.id); if (r){ people = people.filter(p => p.id !== r.pid); residents = residents.filter(x => x !== r); stars.splice(0, stars.length, ...stars.filter(s => s.r !== r)); saveResidents(); } }
+  if (m.type === 'clear'){ $('bClear').click(); }
+  if (m.type === 'chorus'){ $('bChorus').click(); }
+  if (m.type === 'simulate'){ $('bSimArr').click(); }
+  if (m.type === 'config'){ Object.assign(W2, m.w2 || {}); if (m.volume != null){ CONFIG.volume = m.volume; if (master) master.gain.value = m.volume; } }
+} });
 function addResident(r, fresh){
   const exit = pick(exits);
   const t = makePerson(r.seed || (5000 + Math.floor(R() * 1e6)), { color: residentColor(r.stem) }); if (r.bw) t.bw = r.bw; t.accColor = STEMS[r.stem].c2;
@@ -923,7 +938,8 @@ function loop(now){
 
 let resizeT = null;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } }, 300); });
-const boot = () => { layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
+let booted = false;
+const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
 setTimeout(() => { if (!people.length) boot(); }, 1500);
 })();
