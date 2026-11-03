@@ -229,6 +229,8 @@ export function nextReveal(stem){
 // First match wins: 天干合 > signature pairs > 沖 > 相生 > 相剋 > 比和 (PLAN §3).
 // Every pair also gets the shared base connection line underneath (aura.html C4).
 export const RELATION_RANK = { 合: 1, sig: 2, 沖: 3, 生: 4, 剋: 5, 比和: 6 };
+// English names shown on screen (hanja are kept for spirit names only)
+export const RELATION_LABEL = { 合: 'UNION', sig: 'BOND', 沖: 'SPARK', 生: 'NOURISH', 剋: 'BALANCE', 比和: 'KIN' };
 
 // 天干合: the pair transforms into a third element (合化)
 export const HAP = [
@@ -239,30 +241,31 @@ export const HAP = [
   { a: '戊', b: '癸', into: '火' },
 ];
 
-// Signature pairs (窮通寶鑑-inspired). a / b keep the table's roles for the effect.
+// Signature pairs (窮通寶鑑-inspired). a / b keep the table's roles; fx / giver come from v0.4
+// aura.html (which effect plays, and whose particles flow into whom).
 // "丙 + 甲 / 乙" is one row in PLAN but two stem pairs, so 11 entries here.
 export const SIGNATURES = [
-  { id: 'sun-grows-tree',     a: '丙', b: '甲', classic: '木火通明', ko: '태양이 나무를 키웁니다', en: 'The Sun helps the Tree grow',
+  { id: 'sun-grows-tree',     a: '丙', b: '甲', fx: 'rays', giver: '丙', classic: '木火通明', ko: '태양이 나무를 키웁니다', en: 'The Sun helps the Tree grow',
     effect: '태양의 빛줄기가 나무 쪽으로 기울고, 나무의 가지가 자라 꽃을 피운다' },
-  { id: 'sun-grows-vine',     a: '丙', b: '乙', classic: '木火通明', ko: '태양이 나무를 키웁니다', en: 'The Sun helps the Tree grow',
+  { id: 'sun-grows-vine',     a: '丙', b: '乙', fx: 'rays', giver: '丙', classic: '木火通明', ko: '태양이 나무를 키웁니다', en: 'The Sun helps the Tree grow',
     effect: '태양의 빛줄기가 덩굴 쪽으로 기울고, 덩굴이 자라 꽃을 피운다' },
-  { id: 'tree-feeds-candle',  a: '丁', b: '甲', classic: '甲木引丁', ko: '나무가 제 몸을 내어 불을 밝힙니다', en: 'The Tree gives itself to keep the flame alive',
+  { id: 'tree-feeds-candle',  a: '丁', b: '甲', fx: 'fuel', giver: '甲', classic: '甲木引丁', ko: '나무가 제 몸을 내어 불을 밝힙니다', en: 'The Tree gives itself to keep the flame alive',
     effect: '나무의 입자가 불티로 바뀌며 촛불 쪽으로 빨려 들어가고, 촛불이 크고 따뜻하게 타오른다' },
-  { id: 'fire-forges-iron',   a: '庚', b: '丁', classic: '丁火鍛庚', ko: '불이 쇠를 빛나게 벼려냅니다', en: 'Fire forges Iron into light',
+  { id: 'fire-forges-iron',   a: '庚', b: '丁', fx: 'forge', giver: '丁', classic: '丁火鍛庚', ko: '불이 쇠를 빛나게 벼려냅니다', en: 'Fire forges Iron into light',
     effect: '대장간 불꽃이 튀고, 회색 쇠 조각이 달궈진 주황으로 빛난다' },
-  { id: 'axe-shapes-tree',    a: '庚', b: '甲', classic: '劈甲',     ko: '쇠가 나무를 재목으로 다듬습니다', en: 'Iron shapes the Tree into timber',
+  { id: 'axe-shapes-tree',    a: '庚', b: '甲', fx: 'carve', giver: '庚', classic: '劈甲',     ko: '쇠가 나무를 재목으로 다듬습니다', en: 'Iron shapes the Tree into timber',
     effect: '충 이펙트 뒤, 거친 나무 가지가 깔끔한 재목의 선으로 정리된다' },
-  { id: 'sun-on-sea',         a: '壬', b: '丙', classic: '江輝相映', ko: '바다에 햇빛이 내려앉습니다', en: 'Sunlight dances on the sea',
+  { id: 'sun-on-sea',         a: '壬', b: '丙', fx: 'sunsea', giver: '丙', classic: '江輝相映', ko: '바다에 햇빛이 내려앉습니다', en: 'Sunlight dances on the sea',
     effect: '물결 리본 위로 햇빛 윤슬이 반짝이며 두 사람 사이에 눈부신 수면이 생긴다' },
-  { id: 'sea-washes-jewel',   a: '辛', b: '壬', classic: '金白水清', ko: '물이 보석을 맑게 씻어 줍니다', en: 'The sea washes the Jewel clear',
+  { id: 'sea-washes-jewel',   a: '辛', b: '壬', fx: 'wash', giver: '壬', classic: '金白水清', ko: '물이 보석을 맑게 씻어 줍니다', en: 'The sea washes the Jewel clear',
     effect: '물결이 결정을 스치고 지나갈 때마다 보석이 더 맑게 빛난다' },
-  { id: 'rain-opens-flowers', a: '癸', b: '乙', classic: '',         ko: '비가 내려 꽃이 핍니다', en: 'Rain falls, flowers open',
+  { id: 'rain-opens-flowers', a: '癸', b: '乙', fx: 'rain', giver: '癸', classic: '',         ko: '비가 내려 꽃이 핍니다', en: 'Rain falls, flowers open',
     effect: '빗방울이 덩굴 위로 떨어질 때마다 꽃봉오리가 하나씩 핀다' },
-  { id: 'mountain-holds-lake', a: '戊', b: '壬', classic: '',        ko: '산이 바다를 안아 호수가 됩니다', en: 'The Mountain holds the sea into a lake',
+  { id: 'mountain-holds-lake', a: '戊', b: '壬', fx: 'lake', giver: '戊', classic: '',        ko: '산이 바다를 안아 호수가 됩니다', en: 'The Mountain holds the sea into a lake',
     effect: '능선이 밀려드는 물결을 둘러싸 고요한 호수가 된다' },
-  { id: 'field-reveals-jewel', a: '己', b: '辛', classic: '',        ko: '들판이 숨겨둔 보석을 내어 보입니다', en: 'The Field reveals its hidden Jewel',
+  { id: 'field-reveals-jewel', a: '己', b: '辛', fx: 'gem', giver: '己', classic: '',        ko: '들판이 숨겨둔 보석을 내어 보입니다', en: 'The Field reveals its hidden Jewel',
     effect: '들판의 흙먼지가 걷히며 그 아래에서 결정이 하나씩 떠오른다' },
-  { id: 'tree-greens-mountain', a: '甲', b: '戊', classic: '',       ko: '나무가 산을 푸르게 합니다', en: 'The Tree turns the Mountain green',
+  { id: 'tree-greens-mountain', a: '甲', b: '戊', fx: 'grow', giver: '甲', classic: '',       ko: '나무가 산을 푸르게 합니다', en: 'The Tree turns the Mountain green',
     effect: '능선 위로 큰 나무가 뿌리를 내리고, 산이 초록으로 물든다' },
 ];
 
@@ -291,10 +294,11 @@ const same = (x, y, a, b) => (x === a && y === b) || (x === b && y === a);
 /**
  * relation(a, b) → the one effect two spirits make when they meet.
  * a, b: stem characters ('甲'…'癸'). Order does not change the type.
- * Returns { type, rank, a, b, from, to, into?, mode?, id, text:{ko,en}, effect? }
+ * Returns { type, rank, a, b, from, to, fx, into?, mode?, id, text:{ko,en}, effect? }
+ *   fx: which v0.4 effect plays — merge · rays fuel forge carve sunsea wash rain lake gem grow · spark · flow · orbit · twin · braid
  *   type: '合' | 'sig' | '沖' | '生' | '剋' | '比和'
  *   from/to: direction of the effect (giver → receiver, controller → controlled,
- *            signature role a → b). For 合 / 沖 / 比和 it's just the inputs.
+ *            signature giver → the other). For 合 / 沖 / 比和 it's just the inputs.
  *   into: 合化 element for 合.  mode: 'merge' (same stem) | 'braid' (yin/yang) for 比和.
  */
 export function relation(a, b){
@@ -305,18 +309,18 @@ export function relation(a, b){
   const hap = HAP.find(h => same(a, b, h.a, h.b));
   if (hap){
     const e = ELEMENTS[hap.into];
-    return { ...base, type: '合', rank: 1, id: `hap-${e.key}`, into: hap.into,
+    return { ...base, type: '合', rank: 1, id: `hap-${e.key}`, into: hap.into, fx: 'merge',
              text: { ko: `두 사람이 만나 새로운 ${e.ko_subj} 됩니다`, en: `Together you become ${e.en}` } };
   }
 
   const sig = SIGNATURES.find(s => same(a, b, s.a, s.b));
   if (sig){
-    return { ...base, type: 'sig', rank: 2, id: sig.id, from: sig.a, to: sig.b,
+    return { ...base, type: 'sig', rank: 2, id: sig.id, from: sig.giver, to: sig.giver === sig.a ? sig.b : sig.a, fx: sig.fx,
              text: { ko: sig.ko, en: sig.en }, effect: sig.effect, classic: sig.classic };
   }
 
   if (CHUNG.some(([x, y]) => same(a, b, x, y))){
-    return { ...base, type: '沖', rank: 3, id: 'chung',
+    return { ...base, type: '沖', rank: 3, id: 'chung', fx: 'spark',
              text: { ko: '부딪혀 서로를 깨웁니다', en: 'You wake each other up' } };
   }
 
@@ -324,17 +328,17 @@ export function relation(a, b){
   if (GENERATES[ea] === eb || GENERATES[eb] === ea){
     const [from, to] = GENERATES[ea] === eb ? [a, b] : [b, a];
     const giver = STEM[from].element;
-    return { ...base, type: '生', rank: 4, id: `saeng-${ELEMENTS[giver].key}`, from, to, text: SAENG_TEXT[giver] };
+    return { ...base, type: '生', rank: 4, id: `saeng-${ELEMENTS[giver].key}`, from, to, fx: 'flow', text: SAENG_TEXT[giver] };
   }
 
   if (CONTROLS[ea] === eb || CONTROLS[eb] === ea){
     const [from, to] = CONTROLS[ea] === eb ? [a, b] : [b, a];
-    return { ...base, type: '剋', rank: 5, id: `geuk-${ELEMENTS[STEM[from].element].key}`, from, to,
+    return { ...base, type: '剋', rank: 5, id: `geuk-${ELEMENTS[STEM[from].element].key}`, from, to, fx: 'orbit',
              text: { ko: '서로의 균형이 됩니다', en: 'You keep each other balanced' } };
   }
 
   if (ea === eb){
-    return { ...base, type: '比和', rank: 6, id: `bihwa-${ELEMENTS[ea].key}`, mode: a === b ? 'merge' : 'braid', text: BIHWA_TEXT[ea] };
+    return { ...base, type: '比和', rank: 6, id: `bihwa-${ELEMENTS[ea].key}`, mode: a === b ? 'merge' : 'braid', fx: a === b ? 'twin' : 'braid', text: BIHWA_TEXT[ea] };
   }
 
   // unreachable: any two of the five elements are either same, 生, or 剋

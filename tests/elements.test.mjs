@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {
   STEMS, STEM, STEM_ORDER, ELEMENTS, GENERATES, CONTROLS, HAP, SIGNATURES, CHUNG,
-  relation, allPairs, stemOf, nextReveal, RELATION_RANK,
+  relation, allPairs, stemOf, nextReveal, RELATION_RANK, RELATION_LABEL,
 } from '../js/elements.js';
 
 let passed = 0;
@@ -105,7 +105,8 @@ test('signatures beat 沖 (壬丙, 庚甲)', () => {
 test('every signature row is reachable (none shadowed by 合)', () => {
   for (const s of SIGNATURES){
     const r = relation(s.a, s.b);
-    assert.equal(r.id, s.id); assert.equal(r.from, s.a); assert.equal(r.to, s.b);
+    assert.equal(r.id, s.id); assert.equal(r.from, s.giver); assert.equal(r.to, s.giver === s.a ? s.b : s.a);
+    assert.ok([s.a, s.b].includes(s.giver), `${s.id} giver is one of the pair`);
   }
 });
 
@@ -121,6 +122,12 @@ test('比和: same stem merges, yin/yang braids', () => {
   assert.equal(relation('甲', '甲').mode, 'merge');
   assert.equal(relation('甲', '乙').mode, 'braid');
   assert.equal(relation('甲', '乙').text.ko, '같은 숲의 나무입니다');
+});
+
+test('every pair has an effect and an on-screen label', () => {
+  const FX = new Set(['merge', 'rays', 'fuel', 'forge', 'carve', 'sunsea', 'wash', 'rain', 'lake', 'gem', 'grow', 'spark', 'flow', 'orbit', 'twin', 'braid']);
+  for (const [a, b] of pairs){ const r = relation(a, b); assert.ok(FX.has(r.fx), `${a}${b} fx ${r.fx}`); assert.ok(RELATION_LABEL[r.type]); }
+  assert.equal(relation('丁', '甲').from, '甲');   // 甲木引丁: the tree feeds the candle
 });
 
 test('unknown stem throws', () => {

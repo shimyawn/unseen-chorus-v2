@@ -245,6 +245,8 @@ export class Vision {
       this.simStems = opts.stems || [];
       this.sim = []; for (let i = 0; i < n; i++) this.simAdd();
       this.sim.forEach((f, j) => { f.x = (j + 1) / (n + 1); });
+      // ?a=丙&b=甲 — start the pair side by side so their relation shows at once (v0.4)
+      if (n === 2 && this.simStems.length >= 2){ this.sim[0].x = .38; this.sim[1].x = .62; }
       this._drag = null;
     }
   }

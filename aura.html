@@ -50,13 +50,19 @@
   .card .bars span.me { color:#fff; }
   .card .mark { margin-top:clamp(10px,1.5vmin,18px); padding-top:clamp(8px,1.2vmin,12px); border-top:1px solid #222; display:flex; justify-content:space-between; align-items:baseline; font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
   .card .mark b { color:#fff; font-size:clamp(12px,1.5vmin,18px); letter-spacing:.06em; }
+  /* v0.4 relation box over the strongest pair */
+  #relbox { position:absolute; left:0; top:0; transform:translate(-50%,-100%); padding:clamp(10px,1.4vmin,16px) clamp(16px,2vmin,24px); background:#000; border:1px solid #fff; text-align:center; white-space:nowrap; opacity:0; transition:opacity .5s; }
+  #relbox .kind { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.2em; color:#8a8a8a; }
+  #relbox .pair { margin-top:4px; font-size:clamp(14px,1.8vmin,22px); font-weight:900; letter-spacing:.04em; }
+  #relbox .pair em { font-style:normal; color:#525252; margin:0 .5em; font-family:'Inter',sans-serif; font-weight:400; }
+  #relbox .txt { margin-top:4px; font-size:clamp(13px,1.7vmin,21px); font-weight:600; }
 </style>
 </head>
 <body>
 <video id="cam" playsinline autoplay muted></video>
 <canvas id="cv"></canvas>
 <canvas id="gl"></canvas>
-<div id="people"></div>
+<div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span></div>
 <div id="caption" class="box">Step closer to see your aura</div>
@@ -69,12 +75,12 @@
 //   CLOSER.html  → visuals: mirror camera, warm body glow, harmony curves, head halo, rising orbs /
 //                  petals / rings, embrace bloom + ripples, black-box UI
 //   v0.4 aura    → experience + sound: detect → reveal → linger, reveal card, tags, hands up,
-//                  Web Audio per element (js/audio.js)
+//                  base connection strands, relation effects + box, Web Audio per element (js/audio.js)
 //   v2 additions → vision.js (pose + masks + colour vote), aura-gl.js (TouchDesigner-style particles)
 import { Vision } from './js/vision.js';
 import { AuraGL } from './js/aura-gl.js';
 import { Chorus } from './js/audio.js';
-import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine } from './js/elements.js';
+import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relation, RELATION_LABEL } from './js/elements.js';
 
 const q = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
@@ -104,6 +110,8 @@ const CONFIG = {
   closer: {                            // CLOSER visual layer
     maxRising: 220, spawn: 0.65,
   },
+  fxBudget: 1400,                      // v0.4 relation-effect particles
+  shakeDecay: 0.85,
   connectFactor: 2.2,                  // v0.4: connect when torso distance < mean shoulder width × this
   fadeIn: 0.5, fadeOut: 1.2, boostEase: 4, burstSec: 1.2,
 };
@@ -152,9 +160,11 @@ function screenBody(p){
     bw: g.bw * S, r: Math.max(70 * U, g.bw * S * .95), faceR: g.face.r / 1.4 * S,
   };
 }
-function colours(stem){
-  const [a, b] = STEM[stem].aura;
-  return { h: a.h, s: a.s, l: clamp(a.l, 55, 80), h2: b.h, s2: b.s, l2: clamp(b.l, 55, 84) };
+function colours(stem, heat = 0){
+  const [a, b] = STEM[stem].aura, k = clamp(heat, 0, 1);
+  const c = { h: a.h, s: a.s, l: clamp(a.l, 55, 80), h2: b.h, s2: b.s, l2: clamp(b.l, 55, 84) };
+  if (k > .01){ c.h = lerp(c.h, 28, k); c.s = lerp(c.s, 95, k); c.h2 = lerp(c.h2, 40, k); c.s2 = lerp(c.s2, 95, k); }   // forged iron
+  return c;
 }
 const hsla = (h, s, l, a) => `hsla(${Math.round(h)},${Math.round(s)}%,${Math.round(l)}%,${a})`;
 
@@ -212,36 +222,210 @@ function updateFlow(people, t, dt){
     p.intensity = lerp(p.intensity || 0, on ? 1 : 0, Math.min(1, dt / (on ? CONFIG.fadeIn : CONFIG.fadeOut) * 3));
     p.gather = lerp(p.gather || 0, p.present && p.state === 'detect' ? 1 : 0, Math.min(1, dt * 3));
     p.burst = Math.max(0, (p.burst || 0) - dt / CONFIG.burstSec);
-    p.boost = lerp(p.boost || 0, p.raised ? 1 : 0, Math.min(1, dt * CONFIG.boostEase));
+    p.handBoost = lerp(p.handBoost || 0, p.raised ? 1 : 0, Math.min(1, dt * CONFIG.boostEase));
+    p.fxBoost = lerp(p.fxBoost || 0, 0, Math.min(1, dt * .6));    // relation effects make an aura bigger for a while
+    p.heat = (p.heat || 0) * Math.pow(.995, dt * 60);              // 丁火鍛庚: iron glows orange, then cools
+    p.boost = Math.max(p.handBoost, Math.min(.9, p.fxBoost));
   }
 }
 function leave(p){
   removeDom(p);
+  for (const [k, L] of links) if (L.a === p || L.b === p) links.delete(k);
   if (p.locked && nowSec() - p.revealAt > CONFIG.flow.sendAfterSec){
     lastSend = nowSec(); chorus.send(p.locked.stem);
     console.info('send', p.id, p.locked.stem, p.locked.time, p.partner || null);   // C5: seed flies to the world + arrival message
   }
 }
 
-// ───────── connections (CLOSER embrace; C4 adds the v0.4 relation effects) ─────────
-function findLinks(people){
-  const ps = people.filter(p => p.present && p.locked && p.geo), links = [];
-  for (const p of ps) p.partner = null;
+// ───────── connections (v0.4 links: every close pair, relation effect on the strongest) ─────────
+const links = new Map();   // "a-b" → { a, b, rel, since, last, close, strength }
+let shake = 0;
+function updateLinks(people, t){
+  const ps = people.filter(p => p.present && p.locked && p.geo), seen = new Set();
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++){
     const a = ps[i], b = ps[j], A = screenBody(a), B = screenBody(b);
     const d = Math.hypot(A.torso.x - B.torso.x, A.torso.y - B.torso.y), th = (A.bw + B.bw) * CONFIG.connectFactor * .5;
     if (d >= th) continue;
-    const touch = (A.bw + B.bw) * .45, close = clamp(1 - (d - touch) / (th - touch), 0, 1);
-    links.push({ a, b, A, B, d, close });
+    const key = a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id; seen.add(key);
+    let L = links.get(key);
+    if (!L){ L = { key, a, b, since: t, strength: 0 }; links.set(key, L); chorus.connect(a.locked.stem, b.locked.stem); }
+    if (L.sa !== a.locked.stem || L.sb !== b.locked.stem){ L.rel = relation(a.locked.stem, b.locked.stem); L.sa = a.locked.stem; L.sb = b.locked.stem; }
+    const touch = (A.bw + B.bw) * .45;
+    L.close = clamp(1 - (d - touch) / (th - touch), 0, 1); L.last = t; L.strength = lerp(L.strength, .35 + L.close * .65, .08);
+    // the pair travels on together if they leave while linked (C5)
+    const pairId = a.pairId || b.pairId || ('pair-' + Date.now().toString(36) + Math.floor(Math.random() * 99));
+    a.pairId = b.pairId = pairId; a.connAt = b.connAt = t; a.connTo = b.id; b.connTo = a.id;
   }
-  links.sort((x, y) => y.close - x.close);
-  for (const L of links){ if (!L.a.partner) L.a.partner = L.b.id; if (!L.b.partner) L.b.partner = L.a.id; }
-  return links;
+  for (const [k, L] of links){
+    if (!people.includes(L.a) || !people.includes(L.b)){ links.delete(k); continue; }
+    if (!seen.has(k)){ L.strength = lerp(L.strength, 0, .08); if (L.strength < .02) links.delete(k); }
+  }
+  return [...links.values()];
+}
+// PLAN §3: the highest-ranked relation wins; ties go to the closer pair
+function bestLink(all){ let best = null; for (const L of all){ if (L.strength < .2) continue; if (!best || L.rel.rank < best.rel.rank || (L.rel.rank === best.rel.rank && L.close > best.close)) best = L; } return best; }
+
+// ───────── v0.4 fx particles (base-line motes + relation effects), ported from v0.4 aura.html ─────────
+const parts = [], glowCache = new Map();
+const hslStr = (c, a = 1, dl = 0) => `hsla(${Math.round(c.h)},${Math.round(c.s)}%,${clamp(c.l + dl, 0, 100)}%,${a})`;
+const stemCol = (stem, alt) => { const c = STEM[stem].aura[alt ? 1 : 0]; return { h: c.h, s: c.s, l: clamp(c.l, 52, 82) }; };
+const colorOf = (p, alt) => stemCol(p.locked.stem, alt);
+const elCol = e => { const c = ELEMENTS[e].aura[0]; return { h: c.h, s: c.s, l: clamp(c.l, 52, 80) }; };
+function glow(c){
+  const k = `${Math.round(c.h / 6)}_${Math.round(c.s / 10)}_${Math.round(c.l / 8)}`; let g = glowCache.get(k); if (g) return g;
+  g = document.createElement('canvas'); g.width = g.height = 64; const x = g.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, hslStr(c, .95, 22)); gr.addColorStop(.22, hslStr(c, .8, 8)); gr.addColorStop(.55, hslStr(c, .25)); gr.addColorStop(1, hslStr(c, 0));
+  x.fillStyle = gr; x.fillRect(0, 0, 64, 64); glowCache.set(k, g); return g;
+}
+function field(x, y, t){ return (Math.sin(x * .0042 + t * .6) + Math.cos(y * .0051 - t * .45) + Math.sin((x + y) * .0023 + t * .3)) * 1.05; }
+function spawn(o){
+  if (parts.length >= CONFIG.fxBudget) parts.splice(0, 40);
+  o.size = (o.size || 1) * U; if (o.len) o.len *= U; o.vx *= U; o.vy *= U; if (o.sp) o.sp *= U;
+  parts.push(o);
+}
+const BONES = [['lsh', 'rsh'], ['lsh', 'lel'], ['lel', 'lwr'], ['rsh', 'rel'], ['rel', 'rwr'], ['lsh', 'lhip'], ['rsh', 'rhip'], ['lhip', 'rhip']];
+function kpS(p, n){ const a = p.kp[n]; if (!a || a.v < .5) return null; const [x, y] = toScreen(a.x, a.y); return { x, y }; }
+// a random point on the skeleton — effects follow the body, not a circle
+function bodyPoint(p){
+  const B = screenBody(p), bn = BONES[Math.floor(Math.random() * BONES.length)], P = kpS(p, bn[0]), Q = kpS(p, bn[1]);
+  if (!P || !Q) return { x: B.torso.x + rnd(-B.bw * .5, B.bw * .5), y: B.torso.y + rnd(-B.bw * .6, B.bw * .6) };
+  const t = Math.random(), off = B.bw * .22; return { x: lerp(P.x, Q.x, t) + rnd(-off, off), y: lerp(P.y, Q.y, t) + rnd(-off, off) };
+}
+function strandPoint(A, B, t, i, time, amp){
+  const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - Math.abs(A.x - B.x) * .12, off = Math.sin(time * 1.3 + i * 1.7) * amp * (i - 2.5) / 2.5;
+  const u = 1 - t; return { x: u * u * A.x + 2 * u * t * mx + t * t * B.x, y: u * u * A.y + 2 * u * t * (my + off) + t * t * B.y };
+}
+// shared base line under every pair (PLAN §4): 4–8 noisy strands in both colours, motes travelling both ways
+function drawBaseLine(L, time){
+  const A = screenBody(L.a).torso, B = screenBody(L.b).torso, ca = colorOf(L.a), cb = colorOf(L.b), s = L.strength, n = 4 + Math.round(s * 4), amp = (26 + 34 * s) * U;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1.3 * U;
+  const gr = ctx.createLinearGradient(A.x, A.y, B.x, B.y); gr.addColorStop(0, hslStr(ca, .8 * s, 8)); gr.addColorStop(.5, `rgba(255,255,255,${.75 * s})`); gr.addColorStop(1, hslStr(cb, .8 * s, 8)); ctx.strokeStyle = gr;
+  for (let i = 0; i < n; i++){ ctx.beginPath(); for (let k = 0; k <= 24; k++){ const q = strandPoint(A, B, k / 24, i, time, amp); k ? ctx.lineTo(q.x + Math.sin(time * 3 + k * .7 + i) * 2 * U, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); }
+  ctx.restore();
+  if (Math.random() < .6 * s){ const i = Math.floor(rnd(n)), dir = Math.random() < .5;
+    spawn({ x: A.x, y: A.y, vx: 0, vy: 0, type: 'dot', size: rnd(2, 4), life: 1, decay: .018, c: dir ? ca : cb, path: { L, i, u: dir ? 0 : 1, du: (dir ? 1 : -1) * rnd(.012, .022) } }); }
+}
+// CLOSER: the warm bloom between two people who come close (the scene the professor liked)
+function drawEmbraceCloud(L, t){
+  const A = screenBody(L.a), B = screenBody(L.b), ca = colours(L.a.stem), cb = colours(L.b.stem), k = L.close * Math.min(1, L.strength * 1.3);
+  const midX = (A.torso.x + B.torso.x) / 2, midY = (A.torso.y + B.torso.y) / 2;
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const R = (130 + L.close * 140) * U, g = ctx.createRadialGradient(midX, midY, 10, midX, midY, R);
+  g.addColorStop(0, `rgba(255,250,240,${.7 * k})`); g.addColorStop(.35, hsla(ca.h, ca.s, ca.l, .45 * k)); g.addColorStop(.7, hsla(cb.h, cb.s, cb.l, .35 * k)); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(midX, midY, R, 0, TAU); ctx.fill(); ctx.restore();
+  if (Math.random() < .35 * k){ spawnRising(L.a, true); spawnRising(L.b, true); }
+  if (k > .25 && t - (L.ripple || 0) > 2.2){ L.ripple = t; ripples.push({ x: midX, y: midY, r: 30 * U, maxR: 320 * U, h: ca.h, s: ca.s, l: ca.l, life: 1 }); }
+}
+// v0.4 relationFx — what happens between the two (PLAN §3 table)
+function relationFx(L, time){
+  const r = L.rel, rate = L.strength, A = L.a, B = L.b, SA = screenBody(A), SB = screenBody(B);
+  const M = { x: (SA.torso.x + SB.torso.x) / 2, y: (SA.torso.y + SB.torso.y) / 2 };
+  const P = st => st === A.locked.stem ? A : B, giver = P(r.from), recv = giver === A ? B : A;
+  const G = giver === A ? SA : SB, R = recv === A ? SA : SB, recvTorso = () => screenBody(recv).torso;
+  switch (r.fx){
+    case 'merge': {   // 合: both auras spiral in and turn into a third colour
+      const rc = elCol(r.into);
+      if (Math.random() < .9 * rate) for (let i = 0; i < 3; i++){ const a = rnd(TAU), rr = rnd(60, 160) * U; spawn({ x: M.x + Math.cos(a) * rr, y: M.y + Math.sin(a) * rr, vx: 0, vy: 0, type: 'dot', size: rnd(3, 7), life: 1, decay: .012, c: Math.random() < .5 ? rc : (Math.random() < .5 ? colorOf(A) : colorOf(B)), orbit: { cx: M, a, r: rr, w: .04, flat: 1 }, shrink: true }); }
+      for (const o of parts) if (o.shrink && o.orbit) o.orbit.r *= .985;
+      break; }
+    case 'flow': case 'fuel': case 'wash': case 'gem': case 'grow': case 'rays': {   // 生 and the giving signatures
+      if (Math.random() < .8 * rate){
+        const bp = bodyPoint(giver); let c = colorOf(giver, Math.random() < .3), type = 'dot';
+        if (r.fx === 'fuel'){ c = { h: 28, s: 95, l: 62 }; type = 'ember'; }
+        if (r.fx === 'wash') type = 'drop';
+        if (r.fx === 'rays'){ const a = Math.atan2(R.torso.y - G.head.y, R.torso.x - G.head.x) + rnd(-.25, .25); spawn({ x: G.head.x, y: G.head.y, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, type: 'streak', len: 30, size: 2, life: 1, decay: .02, c }); }
+        else spawn({ x: bp.x, y: bp.y, vx: rnd(-1, 1), vy: rnd(-1, 1), type, size: rnd(3, 6), len: 10, life: 1, decay: .01, c, sp: rnd(3, 5), flick: rnd(TAU), target: recvTorso, onHit: () => { recv.fxBoost = Math.min(.9, (recv.fxBoost || 0) + .02); } });
+      }
+      recv.fxBoost = Math.min(.8, (recv.fxBoost || 0) + .004 * rate);
+      if (r.fx === 'gem' && Math.random() < .5 * rate) spawn({ x: R.torso.x + rnd(-R.bw, R.bw), y: R.torso.y + R.bw * 1.4, vx: 0, vy: rnd(-1.6, -.8), type: 'spark', size: rnd(4, 9), life: 1, decay: .014, c: { h: rnd(360), s: 60, l: 86 }, tw: rnd(TAU) });
+      if (r.fx === 'grow' && Math.random() < .5 * rate) spawn({ x: R.torso.x + rnd(-R.bw, R.bw), y: R.torso.y + R.bw * 1.2, vx: rnd(-.2, .2), vy: rnd(-2.4, -1.2), type: 'streak', len: 16, size: 1.6, life: 1, decay: .016, c: stemCol('甲'), curl: .3 });
+      break; }
+    case 'rain': {   // 癸 + 乙: rain falls, flowers open
+      if (Math.random() < .9 * rate) spawn({ x: R.torso.x + rnd(-R.bw, R.bw), y: R.head.y - R.bw * 1.5, vx: 0, vy: rnd(2.6, 4), type: 'drop', len: 14, size: 1.4, life: 1, decay: .018, c: stemCol('癸') });
+      if (Math.random() < .25 * rate){ const bp = bodyPoint(recv); spawn({ x: bp.x, y: bp.y, vx: 0, vy: -.3, type: 'petal', size: rnd(5, 10), life: 1, decay: .012, c: stemCol('乙', true) }); }
+      break; }
+    case 'sunsea': {   // 壬 + 丙: sunlight glitters on the water between them
+      if (Math.random() < .8 * rate) spawn({ x: lerp(SA.torso.x, SB.torso.x, Math.random()) + rnd(-60, 60) * U, y: M.y + rnd(20, 90) * U, vx: rnd(-.5, .5), vy: 0, type: 'spark', size: rnd(4, 10), life: 1, decay: .03, c: { h: 45, s: 95, l: 75 }, tw: rnd(TAU) });
+      break; }
+    case 'forge': case 'carve': case 'spark': {   // 沖, the forge and the axe: sparks fly, the screen shakes
+      L.tick = (L.tick || 0) + rate;
+      if (L.tick > (r.fx === 'spark' ? 26 : 18)){
+        L.tick = 0; shake = 6 * rate * U;
+        for (let i = 0; i < 70; i++){ const a = rnd(TAU), sp = rnd(2, 8); spawn({ x: M.x, y: M.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, type: r.fx === 'carve' ? 'shard' : 'streak', len: rnd(6, 16), size: 1.5, life: 1, decay: rnd(.02, .04), c: r.fx === 'forge' ? { h: rnd(20, 45), s: 95, l: 65 } : { h: 50, s: 30, l: 92 }, drag: .95 }); }
+        if (r.fx === 'spark'){ A.fxBoost = Math.min(.9, (A.fxBoost || 0) + .35); B.fxBoost = Math.min(.9, (B.fxBoost || 0) + .35); }   // and wake up brighter
+      }
+      if (r.fx === 'forge'){ const iron = A.locked.stem === '庚' ? A : B.locked.stem === '庚' ? B : null; if (iron) iron.heat = Math.min(1, (iron.heat || 0) + .01 * rate); }
+      break; }
+    case 'orbit': case 'lake': {   // 剋: a calm round dance · 戊 + 壬: the mountain rings the sea into a lake
+      if (Math.random() < .7 * rate){ const a = rnd(TAU), rr = Math.hypot(SA.torso.x - SB.torso.x, SA.torso.y - SB.torso.y) * .5 + rnd(50, 110) * U;
+        spawn({ x: M.x, y: M.y, vx: 0, vy: 0, type: r.fx === 'lake' ? 'streak' : 'dot', len: 14, size: rnd(2, 5), life: 1, decay: .01, c: Math.random() < .5 ? colorOf(A) : colorOf(B), orbit: { cx: { x: M.x, y: M.y + (r.fx === 'lake' ? 60 * U : 0) }, a, r: rr, w: .012, flat: r.fx === 'lake' ? .3 : .7 } }); }
+      break; }
+    case 'twin': {   // the same spirit twice: both grow, one aura
+      A.fxBoost = Math.min(.7, (A.fxBoost || 0) + .006 * rate); B.fxBoost = Math.min(.7, (B.fxBoost || 0) + .006 * rate);
+      if (Math.random() < .6 * rate) spawn({ x: M.x + rnd(-40, 40) * U, y: M.y + rnd(-40, 40) * U, vx: 0, vy: -1, type: 'dot', size: rnd(5, 12), life: 1, decay: .012, c: colorOf(A) });
+      break; }
+    case 'braid': break;   // drawn as interlaced strands in drawRelationOverlay
+  }
+}
+function drawRelationOverlay(L, time){
+  const r = L.rel, s = L.strength, A = screenBody(L.a).torso, B = screenBody(L.b).torso;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  if (r.fx === 'merge'){ const M = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, R = (50 + 90 * s) * U; ctx.globalAlpha = .7 * s; ctx.drawImage(glow(elCol(r.into)), M.x - R, M.y - R, R * 2, R * 2); ctx.globalAlpha = 1; }
+  if (r.fx === 'braid' || r.fx === 'twin'){
+    ctx.lineWidth = 2.4 * U;
+    for (let k = 0; k < 2; k++){ ctx.strokeStyle = hslStr(k ? colorOf(L.b) : colorOf(L.a), .7 * s, 10); ctx.beginPath();
+      for (let i = 0; i <= 40; i++){ const t = i / 40, x = lerp(A.x, B.x, t), y = lerp(A.y, B.y, t) + Math.sin(t * Math.PI * 4 + time * 3 + k * Math.PI) * 22 * U * Math.sin(t * Math.PI); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function updParts(t){
+  for (let i = parts.length - 1; i >= 0; i--){
+    const o = parts[i]; o.life -= o.decay; if (o.life <= 0){ parts.splice(i, 1); continue; }
+    if (o.path){ const pa = o.path; pa.u += pa.du; if (pa.u < 0 || pa.u > 1 || !links.has(pa.L.key)){ parts.splice(i, 1); continue; }
+      const q = strandPoint(screenBody(pa.L.a).torso, screenBody(pa.L.b).torso, pa.u, pa.i, t, (26 + 34 * pa.L.strength) * U); o.x = q.x; o.y = q.y; continue; }
+    if (o.orbit){ const ob = o.orbit, c = ob.cx; ob.a += ob.w; const fl = ob.flat || 1.3; const nx = c.x + Math.cos(ob.a) * ob.r, ny = c.y + (ob.dy || 0) + Math.sin(ob.a) * ob.r * fl; o.vx = nx - o.x; o.vy = ny - o.y; o.x = nx; o.y = ny; continue; }
+    if (o.target){ const tg = o.target(), dx = tg.x - o.x, dy = tg.y - o.y, d = Math.hypot(dx, dy) || 1; o.vx = lerp(o.vx, dx / d * o.sp, .08); o.vy = lerp(o.vy, dy / d * o.sp, .08); if (d < 14 * U){ o.life = Math.min(o.life, .15); if (o.onHit){ o.onHit(); o.onHit = null; } } }
+    if (o.curl){ const a = field(o.x, o.y, t) * o.curl; o.vx += Math.cos(a) * .05; }
+    else if (!o.target && o.type !== 'drop' && o.type !== 'shard'){ const a = field(o.x, o.y, t); o.vx += Math.cos(a) * .035; o.vy += Math.sin(a) * .035; }
+    if (o.drag){ o.vx *= o.drag; o.vy *= o.drag; }
+    o.x += o.vx; o.y += o.vy;
+  }
+}
+function drawParts(t){
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const o of parts){
+    const a = Math.sin(clamp(o.life, 0, 1) * Math.PI) * .62; if (a <= .01) continue; ctx.globalAlpha = a;
+    switch (o.type){
+      case 'dot': case 'petal': { const s = o.size * (o.type === 'petal' ? 1.6 : 2.2); ctx.drawImage(glow(o.c), o.x - s, o.y - s, s * 2, s * 2); break; }
+      case 'ember': { const s = o.size * (1.6 + Math.sin(t * 18 + o.flick) * .5); ctx.drawImage(glow(o.c), o.x - s, o.y - s, s * 2, s * 2); break; }
+      case 'spark': { const s = o.size * (.6 + .4 * Math.sin(t * 6 + o.tw)); ctx.strokeStyle = hslStr(o.c, 1, 8); ctx.lineWidth = 1.1 * U; ctx.beginPath(); ctx.moveTo(o.x - s, o.y); ctx.lineTo(o.x + s, o.y); ctx.moveTo(o.x, o.y - s); ctx.lineTo(o.x, o.y + s); ctx.stroke(); ctx.drawImage(glow(o.c), o.x - s * .6, o.y - s * .6, s * 1.2, s * 1.2); break; }
+      default: { const sp = Math.hypot(o.vx, o.vy) || 1, Ln = o.len || 10; ctx.strokeStyle = hslStr(o.c, 1, 6); ctx.lineWidth = o.size; ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x - o.vx / sp * Ln, o.y - o.vy / sp * Ln); ctx.stroke(); }
+    }
+  }
+  ctx.restore();
+}
+function updateRelBox(L){
+  const el = $('relbox');
+  const a = L ? clamp(L.strength * 1.4 - .2, 0, 1) : 0;
+  el.style.opacity = a; if (!L || a <= 0) return;
+  const key = L.key + L.rel.id;
+  if (el.dataset.key !== key){
+    el.dataset.key = key;
+    el.querySelector('.kind').textContent = RELATION_LABEL[L.rel.type];
+    el.querySelector('.txt').textContent = L.rel.text.en;
+  }
+  const A = screenBody(L.a), B = screenBody(L.b), [l, r] = A.head.x <= B.head.x ? [L.a, L.b] : [L.b, L.a];
+  const pair = `${STEM[l.locked.stem].hanja}<em>·</em>${STEM[r.locked.stem].hanja}`;
+  if (el.dataset.pair !== pair){ el.dataset.pair = pair; el.querySelector('.pair').innerHTML = pair; }
+  // above the two heads, but never under the status bar or off the screen
+  const top = Math.max(Math.min(A.head.y, B.head.y) - Math.max(A.bw, B.bw) * 1.15, el.offsetHeight + 72);
+  el.style.left = clamp((A.head.x + B.head.x) / 2, el.offsetWidth / 2 + 12, W - el.offsetWidth / 2 - 12) + 'px';
+  el.style.top = top + 'px';
 }
 
 // ───────── CLOSER visual layer (ported from reference/CLOSER.html §5–6) ─────────
 const rising = [], ripples = [];
-let lastEmbrace = -99;
 function spawnRising(p, big = false){
   if (!p.geo || !p.stem) return;
   if (rising.length >= CONFIG.closer.maxRising) rising.shift();
@@ -258,7 +442,7 @@ function spawnRising(p, big = false){
   });
 }
 function drawWarmAura(p, B){
-  const k = p.intensity, c = colours(p.stem), r = B.r * (1 + (p.boost || 0) * .35), { x: hx, y: hy } = B.head, { x: tx, y: ty } = B.torso;
+  const k = p.intensity, c = colours(p.stem, p.heat), r = B.r * (1 + (p.boost || 0) * .35), { x: hx, y: hy } = B.head, { x: tx, y: ty } = B.torso;
   ctx.save(); ctx.globalCompositeOperation = 'screen';
   const body = ctx.createRadialGradient(tx, ty, r * .1, tx, ty, r * 1.55);
   body.addColorStop(0, hsla(c.h, c.s, c.l, .5 * k)); body.addColorStop(.5, hsla(c.h2, c.s2, c.l2, .25 * k)); body.addColorStop(1, hsla(c.h, c.s, c.l, 0));
@@ -289,23 +473,6 @@ function drawReadingHalo(p, B, t){
   ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.2 * U;
   ctx.beginPath(); ctx.arc(B.head.x, B.head.y, R + 8 * U, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
   ctx.restore();
-}
-function drawEmbrace(L, t){
-  const { A, B } = L, ca = colours(L.a.stem), cb = colours(L.b.stem), midX = (A.torso.x + B.torso.x) / 2, midY = (A.torso.y + B.torso.y) / 2;
-  ctx.save(); ctx.globalCompositeOperation = 'screen';
-  const R = (130 + L.close * 140) * U, g = ctx.createRadialGradient(midX, midY, 10, midX, midY, R);
-  g.addColorStop(0, `rgba(255,250,240,${.85 * L.close})`); g.addColorStop(.35, hsla(ca.h, ca.s, ca.l, .55 * L.close)); g.addColorStop(.7, hsla(cb.h, cb.s, cb.l, .45 * L.close)); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(midX, midY, R, 0, TAU); ctx.fill();
-  const lg = ctx.createLinearGradient(A.torso.x, A.torso.y, B.torso.x, B.torso.y);
-  lg.addColorStop(0, hsla(ca.h, ca.s, ca.l + 4, .9)); lg.addColorStop(.5, '#ffffff'); lg.addColorStop(1, hsla(cb.h, cb.s, cb.l + 4, .9));
-  ctx.strokeStyle = lg; ctx.lineWidth = 2.2 * U; ctx.globalAlpha = .4 + .6 * L.close;
-  for (let i = -2; i <= 2; i++){ ctx.beginPath(); ctx.moveTo(A.torso.x, A.torso.y); ctx.quadraticCurveTo(midX, midY + Math.sin(t * 4 + i) * 28 * i * U, B.torso.x, B.torso.y); ctx.stroke(); }
-  ctx.restore();
-  if (Math.random() < .45 * L.close){ spawnRising(L.a, true); spawnRising(L.b, true); }
-  if (L.close > .25 && t - lastEmbrace > 2.2){
-    lastEmbrace = t; chorus.connect(L.a.stem, L.b.stem);
-    ripples.push({ x: midX, y: midY, r: 30 * U, maxR: 320 * U, h: ca.h, s: ca.s, l: ca.l, life: 1 });
-  }
 }
 function drawRisingAndRipples(){
   ctx.save(); ctx.globalCompositeOperation = 'screen';
@@ -350,7 +517,7 @@ function fillCard(d, p){
   q$('.mark b').innerHTML = `<span class="hz">${st.hanja}</span> ${L.time}`;
   requestAnimationFrame(() => d.card.querySelectorAll('.bars b').forEach(b => b.style.width = b.dataset.w + '%'));
 }
-function updateDom(people){
+function updateDom(people, rel){
   const revealed = people.filter(p => p.locked && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
   const n = Math.max(1, revealed.length), gap = 12, cw = Math.min(420 * Math.max(1, U * .9), (W - 40 - (n - 1) * gap) / n);
   const x0 = (W - (revealed.length * cw + (revealed.length - 1) * gap)) / 2;
@@ -363,7 +530,8 @@ function updateDom(people){
     else { const st = STEM[p.locked.stem], c = st.aura[0]; key = 's' + p.locked.stem; html = `<i style="background:hsl(${c.h},${c.s}%,${clamp(c.l, 50, 80)}%)"></i><span class="hz">${st.hanja}</span><span>${st.tag}</span>`; }
     if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; }
     d.tag.style.left = B.head.x + 'px'; d.tag.style.top = (B.head.y - Math.max(B.faceR * 1.6, B.r * .55) - 10 * U) + 'px';
-    d.tag.style.opacity = p.present ? 1 : .3;
+    // the relation box names both spirits, so their own tags step aside while it shows
+    d.tag.style.opacity = rel && (rel.a === p || rel.b === p) ? 0 : p.present ? 1 : .3;
     // card along the bottom, one slot per revealed person, left to right
     const i = revealed.indexOf(p);
     if (i >= 0){
@@ -412,7 +580,7 @@ function hud(t, people, links){
   else if (st === 'error') status = 'CAMERA MODEL UNAVAILABLE';
   else if (!here.length) status = 'STEP CLOSER TO SEE YOUR AURA';
   else if (here.some(p => !p.locked)) status = 'READING YOUR AURA';
-  else if (links.length) status = `CONNECTED · ${here.length} PEOPLE`;
+  else if (links.length){ const b = bestLink(links) || links[0]; status = `CONNECTED · ${RELATION_LABEL[b.rel.type]} · ${here.length} PEOPLE`; }
   else status = `AURA REVEALED · ${here.length} ${here.length > 1 ? 'PEOPLE' : 'PERSON'}`;
   for (const p of revealed) if ((p.handsUp || 0) > .5) p.raisedOnce = true;
   if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = 'Your aura is joining the world →';
@@ -434,7 +602,7 @@ function hud(t, people, links){
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''}`,
     `gl          ${aura.ok ? (CONFIG.gl ? 'on' : 'hidden') : 'off · ' + aura.error}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
     `audio       ${chorus.state}`,
-    `people      ${here.length} / ${people.length} · links ${links.length}`,
+    `people      ${here.length} / ${people.length} · links ${links.length}${links.length ? ' · best ' + (bestLink(links)?.rel.id || '-') : ''} · fx ${parts.length}`,
     ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.state || '-'} ${p.locked ? STEM[p.locked.stem].hanja + ' ' + p.locked.time : '··'}`
       + ` read ${p.reading ? STEM[p.reading.stem].hanja : '··'} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s`),
     s.error ? `error       ${s.error}` : '',
@@ -451,9 +619,12 @@ function frame(now){
   const people = vision.step(now);
   fitView();
   updateFlow(people, t, dt);
-  const links = findLinks(people);
+  const all = updateLinks(people, t), linked = all.filter(L => L.last === t), best = bestLink(all);
   aura.frame({ now, dt, people, labels: vision.labels, view, fw: vision.fw, fh: vision.fh });
 
+  // 沖 / forge / axe: the screen shakes for a moment (camera, glow and particles together)
+  const sx = shake > .1 ? rnd(-shake, shake) : 0, sy = shake > .1 ? rnd(-shake, shake) : 0; shake *= CONFIG.shakeDecay;
+  cv.style.transform = $('gl').style.transform = shake > .1 ? `translate(${sx}px,${sy}px)` : '';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   vision.drawSource(ctx, view.S, view.ox, view.oy, DPR);
@@ -466,17 +637,23 @@ function frame(now){
     if (p.present && !p.locked) drawReadingHalo(p, B, t);
     if (p.stem && p.intensity > .01){ drawWarmAura(p, B); if (p.present && Math.random() < CONFIG.closer.spawn * p.intensity) spawnRising(p); }
   }
-  for (const L of links) drawEmbrace(L, t);
+  for (const L of all) if (L.strength > .05){ drawEmbraceCloud(L, t); drawBaseLine(L, t); }
+  if (best) relationFx(best, t);
+  updParts(t);
   drawRisingAndRipples();
-  updateDom(people);
+  for (const L of all) if (L.strength > .05) drawRelationOverlay(L, t);
+  drawParts(t);
+  const shownRel = best && best.strength > .25 ? best : null;
+  updateDom(people, shownRel);
+  updateRelBox(shownRel);
 
   // sound: everyone revealed plays; the closest pair sets the pad
   chorus.setVoices(people.filter(p => p.present && p.locked).map(p => ({ id: p.id, stem: p.locked.stem, boost: 1 + (p.boost || 0) * .8, raised: p.raised })));
-  chorus.setLink(links[0] ? { a: links[0].a.locked.stem, b: links[0].b.locked.stem, strength: .35 + links[0].close * .65 } : null);
+  chorus.setLink(best ? { a: best.a.locked.stem, b: best.b.locked.stem, strength: best.strength, into: best.rel.into || null } : null);
   chorus.tick();
 
   fpsN++; if (now - fpsT > 500){ fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
-  if (now - hudT > 200){ hudT = now; hud(t, people, links); }
+  if (now - hudT > 200){ hudT = now; hud(t, people, linked); }
   requestAnimationFrame(frame);
 }
 
