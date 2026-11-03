@@ -34,6 +34,16 @@ const timbreOf = stem => TIMBRE[STEM[stem].element];
 const PATTERN = [0, -1, 2, -1, 4, 2, -1, 1];
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
+/** ?sink=<part of an output device label> — Step 1 to its own small speaker (PLAN §7). Chrome 110+. */
+export async function routeAudio(ac, label){
+  try {
+    if (!ac.setSinkId) return false;
+    const out = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audiooutput' && d.label.toLowerCase().includes(label.toLowerCase()));
+    if (out){ await ac.setSinkId(out.deviceId); return true; }
+  } catch (e){ console.warn('audio output not changed', e); }
+  return false;
+}
+
 export class Chorus {
   constructor(config = {}){
     this.C = { ...AUDIO_CONFIG, ...config };
@@ -52,6 +62,7 @@ export class Chorus {
       for (let c = 0; c < 2; c++){ const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4); }
       const conv = AC.createConvolver(); conv.buffer = ir; this.wet = AC.createGain(); this.wet.gain.value = .9;
       const rg = AC.createGain(); rg.gain.value = this.C.reverb; this.wet.connect(conv); conv.connect(rg); rg.connect(this.master);
+      if (this.C.sink) routeAudio(AC, this.C.sink);
     }
     if (this.AC.state === 'suspended') this.AC.resume();
   }
@@ -59,7 +70,7 @@ export class Chorus {
 
   /** one note (v0.4 note()) */
   note(m, when, vel, timbre, dur = 1.2){
-    const AC = this.AC; if (!AC) return;
+    const AC = this.AC; if (!AC || AC.state !== 'running') return;   // suspended (no autoplay yet): don't pile up nodes
     const o = AC.createOscillator(), g = AC.createGain(); let d = dur;
     if (timbre === 'bowl' || timbre === 'bell'){
       o.type = 'sine'; const mo = AC.createOscillator(), mg = AC.createGain();

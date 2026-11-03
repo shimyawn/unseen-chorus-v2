@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unseen Chorus — Aura</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Serif+KR:wght@600;900&display=swap" rel="stylesheet">
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
   * { box-sizing:border-box; user-select:none; }
   html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff; font-family:'Inter',sans-serif; }
@@ -122,7 +121,7 @@ const CONFIG = {
     rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
     hintAfterSec: 6,
     sendCaptionSec: 4,
-    pairWithinSec: 2.5,                // linked this recently when leaving = arrive together
+    pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
   worldSide: q.get('side') === 'left' ? 'left' : 'right',   // which edge faces the projection (PLAN §7)
   seedSec: 1.3,                        // flight time of a seed to the edge
@@ -145,7 +144,9 @@ let debugOn = CONFIG.debug;
 $('debug').classList.toggle('on', debugOn);
 const aura = new AuraGL($('gl'), { gain: CONFIG.glGain });
 if (!CONFIG.gl) $('gl').style.display = 'none';
-const chorus = new Chorus();
+const chorus = new Chorus({ sink: q.get('sink') });
+// 8-hour day: if the GPU drops the aura layer or the webcam disconnects, start the page again
+aura.onLost = () => setTimeout(() => location.reload(), 2000);
 // the world window answers our pings with 'city-hello' (v0.3 / v0.4 protocol)
 let worldAlive = 0, sentCount = 0;
 const channel = createChannel({ onMessage: m => { if (m.type === 'city-hello') worldAlive = Date.now(); } });
@@ -203,14 +204,24 @@ const hsla = (h, s, l, a) => `hsla(${Math.round(h)},${Math.round(s)}%,${Math.rou
 // ───────── camera ─────────
 async function startCamera(){
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: CONFIG.camera.width }, height: { ideal: CONFIG.camera.height }, facingMode: 'user' }, audio: false });
+    const want = { width: { ideal: CONFIG.camera.width }, height: { ideal: CONFIG.camera.height } };
+    if (q.get('cam')){
+      // ?cam=<part of the label> — so the floor camera never gets picked by accident
+      const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach(t => t.stop());
+      const cam = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(q.get('cam').toLowerCase()));
+      if (cam) want.deviceId = { exact: cam.deviceId };
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false });
     video.srcObject = stream;
     await new Promise(ok => { if (video.readyState >= 1) ok(); else video.onloadedmetadata = ok; });
     await video.play().catch(() => {});
+    stream.getVideoTracks().forEach(tr => tr.addEventListener('ended', () => setTimeout(() => location.reload(), 3000)));
     return true;
   } catch (e){
     noCamera = true;
-    showMsg('CAMERA NOT AVAILABLE', `The camera could not start (<code>${e.name}</code>). The page needs <code>localhost</code> or https and camera permission.<br><br>To test without a camera, open <code>aura.html?sim=2</code>.`);
+    console.warn('camera failed', e, '— test without a camera: aura.html?sim=2');
+    showMsg('ONE MOMENT', 'The camera is waking up. This screen will try again by itself.');
+    setTimeout(() => location.reload(), 10000);   // unplugged / not allowed yet: keep trying
     return false;
   }
 }
@@ -226,7 +237,7 @@ function reveal(p, stem, t){
     stem, line: nextReveal(stem), time: `${fmt2(d.getHours())}:${fmt2(d.getMinutes())}`,
     ratio: r ? Object.fromEntries(r.ratio) : { [el]: 1 }, trace: r ? r.trace : null,
   };
-  p.state = 'reveal'; p.revealAt = t; p.burst = 1; p.diffSince = null; p.cardDirty = true;
+  p.state = 'reveal'; p.revealAt = t; p.firstRevealAt = p.firstRevealAt ?? t; p.burst = 1; p.diffSince = null; p.cardDirty = true;
   p.stem = stem;
   chorus.reveal(stem);
   for (let i = 0; i < 30; i++) spawnRising(p, true);
@@ -246,8 +257,8 @@ function updateFlow(people, t, dt){
       } else p.diffSince = null;
       // hands up: aura grows, a higher bell rings (v0.4)
       const up = (p.handsUp || 0) > .5;
-      if (up && !p.raised && p.state === 'linger') chorus.raise(p.locked.stem);
-      p.raised = up;
+      if (p.state === 'linger'){ if (up && !p.raised) chorus.raise(p.locked.stem); p.raised = up; }
+      else p.raised = false;   // hands already up at the reveal ring once the reveal settles
     }
     p.stem = p.locked ? p.locked.stem : null;
     const on = p.present && p.state !== 'detect';
@@ -263,8 +274,8 @@ function updateFlow(people, t, dt){
 function leave(p){
   removeDom(p);
   for (const [k, L] of links) if (L.a === p || L.b === p) links.delete(k);
-  // only someone who saw their reveal goes to the world (PLAN §4)
-  if (p.locked && nowSec() - p.revealAt > CONFIG.flow.sendAfterSec) sendToWorld(p);
+  // only someone who saw their reveal for ≥ 5 s goes to the world (PLAN §4) — counted to when they were last seen
+  if (p.locked && p.lastSeen / 1000 - p.firstRevealAt >= CONFIG.flow.sendAfterSec) sendToWorld(p);
 }
 
 // ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
@@ -315,14 +326,19 @@ function updateLinks(people, t){
     if (d >= th) continue;
     const key = a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id; seen.add(key);
     let L = links.get(key);
-    if (!L){ L = { key, a, b, since: t, strength: 0 }; links.set(key, L); chorus.connect(a.locked.stem, b.locked.stem); }
+    if (!L){ L = { key, a, b, since: t, strength: 0, pairId: 'pair-' + Date.now().toString(36) + Math.floor(Math.random() * 999) }; links.set(key, L); chorus.connect(a.locked.stem, b.locked.stem); }
     if (L.sa !== a.locked.stem || L.sb !== b.locked.stem){ L.rel = relation(a.locked.stem, b.locked.stem); L.sa = a.locked.stem; L.sb = b.locked.stem; }
     const touch = (A.bw + B.bw) * .45;
     L.close = clamp(1 - (d - touch) / (th - touch), 0, 1); L.last = t; L.strength = lerp(L.strength, .35 + L.close * .65, .08);
-    // the pair travels on together if they leave while linked (C5)
-    const pairId = a.pairId || b.pairId || ('pair-' + Date.now().toString(36) + Math.floor(Math.random() * 99));
-    a.pairId = b.pairId = pairId; a.connAt = b.connAt = t; a.connTo = b.id; b.connTo = a.id;
-    a.connStem = b.locked.stem; b.connStem = a.locked.stem;
+  }
+  // the pair travels on together if they leave while linked (C5): each person keeps the id of
+  // their closest live link only, so an old partner's id is never handed on to someone new
+  const taken = new Set();
+  for (const L of [...links.values()].filter(L => seen.has(L.key)).sort((x, y) => y.close - x.close)){
+    for (const [p, q] of [[L.a, L.b], [L.b, L.a]]){
+      if (taken.has(p)) continue; taken.add(p);
+      p.pairId = L.pairId; p.connAt = t; p.connTo = q.id; p.connStem = q.locked.stem;
+    }
   }
   for (const [k, L] of links){
     if (!people.includes(L.a) || !people.includes(L.b)){ links.delete(k); continue; }
@@ -487,7 +503,7 @@ function updateRelBox(L){
   const pair = `${STEM[l.locked.stem].hanja}<em>·</em>${STEM[r.locked.stem].hanja}`;
   if (el.dataset.pair !== pair){ el.dataset.pair = pair; el.querySelector('.pair').innerHTML = pair; }
   // above the two heads, but never under the status bar or off the screen
-  const top = Math.max(Math.min(A.head.y, B.head.y) - Math.max(A.bw, B.bw) * 1.15, el.offsetHeight + 72);
+  const top = Math.max(Math.min(A.head.y, B.head.y) - Math.max(A.bw, B.bw) * 1.15, el.offsetHeight + 88);
   el.style.left = clamp((A.head.x + B.head.x) / 2, el.offsetWidth / 2 + 12, W - el.offsetWidth / 2 - 12) + 'px';
   el.style.top = top + 'px';
 }
@@ -663,6 +679,7 @@ function hud(t, people, links){
   for (const p of revealed) if ((p.handsUp || 0) > .5) p.raisedOnce = true;
   if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = CONFIG.worldSide === 'right' ? 'Your aura is joining the world →' : '← Your aura is joining the world';
   else if (!here.length) cap = 'Step closer to see your aura';
+  else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
   else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
     if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';
     else if (revealed.some(p => !p.raisedOnce)) cap = 'Raise your hands';
@@ -700,7 +717,7 @@ function frame(now){
   fitView();
   updateFlow(people, t, dt);
   const all = updateLinks(people, t), linked = all.filter(L => L.last === t), best = bestLink(all);
-  aura.frame({ now, dt, people, labels: vision.labels, view, fw: vision.fw, fh: vision.fh });
+  if (CONFIG.gl) aura.frame({ now, dt, people, labels: vision.labels, view, fw: vision.fw, fh: vision.fh });
 
   // 沖 / forge / axe: the screen shakes for a moment (camera, glow and particles together)
   const sx = shake > .1 ? rnd(-shake, shake) : 0, sy = shake > .1 ? rnd(-shake, shake) : 0; shake *= CONFIG.shakeDecay;
@@ -794,7 +811,7 @@ if (CONFIG.model === 'sim'){
 resize();
 chorus.start();      // runs at once under the kiosk autoplay flag; otherwise the first click resumes it
 if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
-else if (await startCamera()) vision.init(video);
+else if (await startCamera()) vision.init(video).then(() => { if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
 requestAnimationFrame(frame);
 </script>
 </body>

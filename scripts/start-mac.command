@@ -1,25 +1,48 @@
 #!/bin/bash
-# Unseen Chorus v2 — exhibition launch (macOS). Double-click in Finder.
-# Both windows must live in the SAME Chrome profile, or they cannot talk (BroadcastChannel).
+# Unseen Chorus v2 — exhibition launch (macOS). Double-click in Finder (first time: right-click › Open).
+# Both windows must live in the SAME Chrome profile, or they cannot talk (BroadcastChannel / IndexedDB).
 #   WORLD_X / AURA_X  left edge (px) of the projector / portrait monitor in the macOS display layout
 #   SIDE              which edge of the aura screen faces the projection: right | left
-#   EXTRA             extra query for both pages, e.g. "&rotate=90" (sideways webcam) or "&floor=1"
+#   EXTRA             extra query for both pages, e.g. "&rotate=90&cam=Logitech" or "&floor=1"
+# macOS: System Settings › Desktop & Dock › "Displays have separate Spaces" must be ON.
 cd "$(dirname "$0")/.." || exit 1
 PORT=${PORT:-8000}
 WORLD_X=${WORLD_X:-1920}
 AURA_X=${AURA_X:-0}
 SIDE=${SIDE:-right}
-PROFILE="$HOME/.unseen-chorus-profile"      # keeps residents (IndexedDB) between days
-CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+EXTRA=${EXTRA:-}
+PROFILE="$HOME/.unseen-chorus-profile"      # keeps residents (IndexedDB) and settings between days
+URL="http://127.0.0.1:$PORT"
 
-if ! lsof -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then
-  python3 -m http.server "$PORT" >/tmp/unseen-chorus-server.log 2>&1 &
-  sleep 1
+CHROME=""
+for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
+  [ -x "$c" ] && CHROME="$c" && break
+done
+[ -z "$CHROME" ] && { echo "Google Chrome not found. Install it, then run again."; read -r; exit 1; }
+
+# already running? (a second launch would open duplicate windows → duplicate residents)
+if pgrep -f "user-data-dir=$PROFILE" >/dev/null; then
+  echo "Unseen Chorus is already running. Quit that Chrome (Cmd+Q) first, then run again."; read -r; exit 1
 fi
-FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream
-       --no-first-run --no-default-browser-check --disable-session-crashed-bubble --disable-infobars --noerrdialogs
+
+# the server: reuse ours, refuse someone else's on the same port
+if lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  if ! curl -fs "$URL/world.html" | grep -q "Unseen Chorus — World"; then
+    echo "Port $PORT is used by another program. Close it, or run with PORT=8001 (residents are kept per port)."; read -r; exit 1
+  fi
+else
+  nohup python3 -m http.server "$PORT" --bind 127.0.0.1 >/tmp/unseen-chorus-server.log 2>&1 &
+  for _ in $(seq 1 50); do curl -fs "$URL/world.html" >/dev/null && break; sleep 0.2; done
+fi
+
+caffeinate -dimsu &                          # no display sleep during the show
+
+FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required
+       --no-first-run --no-default-browser-check --hide-crash-restore-bubble --noerrdialogs
        --disable-features=Translate --overscroll-history-navigation=0)
-"$CHROME" "${FLAGS[@]}" --kiosk --window-position="$WORLD_X,0" "http://localhost:$PORT/world.html?side=$SIDE$EXTRA" &
+"$CHROME" "${FLAGS[@]}" --kiosk --window-position="$WORLD_X,0" "$URL/world.html?side=$SIDE$EXTRA" &
 sleep 2
-"$CHROME" "${FLAGS[@]}" --new-window --kiosk --window-position="$AURA_X,0" "http://localhost:$PORT/aura.html?side=$SIDE$EXTRA" &
-echo "Unseen Chorus running on http://localhost:$PORT  (admin: http://localhost:$PORT/admin.html)"
+"$CHROME" "${FLAGS[@]}" --new-window --kiosk --window-position="$AURA_X,0" "$URL/aura.html?side=$SIDE$EXTRA" &
+echo "Unseen Chorus running at $URL"
+echo "First run: allow the camera once in the aura window. If both windows open on one screen, see README › Exhibition."
+echo "Admin: scripts/admin-mac.command"

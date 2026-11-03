@@ -20,7 +20,15 @@ Open in the **same** Chrome window/profile:
 | `http://localhost:8000/aura.html` | Step 1 — portrait monitor + webcam |
 | `http://localhost:8000/admin.html` | operator page (never shown to visitors) |
 
-Exhibition: `scripts/start-mac.command` or `scripts/start-windows.bat` start the server and both windows in kiosk mode (one Chrome profile, autoplay and camera allowed). Set `WORLD_X` / `AURA_X` to the left edge of each display, `SIDE=left|right` for which edge of the aura screen faces the projection, `EXTRA="&rotate=90"` for a sideways webcam.
+## Exhibition
+
+`scripts/start-mac.command` / `scripts/start-windows.bat` start a local server (127.0.0.1 only) and both windows in kiosk mode in **one** Chrome profile (`~/.unseen-chorus-profile`, which also keeps the residents between days). They refuse to start twice, and refuse a port held by another program. `scripts/admin-mac.command` / `admin-windows.bat` open admin.html in the same profile (close it with Cmd/Ctrl+W).
+
+- `WORLD_X` / `AURA_X`: left edge of each display; `SIDE=left|right`: which edge of the aura screen faces the projection; `EXTRA="&rotate=90&cam=Logitech&sink=USB"` for a sideways webcam, a named camera and a named speaker.
+- First run: allow the camera once in the aura window (the profile remembers it).
+- macOS: System Settings › Desktop & Dock › **Displays have separate Spaces** ON. If both kiosk windows open on one screen, quit, open the aura page without `--kiosk`, drag it to the monitor, press F. Windows: Win+Shift+Arrow moves a window to the other screen. Set screen / sleep to **Never**.
+- Offline: MediaPipe, its wasm, the pose model and the fonts are in `vendor/` (loaded first; CDN only as a fallback), so no internet is needed. `?model=movenet` still needs tfhub.dev, which no longer serves the model — MediaPipe is the exhibition model.
+- If the camera disconnects or the GPU resets, the aura page reloads itself.
 
 ## Without a camera
 
@@ -43,7 +51,9 @@ Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `+` / `-` 
 | `?model=movenet` | MoveNet instead of MediaPipe (to compare) |
 | `?stem=壬` | pin every visitor to one spirit |
 | `?side=left` | the projection is on the left |
-| `?gl=0` | hide the TouchDesigner particle layer |
+| `?gl=0` | turn off the TouchDesigner particle layer |
+| `?cam=Logitech` | pick the webcam by name (when a floor camera is also plugged in) |
+| `?sink=USB` | send this screen's sound to a named speaker (also on world.html) |
 | `?bench=1` (with `sim`) | fps for 1–4 people |
 
 | world.html | |
@@ -70,6 +80,8 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `js/store.js` | IndexedDB residents |
 | `js/floor.js` | floor camera presence |
 | `js/settings.js` | operator settings |
+| `vendor/` | local MediaPipe, pose model and fonts (offline) |
+| `scripts/` | kiosk launch and admin launchers |
 | `tests/*.test.mjs` | `for f in tests/*.test.mjs; do node $f; done` |
 
 ## Privacy

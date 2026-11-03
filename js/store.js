@@ -25,7 +25,7 @@ export async function openStore(){
       if (!db) return legacy();
       let list = await req(tx('readonly').getAll());
       // first run after v0.3 / v0.4: move the localStorage residents over once
-      if (!list.length){ const old = legacy(); if (old.length){ await this.replaceAll(old); localStorage.removeItem(LEGACY_KEY); list = old; } }
+      if (!list.length){ const old = legacy().filter(r => r.stem).map(residentRecord); if (old.length){ await this.replaceAll(old); localStorage.removeItem(LEGACY_KEY); list = old; } }
       return list.sort((a, b) => Date.parse(a.createdAt || 0) - Date.parse(b.createdAt || 0));
     },
     async replaceAll(list){

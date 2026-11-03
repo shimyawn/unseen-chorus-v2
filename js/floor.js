@@ -11,7 +11,7 @@ export const FLOOR_CONFIG = {
   colMin: 0.18,                              // share of a column that must be foreground
   minWidth: 0.03,                            // narrowest spot (× wall width)
   bgFast: 0.02, bgSlow: 0.002,               // background learning: empty floor / under a person
-  stillSpeed: 0.04,                          // wall-widths per second below which a spot counts as standing still
+  stillBand: 0.02,                           // moving less than this (× wall width) per frame counts as standing still
   lostSec: 0.8,
 };
 
@@ -83,8 +83,8 @@ export class FloorSense {
       let best = null, bd = .12;
       for (const s of this.spots){ if (s.matched) continue; const dd = Math.abs(s.x - f.x); if (dd < bd){ bd = dd; best = s; } }
       if (best){
-        const dt = Math.max(1e-3, t - best.t), speed = Math.abs(f.x - best.x) / dt;
-        best.still = speed < C.stillSpeed ? best.still + dt : 0;
+        const dt = Math.max(1e-3, t - best.t);
+        best.still = Math.abs(f.x - best.x) < C.stillBand ? best.still + dt : 0;   // a dead band, so edge flicker doesn't reset it
         best.x += (f.x - best.x) * .4; best.w = f.w; best.t = t; best.seen = t; best.matched = true;
       } else this.spots.push({ id: this.nextId++, x: f.x, w: f.w, still: 0, t, seen: t, matched: true });
     }

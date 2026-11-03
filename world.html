@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Unseen Chorus — World</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Inter:wght@400;600&family=Noto+Serif+KR:wght@900&display=swap" rel="stylesheet">
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
   :root { --ink:#3b3530; --paper:#efece6; --hand:'Gaegu','Gamja Flower','Apple SD Gothic Neo',sans-serif; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
@@ -21,7 +20,7 @@
   .title h1 { margin:0; font-size:26px; font-weight:700; letter-spacing:-.5px; }
   .title p { margin:3px 0 0; font-size:15px; opacity:.7; }
   /* operator-only: shown when the browser blocks audio until a first gesture (kiosk flag removes it) */
-  #soundNote { position:fixed; left:14px; bottom:64px; font-size:15px; opacity:.55; pointer-events:none; display:none; }
+  #soundNote { position:fixed; right:14px; bottom:64px; font:11px ui-monospace,Menlo,monospace; opacity:.35; pointer-events:none; display:none; }
   #soundNote.on { display:block; }
   /* D key: debug panel */
   #debug { position:fixed; left:14px; top:64px; z-index:16; display:none; font:12px/1.5 ui-monospace,Menlo,monospace; background:rgba(0,0,0,.78); color:#fff; padding:8px 12px; white-space:pre; pointer-events:none; }
@@ -57,7 +56,7 @@
   <div class="stat" id="sEls" style="max-width:62vw">Five elements</div>
   <div class="stat" style="text-align:right">Residents today <b id="sRes">0</b><br>Stars in the sky <b id="sStars">0</b></div>
 </div>
-<div id="soundNote">click once to enable sound</div>
+<div id="soundNote">audio blocked — start with scripts/start-*.command (kiosk)</div>
 <div id="debug"></div>
 
 <!-- admin panel (operator only, A key — moves to admin.html in C9) -->
@@ -103,6 +102,7 @@ import { createChannel } from './js/channel.js';
 import { openStore, residentRecord } from './js/store.js';
 import { FloorSense } from './js/floor.js';
 import { loadSettings } from './js/settings.js';
+import { routeAudio } from './js/audio.js';
 (() => {
 'use strict';
 // ───────────────────────── 10 STEMS — from js/elements.js (v0.4 field names kept for this file) ─────────────────────────
@@ -489,7 +489,7 @@ function voice(person){
 }
 function noteMidi(v, deg){ return v.reg + PENTA[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5); }
 function playNote(midi, when, vel, timbre, pan = 0){
-  if (!AC) return;
+  if (!AC || AC.state !== 'running') return;
   const o = AC.createOscillator(), g = AC.createGain(); const p = AC.createStereoPanner ? AC.createStereoPanner() : null;
   const f = midiHz(midi); let dec = 1.2;
   if (timbre === 'bell'){ o.type = 'sine'; const m = AC.createOscillator(), mg = AC.createGain(); m.frequency.value = f * 3.5; mg.gain.setValueAtTime(f * 1.2, when); mg.gain.exponentialRampToValueAtTime(1, when + 1.2); m.connect(mg); mg.connect(o.frequency); m.start(when); m.stop(when + 2.2); dec = 1.9; }
@@ -503,8 +503,9 @@ function playNote(midi, when, vel, timbre, pan = 0){
 }
 let nextStepTime = 0, stepIdx = 0;
 function scheduler(){
-  if (!AC || !started) return;
+  if (!AC || !started || AC.state !== 'running') return;
   const stepDur = 60 / CONFIG.bpm / 2;
+  if (nextStepTime < AC.currentTime) nextStepTime = AC.currentTime + .05;   // after a hidden tab / sleep: don't replay the missed steps
   while (nextStepTime < AC.currentTime + .12){
     const act = people.filter(p => p.mix > .04).sort((a, b) => (b.mix + (b.held ? 2 : 0)) - (a.mix + (a.held ? 2 : 0))).slice(0, CONFIG.maxVoices);
     const anyHeld = people.some(p => p.held);
@@ -555,6 +556,7 @@ function spawnCrowd(){
 
 // ───────────────────────── 상태 ─────────────────────────
 let harmony = 0, lastInput = performance.now(), found = 0, hugs = 0;
+const fadeAcc = { s: 0, f: 0 };
 const archive = [];
 function logEvent(type, data){ const e = Object.assign({ t: new Date().toISOString(), type }, data); archive.push(e); renderLog(); }
 
@@ -564,19 +566,21 @@ function update(dt, now){
   for (const p of people){
     // 귀 기울이기
     if (p.held){ p.holdT += dt; if (p.holdT > CONFIG.holdSec) p.target = 1; else p.target = Math.max(p.target, CONFIG.tapLevel); }
-    if (idle && !p.held && !p.resident && !(chorus && chorus.hold)){ p.target = 0; p.mix = Math.max(0, p.mix - dt / (CONFIG.fadeSec * (p.hugging || p.huggedOnce ? 2 : 1))); }
+    if (p.welcome && (!people.includes(p.welcome) || nowS() - (p.welcomeAt || 0) > 20)){ p.welcome = null; p.seek = null; }
+    if (idle && !p.held && !p.resident && !(p.tintT > 0) && !(chorus && chorus.hold)){ p.target = 0; p.mix = Math.max(0, p.mix - dt / (CONFIG.fadeSec * (p.hugging || p.huggedOnce ? 2 : 1))); }
     else if (p.mix < p.target) p.mix = Math.min(p.target, p.mix + dt / CONFIG.riseSec);
     if (p.mix === 0) p.huggedOnce = false;
     sum += p.mix;
-    if (p.hugCool > 0) p.hugCool -= dt;
+    if (p.hugCool > 0) p.hugCool -= dt; if (p.tintT > 0) p.tintT -= dt;
     // 이동
     let speed = p.speed * (p.held ? 0 : 1);
     if (p.hugging > 0){ p.hugging -= dt; speed = 0; if (p.hugging <= 0){ p.hugging = 0; p.seek = null; p.hugCool = CONFIG.hugCooldown; snapToNode(p); } }
     else if (p.pause > 0){ p.pause -= dt; speed = 0; }
     // 손잡고 걷기 (함께 들어온 두 사람)
-    if (p.follow && !p.hugging && !p.seek){ const q = p.follow; if (!people.includes(q)) p.follow = null; else { const tx = q.x + 7 * (q.big || 1) * (q.dir >= 0 ? 1 : -1), ty = q.y; p.x = lerp(p.x, tx, Math.min(1, dt * 6)); p.y = lerp(p.y, ty, Math.min(1, dt * 6)); p.dir = q.dir; if (!q.pause && !q.held && !q.hugging) p.frame = q.frame; else p.frame += dt * 2.2; continue; } }
+    if (p.follow && !p.hugging && !p.seek){ const q = p.follow; if (!people.includes(q)){ p.follow = null; snapToNode(p); } else { const tx = q.x + 7 * (q.big || 1) * (q.dir >= 0 ? 1 : -1), ty = q.y; p.x = lerp(p.x, tx, Math.min(1, dt * 6)); p.y = lerp(p.y, ty, Math.min(1, dt * 6)); p.dir = q.dir; if (!q.pause && !q.held && !q.hugging) p.frame = q.frame; else p.frame += dt * 2.2; continue; } }
     // 다가가기
-    if (!p.hugging && p.mix > .5 && p.hugCool <= 0 && !p.held && !(p.resident && !p.welcome) && !(chorus && !p.welcome)){
+    // visitors never click in v2: only a welcomer (6장 C) walks up to someone
+    if (!p.hugging && p.mix > .5 && p.hugCool <= 0 && !p.held && p.welcome){
       if (!p.seek || p.seek.mix < .4 || p.seek.hugging){ p.seek = null; let best = CONFIG.attractRadius, bp = null; for (const q of people){ if (q === p || q.resident || q.mix < .5 || q.hugging || q.hugCool > 0) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < best){ best = d; bp = q; } } p.seek = bp; }
     } else if (p.mix < .4) p.seek = null;
     if (p.seek && !p.hugging){
@@ -601,8 +605,10 @@ function update(dt, now){
   }
   harmony = clamp(sum / Math.max(6, people.length * .12), 0, 1);
   // 번짐/흐름 레이어 페이드
-  if (idle){ stx.save(); stx.setTransform(1, 0, 0, 1, 0, 0); stx.globalCompositeOperation = 'destination-out'; stx.fillStyle = `rgba(0,0,0,${clamp(dt / CONFIG.fadeSec * 2.2, 0, 1)})`; stx.fillRect(0, 0, stain.width, stain.height); stx.restore();
-    flx.save(); flx.setTransform(1, 0, 0, 1, 0, 0); flx.globalCompositeOperation = 'destination-out'; flx.fillStyle = `rgba(0,0,0,${clamp(dt / CONFIG.fadeSec * .35, 0, 1)})`; flx.fillRect(0, 0, flow.width, flow.height); flx.restore(); }
+  // fade in steps big enough to change an 8-bit canvas: blooms over ~20 s, walking trails over ~10 min
+  fadeAcc.s += dt; fadeAcc.f += dt;
+  if (fadeAcc.s > 1){ fadeAcc.s = 0; stx.save(); stx.setTransform(1, 0, 0, 1, 0, 0); stx.globalCompositeOperation = 'destination-out'; stx.fillStyle = 'rgba(0,0,0,.1)'; stx.fillRect(0, 0, stain.width, stain.height); stx.restore(); }
+  if (fadeAcc.f > 20){ fadeAcc.f = 0; flx.save(); flx.setTransform(1, 0, 0, 1, 0, 0); flx.globalCompositeOperation = 'destination-out'; flx.fillStyle = 'rgba(0,0,0,.06)'; flx.fillRect(0, 0, flow.width, flow.height); flx.restore(); }
 }
 function snapToNode(p){ let best = 1e9, bn = nodes[0]; for (const n of nodes){ const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < best){ best = d; bn = n; } } p.node = bn; p.prev = bn; p.next = bn; p.pickNext(); }
 function startHug(p, q){
@@ -654,7 +660,7 @@ function drawHeart(x, y, s, c){ ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + s
 // Visitors never touch the world. A first gesture only unlocks audio
 // (kiosk Chrome runs with --autoplay-policy=no-user-gesture-required).
 function ensureStart(){
-  if (!started){ initAudio(); started = true; if (AC) nextStepTime = AC.currentTime + .1; }
+  if (!started){ initAudio(); started = true; if (AC){ nextStepTime = AC.currentTime + .1; if (FQ.get('sink')) routeAudio(AC, FQ.get('sink')); } }
   if (AC && AC.state === 'suspended') AC.resume();
 }
 addEventListener('pointerdown', ensureStart); addEventListener('keydown', ensureStart);
@@ -670,10 +676,12 @@ let residents = [];
 // residents live in IndexedDB (js/store.js); writes are batched so a busy hour stays cheap
 let store = null, saveT = null;
 const storeReady = openStore().then(s => (store = s));
-function saveResidents(){ renderResidents(); if (BENCH) return; clearTimeout(saveT); saveT = setTimeout(() => { if (store) store.replaceAll(residents.map(residentRecord)).catch(e => console.warn('save failed', e)); }, 400); }
+function saveResidents(){ renderResidents(); if (BENCH) return; clearTimeout(saveT); saveT = setTimeout(() => { if (store) store.replaceAll(residents.filter(r => !String(r.id).startsWith('demo')).map(residentRecord)).catch(e => console.warn('save failed', e)); }, 400); }
 async function loadResidents(){
   await storeReady; const list = await store.loadAll();
-  for (const r of list){ if (!r.stem || !STEMS[r.stem]) continue; if (r.star){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); }
+  for (const r of list){ if (!r.stem || !STEMS[r.stem]) continue;
+    if (!r.tag || !r.tag.startsWith(hanjaOf(r.stem))) r.tag = `${hanjaOf(r.stem)} ${hhmm(new Date(r.createdAt || Date.now()))}`;
+    if (r.star){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); }
   promoteStars(); renderResidents();
 }
 // admin.html (another window) can hide residents or clear the world
@@ -687,14 +695,15 @@ const control = createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
 function addResident(r, fresh){
   const exit = pick(exits);
   const t = makePerson(r.seed || (5000 + Math.floor(R() * 1e6)), { color: residentColor(r.stem) }); if (r.bw) t.bw = r.bw; t.accColor = STEMS[r.stem].c2;
-  const mate = r.pair ? residents.find(x => x.pair === r.pair && x.pid) : null;
-  const startNode = mate ? (people.find(q => q.id === mate.pid) || {}).node || exit : (r.landAt ? r.landAt.node : exit);
+  const mate = r.pair ? residents.find(x => x.pair === r.pair && x.pid && !x.star) : null;
+  const mp = mate ? people.find(q => q.id === mate.pid) : null;
+  const startNode = mp ? mp.node : (r.landAt ? r.landAt.node : exit);
   const p = new Person(t, startNode, { resident: r, big: W2.big });
   p.stem = r.stem; p.mix = p.target = 1;
   p.arrT = nowS() - Math.max(0, (Date.now() - Date.parse(r.createdAt || new Date().toISOString())) / 1000); p.frontUntil = p.arrT + W2.frontSec;
   if (r.landAt){ p.x = r.landAt.x; p.y = r.landAt.y; } delete r.landAt; p.pickNext();
   // two who arrived together walk hand in hand
-  if (mate){ const q = people.find(q => q.id === mate.pid); if (q){ p.follow = q; q.followedBy = p; p.x = q.x + 7 * (q.big || 1); p.y = q.y; p.speed = q.speed; } }
+  if (mp){ const q = mp; p.follow = q; q.followedBy = p; p.x = q.x + 7 * (q.big || 1); p.y = q.y; p.speed = q.speed; }
   p.speed *= .85; people.push(p); r.pid = p.id; residents.push(r);
   if (fresh){ logEvent('resident', { id: r.id, stem: r.stem, color: r.color }); saveResidents(); } else renderResidents();
 }
@@ -712,15 +721,16 @@ const $ = id => document.getElementById(id);
 $('pClose').onclick = () => $('panel').classList.remove('open');
 $('rFade').oninput = e => { CONFIG.fadeSec = +e.target.value; $('vFade').textContent = e.target.value; };
 $('rVol').oninput = e => { CONFIG.volume = e.target.value / 100; $('vVol').textContent = e.target.value; if (master) master.gain.value = CONFIG.volume; };
+function todayCount(){ const d = new Date().toDateString(); return residents.filter(r => new Date(r.createdAt).toDateString() === d).length; }
 function swatch(c){ return `<span class="sw" style="background:${hsl(c.h, c.s, c.l)}"></span>`; }
 function renderLog(){
   const names = { hug: 'Welcome', resident: 'New resident', chorus: 'Five-element chorus' };
   $('aLog').innerHTML = archive.slice(-40).reverse().map(e => `<div>${e.colors ? swatch(e.colors[0]) + swatch(e.colors[1]) : (e.color ? swatch(e.color) : '')}<span>${e.t.slice(11, 19)} · ${names[e.type] || e.type}${e.stem ? ' · ' + hanjaOf(e.stem) : ''}${e.elements ? ' · ' + e.elements.map(hanjaOf).join(' ') : ''}</span></div>`).join('') || '<div class="small">The log is filling up…</div>';
 }
 function renderResidents(){
-  $('sRes').textContent = residents.length;
+  $('sRes').textContent = todayCount();
   $('aRes').innerHTML = residents.slice().reverse().map(r => `<div>${swatch(r.color)}<span>${r.tag || hanjaOf(r.stem) + ' ' + new Date(r.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${r.star ? ' · star' : ''}${r.pair ? ' · pair' : ''}</span><button class="btn" style="margin-left:auto;font-size:13px;padding:1px 7px" data-rm="${r.id}">Hide</button></div>`).join('') || '<div class="small">No visitors have joined yet</div>';
-  $('aRes').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const r = residents.find(x => x.id === b.dataset.rm); if (!r) return; people = people.filter(p => p.id !== r.pid); residents = residents.filter(x => x !== r); saveResidents(); });
+  $('aRes').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const r = residents.find(x => x.id === b.dataset.rm); if (!r) return; people = people.filter(p => p.id !== r.pid); residents = residents.filter(x => x !== r); stars.splice(0, stars.length, ...stars.filter(s => s.r !== r)); saveResidents(); });
 }
 let outText = '';
 function showModal(id, on){ $(id).classList.toggle('on', on); }
@@ -738,7 +748,7 @@ $('bExport').onclick = () => {
   $('oTitle').textContent = 'Archive log (JSON)'; $('oBody').innerHTML = `<textarea readonly>${outText.replace(/</g, '&lt;')}</textarea>`; $('oNote').textContent = 'No camera footage, faces or personal data are recorded.'; showModal('mOut', true);
 };
 $('bSimArr').onclick = () => { nextDemo = 0; const keep = W2.demo; W2.demo = true; const ja = joinAlive; joinAlive = 0; demoTick(nowS()); W2.demo = keep; joinAlive = ja; };
-$('bChorus').onclick = () => { if (!chorus && walkingResidents().length) startChorus(nowS()); };
+$('bChorus').onclick = () => { if (!chorus && !show && walkingResidents().length) startChorus(nowS()); };
 $('bClear').onclick = () => { const ids = new Set(residents.map(r => r.pid)); people = people.filter(p => !ids.has(p.id)); residents = []; stars.length = 0; saveResidents(); };
 
 // ───────────────────────── World v2: arrivals · shows · five-element chorus · stars ─────────────────────────
@@ -768,26 +778,28 @@ function startShow(list){
   show = { list, comets, t: 0, landed: false, pair: comets.length === 1 && comets[0].mate ? comets[0] : null };
   if (AC){ const t0 = AC.currentTime + .05; comets.forEach((c, i) => playNote(stemMidi(c.m.stem, 0), t0 + i * .3, .09, 'bell', 0)); }
 }
-function landComets(){
-  for (const c of show.comets){
+function landComet(c){
+  {
     const m = c.m; const r = { id: m.id, source: 'aura', stem: m.stem, color: residentColor(m.stem), seed: m.seed || Math.floor(R() * 1e6), bw: m.bw || 1, pair: m.partner || null, createdAt: m.at || new Date().toISOString(), tag: m.tag || `${hanjaOf(m.stem)} ${hhmm(new Date())}`, landAt: { x: c.tx, y: c.ty, node: c.node } };
     addResident(r, true);
-    const p = people.find(q => q.id === r.pid); if (!p) continue;
+    const p = people.find(q => q.id === r.pid); if (!p) return;
     const col = STEMS[m.stem].c1; bloom(c.tx, c.ty + 2, residentColor(m.stem), 2.2);
     // the world notices: nearby crowd turns and takes a little of the newcomer's colour
-    for (const q of people){ if (q.resident) continue; const d = Math.hypot(q.x - c.tx, q.y - c.ty); if (d < 190){ q.pause = Math.max(q.pause, 2.5 + R()); q.dir = c.tx > q.x ? 1 : -1; q.target = Math.max(q.target, .55 * (1 - d / 190) + .2); } }
+    for (const q of people){ if (q.resident) continue; const d = Math.hypot(q.x - c.tx, q.y - c.ty); if (d < 190){ q.pause = Math.max(q.pause, 2.5 + R()); q.dir = c.tx > q.x ? 1 : -1; q.target = Math.max(q.target, .55 * (1 - d / 190) + .2); q.tintT = 3 + R() * 2; } }
     // welcome: someone whose element generates the newcomer comes to greet
     if (!c.mate){ const el = STEMS[m.stem].el; const giver = people.filter(q => q.resident && q.stem && q !== p && !q.follow && GEN[STEMS[q.stem].el] === el && !q.hugging).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-      if (giver){ giver.welcome = p; giver.seek = p; giver.hugCool = 0; giver.frontUntil = nowS() + 30; c.welcomer = giver; } }
+      if (giver){ giver.welcome = p; giver.welcomeAt = nowS(); giver.seek = p; giver.hugCool = 0; giver.frontUntil = nowS() + 30; c.welcomer = giver; } }
   }
 }
 function updateShow(dt){
   if (!show){
-    if (arrivals.length){ const list = arrivals.length >= 3 ? arrivals.splice(0, arrivals.length) : [arrivals.shift()]; startShow(list); }
+    if (arrivals.length && !chorus){ const list = arrivals.length >= 3 ? arrivals.splice(0, 8) : [arrivals.shift()]; startShow(list); }
     return;
   }
-  show.t += dt; if (!show.landed && show.t > 2.3){ show.landed = true; landComets(); }
-  if (show.t > (show.comets.length > 1 ? 8.5 : 7.5)) show = null;
+  show.t += dt;
+  for (const c of show.comets) if (!c.landed && show.t > c.delay + 2.3){ c.landed = true; landComet(c); }
+  show.landed = show.comets.every(c => c.landed);
+  if (show.t > show.comets[show.comets.length - 1].delay + (show.comets.length > 1 ? 8.5 : 7.5)) show = null;
 }
 function drawShow(now){
   if (!show) return; const t = show.t; const env = clamp(t / .6, 0, 1) * clamp((7.4 - t) / .9, 0, 1);
@@ -945,7 +957,7 @@ function w2Hud(){
   const els = presentElements(); const missing = CYCLE.filter(e => !els.has(e));
   // 6장 B: the empty elements are shown, so the next visitors know who the city is waiting for
   $('sEls').innerHTML = 'Five elements ' + CYCLE.map(e => `<span style="color:${els.has(e) ? hslStr(EL_COLOR[e], 1, -18) : '#b5afa6'}">${EL_INFO[e].en}${els.has(e) ? '●' : '○'}</span>`).join(' ') + (missing.length && missing.length < 5 ? `<br><small>Still waiting for a spirit of ${missing.map(e => EL_INFO[e].en).join(', ')}</small>` : missing.length === 0 ? '<br><small>All five are here — the city is about to sing</small>' : '<br><small>Waiting for the first spirit</small>');
-  $('sRes').textContent = residents.length; $('sStars').textContent = stars.length;
+  $('sRes').textContent = todayCount(); $('sStars').textContent = stars.length;
 }
 
 // demo arrivals when no aura screen is connected (preview / ?demo=1)
@@ -1012,7 +1024,10 @@ function loop(now){
 }
 
 let resizeT = null;
-window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } }, 300); });
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => {
+  if (show){ arrivals.unshift(...show.comets.filter(c => !c.landed).map(c => c.m)); show = null; }
+  chorus = null; floorSpots = [];
+  const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } }, 300); });
 let booted = false;
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();

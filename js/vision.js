@@ -11,7 +11,9 @@ export const CONFIG = {
   minVis: 0.5,           // keypoint visibility needed to trust it
   smooth: 0.55,          // keypoint EMA (1 = no smoothing)
   detectInterval: 0,     // ms between pose detections (0 = every frame); raise if the render fps drops
-  lostSec: 0.6,          // a person missing this long has left the frame
+  lostSec: 0.6,          // missing this long near a frame edge = walked out
+  lostMidSec: 2.5,       // missing mid-frame (hidden behind someone) waits longer before counting as gone
+  edgeX: 0.12,
   matchDist: 0.2,        // max centre jump between frames (× frame width) for the same id
   voteSmooth: 0.12,      // colour vote EMA per detection
   minPixels: 24,         // fewer sampled pixels than this → keep the previous reading
@@ -31,10 +33,13 @@ export const CONFIG = {
     woodYinL: 60,        // lime, mint, pastel green → 乙
     waterYinL: 65, waterYinS: 30,                 // pale sky / slate → 癸
   },
-  mediapipe: {
+  mediapipe: {                // local copies first (offline after install), CDN as a fallback
+    local: './vendor/tasks-vision', localPose: './vendor/models/pose_landmarker_lite.task',
     cdn: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',
     pose: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
   },
+  // NOTE: MoveNet loads its model from tfhub.dev, which no longer serves it (404, Nov 2026).
+  // ?model=movenet is kept for comparison only; MediaPipe is the exhibition model.
   movenet: [
     'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.10.0/dist/tf-core.min.js',
     'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.10.0/dist/tf-converter.min.js',
@@ -266,9 +271,11 @@ export class Vision {
   }
 
   async _loadMediaPipe(){
-    const { cdn, pose } = this.C.mediapipe;
-    const vision = await import(`${cdn}/vision_bundle.mjs`);
-    const fileset = await vision.FilesetResolver.forVisionTasks(`${cdn}/wasm`);
+    const M = this.C.mediapipe;
+    let base = new URL(M.local, location.href).href, pose = new URL(M.localPose, location.href).href, vision;
+    try { vision = await import(`${base}/vision_bundle.mjs`); const r = await fetch(pose, { method: 'HEAD' }); if (!r.ok) throw new Error('no local model'); this.stats.source = 'local'; }
+    catch (e){ base = M.cdn; pose = M.pose; vision = await import(`${base}/vision_bundle.mjs`); this.stats.source = 'cdn'; }
+    const fileset = await vision.FilesetResolver.forVisionTasks(`${base}/wasm`);
     const opts = delegate => ({
       baseOptions: { modelAssetPath: pose, delegate }, runningMode: 'VIDEO', numPoses: this.C.maxPeople,
       minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5, outputSegmentationMasks: true,
@@ -331,11 +338,11 @@ export class Vision {
       this.mn.estimatePoses(this.frameCv).then(poses => {
         const cands = poses.map(p => { const kp = {}; for (const n of KP){ const q = p.keypoints.find(k => k.name === MN_NAME[n]); if (q) kp[n] = { x: q.x / W, y: q.y / H, v: q.score ?? 0 }; } return { kp }; });
         this._process(cands, performance.now()); this._tick(performance.now() - t0, performance.now());
-      }).catch(err => { this.stats.error = String(err.message || err); }).finally(() => { this._busy = false; });
+      }).catch(err => { this.stats.error = String(err.message || err); this._process([], performance.now()); }).finally(() => { this._busy = false; });
       return this.people;
     }
     const t0 = performance.now(); let res;
-    try { res = this.pose.detectForVideo(this.frameCv, ts); } catch (err){ this.stats.error = String(err.message || err); return this.people; }
+    try { res = this.pose.detectForVideo(this.frameCv, ts); } catch (err){ this.stats.error = String(err.message || err); this._process([], now); return this.people; }
     const cands = (res.landmarks || []).map((lm, i) => {
       const kp = {}; for (const n of KP){ const q = lm[MP_INDEX[n]]; kp[n] = { x: q.x, y: q.y, v: q.visibility ?? 1 }; }
       return { kp, mask: res.segmentationMasks ? res.segmentationMasks[i] : null };
@@ -378,7 +385,8 @@ export class Vision {
     for (let i = this.people.length - 1; i >= 0; i--){
       const p = this.people[i];
       if (p.lastSeen !== now) p.present = false;
-      if (now - p.lastSeen > C.lostSec * 1000){ this.people.splice(i, 1); if (this.onLeave) this.onLeave(p); }
+      const atEdge = !p.center || p.center.x < C.edgeX || p.center.x > 1 - C.edgeX || p.sim;
+      if (now - p.lastSeen > (atEdge ? C.lostSec : C.lostMidSec) * 1000){ this.people.splice(i, 1); if (this.onLeave) this.onLeave(p); }
     }
     for (const p of this.people){
       const geo = bodyGeometry(p.kp, fw, fh, C); if (geo) p.geo = geo;

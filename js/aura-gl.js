@@ -71,7 +71,7 @@ precision highp float;
 uniform sampler2D uPos, uMeta, uEmit;
 uniform vec4 uCount, uWeight, uPresent, uSpeed, uTurb, uLife, uSwirl, uRadial, uGrav, uBoost, uGather, uBurst;
 uniform vec2 uDir[4], uCenter[4];
-uniform float uIdleW, uTime, uDt, uScale, uNoise, uFade, uRespawn;
+uniform float uIdleW, uTime, uHashT, uDt, uScale, uNoise, uFade, uRespawn;   // uHashT = time mod 100 s (float32-safe hashing)
 uniform vec2 uRes;
 layout(location = 0) out vec4 oPos;
 layout(location = 1) out vec4 oMeta;
@@ -80,8 +80,8 @@ void main(){
   ivec2 ij = ivec2(gl_FragCoord.xy);
   vec4 P = texelFetch(uPos, ij, 0), M = texelFetch(uMeta, ij, 0);
   vec2 pos = P.xy, vel = P.zw; float life = M.x, maxL = M.y, own = M.z, seed = M.w;
-  float r0 = h1(vec2(seed, uTime * 1.37)), r1 = h1(vec2(seed * 1.7 + 3.1, uTime)), r2 = h1(vec2(uTime * .71, seed + 9.2));
-  float r3 = h1(vec2(seed + uTime, 2.3)), r4 = h1(vec2(seed * 3.3, uTime * .3 + 5.));
+  float r0 = h1(vec2(seed, uHashT * 1.37)), r1 = h1(vec2(seed * 1.7 + 3.1, uHashT)), r2 = h1(vec2(uHashT * .71, seed + 9.2));
+  float r3 = h1(vec2(seed + uHashT, 2.3)), r4 = h1(vec2(seed * 3.3, uHashT * .3 + 5.));
   if (life <= 0.){
     float bmax = max(max(uBurst.x, uBurst.y), max(uBurst.z, uBurst.w));
     if (r0 < uDt * uRespawn * (1. + bmax * 25.)){
@@ -290,6 +290,7 @@ export class AuraGL {
     this.slotOf = new Map(); this.slotFree = [0, 0, 0, 0]; this.slotId = [null, null, null, null];
     this.t = 0;
     try { this._init(); this.ok = true; } catch (e){ this.error = String(e.message || e); console.warn('aura-gl', e); }
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ok = false; this.error = 'context lost'; if (this.onLost) this.onLost(); });
   }
 
   _init(){
@@ -432,7 +433,7 @@ export class AuraGL {
     v4('uCount', U.count); v4('uWeight', U.weight); v4('uPresent', U.present); v4('uSpeed', U.speed); v4('uTurb', U.turb); v4('uLife', U.life);
     v4('uSwirl', U.swirl); v4('uRadial', U.radial); v4('uGrav', U.grav); v4('uBoost', U.boost); v4('uGather', U.gather); v4('uBurst', U.burst);
     gl.uniform2fv(P.u.uDir, U.dir); gl.uniform2fv(P.u.uCenter, U.center);
-    gl.uniform1f(P.u.uIdleW, idleW); gl.uniform1f(P.u.uTime, this.t); gl.uniform1f(P.u.uDt, dt); gl.uniform1f(P.u.uScale, scale);
+    gl.uniform1f(P.u.uIdleW, idleW); gl.uniform1f(P.u.uTime, this.t % 3600); gl.uniform1f(P.u.uHashT, this.t % 100); gl.uniform1f(P.u.uDt, dt); gl.uniform1f(P.u.uScale, scale);
     gl.uniform1f(P.u.uNoise, C.noiseScale); gl.uniform1f(P.u.uFade, C.fadeOut); gl.uniform1f(P.u.uRespawn, C.respawn); gl.uniform2f(P.u.uRes, this.W, this.H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.cur = 1 - this.cur;
@@ -454,7 +455,7 @@ export class AuraGL {
     const cur = this.state[this.cur];
     this._bind(P, 'uPos', cur.pos, 0); this._bind(P, 'uMeta', cur.meta, 1);
     gl.uniform1i(P.u.uW, C.stateW); gl.uniform2f(P.u.uRes, this.W, this.H); gl.uniform1f(P.u.uScale, scale); gl.uniform1f(P.u.uPx, this.px);
-    gl.uniform1f(P.u.uTime, this.t); gl.uniform1f(P.u.uIdleA, C.idleAlpha); gl.uniform1f(P.u.uIdleSize, C.idleSize); gl.uniform1f(P.u.uGain, C.gain);
+    gl.uniform1f(P.u.uTime, this.t % 3600); gl.uniform1f(P.u.uIdleA, C.idleAlpha); gl.uniform1f(P.u.uIdleSize, C.idleSize); gl.uniform1f(P.u.uGain, C.gain);
     gl.uniform3fv(P.u.uColA, U.colA); gl.uniform3fv(P.u.uColB, U.colB);
     gl.uniform3fv(P.u.uIdleCol, ELEMENT_ORDER.flatMap(e => hslRgb(ELEMENTS[e].aura[0])));
     gl.uniform4fv(P.u.uSize, U.size); gl.uniform4fv(P.u.uInt, U.int); gl.uniform4fv(P.u.uShape, U.shape); gl.uniform4fv(P.u.uBoost, U.boost); gl.uniform4fv(P.u.uTwinkle, U.twinkle);

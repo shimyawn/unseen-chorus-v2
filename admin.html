@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unseen Chorus — Admin</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Serif+KR:wght@900&display=swap" rel="stylesheet">
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
   * { box-sizing:border-box; }
   body { margin:0; background:#000; color:#fff; font:14px/1.5 'Inter',sans-serif; }
@@ -132,7 +131,7 @@ function download(name, text, type){ const a = document.createElement('a'); a.hr
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 $('bJson').onclick = () => download(`unseen-chorus-residents-${stamp()}.json`, JSON.stringify({ work: 'Unseen Chorus', exportedAt: new Date().toISOString(), residents: list }, null, 1), 'application/json');
 $('bCsv').onclick = () => download(`unseen-chorus-residents-${stamp()}.csv`,
-  'id,stem,hanja,element,yin,createdAt,pair,star,color\n' + list.map(r => { const st = STEM[r.stem] || {}; return [r.id, r.stem, st.hanja, st.element, st.yin, r.createdAt, r.pair || '', !!r.star, r.color ? `hsl(${r.color.h} ${r.color.s}% ${r.color.l}%)` : ''].join(','); }).join('\n'), 'text/csv');
+  '\ufeff' + 'id,stem,hanja,element,yin,createdAt,pair,star,color\n' + list.map(r => { const st = STEM[r.stem] || {}; return [r.id, r.stem, st.hanja, st.element, st.yin, r.createdAt, r.pair || '', !!r.star, r.color ? `hsl(${r.color.h} ${r.color.s}% ${r.color.l}%)` : ''].join(','); }).join('\n'), 'text/csv');
 
 // ── settings ──
 const S = loadSettings();
