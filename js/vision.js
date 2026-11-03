@@ -461,6 +461,12 @@ export class Vision {
       style: { shirt: css(SIM_SHIRTS[stem]), trace: css(SIM_SHIRTS[STEM_ORDER[ti]]), skin: ['#e9c6aa', '#d9b08f', '#f1d2bb', '#c99a78'][i % 4], hair: ['#2b2320', '#4a3729', '#1d1a19', '#5c4433'][i % 4] } });
   }
   simRemove(){ if (this.sim && this.sim.length > 1) this.sim.pop(); }
+  /** soak test: send sim person i away / back, optionally in a different shirt */
+  simSet(i, { present, stem } = {}){
+    const f = this.sim && this.sim[i]; if (!f) return;
+    if (present != null) f.present = present;
+    if (stem && stem !== f.stem){ const ti = (STEM_ORDER.indexOf(stem) + 3) % 10; f.stem = stem; f.style.shirt = css(SIM_SHIRTS[stem]); f.style.trace = css(SIM_SHIRTS[STEM_ORDER[ti]]); }
+  }
   simHands(up){ if (this.sim) for (const f of this.sim) f.handsTarget = up ? 1 : 0; }
   /** type: move | down | up | leave | enter; x, y normalized to the frame */
   simPointer(type, x, y){

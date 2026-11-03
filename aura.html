@@ -84,6 +84,7 @@ import { Vision } from './js/vision.js';
 import { AuraGL } from './js/aura-gl.js';
 import { Chorus } from './js/audio.js';
 import { createChannel, arrivalMessage } from './js/channel.js';
+import { loadSettings } from './js/settings.js';
 import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relation, RELATION_LABEL } from './js/elements.js';
 
 const q = new URLSearchParams(location.search);
@@ -144,6 +145,11 @@ setInterval(() => {
 }, 1500);
 const fmt2 = n => String(n).padStart(2, '0');
 const nowSec = () => performance.now() / 1000;
+
+// operator settings from admin.html (saved in this browser, pushed live)
+function applySettings(S){ chorus.setVolume(S.auraVolume); aura.C.gain = S.glGain; CONFIG.overlay = Math.min(.2, S.overlay); }
+applySettings(loadSettings());
+createChannel({ name: 'unseen-chorus-admin', onMessage: m => { if (m.type === 'config' && m.settings) applySettings(m.settings); } });
 
 const vision = new Vision({
   model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems,
@@ -644,7 +650,7 @@ function hud(t, people, links){
   $('status').textContent = status;
   if (cap){ $('caption').textContent = cap; $('caption').style.opacity = 1; } else $('caption').style.opacity = 0;
   $('soundNote').classList.toggle('on', chorus.state !== 'running');
-  if (!debugOn) return;
+  if (!debugOn || BENCH) return;   // the benchmark owns the debug panel
   const s = vision.stats;
   $('debug').textContent = [
     `AURA        fps ${fps}`,
@@ -654,6 +660,7 @@ function hud(t, people, links){
     `gl          ${aura.ok ? (CONFIG.gl ? 'on' : 'hidden') : 'off · ' + aura.error}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
     `audio       ${chorus.state}`,
     `world       ${Date.now() - worldAlive < 4000 ? 'connected' : 'offline'} · sent ${sentCount} · side ${CONFIG.worldSide}`,
+    SOAK ? `soak        up ${((performance.now() / 1000 - soak.start) / 60).toFixed(1)} min · min fps ${soak.minFps === 999 ? '-' : soak.minFps}${performance.memory ? ' · heap ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : ''}` : '',
     `people      ${here.length} / ${people.length} · links ${links.length}${links.length ? ' · best ' + (bestLink(links)?.rel.id || '-') : ''} · fx ${parts.length}`,
     ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.state || '-'} ${p.locked ? STEM[p.locked.stem].hanja + ' ' + p.locked.time : '··'}`
       + ` read ${p.reading ? STEM[p.reading.stem].hanja : '··'} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s`),
@@ -707,7 +714,36 @@ function frame(now){
 
   fpsN++; if (now - fpsT > 500){ fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
   if (now - hudT > 200){ hudT = now; hud(t, people, linked); }
+  benchTick(dt, people); soakTick(t);
   requestAnimationFrame(frame);
+}
+
+// ───────── ?bench=1 (sim): fps with 1–4 people · ?soak=1 (sim): visitors come and go on their own ─────────
+const BENCH = q.has('bench') && CONFIG.model === 'sim', SOAK = q.has('soak') && CONFIG.model === 'sim';
+const bench = { i: 0, t: 0, n: 0, acc: 0, det: 0, rows: [], done: false };
+function benchTick(dt, people){
+  if (!BENCH || bench.done) return;
+  bench.t += dt; if (bench.t > 3){ bench.acc += dt; bench.n++; bench.det += vision.stats.detectMs; }
+  if (bench.t > 9){
+    bench.rows.push({ people: people.length, fps: Math.round(bench.n / bench.acc), detectMs: +(bench.det / bench.n).toFixed(1), screen: `${Math.round(W * DPR)}×${Math.round(H * DPR)}` });
+    bench.t = bench.n = bench.acc = bench.det = 0;
+    if (people.length >= 4){ bench.done = true; console.log('AURA BENCHMARK\n' + JSON.stringify(bench.rows)); } else vision.simAdd();
+  }
+  if (!debugOn){ debugOn = true; $('debug').classList.add('on'); }
+  $('debug').textContent = ['AURA BENCHMARK', 'people  fps  detect ms  screen', ...bench.rows.map(r => `${String(r.people).padStart(6)}  ${String(r.fps).padStart(3)}  ${String(r.detectMs).padStart(9)}  ${r.screen}`), bench.done ? 'done' : `measuring ${people.length}…`].join('\n');
+}
+const soak = { start: performance.now() / 1000, next: [], minFps: 999 };
+function soakTick(t){
+  if (!SOAK) return;
+  if (t - soak.start > 10) soak.minFps = Math.min(soak.minFps, fps);
+  (vision.sim || []).forEach((f, i) => {
+    if (soak.next[i] == null) soak.next[i] = t + 12 + Math.random() * 20;
+    if (t < soak.next[i]) return;
+    if (f.present){ vision.simSet(i, { present: false }); soak.next[i] = t + 4 + Math.random() * 6; }
+    else { vision.simSet(i, { present: true, stem: STEM_ORDER[Math.floor(Math.random() * 10)] }); f.x = .15 + Math.random() * .7; soak.next[i] = t + 15 + Math.random() * 25; }
+  });
+  // wander so pairs meet and part
+  (vision.sim || []).forEach((f, i) => { if (f !== vision._drag) f.x = Math.max(.08, Math.min(.92, f.x + Math.sin(t * .23 + i * 2) * .0008)); });
 }
 
 // ───────── input (operator + sim only; visitors never touch anything) ─────────

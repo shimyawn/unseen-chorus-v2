@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unseen Chorus — Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Serif+KR:wght@900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#000; color:#fff; font:14px/1.5 'Inter',sans-serif; }
+  .hz { font-family:'Noto Serif KR', serif; font-weight:900; }
+  main { max-width:1100px; margin:0 auto; padding:24px 20px 60px; display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+  header { max-width:1100px; margin:0 auto; padding:24px 20px 0; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:15px; letter-spacing:.16em; }
+  .pill { font-size:12px; letter-spacing:.12em; color:#525252; border:1px solid #262626; padding:4px 10px; }
+  .pill.on { color:#fff; border-color:#fff; }
+  section { border:1px solid #262626; padding:16px 18px; }
+  h2 { margin:0 0 12px; font-size:11px; letter-spacing:.18em; color:#8a8a8a; font-weight:600; }
+  button { font:600 12px 'Inter',sans-serif; letter-spacing:.08em; background:#000; color:#fff; border:1px solid #fff; padding:8px 12px; cursor:pointer; }
+  button:hover { background:#fff; color:#000; }
+  button.danger { border-color:#7f1d1d; color:#fca5a5; }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  label { display:block; margin:10px 0 4px; font-size:12px; color:#bdbdbd; }
+  label b { color:#fff; }
+  input[type=range] { width:100%; accent-color:#fff; }
+  .list { max-height:420px; overflow:auto; border-top:1px solid #262626; }
+  .row { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid #171717; }
+  .sw { width:10px; height:10px; border-radius:50%; flex:none; }
+  .row .t { flex:1; }
+  .row button { padding:3px 8px; font-size:11px; }
+  .muted { color:#8a8a8a; font-size:12px; }
+  .stat { display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-variant-numeric:tabular-nums; }
+  code { background:#171717; padding:1px 5px; font-size:12px; }
+  a { color:#fff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>UNSEEN CHORUS · ADMIN</h1>
+  <span class="pill" id="pAura">AURA ○</span>
+  <span class="pill" id="pWorld">WORLD ○</span>
+  <span class="muted">Operator only. Never shown to visitors.</span>
+</header>
+<main>
+  <section>
+    <h2>NOW</h2>
+    <div class="stat">
+      <span>Residents walking</span><b id="nWalk">0</b>
+      <span>Stars in the sky</span><b id="nStar">0</b>
+      <span>Arrivals today</span><b id="nToday">0</b>
+      <span>Elements present today</span><b id="nEls">–</b>
+      <span>Storage</span><b id="nStore">–</b>
+    </div>
+    <h2 style="margin-top:18px">WORLD</h2>
+    <div class="btns">
+      <button id="bSim">Simulate arrival</button>
+      <button id="bChorus">Play chorus now</button>
+      <button id="bClear" class="danger">Clear all residents</button>
+    </div>
+    <h2 style="margin-top:18px">EXPORT</h2>
+    <div class="btns">
+      <button id="bJson">Residents · JSON</button>
+      <button id="bCsv">Residents · CSV</button>
+    </div>
+    <p class="muted">Only spirit, colour, time, body ratio and pair id are kept. No video or faces.</p>
+  </section>
+
+  <section>
+    <h2>SETTINGS</h2>
+    <label>World volume <b id="vWorldVol"></b></label><input type="range" id="sWorldVol" min="0" max="100">
+    <label>Aura volume <b id="vAuraVol"></b></label><input type="range" id="sAuraVol" min="0" max="100">
+    <label>Walking residents before stars <b id="vMax"></b></label><input type="range" id="sMax" min="20" max="200" step="10">
+    <label>Chorus at least every <b id="vChorus"></b> min</label><input type="range" id="sChorus" min="2" max="20">
+    <label>Aura particle layer <b id="vGl"></b></label><input type="range" id="sGl" min="0" max="60">
+    <label>Camera film (dark overlay, ≤ 20%) <b id="vFilm"></b></label><input type="range" id="sFilm" min="0" max="20">
+    <p class="muted">Saved in this browser and sent live to both screens.</p>
+  </section>
+
+  <section style="grid-column:1/-1">
+    <h2>RESIDENTS</h2>
+    <div class="list" id="list"><div class="muted">Loading…</div></div>
+  </section>
+
+  <section style="grid-column:1/-1">
+    <h2>CHECKS</h2>
+    <div class="btns">
+      <a href="world.html?bench=1" target="_blank"><button>World benchmark</button></a>
+      <a href="aura.html?sim=1&bench=1" target="_blank"><button>Aura benchmark (1–4 people)</button></a>
+      <a href="aura.html?sim=4&soak=1&debug" target="_blank"><button>Aura soak test</button></a>
+      <a href="world.html?floorsim=1&demo=0" target="_blank"><button>World with floor simulation</button></a>
+    </div>
+    <p class="muted">Soak: four virtual visitors come, read, connect and leave on their own for as long as it runs — open it next to world.html and leave it for 8 hours (PLAN §8-3 C9). The debug panel shows uptime, arrivals sent and the lowest fps.</p>
+  </section>
+</main>
+
+<script type="module">
+import { STEM, ELEMENTS } from './js/elements.js';
+import { openStore } from './js/store.js';
+import { createChannel } from './js/channel.js';
+import { loadSettings, saveSettings, SETTINGS_DEFAULT } from './js/settings.js';
+
+const $ = id => document.getElementById(id);
+const store = await openStore();
+const admin = createChannel({ name: 'unseen-chorus-admin' });
+let auraAt = 0, worldAt = 0;
+createChannel({ onMessage: m => { if (m.type === 'join-ping') auraAt = Date.now(); if (m.type === 'city-hello') worldAt = Date.now(); } });
+setInterval(() => {
+  $('pAura').textContent = Date.now() - auraAt < 4000 ? 'AURA ●' : 'AURA ○'; $('pAura').classList.toggle('on', Date.now() - auraAt < 4000);
+  $('pWorld').textContent = Date.now() - worldAt < 4000 ? 'WORLD ●' : 'WORLD ○'; $('pWorld').classList.toggle('on', Date.now() - worldAt < 4000);
+}, 1000);
+
+// ── residents ──
+let list = [];
+async function refresh(){
+  list = await store.loadAll();
+  const today = new Date().toDateString(), todays = list.filter(r => new Date(r.createdAt).toDateString() === today);
+  $('nWalk').textContent = list.filter(r => !r.star).length; $('nStar').textContent = list.filter(r => r.star).length;
+  $('nToday').textContent = todays.length; $('nStore').textContent = store.kind;
+  const els = new Set(todays.map(r => STEM[r.stem] && STEM[r.stem].element).filter(Boolean));
+  $('nEls').textContent = Object.keys(ELEMENTS).map(e => ELEMENTS[e].en + (els.has(e) ? ' ●' : ' ○')).join('  ');
+  $('list').innerHTML = list.slice().reverse().map(r => { const st = STEM[r.stem], c = st ? st.aura[0] : { h: 0, s: 0, l: 60 };
+    return `<div class="row"><span class="sw" style="background:hsl(${c.h},${c.s}%,${c.l}%)"></span><span class="t"><span class="hz">${st ? st.hanja : '?'}</span> ${st ? st.en : ''} · ${new Date(r.createdAt).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}${r.pair ? ' · pair' : ''}${r.star ? ' · star' : ''}</span><button data-id="${r.id}">Hide</button></div>`; }).join('') || '<div class="muted">No visitors have joined yet</div>';
+  $('list').querySelectorAll('button[data-id]').forEach(b => b.onclick = async () => { await store.remove(b.dataset.id); admin.post({ type: 'hide', id: b.dataset.id }); refresh(); });
+}
+refresh(); setInterval(refresh, 4000);
+
+$('bSim').onclick = () => admin.post({ type: 'simulate' });
+$('bChorus').onclick = () => admin.post({ type: 'chorus' });
+$('bClear').onclick = async () => { if (!confirm('Remove every visitor resident and star from the world?')) return; await store.clear(); admin.post({ type: 'clear' }); refresh(); };
+function download(name, text, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+$('bJson').onclick = () => download(`unseen-chorus-residents-${stamp()}.json`, JSON.stringify({ work: 'Unseen Chorus', exportedAt: new Date().toISOString(), residents: list }, null, 1), 'application/json');
+$('bCsv').onclick = () => download(`unseen-chorus-residents-${stamp()}.csv`,
+  'id,stem,hanja,element,yin,createdAt,pair,star,color\n' + list.map(r => { const st = STEM[r.stem] || {}; return [r.id, r.stem, st.hanja, st.element, st.yin, r.createdAt, r.pair || '', !!r.star, r.color ? `hsl(${r.color.h} ${r.color.s}% ${r.color.l}%)` : ''].join(','); }).join('\n'), 'text/csv');
+
+// ── settings ──
+const S = loadSettings();
+const bind = (id, key, fmt, toVal = v => v, fromVal = v => v) => {
+  const el = $('s' + id), out = $('v' + id);
+  el.value = fromVal(S[key]); out.textContent = fmt(S[key]);
+  el.oninput = () => { S[key] = toVal(+el.value); out.textContent = fmt(S[key]); saveSettings(S); admin.post({ type: 'config', settings: S }); };
+};
+bind('WorldVol', 'worldVolume', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
+bind('AuraVol', 'auraVolume', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
+bind('Max', 'maxWalking', v => v);
+bind('Chorus', 'chorusEveryMin', v => v);
+bind('Gl', 'glGain', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
+bind('Film', 'overlay', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
+</script>
+</body>
+</html>

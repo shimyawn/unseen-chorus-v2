@@ -102,6 +102,7 @@ import { STEMS as STEM_LIST, ELEMENTS as EL_DATA, ELEMENT_ORDER, STEM_ORDER, GEN
 import { createChannel } from './js/channel.js';
 import { openStore, residentRecord } from './js/store.js';
 import { FloorSense } from './js/floor.js';
+import { loadSettings } from './js/settings.js';
 (() => {
 'use strict';
 // ───────────────────────── 10 STEMS — from js/elements.js (v0.4 field names kept for this file) ─────────────────────────
@@ -669,7 +670,7 @@ let residents = [];
 // residents live in IndexedDB (js/store.js); writes are batched so a busy hour stays cheap
 let store = null, saveT = null;
 const storeReady = openStore().then(s => (store = s));
-function saveResidents(){ renderResidents(); clearTimeout(saveT); saveT = setTimeout(() => { if (store) store.replaceAll(residents.map(residentRecord)).catch(e => console.warn('save failed', e)); }, 400); }
+function saveResidents(){ renderResidents(); if (BENCH) return; clearTimeout(saveT); saveT = setTimeout(() => { if (store) store.replaceAll(residents.map(residentRecord)).catch(e => console.warn('save failed', e)); }, 400); }
 async function loadResidents(){
   await storeReady; const list = await store.loadAll();
   for (const r of list){ if (!r.stem || !STEMS[r.stem]) continue; if (r.star){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); }
@@ -681,7 +682,7 @@ const control = createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
   if (m.type === 'clear'){ $('bClear').click(); }
   if (m.type === 'chorus'){ $('bChorus').click(); }
   if (m.type === 'simulate'){ $('bSimArr').click(); }
-  if (m.type === 'config'){ Object.assign(W2, m.w2 || {}); if (m.volume != null){ CONFIG.volume = m.volume; if (master) master.gain.value = m.volume; } }
+  if (m.type === 'config' && m.settings) applySettings(m.settings);
 } });
 function addResident(r, fresh){
   const exit = pick(exits);
@@ -961,11 +962,44 @@ function demoTick(t){
 }
 function w2Update(dt, t){ updateShow(dt); updateChorus(dt); maybeChorus(t); promoteStars(); demoTick(t); }
 
+// ───────────────────────── settings (admin.html) ─────────────────────────
+function applySettings(S){
+  CONFIG.volume = S.worldVolume; if (master) master.gain.value = S.worldVolume;
+  if (!QS.has('max')) W2.maxWalking = S.maxWalking;
+  if (!W2.demo) W2.chorusEvery = S.chorusEveryMin * 60;
+}
+applySettings(loadSettings());
+
+// ───────────────────────── ?bench=1 — PLAN §8-1 table: fps vs walking residents ─────────────────────────
+const BENCH = QS.has('bench');
+const bench = { stages: [0, 50, 100, 200, 400], i: -1, t: 0, n: 0, acc: 0, rows: [], done: false };
+function benchTick(dt){
+  if (!BENCH || bench.done) return;
+  bench.t += dt;
+  if (bench.i >= 0 && bench.t > 1.5){ bench.acc += dt; bench.n++; }
+  if (bench.i < 0 || bench.t > 7){
+    if (bench.i >= 0) bench.rows.push({ resolution: `${Math.round(W * DPR)}×${Math.round(H * DPR)}`, crowd: people.filter(p => !p.resident).length, residents: walkingResidents().length, fps: Math.round(bench.n / bench.acc) });
+    bench.i++; bench.t = 0; bench.n = 0; bench.acc = 0;
+    if (bench.i >= bench.stages.length){ bench.done = true; console.log('WORLD BENCHMARK\n' + JSON.stringify(bench.rows)); return; }
+    W2.maxWalking = 1e9; W2.demo = false;
+    const want = bench.stages[bench.i];
+    while (walkingResidents().length < want){ const st = STEM_KEYS[Math.floor(R() * 10)]; addResident({ id: 'bench' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(R() * 1e6), bw: 1, createdAt: new Date().toISOString(), tag: `${hanjaOf(st)} bench` }, false); }
+  }
+}
+function drawBench(){
+  if (!BENCH) return;
+  const lines = ['BENCHMARK  (PLAN §8-1)', 'resolution   crowd  residents  fps', ...bench.rows.map(r => `${r.resolution.padEnd(12)} ${String(r.crowd).padStart(5)}  ${String(r.residents).padStart(9)}  ${String(r.fps).padStart(3)}`),
+    bench.done ? 'done — copy this table into PLAN §8-1' : `measuring ${bench.stages[bench.i] ?? ''} residents…`];
+  ctx.save(); ctx.font = '13px ui-monospace, Menlo, monospace'; const w = 380, h = 22 + lines.length * 18;
+  ctx.fillStyle = 'rgba(0,0,0,.85)'; ctx.fillRect(W - w - 16, 60, w, h); ctx.fillStyle = '#fff'; ctx.textBaseline = 'top';
+  lines.forEach((l, i) => ctx.fillText(l, W - w - 4, 72 + i * 18)); ctx.restore();
+}
+
 // ───────────────────────── 루프 ─────────────────────────
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 60, uiT = 0;
 function loop(now){
   const dt = clamp((now - last) / 1000, 0, .05); last = now;
-  update(dt, now); updateFloor(now); w2Update(dt, now / 1000); render(now); scheduler();
+  update(dt, now); updateFloor(now); w2Update(dt, now / 1000); benchTick(dt); render(now); drawBench(); scheduler();
   fpsAcc += dt; fpsN++; if (fpsAcc > .5){ fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   uiT -= dt; if (uiT <= 0){ uiT = .25;
     const voices = Math.min(CONFIG.maxVoices, people.filter(p => p.mix > .04).length);
