@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,6 +11,8 @@
   * { box-sizing:border-box; user-select:none; }
   html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff; font-family:'Inter','Pretendard',sans-serif; }
   #cv { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
+  /* aura layer: GPU particles, screen-blended over the camera */
+  #gl { position:fixed; inset:0; width:100vw; height:100vh; display:block; mix-blend-mode:screen; pointer-events:none; }
   #cam { position:fixed; top:-9999px; left:-9999px; width:2px; height:2px; opacity:0; pointer-events:none; }
   /* CLOSER: solid black boxes, white type */
   .box { background:#000; color:#fff; border:1px solid #262626; }
@@ -20,7 +22,6 @@
   #top #status { color:#d4d4d4; }
   #caption { position:fixed; left:50%; bottom:6vh; transform:translateX(-50%); padding:16px 26px; text-align:center; pointer-events:none; max-width:min(92vw, 900px); transition:opacity .6s; }
   #caption .en { font-size:clamp(16px,2.4vmin,34px); font-weight:600; letter-spacing:-.01em; }
-  #caption .ko { margin-top:6px; font-size:clamp(13px,1.8vmin,26px); color:#a3a3a3; }
   #msg { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); padding:26px 30px; max-width:min(90vw,520px); font-size:14px; line-height:1.55; display:none; }
   #msg.on { display:block; }
   #msg b { display:block; font-size:12px; letter-spacing:.14em; color:#a3a3a3; margin-bottom:8px; }
@@ -32,15 +33,17 @@
 <body>
 <video id="cam" playsinline autoplay muted></video>
 <canvas id="cv"></canvas>
+<canvas id="gl"></canvas>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span></div>
-<div id="caption" class="box"><div class="en" id="capEn">Step closer to see your aura</div><div class="ko" id="capKo">가까이 와서 당신의 아우라를 보세요</div></div>
+<div id="caption" class="box"><div class="en" id="capEn">Step closer to see your aura</div></div>
 <div id="msg" class="box"></div>
 <div id="debug" class="box"></div>
 
 <script type="module">
 import { Vision } from './js/vision.js';
-import { STEM, ELEMENTS } from './js/elements.js';
+import { AuraGL } from './js/aura-gl.js';
+import { STEM, ELEMENTS, STEM_ORDER } from './js/elements.js';
 
 const q = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -56,13 +59,18 @@ const CONFIG = {
   stems: stemParam('stem') ? [stemParam('stem')] : [stemParam('a'), stemParam('b')].filter(Boolean),
   debug: q.has('debug'),
   labelAlpha: 0.38,                    // debug mask tint
+  fadeIn: 1.2,                         // s for an aura to bloom / fade
+  boostEase: 4,                        // how fast raised hands grow the aura (1/s)
 };
+// camera mode: ?stem=壬 pins every aura to one spirit (sim mode dresses the figures instead)
+let override = CONFIG.model !== 'sim' ? stemParam('stem') : null;
 
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
 const video = $('cam');
 let W = 0, H = 0, DPR = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false;
 let debugOn = CONFIG.debug;
+const aura = new AuraGL($('gl'));
 $('debug').classList.toggle('on', debugOn);
 
 const vision = new Vision({
@@ -74,6 +82,7 @@ function resize(){
   DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   if (CONFIG.model === 'sim') vision.setSimSize(W, H);
+  aura.resize(W, H, DPR);
 }
 addEventListener('resize', resize);
 
@@ -127,8 +136,8 @@ function drawDebug(people){
     ctx.fillStyle = '#fff';
     for (const n in p.kp){ const a = p.kp[n]; if (a.v < .5) continue; const [x, y] = toScreen(a.x, a.y); ctx.fillRect(x - 2, y - 2, 4, 4); }
     // CLOSER-style tag above the head (debug only — the reveal tag is C3)
-    const r = p.reading, line1 = `#${p.id}  ${r ? r.stem + ' ' + STEM[r.stem].tag : 'READING…'}`;
-    const line2 = r ? r.ratio.slice(0, 3).map(([e, v]) => `${e} ${Math.round(v * 100)}`).join(' · ') + (p.handsUp > .5 ? '  ↑' : '') : '';
+    const r = p.reading, line1 = `#${p.id}  ${r ? STEM[r.stem].hanja + ' ' + STEM[r.stem].tag : 'READING…'}`;
+    const line2 = r ? r.ratio.slice(0, 3).map(([e, v]) => `${ELEMENTS[e].en} ${Math.round(v * 100)}`).join(' · ') + (p.handsUp > .5 ? '  ↑' : '') : '';
     ctx.font = '600 12px Inter, Pretendard, sans-serif';
     const bw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 30, bh = line2 ? 42 : 26;
     const bx = fx - bw / 2, by = fy - p.geo.face.r * k - bh - 10;
@@ -149,8 +158,7 @@ function hud(now, people){
   $('status').textContent = noCamera ? 'NO CAMERA' : st === 'loading' ? 'WAKING UP THE CAMERA' : st === 'error' ? 'CAMERA MODEL UNAVAILABLE'
     : here.length ? `${here.length} ${here.length === 1 ? 'PERSON' : 'PEOPLE'} HERE` : 'WAITING FOR PRESENCE';
   // C3 replaces this with the full flow (detect → reveal → stay → connect → send)
-  if (here.length){ $('capEn').textContent = 'Reading your aura'; $('capKo').textContent = '당신의 기운을 읽고 있어요'; }
-  else { $('capEn').textContent = 'Step closer to see your aura'; $('capKo').textContent = '가까이 와서 당신의 아우라를 보세요'; }
+  $('capEn').textContent = here.length ? 'Reading your aura' : 'Step closer to see your aura';
   if (!debugOn) return;
   const s = vision.stats;
   $('debug').textContent = [
@@ -158,18 +166,30 @@ function hud(now, people){
     `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms`,
     `model       ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}`,
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''}`,
+    `aura        ${aura.ok ? 'webgl2' : 'off · ' + aura.error}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
     `people      ${here.length} / ${people.length}`,
-    ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.reading ? p.reading.stem + (p.reading.yin ? '陰' : '陽') : '··'}`
+    ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.reading ? STEM[p.reading.stem].hanja + (p.reading.yin ? ' yin' : ' yang') : '··'}`
       + ` bw ${(p.bw || 0).toFixed(2)} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s px ${p.samples || 0}`
-      + (p.reading ? `\n     ${p.reading.ratio.map(([e, v]) => e + Math.round(v * 100)).join(' ')}${p.reading.trace ? ' · trace ' + p.reading.trace : ''}` : '')),
+      + (p.reading ? `\n     ${p.reading.ratio.map(([e, v]) => ELEMENTS[e].en + ' ' + Math.round(v * 100)).join(' ')}${p.reading.trace ? ' · trace ' + ELEMENTS[p.reading.trace].en : ''}` : '')),
     s.error ? `error       ${s.error}` : '',
-    CONFIG.model === 'sim' ? `\nsim: mouse = #1 · drag others · space = hands up · +/- people` : '',
+    `\nkeys: 1–9, 0 = pin aura to 甲木…癸水 · backspace = unpin`,
+    CONFIG.model === 'sim' ? `sim: mouse = #1 · drag others · space = hands up · +/- people` : '',
   ].filter(Boolean).join('\n');
 }
 
+let lastNow = performance.now();
 function frame(now){
+  const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
   const people = vision.step(now);
   fitView();
+  // C3 replaces this with the reveal flow; for now the aura blooms as soon as a reading exists
+  for (const p of people){
+    p.stem = override || (p.reading && p.reading.stem) || null;
+    const target = p.present && p.stem ? 1 : 0;
+    p.intensity = (p.intensity || 0) + (target - (p.intensity || 0)) * Math.min(1, dt / CONFIG.fadeIn * 3);
+    p.boost = (p.boost || 0) + ((p.handsUp || 0) - (p.boost || 0)) * Math.min(1, dt * CONFIG.boostEase);
+  }
+  aura.frame({ now, dt, people, labels: vision.labels, view, fw: vision.fw, fh: vision.fh });
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   vision.drawSource(ctx, view.S, view.ox, view.oy, DPR);
@@ -183,6 +203,8 @@ function frame(now){
 // ───────── input (operator + sim only; visitors never touch anything) ─────────
 addEventListener('keydown', e => {
   if (e.key === 'd' || e.key === 'D'){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); }
+  if (/^[0-9]$/.test(e.key)) override = STEM_ORDER[(+e.key + 9) % 10];   // operator check: 1 = 甲木 … 0 = 癸水
+  if (e.key === 'Backspace') override = null;
   if (CONFIG.model !== 'sim') return;
   if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
   if (e.key === '+' || e.key === '='){ vision.simAdd(); }

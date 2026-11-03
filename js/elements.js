@@ -43,13 +43,16 @@ export const ELEMENT_HUES = {
 //   speed px/s at 1080p, spread = aura radius in shoulder-widths, shape = particle sprite,
 //   origin = where particles are born, turb = curl-noise strength, life = seconds,
 //   feedback = { zoom, rot } per-frame trail transform.
+//   size = sprite px at 1080p, radial = 0 follow dir … 1 burst outward, swirl = orbit round the body,
+//   grav = px/s pull (− up, + down), twinkle = 0 steady … 1 sparkling.
 export const STEMS = [
   {
     stem: '甲', romaji: 'gap', element: '木', yin: false,
     ko: '큰 나무의 정령', en: 'Spirit of the Great Tree', tag: 'GREAT TREE',
     reads: { ko: '진한 초록, 올리브', en: 'deep green, olive' },
     aura: [{ h: 128, s: 62, l: 42 }, { h: 168, s: 70, l: 40 }],
-    motion: { dir: [0, -1], speed: 70, spread: 1.6, shape: 'branch', origin: 'shoulders', turb: 0.25, life: 3.2, feedback: { zoom: 1.006, rot: 0 },
+    motion: { size: 14, radial: 0,    swirl: 0,    grav: -10, twinkle: 0,   
+              dir: [0, -1], speed: 70, spread: 1.6, shape: 'branch', origin: 'shoulders', turb: 0.25, life: 3.2, feedback: { zoom: 1.006, rot: 0 },
               ko: '어깨에서 곧게 뻗어 오르는 굵은 줄기와 가지', en: 'thick trunks and branches rising straight from the shoulders' },
     note: 'E3',
     reveal: [
@@ -63,7 +66,8 @@ export const STEMS = [
     ko: '꽃과 덩굴의 정령', en: 'Spirit of Vine and Blossom', tag: 'VINE',
     reads: { ko: '연두, 민트, 파스텔 그린', en: 'lime, mint, pastel green' },
     aura: [{ h: 92, s: 72, l: 72 }, { h: 150, s: 55, l: 78 }],
-    motion: { dir: [0.4, -0.6], speed: 38, spread: 1.0, shape: 'petal', origin: 'body', turb: 0.6, life: 2.6, feedback: { zoom: 1.002, rot: 0.004 },
+    motion: { size: 11, radial: 0.2,  swirl: 0.7,  grav: 0,   twinkle: 0,   
+              dir: [0.4, -0.6], speed: 38, spread: 1.0, shape: 'petal', origin: 'body', turb: 0.6, life: 2.6, feedback: { zoom: 1.002, rot: 0.004 },
               ko: '몸을 감고 도는 덩굴과 피어나는 꽃잎', en: 'vines winding round the body and opening petals' },
     note: 'E5',
     reveal: [
@@ -77,7 +81,8 @@ export const STEMS = [
     ko: '태양의 정령', en: 'Spirit of the Sun', tag: 'SUN',
     reads: { ko: '선명한 빨강, 주황', en: 'vivid red, orange' },
     aura: [{ h: 8, s: 92, l: 56 }, { h: 34, s: 96, l: 62 }],
-    motion: { dir: [0, -1], speed: 90, spread: 2.0, shape: 'ray', origin: 'behind', turb: 0.2, life: 2.0, feedback: { zoom: 1.012, rot: 0 },
+    motion: { size: 22, radial: 1,    swirl: 0.05, grav: -5,  twinkle: 0.2, 
+              dir: [0, -1], speed: 90, spread: 2.0, shape: 'ray', origin: 'behind', turb: 0.2, life: 2.0, feedback: { zoom: 1.012, rot: 0 },
               ko: '몸 뒤에서 퍼지는 큰 후광과 빛줄기', en: 'a wide halo and rays spreading from behind the body' },
     note: 'G3',
     reveal: [
@@ -91,7 +96,8 @@ export const STEMS = [
     ko: '촛불과 별빛의 정령', en: 'Spirit of Candle and Starlight', tag: 'CANDLE',
     reads: { ko: '버건디, 자주, 깊은 분홍', en: 'burgundy, purple, deep pink' },
     aura: [{ h: 342, s: 72, l: 50 }, { h: 22, s: 88, l: 70 }],
-    motion: { dir: [0, -1], speed: 55, spread: 0.9, shape: 'ember', origin: 'hands', turb: 0.8, life: 1.6, feedback: { zoom: 1.003, rot: 0 },
+    motion: { size: 7,  radial: 0.1,  swirl: 0.1,  grav: -25, twinkle: 0.8, 
+              dir: [0, -1], speed: 55, spread: 0.9, shape: 'ember', origin: 'hands', turb: 0.8, life: 1.6, feedback: { zoom: 1.003, rot: 0 },
               ko: '손끝·가슴에서 흔들리는 작은 불꽃과 불티', en: 'small flickering flames and sparks at the fingertips and chest' },
     note: 'G5',
     reveal: [
@@ -105,7 +111,8 @@ export const STEMS = [
     ko: '산의 정령', en: 'Spirit of the Mountain', tag: 'MOUNTAIN',
     reads: { ko: '머스터드, 카키, 갈색', en: 'mustard, khaki, brown' },
     aura: [{ h: 34, s: 78, l: 48 }, { h: 26, s: 52, l: 36 }],
-    motion: { dir: [1, 0], speed: 22, spread: 1.7, shape: 'ridge', origin: 'below', turb: 0.15, life: 4.0, feedback: { zoom: 1.0, rot: 0.002 },
+    motion: { size: 12, radial: 0.15, swirl: 0.35, grav: 4,   twinkle: 0,   
+              dir: [1, 0], speed: 22, spread: 1.7, shape: 'ridge', origin: 'below', turb: 0.15, life: 4.0, feedback: { zoom: 1.0, rot: 0.002 },
               ko: '몸 아래 겹겹이 쌓이는 능선과 무거운 고리', en: 'layered ridgelines and heavy rings building beneath the body' },
     note: 'C3',
     reveal: [
@@ -119,7 +126,8 @@ export const STEMS = [
     ko: '들판과 정원의 정령', en: 'Spirit of Field and Garden', tag: 'FIELD',
     reads: { ko: '베이지, 크림, 연한 노랑', en: 'beige, cream, pale yellow' },
     aura: [{ h: 46, s: 68, l: 76 }, { h: 38, s: 42, l: 86 }],
-    motion: { dir: [1, 0.15], speed: 28, spread: 1.1, shape: 'seed', origin: 'feet', turb: 0.5, life: 3.0, feedback: { zoom: 1.001, rot: 0 },
+    motion: { size: 5,  radial: 0.3,  swirl: 0,    grav: 8,   twinkle: 0.2, 
+              dir: [1, 0.15], speed: 28, spread: 1.1, shape: 'seed', origin: 'feet', turb: 0.5, life: 3.0, feedback: { zoom: 1.001, rot: 0 },
               ko: '발밑에서 옆으로 퍼지는 씨앗과 흙먼지', en: 'seeds and soft dust spreading sideways from the feet' },
     note: 'C5',
     reveal: [
@@ -133,7 +141,8 @@ export const STEMS = [
     ko: '바위와 쇠의 정령', en: 'Spirit of Rock and Iron', tag: 'IRON',
     reads: { ko: '회색, 차콜, 은색', en: 'grey, charcoal, silver' },
     aura: [{ h: 210, s: 10, l: 72 }, { h: 220, s: 14, l: 48 }],
-    motion: { dir: [0, -0.3], speed: 30, spread: 1.4, shape: 'shard', origin: 'body', turb: 0.1, life: 3.5, feedback: { zoom: 1.0, rot: 0 },
+    motion: { size: 13, radial: 0.6,  swirl: 0,    grav: 0,   twinkle: 0.1, 
+              dir: [0, -0.3], speed: 30, spread: 1.4, shape: 'shard', origin: 'body', turb: 0.1, life: 3.5, feedback: { zoom: 1.0, rot: 0 },
               ko: '각진 조각이 몸을 둘러 갑옷처럼 선다', en: 'angular shards standing round the body like armour' },
     note: 'D3',
     reveal: [
@@ -147,7 +156,8 @@ export const STEMS = [
     ko: '보석의 정령', en: 'Spirit of the Jewel', tag: 'JEWEL',
     reads: { ko: '흰색, 아이보리, 펄', en: 'white, ivory, pearl' },
     aura: [{ h: 40, s: 32, l: 95 }, { h: 200, s: 28, l: 86 }],
-    motion: { dir: [0, -0.4], speed: 26, spread: 0.9, shape: 'crystal', origin: 'body', turb: 0.35, life: 2.4, feedback: { zoom: 1.002, rot: -0.002 },
+    motion: { size: 10, radial: 0.5,  swirl: 0.1,  grav: -4,  twinkle: 1,   
+              dir: [0, -0.4], speed: 26, spread: 0.9, shape: 'crystal', origin: 'body', turb: 0.35, life: 2.4, feedback: { zoom: 1.002, rot: -0.002 },
               ko: '작은 결정이 반짝이며 빛을 산란시킨다', en: 'tiny crystals glinting and scattering light' },
     note: 'D5',
     reveal: [
@@ -161,7 +171,8 @@ export const STEMS = [
     ko: '바다와 큰 강의 정령', en: 'Spirit of Ocean and Great River', tag: 'OCEAN',
     reads: { ko: '선명한 파랑, 남색', en: 'vivid blue, navy' },
     aura: [{ h: 205, s: 85, l: 56 }, { h: 226, s: 80, l: 30 }],
-    motion: { dir: [0.6, 0.4], speed: 60, spread: 1.8, shape: 'ribbon', origin: 'body', turb: 0.45, life: 3.6, feedback: { zoom: 1.004, rot: 0.006 },
+    motion: { size: 18, radial: 0.15, swirl: 1,    grav: 6,   twinkle: 0,   
+              dir: [0.6, 0.4], speed: 60, spread: 1.8, shape: 'ribbon', origin: 'body', turb: 0.45, life: 3.6, feedback: { zoom: 1.004, rot: 0.006 },
               ko: '몸을 크게 감고 도는 물결 리본', en: 'wave ribbons circling widely round the body' },
     note: 'A3',
     reveal: [
@@ -175,7 +186,8 @@ export const STEMS = [
     ko: '비와 이슬의 정령', en: 'Spirit of Rain and Dew', tag: 'RAIN',
     reads: { ko: '검정, 연하늘, 회청', en: 'black, pale sky, slate blue' },
     aura: [{ h: 196, s: 55, l: 78 }, { h: 214, s: 40, l: 54 }],
-    motion: { dir: [0, 1], speed: 45, spread: 1.0, shape: 'drop', origin: 'body', turb: 0.3, life: 2.2, feedback: { zoom: 0.998, rot: 0 },
+    motion: { size: 8,  radial: 0.1,  swirl: 0,    grav: 50,  twinkle: 0.3, 
+              dir: [0, 1], speed: 45, spread: 1.0, shape: 'drop', origin: 'body', turb: 0.3, life: 2.2, feedback: { zoom: 0.998, rot: 0 },
               ko: '방울이 맺혀 떨어지고 안개가 퍼진다', en: 'drops gather and fall while mist spreads' },
     note: 'A5',
     reveal: [
@@ -185,6 +197,10 @@ export const STEMS = [
     ],
   },
 ];
+
+// UI rule: visitors read English; hanja appear only when a spirit is named, always as
+// stem + element (丁火, not 丁) — e.g. "丁火 CANDLE".
+for (const s of STEMS) s.hanja = s.stem + s.element;
 
 export const STEM_ORDER = STEMS.map(s => s.stem);   // 甲乙丙丁戊己庚辛壬癸
 export const STEM = Object.fromEntries(STEMS.map(s => [s.stem, s]));

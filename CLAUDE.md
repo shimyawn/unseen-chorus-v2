@@ -18,6 +18,12 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
 - Both visitor windows run fullscreen in the same Chrome on one PC → linked by BroadcastChannel
   ('unseen-chorus'). No server, no internet needed after first load.
 
+## Language
+- All visitor-facing UI and copy is English (aura.html, world.html). Korean copy in elements.js
+  stays as data only.
+- Hanja appear only when a spirit is named, always as stem + element: 丁火, 壬水 — never 丁 alone
+  (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
+
 ## Interaction rules
 - No buttons for visitors. Come closer = read. Leave the frame (after reveal ≥ 5 s) = send to the world.
 - The world is not clicked. Optional: a second camera senses where people stand in front of the projection.

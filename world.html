@@ -598,6 +598,9 @@ addEventListener('keydown', e => {
 
 // ───────────────────────── 관객 주민 ─────────────────────────
 let residents = [];
+// spirit names show as stem + element hanja (丁火), the rest of the UI is English
+const STEM_EL = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
+const hanja = st => st && STEM_EL[st] ? st + STEM_EL[st] : (st || '');
 // TODO(C7): move to store.js (IndexedDB)
 function saveResidents(){ try { localStorage.setItem('uc-residents', JSON.stringify(residents.map(r => ({ id: r.id, stem: r.stem || null, color: r.color, createdAt: r.createdAt, seed: r.seed, bw: r.bw || null, pair: r.pair || null })))); } catch(e){} renderResidents(); }
 function loadResidents(){ let list = []; try { list = JSON.parse(localStorage.getItem('uc-residents') || '[]'); } catch(e){} for (const r of list) addResident(r, false); }
@@ -632,10 +635,10 @@ $('rVol').oninput = e => { CONFIG.volume = e.target.value / 100; $('vVol').textC
 function swatch(c){ return `<span class="sw" style="background:${hsl(c.h, c.s, c.l)}"></span>`; }
 function renderLog(){
   const names = { resident: 'New resident' };
-  $('aLog').innerHTML = archive.slice(-40).reverse().map(e => `<div>${e.color ? swatch(e.color) : ''}<span>${e.t.slice(11, 19)} · ${names[e.type] || e.type}${e.stem ? ' ' + e.stem : ''}</span></div>`).join('') || '<div class="small">The log is filling up…</div>';
+  $('aLog').innerHTML = archive.slice(-40).reverse().map(e => `<div>${e.color ? swatch(e.color) : ''}<span>${e.t.slice(11, 19)} · ${names[e.type] || e.type}${e.stem ? ' ' + hanja(e.stem) : ''}</span></div>`).join('') || '<div class="small">The log is filling up…</div>';
 }
 function renderResidents(){
-  $('aRes').innerHTML = residents.slice().reverse().map(r => `<div>${swatch(r.color)}<span>${r.stem ? r.stem + ' ' : ''}${new Date(r.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><button class="btn" style="margin-left:auto;font-size:13px;padding:1px 7px" data-rm="${r.id}">Hide</button></div>`).join('') || '<div class="small">No visitors have joined yet</div>';
+  $('aRes').innerHTML = residents.slice().reverse().map(r => `<div>${swatch(r.color)}<span>${r.stem ? hanja(r.stem) + ' ' : ''}${new Date(r.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span><button class="btn" style="margin-left:auto;font-size:13px;padding:1px 7px" data-rm="${r.id}">Hide</button></div>`).join('') || '<div class="small">No visitors have joined yet</div>';
   $('aRes').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const r = residents.find(x => x.id === b.dataset.rm); if (!r) return; people = people.filter(p => p.id !== r.pid); residents = residents.filter(x => x !== r); saveResidents(); });
 }
 let outText = '';
