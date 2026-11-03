@@ -20,6 +20,8 @@
   #top .dot { width:8px; height:8px; border-radius:50%; background:#fff; }
   #top .sep { color:#525252; }
   #top #status { color:#d4d4d4; }
+  #top #link { color:#525252; }
+  #top #link.on { color:#d4d4d4; }
   #caption { position:fixed; left:50%; bottom:3.2vh; transform:translateX(-50%); padding:14px 24px; text-align:center; pointer-events:none; max-width:min(92vw, 900px); transition:opacity .6s; font-size:clamp(15px,2.2vmin,30px); font-weight:600; letter-spacing:-.01em; white-space:nowrap; }
   #msg { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); padding:26px 30px; max-width:min(90vw,520px); font-size:14px; line-height:1.55; display:none; }
   #msg.on { display:block; }
@@ -64,7 +66,7 @@
 <canvas id="gl"></canvas>
 <div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
 
-<div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span></div>
+<div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span><span class="sep">|</span><span id="link">WORLD ○ OFFLINE</span></div>
 <div id="caption" class="box">Step closer to see your aura</div>
 <div id="msg" class="box"></div>
 <div id="debug" class="box"></div>
@@ -75,11 +77,13 @@
 //   CLOSER.html  → visuals: mirror camera, warm body glow, harmony curves, head halo, rising orbs /
 //                  petals / rings, embrace bloom + ripples, black-box UI
 //   v0.4 aura    → experience + sound: detect → reveal → linger, reveal card, tags, hands up,
-//                  base connection strands, relation effects + box, Web Audio per element (js/audio.js)
+//                  base connection strands, relation effects + box, seeds sent to the world,
+//                  Web Audio per element (js/audio.js)
 //   v2 additions → vision.js (pose + masks + colour vote), aura-gl.js (TouchDesigner-style particles)
 import { Vision } from './js/vision.js';
 import { AuraGL } from './js/aura-gl.js';
 import { Chorus } from './js/audio.js';
+import { createChannel, arrivalMessage } from './js/channel.js';
 import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relation, RELATION_LABEL } from './js/elements.js';
 
 const q = new URLSearchParams(location.search);
@@ -106,7 +110,10 @@ const CONFIG = {
     rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
     hintAfterSec: 6,
     sendCaptionSec: 4,
+    pairWithinSec: 2.5,                // linked this recently when leaving = arrive together
   },
+  worldSide: q.get('side') === 'left' ? 'left' : 'right',   // which edge faces the projection (PLAN §7)
+  seedSec: 1.3,                        // flight time of a seed to the edge
   closer: {                            // CLOSER visual layer
     maxRising: 220, spawn: 0.65,
   },
@@ -127,6 +134,14 @@ $('debug').classList.toggle('on', debugOn);
 const aura = new AuraGL($('gl'), { gain: CONFIG.glGain });
 if (!CONFIG.gl) $('gl').style.display = 'none';
 const chorus = new Chorus();
+// the world window answers our pings with 'city-hello' (v0.3 / v0.4 protocol)
+let worldAlive = 0, sentCount = 0;
+const channel = createChannel({ onMessage: m => { if (m.type === 'city-hello') worldAlive = Date.now(); } });
+setInterval(() => {
+  channel.post({ type: 'join-ping' });
+  const on = Date.now() - worldAlive < 4000, el = $('link');
+  el.textContent = on ? 'WORLD ● CONNECTED' : 'WORLD ○ OFFLINE'; el.classList.toggle('on', on);
+}, 1500);
 const fmt2 = n => String(n).padStart(2, '0');
 const nowSec = () => performance.now() / 1000;
 
@@ -231,10 +246,45 @@ function updateFlow(people, t, dt){
 function leave(p){
   removeDom(p);
   for (const [k, L] of links) if (L.a === p || L.b === p) links.delete(k);
-  if (p.locked && nowSec() - p.revealAt > CONFIG.flow.sendAfterSec){
-    lastSend = nowSec(); chorus.send(p.locked.stem);
-    console.info('send', p.id, p.locked.stem, p.locked.time, p.partner || null);   // C5: seed flies to the world + arrival message
+  // only someone who saw their reveal goes to the world (PLAN §4)
+  if (p.locked && nowSec() - p.revealAt > CONFIG.flow.sendAfterSec) sendToWorld(p);
+}
+
+// ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
+const seeds = [];
+function sendToWorld(p){
+  const t = nowSec(), together = p.connStem && t - p.connAt < CONFIG.flow.pairWithinSec;
+  const rel = together ? relation(p.locked.stem, p.connStem) : null;
+  const msg = channel.post(arrivalMessage({
+    id: 'a' + Date.now().toString(36) + p.id, stem: p.locked.stem, ratio: p.locked.ratio, bw: p.bw,
+    time: p.locked.time, pairId: together ? p.pairId : null, rel,
+  }));
+  sentCount++; lastSend = t; chorus.send(p.locked.stem);
+  console.info('arrival →', msg.tag, msg.partner ? 'with ' + msg.partner : 'alone');
+  // the seed: starts at the chest, arcs to the world-side edge
+  const B = p.geo ? screenBody(p) : { torso: { x: W / 2, y: H / 2 } }, right = CONFIG.worldSide === 'right';
+  const seed = { x: B.torso.x, y: B.torso.y, sx: B.torso.x, sy: B.torso.y, ex: right ? W + 60 : -60, ey: H * .35, t: 0,
+    c: stemCol(p.locked.stem), c2: stemCol(p.locked.stem, true), pairId: msg.partner, braid: 0, trail: [] };
+  // two people who leave together fly as two intertwined seeds (PLAN §4)
+  const mate = msg.partner && seeds.find(s => s.pairId === msg.partner && s.t < .6);
+  if (mate){ mate.braid = 1; seed.braid = -1; seed.t = Math.max(0, mate.t - .08); }
+  seeds.push(seed);
+  // the aura gathers into the seed
+  if (p.geo) for (let i = 0; i < 40; i++){ const bp = bodyPoint(p); spawn({ x: bp.x, y: bp.y, vx: rnd(-1, 1), vy: rnd(-1, 1), type: 'dot', size: rnd(2, 5), life: 1, decay: .02, c: Math.random() < .5 ? seed.c : seed.c2, sp: rnd(6, 10), target: () => seed }); }
+}
+function drawSeeds(dt){
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = seeds.length - 1; i >= 0; i--){
+    const s = seeds[i]; s.t += dt / CONFIG.seedSec;
+    const k = s.t * s.t;
+    s.x = lerp(s.sx, s.ex, k);
+    s.y = lerp(s.sy, s.ey, s.t) - Math.sin(Math.min(1, s.t) * Math.PI) * 80 * U + Math.sin(s.t * Math.PI * 3) * 22 * U * s.braid;
+    s.trail.push([s.x, s.y]); if (s.trail.length > 16) s.trail.shift();
+    s.trail.forEach(([x, y], j) => { const a = j / s.trail.length, R = 10 * U * a; ctx.globalAlpha = .5 * a; ctx.drawImage(glow(j % 2 ? s.c2 : s.c), x - R, y - R, R * 2, R * 2); });
+    const R = 26 * U * (1 - Math.min(1, s.t) * .4); ctx.globalAlpha = 1; ctx.drawImage(glow(s.c), s.x - R, s.y - R, R * 2, R * 2);
+    if (s.t >= 1.05) seeds.splice(i, 1);
   }
+  ctx.restore();
 }
 
 // ───────── connections (v0.4 links: every close pair, relation effect on the strongest) ─────────
@@ -255,6 +305,7 @@ function updateLinks(people, t){
     // the pair travels on together if they leave while linked (C5)
     const pairId = a.pairId || b.pairId || ('pair-' + Date.now().toString(36) + Math.floor(Math.random() * 99));
     a.pairId = b.pairId = pairId; a.connAt = b.connAt = t; a.connTo = b.id; b.connTo = a.id;
+    a.connStem = b.locked.stem; b.connStem = a.locked.stem;
   }
   for (const [k, L] of links){
     if (!people.includes(L.a) || !people.includes(L.b)){ links.delete(k); continue; }
@@ -583,12 +634,12 @@ function hud(t, people, links){
   else if (links.length){ const b = bestLink(links) || links[0]; status = `CONNECTED · ${RELATION_LABEL[b.rel.type]} · ${here.length} PEOPLE`; }
   else status = `AURA REVEALED · ${here.length} ${here.length > 1 ? 'PEOPLE' : 'PERSON'}`;
   for (const p of revealed) if ((p.handsUp || 0) > .5) p.raisedOnce = true;
-  if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = 'Your aura is joining the world →';
+  if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = CONFIG.worldSide === 'right' ? 'Your aura is joining the world →' : '← Your aura is joining the world';
   else if (!here.length) cap = 'Step closer to see your aura';
   else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
     if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';
     else if (revealed.some(p => !p.raisedOnce)) cap = 'Raise your hands';
-    else cap = 'Walk away to send your aura to the world →';
+    else cap = CONFIG.worldSide === 'right' ? 'Walk away to send your aura to the world →' : '← Walk away to send your aura to the world';
   }
   $('status').textContent = status;
   if (cap){ $('caption').textContent = cap; $('caption').style.opacity = 1; } else $('caption').style.opacity = 0;
@@ -602,6 +653,7 @@ function hud(t, people, links){
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''}`,
     `gl          ${aura.ok ? (CONFIG.gl ? 'on' : 'hidden') : 'off · ' + aura.error}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
     `audio       ${chorus.state}`,
+    `world       ${Date.now() - worldAlive < 4000 ? 'connected' : 'offline'} · sent ${sentCount} · side ${CONFIG.worldSide}`,
     `people      ${here.length} / ${people.length} · links ${links.length}${links.length ? ' · best ' + (bestLink(links)?.rel.id || '-') : ''} · fx ${parts.length}`,
     ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.state || '-'} ${p.locked ? STEM[p.locked.stem].hanja + ' ' + p.locked.time : '··'}`
       + ` read ${p.reading ? STEM[p.reading.stem].hanja : '··'} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s`),
@@ -643,6 +695,7 @@ function frame(now){
   drawRisingAndRipples();
   for (const L of all) if (L.strength > .05) drawRelationOverlay(L, t);
   drawParts(t);
+  drawSeeds(dt);
   const shownRel = best && best.strength > .25 ? best : null;
   updateDom(people, shownRel);
   updateRelBox(shownRel);
