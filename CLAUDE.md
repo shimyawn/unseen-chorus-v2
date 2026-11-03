@@ -50,7 +50,8 @@ Never store or send video or faces. Only stem, colour values, body ratio, seed, 
 - Test hooks: `?sim=N` (N virtual people, mouse-driven), `?stem=壬`, `?sim=2&a=丙&b=甲`, `?bench=1`.
 - Limits to respect (PLAN.md §8-1): Step 1 = 1–4 people (best 2); world = ~600 crowd,
   ≤ 100 walking residents, older residents become stars in the sky. Store residents in IndexedDB.
-- Work one step at a time (C0 → C9 in PLAN.md §8-3). Finish, show me, commit, then continue.
+- Work one step at a time (C0 → C9 in PLAN.md §8-3). Finish, verify, commit + push, then go straight on to
+  the next step without waiting for approval — Hayeon reviews the finished build and directs changes after.
 - Run locally with `python3 -m http.server 8000` (camera needs localhost or https).
 
 ## Previous versions (Hayeon's own work — develop from them)
