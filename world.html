@@ -933,7 +933,7 @@ function drawFloor(now){
   for (const s of floorSpots){
     const cx = s.x * W, k = Math.min(1, .45 + s.still / FLOOR.stillSec * .55), R0 = FLOOR.glowPx * (1 + s.w * 2);
     ctx.save(); ctx.globalCompositeOperation = 'multiply';
-    const g = ctx.createRadialGradient(cx, H, 10, cx, H, R0); g.addColorStop(0, `rgba(250,222,170,${.55 * k})`); g.addColorStop(1, 'rgba(250,222,170,0)');
+    const g = ctx.createRadialGradient(cx, H, 10, cx, H, R0); g.addColorStop(0, `rgba(246,206,140,${.8 * k})`); g.addColorStop(.6, `rgba(250,226,180,${.35 * k})`); g.addColorStop(1, 'rgba(250,222,170,0)');
     ctx.fillStyle = g; ctx.fillRect(cx - R0, H - R0, R0 * 2, R0); ctx.restore();
     ctx.save(); ctx.globalAlpha = .35 * k; const rr = mulberry(Math.floor(now / 160) + s.id); const pts = blobPts(cx, H - 6, R0 * .45, 14, 10, .12, rr); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); curveThrough(ctx, pts, true); ctx.stroke(); ctx.restore();
   }

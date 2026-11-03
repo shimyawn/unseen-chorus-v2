@@ -41,7 +41,8 @@
   .card.on { opacity:1; transform:translate(-50%,0); }
   .card .k { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
   .card .row { display:flex; align-items:center; gap:clamp(12px,1.8vmin,22px); margin-top:clamp(8px,1.2vmin,14px); }
-  .card .big { font-size:clamp(38px,6.2vmin,84px); font-weight:900; line-height:1; letter-spacing:.02em; }
+  .card { container-type:inline-size; }
+  .card .big { font-size:clamp(38px,6.2vmin,84px); font-weight:900; line-height:1; letter-spacing:.02em; white-space:nowrap; }
   .card .name { font-size:clamp(15px,2vmin,26px); font-weight:700; line-height:1.15; }
   .card .sub { margin-top:4px; font-size:clamp(11px,1.3vmin,15px); color:#bdbdbd; }
   .card .line { margin-top:clamp(10px,1.5vmin,18px); font-size:clamp(13px,1.6vmin,20px); line-height:1.4; color:#e8e8e8; }
@@ -50,6 +51,16 @@
   .card .bars i b { position:absolute; left:0; top:0; bottom:0; width:0; transition:width 1s .2s; }
   .card .bars span { display:block; margin-top:6px; font-size:clamp(9px,1.05vmin,12px); font-weight:600; color:#8a8a8a; letter-spacing:.04em; white-space:nowrap; }
   .card .bars span.me { color:#fff; }
+  .card .bars span em { font-style:normal; }
+  /* three or four people side by side: a compact card */
+  @container (max-width: 330px){
+    .card .row { flex-direction:column; align-items:flex-start; gap:6px; }
+    .card .big { font-size:clamp(34px,4.6vmin,60px); }
+    .card .name { font-size:clamp(14px,1.7vmin,20px); }
+    .card .bars span em { display:block; }
+    .card .mark > span { display:none; }
+  }
+  @container (max-width: 250px){ .card .line, .card .sub { display:none; } }
   .card .mark { margin-top:clamp(10px,1.5vmin,18px); padding-top:clamp(8px,1.2vmin,12px); border-top:1px solid #222; display:flex; justify-content:space-between; align-items:baseline; font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
   .card .mark b { color:#fff; font-size:clamp(12px,1.5vmin,18px); letter-spacing:.06em; }
   /* v0.4 relation box over the strongest pair */
@@ -505,7 +516,7 @@ function drawWarmAura(p, B){
   body.addColorStop(0, hsla(c.h, c.s, c.l, .5 * k)); body.addColorStop(.5, hsla(c.h2, c.s2, c.l2, .25 * k)); body.addColorStop(1, hsla(c.h, c.s, c.l, 0));
   ctx.fillStyle = body; ctx.beginPath(); ctx.arc(tx, ty, r * 1.55, 0, TAU); ctx.fill();
   const head = ctx.createRadialGradient(hx, hy, 5, hx, hy, r * .9);
-  head.addColorStop(0, hsla(c.h2, c.s2, Math.min(90, c.l2 + 8), .55 * k)); head.addColorStop(1, hsla(c.h, c.s, c.l, 0));
+  head.addColorStop(0, hsla(c.h2, c.s2, Math.min(90, c.l2 + 8), .38 * k));   // softer than CLOSER's .55 so the face stays readable on camera head.addColorStop(1, hsla(c.h, c.s, c.l, 0));
   ctx.fillStyle = head; ctx.beginPath(); ctx.arc(hx, hy, r * .9, 0, TAU); ctx.fill();
   // organic harmony curves round the body
   ctx.translate(tx, ty); ctx.strokeStyle = hsla(c.h, c.s * .9, Math.min(88, c.l + 10), .45 * k); ctx.lineWidth = 1.8 * U;
@@ -570,7 +581,7 @@ function fillCard(d, p){
   q$('.sub').textContent = `${st.yin ? 'Yin' : 'Yang'} ${el.en}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
   q$('.line').textContent = L.line.en;
   q$('.bars').innerHTML = ELEMENT_ORDER.map(e => { const v = L.ratio[e] || 0, ac = ELEMENTS[e].aura[0];
-    return `<div><i><b style="background:hsl(${ac.h},${ac.s}%,${clamp(ac.l, 50, 80)}%)" data-w="${Math.round(v * 100)}"></b></i><span class="${e === st.element ? 'me' : ''}">${ELEMENTS[e].en} ${Math.round(v * 100)}%</span></div>`; }).join('');
+    return `<div><i><b style="background:hsl(${ac.h},${ac.s}%,${clamp(ac.l, 50, 80)}%)" data-w="${Math.round(v * 100)}"></b></i><span class="${e === st.element ? 'me' : ''}"><em>${ELEMENTS[e].en}</em> ${Math.round(v * 100)}%</span></div>`; }).join('');
   q$('.mark b').innerHTML = `<span class="hz">${st.hanja}</span> ${L.time}`;
   requestAnimationFrame(() => d.card.querySelectorAll('.bars b').forEach(b => b.style.width = b.dataset.w + '%'));
 }
