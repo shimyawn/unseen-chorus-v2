@@ -69,7 +69,7 @@ float h1(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.1
 const UPDATE_FS = `#version 300 es
 precision highp float;
 uniform sampler2D uPos, uMeta, uEmit;
-uniform vec4 uCount, uWeight, uPresent, uSpeed, uTurb, uLife, uSwirl, uRadial, uGrav, uBoost;
+uniform vec4 uCount, uWeight, uPresent, uSpeed, uTurb, uLife, uSwirl, uRadial, uGrav, uBoost, uGather, uBurst;
 uniform vec2 uDir[4], uCenter[4];
 uniform float uIdleW, uTime, uDt, uScale, uNoise, uFade, uRespawn;
 uniform vec2 uRes;
@@ -83,13 +83,14 @@ void main(){
   float r0 = h1(vec2(seed, uTime * 1.37)), r1 = h1(vec2(seed * 1.7 + 3.1, uTime)), r2 = h1(vec2(uTime * .71, seed + 9.2));
   float r3 = h1(vec2(seed + uTime, 2.3)), r4 = h1(vec2(seed * 3.3, uTime * .3 + 5.));
   if (life <= 0.){
-    if (r0 < uDt * uRespawn){
+    float bmax = max(max(uBurst.x, uBurst.y), max(uBurst.z, uBurst.w));
+    if (r0 < uDt * uRespawn * (1. + bmax * 25.)){
       float tot = uWeight.x + uWeight.y + uWeight.z + uWeight.w + uIdleW, pick = r1 * tot, acc = 0.; int k = -1;
       for (int s = 0; s < 4; s++){ acc += uWeight[s]; if (k < 0 && pick < acc) k = s; }
       if (k >= 0 && uCount[k] >= 1.){
         vec4 e = texelFetch(uEmit, ivec2(int(r2 * uCount[k]), k), 0);
         pos = e.xy + e.zw * r3 * 4. * uScale;
-        vel = e.zw * uSpeed[k] * uScale * .5;
+        vel = e.zw * uSpeed[k] * uScale * (.5 + uBurst[k] * 5.);   // reveal: the aura bursts out of the outline
         maxL = uLife[k] * (.55 + r3 * .7) * (1. + uBoost[k] * .4); life = maxL; own = float(k);
       } else if (k < 0 && uIdleW > 0.){
         pos = vec2(r2, r3) * uRes; vel = vec2(0.); maxL = 5. + r1 * 5.; life = maxL; own = -1. - floor(r4 * 4.999);
@@ -110,7 +111,17 @@ void main(){
     vel = mix(vel, target, 1. - exp(-dt * 2.2));
   } else {
     vec2 cu = curl(pos / (uNoise * 1.6 * uScale), uTime * .05 - own * 3.);
-    vel = mix(vel, cu * 16. * uScale + vec2(0., -3. * uScale), 1. - exp(-dt));
+    vec2 target = cu * 16. * uScale + vec2(0., -3. * uScale);
+    // reading: drifting particles gather into the person's outline
+    float gs = uGather.x + uGather.y + uGather.z + uGather.w;
+    if (gs > .001){
+      float pick = fract(seed * .618) * gs, acc = 0.; int k = 0;
+      for (int s = 0; s < 4; s++){ acc += uGather[s]; if (pick < acc){ k = s; break; } }
+      vec2 to = uCenter[k] + vec2(0., 40. * uScale) - pos; float d = max(length(to), 1.);
+      target = mix(target, to / d * 280. * uScale + vec2(-to.y, to.x) / d * 70. * uScale, uGather[k]);
+      if (d < 50. * uScale) life = min(life, .25);
+    }
+    vel = mix(vel, target, 1. - exp(-dt * (gs > .001 ? 3. : 1.)));
   }
   pos += vel * dt; life -= dt;
   if (pos.x < -80. || pos.y < -80. || pos.x > uRes.x + 80. || pos.y > uRes.y + 80.) life = 0.;
@@ -367,7 +378,7 @@ export class AuraGL {
   }
 
   /**
-   * people: vision.people, each with extra { stem, intensity 0–1, boost 0–1 } set by aura.html.
+   * people: vision.people, each with extra { stem, intensity 0–1, boost 0–1, gather 0–1, burst 0–1 } set by aura.html.
    * labels: vision.labels · view: { S, ox, oy } frame→screen · fw, fh: frame size.
    */
   frame({ now, dt, people, labels, view, fw, fh }){
@@ -378,13 +389,17 @@ export class AuraGL {
 
     // slot uniforms
     const U = { count: [0, 0, 0, 0], weight: [0, 0, 0, 0], present: [0, 0, 0, 0], speed: [0, 0, 0, 0], turb: [0, 0, 0, 0], life: [1, 1, 1, 1],
-      swirl: [0, 0, 0, 0], radial: [0, 0, 0, 0], grav: [0, 0, 0, 0], boost: [0, 0, 0, 0], size: [0, 0, 0, 0], int: [0, 0, 0, 0], shape: [0, 0, 0, 0], twinkle: [0, 0, 0, 0],
+      swirl: [0, 0, 0, 0], radial: [0, 0, 0, 0], gather: [0, 0, 0, 0], burst: [0, 0, 0, 0], grav: [0, 0, 0, 0], boost: [0, 0, 0, 0], size: [0, 0, 0, 0], int: [0, 0, 0, 0], shape: [0, 0, 0, 0], twinkle: [0, 0, 0, 0],
       dir: new Float32Array(8), center: new Float32Array(8), colA: new Float32Array(12), colB: new Float32Array(12) };
     let fbZoom = 0, fbRot = 0, fbW = 0, fbC = [0, 0];
     const emit = buildEmitters(labels, people, view, fw, fh, C.emitW);
     this.emitData.fill(0);
     people.forEach((p, i) => {
-      const s = slots[i]; if (s < 0 || !p.stem) return;
+      const s = slots[i]; if (s < 0 || !p.geo) return;
+      const cx = view.ox + p.geo.cx * view.S, cy = view.oy + p.geo.cy * view.S;
+      U.center.set([cx, cy], s * 2);
+      U.gather[s] = p.present ? p.gather || 0 : 0; U.burst[s] = p.burst || 0;
+      if (!p.stem) return;
       const st = STEM[p.stem], m = st.motion, list = emit[i] || [];
       U.count[s] = list.length;
       list.forEach(([x, y, nx, ny], j) => { const o = (s * C.emitW + j) * 4; this.emitData[o] = x; this.emitData[o + 1] = y; this.emitData[o + 2] = nx; this.emitData[o + 3] = ny; });
@@ -393,8 +408,6 @@ export class AuraGL {
       U.speed[s] = m.speed; U.turb[s] = m.turb; U.life[s] = m.life; U.swirl[s] = m.swirl; U.radial[s] = m.radial; U.grav[s] = m.grav;
       U.boost[s] = p.boost || 0; U.size[s] = m.size; U.int[s] = p.intensity; U.shape[s] = SHAPES.indexOf(m.shape); U.twinkle[s] = m.twinkle;
       U.dir.set(m.dir, s * 2);
-      const cx = view.ox + p.geo.cx * view.S, cy = view.oy + p.geo.cy * view.S;
-      U.center.set([cx, cy], s * 2);
       U.colA.set(hslRgb(st.aura[0]), s * 3); U.colB.set(hslRgb(st.aura[1]), s * 3);
       const wgt = p.intensity; fbZoom += (m.feedback.zoom - 1) * wgt; fbRot += m.feedback.rot * wgt; fbW += wgt; fbC[0] += cx * wgt; fbC[1] += cy * wgt;
     });
@@ -417,7 +430,7 @@ export class AuraGL {
     this._bind(P, 'uPos', src.pos, 0); this._bind(P, 'uMeta', src.meta, 1); this._bind(P, 'uEmit', this.emitTex, 2);
     const v4 = (n, a) => gl.uniform4fv(P.u[n], a);
     v4('uCount', U.count); v4('uWeight', U.weight); v4('uPresent', U.present); v4('uSpeed', U.speed); v4('uTurb', U.turb); v4('uLife', U.life);
-    v4('uSwirl', U.swirl); v4('uRadial', U.radial); v4('uGrav', U.grav); v4('uBoost', U.boost);
+    v4('uSwirl', U.swirl); v4('uRadial', U.radial); v4('uGrav', U.grav); v4('uBoost', U.boost); v4('uGather', U.gather); v4('uBurst', U.burst);
     gl.uniform2fv(P.u.uDir, U.dir); gl.uniform2fv(P.u.uCenter, U.center);
     gl.uniform1f(P.u.uIdleW, idleW); gl.uniform1f(P.u.uTime, this.t); gl.uniform1f(P.u.uDt, dt); gl.uniform1f(P.u.uScale, scale);
     gl.uniform1f(P.u.uNoise, C.noiseScale); gl.uniform1f(P.u.uFade, C.fadeOut); gl.uniform1f(P.u.uRespawn, C.respawn); gl.uniform2f(P.u.uRes, this.W, this.H);

@@ -9,8 +9,11 @@ Every design decision is judged against this sentence. Before adding a feature, 
 does it make discovering, connecting, or the harmony stronger? If not, don't add it.
 
 ## Two screens, one PC, one browser
-- `aura.html`  Step 1 — portrait monitor + webcam. Mirror camera, shown CLEARLY (dark overlay ≤ 20%),
-  TouchDesigner-style particle aura on top. UI = CLOSER style: solid black boxes, white type.
+- `aura.html`  Step 1 — portrait monitor + webcam. Built on CLOSER (the professor preferred it):
+  clear mirror camera (dark overlay ≤ 20%), CLOSER's warm body glow, harmony curves, head halo +
+  black badge, rising orbs/petals/rings and the embrace connection, with the TouchDesigner-style GPU
+  particles (aura-gl.js) as an extra layer on top. UI = CLOSER style: solid black boxes, white type.
+  The goal is a refined experience; Hayeon directs and trims it step by step.
 - `world.html` Step 2 — projector. The hand-drawn grey city from reference/v03-world-index.html.
   Keep that art style (no ctx.arc / geometric shapes for people). Visitor residents are 2–2.5× the crowd
   size and carry a small particle aura of their spirit.
@@ -50,7 +53,10 @@ Never store or send video or faces. Only stem, colour values, body ratio, seed, 
 - Work one step at a time (C0 → C9 in PLAN.md §8-3). Finish, show me, commit, then continue.
 - Run locally with `python3 -m http.server 8000` (camera needs localhost or https).
 
-## Reference files (read, don't edit)
-- reference/CLOSER.html — detection + connection effect + black-box UI the professor liked
-- reference/v03-world-index.html — hand-drawn city world, crowd, sound, admin panel
+## Previous versions (Hayeon's own work — develop from them)
+These are not outside references: they are earlier versions of this piece. Carry their code
+forward into the v2 files (port, adapt, keep a short source comment) instead of rewriting from
+scratch. Keep the originals unchanged in reference/ so the history stays readable.
+- reference/CLOSER.html — Step 1 base: detection, warm aura, embrace connection, synth loop, black-box UI
+- reference/v03-world-index.html — Step 2 base: hand-drawn city world, crowd, sound, admin panel
 - reference/v03-join.html — two-window link and face-triggered colour reading

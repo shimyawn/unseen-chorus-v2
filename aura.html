@@ -5,52 +5,84 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unseen Chorus — Aura</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Noto+Serif+KR:wght@600;900&display=swap" rel="stylesheet">
 <style>
   * { box-sizing:border-box; user-select:none; }
-  html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff; font-family:'Inter','Pretendard',sans-serif; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff; font-family:'Inter',sans-serif; }
   #cv { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
   /* aura layer: GPU particles, screen-blended over the camera */
   #gl { position:fixed; inset:0; width:100vw; height:100vh; display:block; mix-blend-mode:screen; pointer-events:none; }
   #cam { position:fixed; top:-9999px; left:-9999px; width:2px; height:2px; opacity:0; pointer-events:none; }
+  .hz { font-family:'Noto Serif KR', serif; }
   /* CLOSER: solid black boxes, white type */
   .box { background:#000; color:#fff; border:1px solid #262626; }
   #top { position:fixed; top:20px; left:20px; display:flex; align-items:center; gap:14px; padding:10px 16px; font-size:clamp(11px,1.3vmin,15px); letter-spacing:.14em; text-transform:uppercase; pointer-events:none; }
   #top .dot { width:8px; height:8px; border-radius:50%; background:#fff; }
   #top .sep { color:#525252; }
   #top #status { color:#d4d4d4; }
-  #caption { position:fixed; left:50%; bottom:6vh; transform:translateX(-50%); padding:16px 26px; text-align:center; pointer-events:none; max-width:min(92vw, 900px); transition:opacity .6s; }
-  #caption .en { font-size:clamp(16px,2.4vmin,34px); font-weight:600; letter-spacing:-.01em; }
+  #caption { position:fixed; left:50%; bottom:3.2vh; transform:translateX(-50%); padding:14px 24px; text-align:center; pointer-events:none; max-width:min(92vw, 900px); transition:opacity .6s; font-size:clamp(15px,2.2vmin,30px); font-weight:600; letter-spacing:-.01em; white-space:nowrap; }
   #msg { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); padding:26px 30px; max-width:min(90vw,520px); font-size:14px; line-height:1.55; display:none; }
   #msg.on { display:block; }
   #msg b { display:block; font-size:12px; letter-spacing:.14em; color:#a3a3a3; margin-bottom:8px; }
   #msg code { color:#fff; background:#171717; padding:1px 5px; }
-  #debug { position:fixed; top:20px; right:20px; padding:10px 14px; font:11px/1.55 ui-monospace,Menlo,monospace; white-space:pre; display:none; pointer-events:none; }
+  #debug { position:fixed; top:20px; right:20px; padding:10px 14px; font:11px/1.55 ui-monospace,Menlo,monospace; white-space:pre; display:none; pointer-events:none; z-index:5; }
   #debug.on { display:block; }
+  #soundNote { position:fixed; right:16px; bottom:12px; font-size:11px; letter-spacing:.12em; color:#525252; text-transform:uppercase; display:none; pointer-events:none; }
+  #soundNote.on { display:block; }
+
+  /* people overlay: head tags + reveal cards (v0.4 layout, CLOSER style) */
+  #people { position:fixed; inset:0; pointer-events:none; }
+  .tag { position:absolute; left:0; top:0; display:flex; align-items:center; gap:8px; padding:6px 12px 6px 10px; background:#000; border:1px solid #fff; font-size:clamp(11px,1.25vmin,15px); font-weight:600; letter-spacing:.08em; white-space:nowrap; transform:translate(-50%,-100%); transition:opacity .4s; }
+  .tag i { width:8px; height:8px; border-radius:50%; background:#fff; flex:none; }
+  .tag .hz { font-size:1.15em; letter-spacing:.02em; }
+  .card { position:absolute; left:0; bottom:calc(3.2vh + clamp(52px,6vmin,80px)); width:var(--cw,370px); padding:clamp(14px,1.9vmin,24px) clamp(16px,2.1vmin,26px); background:#000; border:1px solid #2a2a2a; opacity:0; transform:translate(-50%,20px); transition:opacity .6s, transform .6s; }
+  .card.on { opacity:1; transform:translate(-50%,0); }
+  .card .k { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
+  .card .row { display:flex; align-items:center; gap:clamp(12px,1.8vmin,22px); margin-top:clamp(8px,1.2vmin,14px); }
+  .card .big { font-size:clamp(38px,6.2vmin,84px); font-weight:900; line-height:1; letter-spacing:.02em; }
+  .card .name { font-size:clamp(15px,2vmin,26px); font-weight:700; line-height:1.15; }
+  .card .sub { margin-top:4px; font-size:clamp(11px,1.3vmin,15px); color:#bdbdbd; }
+  .card .line { margin-top:clamp(10px,1.5vmin,18px); font-size:clamp(13px,1.6vmin,20px); line-height:1.4; color:#e8e8e8; }
+  .card .bars { margin-top:clamp(12px,1.8vmin,22px); display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+  .card .bars i { display:block; height:5px; background:#1c1c1c; position:relative; overflow:hidden; }
+  .card .bars i b { position:absolute; left:0; top:0; bottom:0; width:0; transition:width 1s .2s; }
+  .card .bars span { display:block; margin-top:6px; font-size:clamp(9px,1.05vmin,12px); font-weight:600; color:#8a8a8a; letter-spacing:.04em; white-space:nowrap; }
+  .card .bars span.me { color:#fff; }
+  .card .mark { margin-top:clamp(10px,1.5vmin,18px); padding-top:clamp(8px,1.2vmin,12px); border-top:1px solid #222; display:flex; justify-content:space-between; align-items:baseline; font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
+  .card .mark b { color:#fff; font-size:clamp(12px,1.5vmin,18px); letter-spacing:.06em; }
 </style>
 </head>
 <body>
 <video id="cam" playsinline autoplay muted></video>
 <canvas id="cv"></canvas>
 <canvas id="gl"></canvas>
+<div id="people"></div>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span></div>
-<div id="caption" class="box"><div class="en" id="capEn">Step closer to see your aura</div></div>
+<div id="caption" class="box">Step closer to see your aura</div>
 <div id="msg" class="box"></div>
 <div id="debug" class="box"></div>
+<div id="soundNote">click once to enable sound</div>
 
 <script type="module">
+// Step 1 — Aura screen. Built from Hayeon's previous versions:
+//   CLOSER.html  → visuals: mirror camera, warm body glow, harmony curves, head halo, rising orbs /
+//                  petals / rings, embrace bloom + ripples, black-box UI
+//   v0.4 aura    → experience + sound: detect → reveal → linger, reveal card, tags, hands up,
+//                  Web Audio per element (js/audio.js)
+//   v2 additions → vision.js (pose + masks + colour vote), aura-gl.js (TouchDesigner-style particles)
 import { Vision } from './js/vision.js';
 import { AuraGL } from './js/aura-gl.js';
-import { STEM, ELEMENTS, STEM_ORDER } from './js/elements.js';
+import { Chorus } from './js/audio.js';
+import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine } from './js/elements.js';
 
 const q = new URLSearchParams(location.search);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
+const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
 
 const CONFIG = {
-  overlay: 0.15,                       // dark film over the camera — keep ≤ 0.2 (CLAUDE.md)
+  overlay: 0.18,                       // dark film over the camera — keep ≤ 0.2 (CLAUDE.md)
   camera: { width: 1280, height: 720 },
   rotate: +(q.get('rotate') || 0),     // 90 / -90 when the webcam is mounted sideways for the portrait monitor
   mirror: q.get('mirror') !== '0',
@@ -59,27 +91,44 @@ const CONFIG = {
   stems: stemParam('stem') ? [stemParam('stem')] : [stemParam('a'), stemParam('b')].filter(Boolean),
   debug: q.has('debug'),
   labelAlpha: 0.38,                    // debug mask tint
-  fadeIn: 1.2,                         // s for an aura to bloom / fade
-  boostEase: 4,                        // how fast raised hands grow the aura (1/s)
+  gl: q.get('gl') !== '0',             // TouchDesigner particle layer
+  glGain: 0.22,
+  flow: {                              // PLAN §4 / v0.4
+    readSec: 1.6,                      // first seen → reveal
+    revealSec: 2.2,                    // reveal → linger
+    sendAfterSec: 5,                   // seen the reveal this long before leaving = send
+    rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
+    hintAfterSec: 6,
+    sendCaptionSec: 4,
+  },
+  closer: {                            // CLOSER visual layer
+    maxRising: 220, spawn: 0.65,
+  },
+  connectFactor: 2.2,                  // v0.4: connect when torso distance < mean shoulder width × this
+  fadeIn: 0.5, fadeOut: 1.2, boostEase: 4, burstSec: 1.2,
 };
-// camera mode: ?stem=壬 pins every aura to one spirit (sim mode dresses the figures instead)
+// camera mode: ?stem=壬 pins every spirit (sim mode dresses the figures instead)
 let override = CONFIG.model !== 'sim' ? stemParam('stem') : null;
 
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
 const video = $('cam');
-let W = 0, H = 0, DPR = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false;
+let W = 0, H = 0, DPR = 1, U = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false;
 let debugOn = CONFIG.debug;
-const aura = new AuraGL($('gl'));
 $('debug').classList.toggle('on', debugOn);
+const aura = new AuraGL($('gl'), { gain: CONFIG.glGain });
+if (!CONFIG.gl) $('gl').style.display = 'none';
+const chorus = new Chorus();
+const fmt2 = n => String(n).padStart(2, '0');
+const nowSec = () => performance.now() / 1000;
 
 const vision = new Vision({
   model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems,
-  onEnter: p => console.debug('enter', p.id), onLeave: p => console.debug('leave', p.id, p.reading && p.reading.stem),
+  onLeave: p => leave(p),
 });
 
 function resize(){
-  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; U = Math.min(W, H) / 800;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   if (CONFIG.model === 'sim') vision.setSimSize(W, H);
   aura.resize(W, H, DPR);
@@ -94,6 +143,20 @@ function fitView(){
 }
 const toScreen = (nx, ny) => [view.ox + nx * vision.fw * view.S, view.oy + ny * vision.fh * view.S];
 const toFrame = (sx, sy) => [(sx - view.ox) / view.S / vision.fw, (sy - view.oy) / view.S / vision.fh];
+// CLOSER geometry in screen px: head, torso (a little below the shoulders), aura radius
+function screenBody(p){
+  const g = p.geo, S = view.S;
+  return {
+    head: { x: view.ox + g.face.x * S, y: view.oy + g.face.y * S },
+    torso: { x: view.ox + (g.cx + g.ux * g.bw * .55) * S, y: view.oy + (g.cy + g.uy * g.bw * .55) * S },
+    bw: g.bw * S, r: Math.max(70 * U, g.bw * S * .95), faceR: g.face.r / 1.4 * S,
+  };
+}
+function colours(stem){
+  const [a, b] = STEM[stem].aura;
+  return { h: a.h, s: a.s, l: clamp(a.l, 55, 80), h2: b.h, s2: b.s, l2: clamp(b.l, 55, 84) };
+}
+const hsla = (h, s, l, a) => `hsla(${Math.round(h)},${Math.round(s)}%,${Math.round(l)}%,${a})`;
 
 // ───────── camera ─────────
 async function startCamera(){
@@ -111,8 +174,209 @@ async function startCamera(){
 }
 function showMsg(title, html){ $('msg').innerHTML = `<b>${title}</b>${html}`; $('msg').classList.add('on'); }
 
-// ───────── draw ─────────
+// ───────── flow (v0.4: detect → reveal → linger; leaving after the reveal sends) ─────────
+let lastSend = -99;
+function wantedStem(p){ return override || (p.reading && p.reading.stem) || null; }
+function reveal(p, stem, t){
+  const d = new Date(), r = p.reading && p.reading.stem === stem ? p.reading : null;
+  const el = STEM[stem].element;
+  p.locked = {
+    stem, line: nextReveal(stem), time: `${fmt2(d.getHours())}:${fmt2(d.getMinutes())}`,
+    ratio: r ? Object.fromEntries(r.ratio) : { [el]: 1 }, trace: r ? r.trace : null,
+  };
+  p.state = 'reveal'; p.revealAt = t; p.burst = 1; p.diffSince = null; p.cardDirty = true;
+  p.stem = stem;
+  chorus.reveal(stem);
+  for (let i = 0; i < 30; i++) spawnRising(p, true);
+}
+function updateFlow(people, t, dt){
+  for (const p of people){
+    if (!p.state){ p.state = 'detect'; p.raised = false; }
+    const want = wantedStem(p);
+    if (p.state === 'detect'){
+      if (p.present && p.seenFor >= CONFIG.flow.readSec && want) reveal(p, want, t);
+    } else {
+      if (p.state === 'reveal' && t - p.revealAt > CONFIG.flow.revealSec) p.state = 'linger';
+      // jacket off → a new spirit (pinned stems switch at once)
+      if (want && want !== p.locked.stem){
+        p.diffSince = p.diffSince ?? t;
+        if (override || t - p.diffSince > CONFIG.flow.rereadSec) reveal(p, want, t);
+      } else p.diffSince = null;
+      // hands up: aura grows, a higher bell rings (v0.4)
+      const up = (p.handsUp || 0) > .5;
+      if (up && !p.raised && p.state === 'linger') chorus.raise(p.locked.stem);
+      p.raised = up;
+    }
+    p.stem = p.locked ? p.locked.stem : null;
+    const on = p.present && p.state !== 'detect';
+    p.intensity = lerp(p.intensity || 0, on ? 1 : 0, Math.min(1, dt / (on ? CONFIG.fadeIn : CONFIG.fadeOut) * 3));
+    p.gather = lerp(p.gather || 0, p.present && p.state === 'detect' ? 1 : 0, Math.min(1, dt * 3));
+    p.burst = Math.max(0, (p.burst || 0) - dt / CONFIG.burstSec);
+    p.boost = lerp(p.boost || 0, p.raised ? 1 : 0, Math.min(1, dt * CONFIG.boostEase));
+  }
+}
+function leave(p){
+  removeDom(p);
+  if (p.locked && nowSec() - p.revealAt > CONFIG.flow.sendAfterSec){
+    lastSend = nowSec(); chorus.send(p.locked.stem);
+    console.info('send', p.id, p.locked.stem, p.locked.time, p.partner || null);   // C5: seed flies to the world + arrival message
+  }
+}
+
+// ───────── connections (CLOSER embrace; C4 adds the v0.4 relation effects) ─────────
+function findLinks(people){
+  const ps = people.filter(p => p.present && p.locked && p.geo), links = [];
+  for (const p of ps) p.partner = null;
+  for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++){
+    const a = ps[i], b = ps[j], A = screenBody(a), B = screenBody(b);
+    const d = Math.hypot(A.torso.x - B.torso.x, A.torso.y - B.torso.y), th = (A.bw + B.bw) * CONFIG.connectFactor * .5;
+    if (d >= th) continue;
+    const touch = (A.bw + B.bw) * .45, close = clamp(1 - (d - touch) / (th - touch), 0, 1);
+    links.push({ a, b, A, B, d, close });
+  }
+  links.sort((x, y) => y.close - x.close);
+  for (const L of links){ if (!L.a.partner) L.a.partner = L.b.id; if (!L.b.partner) L.b.partner = L.a.id; }
+  return links;
+}
+
+// ───────── CLOSER visual layer (ported from reference/CLOSER.html §5–6) ─────────
+const rising = [], ripples = [];
+let lastEmbrace = -99;
+function spawnRising(p, big = false){
+  if (!p.geo || !p.stem) return;
+  if (rising.length >= CONFIG.closer.maxRising) rising.shift();
+  const B = screenBody(p), c = colours(p.stem), spread = B.r * (big ? 1.35 : .95) * (1 + (p.boost || 0) * .3);
+  const prim = Math.random() < .6;
+  rising.push({
+    x: B.torso.x + (Math.random() - .5) * spread * 1.6, y: B.torso.y + (Math.random() - .3) * spread,
+    vx: (Math.random() - .5) * .8 * U, vy: -(0.9 + Math.random() * (big ? 2.6 : 1.6)) * U,
+    swayAmp: (.4 + Math.random() * 1.1) * U, swaySpeed: .02 + Math.random() * .03, phase: rnd(TAU),
+    size: ((big ? 14 : 8) + Math.random() * 18) * U,
+    hue: prim ? c.h : c.h2, sat: prim ? c.s : c.s2, lit: prim ? c.l : c.l2,
+    shape: Math.floor(Math.random() * 3), rot: rnd(TAU), rotSpeed: (Math.random() - .5) * .015,
+    life: 1, decay: .008 + Math.random() * .007,
+  });
+}
+function drawWarmAura(p, B){
+  const k = p.intensity, c = colours(p.stem), r = B.r * (1 + (p.boost || 0) * .35), { x: hx, y: hy } = B.head, { x: tx, y: ty } = B.torso;
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const body = ctx.createRadialGradient(tx, ty, r * .1, tx, ty, r * 1.55);
+  body.addColorStop(0, hsla(c.h, c.s, c.l, .5 * k)); body.addColorStop(.5, hsla(c.h2, c.s2, c.l2, .25 * k)); body.addColorStop(1, hsla(c.h, c.s, c.l, 0));
+  ctx.fillStyle = body; ctx.beginPath(); ctx.arc(tx, ty, r * 1.55, 0, TAU); ctx.fill();
+  const head = ctx.createRadialGradient(hx, hy, 5, hx, hy, r * .9);
+  head.addColorStop(0, hsla(c.h2, c.s2, Math.min(90, c.l2 + 8), .55 * k)); head.addColorStop(1, hsla(c.h, c.s, c.l, 0));
+  ctx.fillStyle = head; ctx.beginPath(); ctx.arc(hx, hy, r * .9, 0, TAU); ctx.fill();
+  // organic harmony curves round the body
+  ctx.translate(tx, ty); ctx.strokeStyle = hsla(c.h, c.s * .9, Math.min(88, c.l + 10), .45 * k); ctx.lineWidth = 1.8 * U;
+  for (let layer = 0; layer < 2; layer++){
+    ctx.beginPath();
+    for (let i = 0; i <= 48; i++){
+      const a = i / 48 * TAU, wave = Math.sin(a * 3 + p.phase * (layer ? -1.2 : 1.5)) * 14 * U, rad = r * (.72 + layer * .18) + wave;
+      i ? ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+  ctx.restore();
+  // halo round the face
+  ctx.save(); ctx.strokeStyle = hsla(c.h2, c.s2, Math.min(90, c.l2 + 8), .75 * k); ctx.lineWidth = 1.5 * U;
+  ctx.beginPath(); ctx.arc(hx, hy, Math.max(B.faceR * 1.25, r * .42) + Math.sin(p.phase * 2) * 4 * U, 0, TAU); ctx.stroke(); ctx.restore();
+}
+function drawReadingHalo(p, B, t){
+  // before the reveal: a white scanning halo (CLOSER's face ring) filling up while it reads
+  const k = clamp(p.seenFor / CONFIG.flow.readSec, 0, 1), R = Math.max(B.faceR * 1.25, B.r * .42);
+  ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${.35 + .4 * Math.sin(t * 6) ** 2})`; ctx.lineWidth = 1.5 * U;
+  ctx.beginPath(); ctx.arc(B.head.x, B.head.y, R + Math.sin(t * 3) * 3 * U, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.2 * U;
+  ctx.beginPath(); ctx.arc(B.head.x, B.head.y, R + 8 * U, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
+  ctx.restore();
+}
+function drawEmbrace(L, t){
+  const { A, B } = L, ca = colours(L.a.stem), cb = colours(L.b.stem), midX = (A.torso.x + B.torso.x) / 2, midY = (A.torso.y + B.torso.y) / 2;
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  const R = (130 + L.close * 140) * U, g = ctx.createRadialGradient(midX, midY, 10, midX, midY, R);
+  g.addColorStop(0, `rgba(255,250,240,${.85 * L.close})`); g.addColorStop(.35, hsla(ca.h, ca.s, ca.l, .55 * L.close)); g.addColorStop(.7, hsla(cb.h, cb.s, cb.l, .45 * L.close)); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(midX, midY, R, 0, TAU); ctx.fill();
+  const lg = ctx.createLinearGradient(A.torso.x, A.torso.y, B.torso.x, B.torso.y);
+  lg.addColorStop(0, hsla(ca.h, ca.s, ca.l + 4, .9)); lg.addColorStop(.5, '#ffffff'); lg.addColorStop(1, hsla(cb.h, cb.s, cb.l + 4, .9));
+  ctx.strokeStyle = lg; ctx.lineWidth = 2.2 * U; ctx.globalAlpha = .4 + .6 * L.close;
+  for (let i = -2; i <= 2; i++){ ctx.beginPath(); ctx.moveTo(A.torso.x, A.torso.y); ctx.quadraticCurveTo(midX, midY + Math.sin(t * 4 + i) * 28 * i * U, B.torso.x, B.torso.y); ctx.stroke(); }
+  ctx.restore();
+  if (Math.random() < .45 * L.close){ spawnRising(L.a, true); spawnRising(L.b, true); }
+  if (L.close > .25 && t - lastEmbrace > 2.2){
+    lastEmbrace = t; chorus.connect(L.a.stem, L.b.stem);
+    ripples.push({ x: midX, y: midY, r: 30 * U, maxR: 320 * U, h: ca.h, s: ca.s, l: ca.l, life: 1 });
+  }
+}
+function drawRisingAndRipples(){
+  ctx.save(); ctx.globalCompositeOperation = 'screen';
+  for (let i = ripples.length - 1; i >= 0; i--){
+    const rp = ripples[i]; rp.r += (rp.maxR - rp.r) * .05; rp.life -= .018;
+    if (rp.life <= 0){ ripples.splice(i, 1); continue; }
+    ctx.globalAlpha = rp.life * .65; ctx.strokeStyle = hsla(rp.h, rp.s, Math.min(85, rp.l + 8), 1); ctx.lineWidth = 2 * U;
+    ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, TAU); ctx.stroke();
+  }
+  for (let i = rising.length - 1; i >= 0; i--){
+    const o = rising[i]; o.phase += o.swaySpeed; o.x += o.vx + Math.sin(o.phase) * o.swayAmp; o.y += o.vy; o.rot += o.rotSpeed; o.life -= o.decay;
+    if (o.life <= 0){ rising.splice(i, 1); continue; }
+    ctx.save(); ctx.globalAlpha = Math.sin(o.life * Math.PI) * .85; ctx.translate(o.x, o.y); ctx.rotate(o.rot);
+    const col = hsla(o.hue, o.sat, o.lit, 1);
+    if (o.shape === 0){ const g = ctx.createRadialGradient(0, 0, 1, 0, 0, o.size); g.addColorStop(0, '#ffffff'); g.addColorStop(.4, col); g.addColorStop(1, hsla(o.hue, o.sat, o.lit, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, o.size, 0, TAU); ctx.fill(); }
+    else if (o.shape === 1){ ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, o.size * .75, o.size * .38, 0, 0, TAU); ctx.fill(); }
+    else { ctx.strokeStyle = col; ctx.lineWidth = 1.8 * U; ctx.beginPath(); ctx.arc(0, 0, o.size * .65, 0, TAU); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// ───────── people overlay: tags + reveal cards (DOM, above every light layer) ─────────
+const dom = new Map();
+function domFor(p){
+  let d = dom.get(p.id); if (d) return d;
+  const tag = document.createElement('div'); tag.className = 'tag';
+  const card = document.createElement('div'); card.className = 'card';
+  card.innerHTML = `<div class="k">YOUR AURA</div><div class="row"><div class="big hz"></div><div><div class="name"></div><div class="sub"></div></div></div><div class="line"></div><div class="bars"></div><div class="mark"><span>FIND YOURSELF IN THE WORLD</span><b></b></div>`;
+  $('people').append(tag, card); d = { tag, card, tagKey: '' }; dom.set(p.id, d); return d;
+}
+function removeDom(p){ const d = dom.get(p.id); if (!d) return; d.tag.remove(); d.card.classList.remove('on'); setTimeout(() => d.card.remove(), 700); dom.delete(p.id); }
+function fillCard(d, p){
+  const L = p.locked, st = STEM[L.stem], c = st.aura[0], el = ELEMENTS[st.element];
+  const q$ = s => d.card.querySelector(s);
+  q$('.big').textContent = st.hanja; q$('.big').style.color = `hsl(${c.h},${c.s}%,${clamp(c.l + 6, 60, 88)}%)`;
+  q$('.name').textContent = st.en;
+  q$('.sub').textContent = `${st.yin ? 'Yin' : 'Yang'} ${el.en}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
+  q$('.line').textContent = L.line.en;
+  q$('.bars').innerHTML = ELEMENT_ORDER.map(e => { const v = L.ratio[e] || 0, ac = ELEMENTS[e].aura[0];
+    return `<div><i><b style="background:hsl(${ac.h},${ac.s}%,${clamp(ac.l, 50, 80)}%)" data-w="${Math.round(v * 100)}"></b></i><span class="${e === st.element ? 'me' : ''}">${ELEMENTS[e].en} ${Math.round(v * 100)}%</span></div>`; }).join('');
+  q$('.mark b').innerHTML = `<span class="hz">${st.hanja}</span> ${L.time}`;
+  requestAnimationFrame(() => d.card.querySelectorAll('.bars b').forEach(b => b.style.width = b.dataset.w + '%'));
+}
+function updateDom(people){
+  const revealed = people.filter(p => p.locked && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
+  const n = Math.max(1, revealed.length), gap = 12, cw = Math.min(420 * Math.max(1, U * .9), (W - 40 - (n - 1) * gap) / n);
+  const x0 = (W - (revealed.length * cw + (revealed.length - 1) * gap)) / 2;
+  for (const p of people){
+    if (!p.geo) continue;
+    const d = domFor(p), B = screenBody(p);
+    // tag above the head
+    let key, html;
+    if (!p.locked){ const k = clamp(p.seenFor / CONFIG.flow.readSec, 0, 1); key = 'r' + Math.round(k * 20); html = `READING YOUR AURA ${Math.round(k * 100)}%`; }
+    else { const st = STEM[p.locked.stem], c = st.aura[0]; key = 's' + p.locked.stem; html = `<i style="background:hsl(${c.h},${c.s}%,${clamp(c.l, 50, 80)}%)"></i><span class="hz">${st.hanja}</span><span>${st.tag}</span>`; }
+    if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; }
+    d.tag.style.left = B.head.x + 'px'; d.tag.style.top = (B.head.y - Math.max(B.faceR * 1.6, B.r * .55) - 10 * U) + 'px';
+    d.tag.style.opacity = p.present ? 1 : .3;
+    // card along the bottom, one slot per revealed person, left to right
+    const i = revealed.indexOf(p);
+    if (i >= 0){
+      if (p.cardDirty){ fillCard(d, p); p.cardDirty = false; }
+      d.card.style.setProperty('--cw', cw + 'px'); d.card.style.left = (x0 + i * (cw + gap) + cw / 2) + 'px';
+      d.card.classList.add('on');
+    } else d.card.classList.remove('on');
+  }
+}
+
+// ───────── debug overlay ─────────
 let labelCv = null, labelImg = null;
+function hslRgb(h, s, l){ s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0) * 255, f(8) * 255, f(4) * 255]; }
 function drawDebug(people){
   const { w, h, data } = vision.labels;
   if (w){
@@ -127,38 +391,40 @@ function drawDebug(people){
   const k = view.S;
   for (const p of people){
     if (!p.geo) continue;
-    ctx.save(); ctx.globalAlpha = p.present ? 1 : .35;
+    ctx.save(); ctx.globalAlpha = p.present ? 1 : .35; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
     const sp = (x, y) => [view.ox + x * k, view.oy + y * k];
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
     ctx.beginPath(); p.geo.quad.forEach(([x, y], i) => { const [sx, sy] = sp(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.closePath(); ctx.stroke();
     const [fx, fy] = sp(p.geo.face.x, p.geo.face.y);
-    ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(fx, fy, p.geo.face.r * k, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(fx, fy, p.geo.face.r * k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = '#fff';
     for (const n in p.kp){ const a = p.kp[n]; if (a.v < .5) continue; const [x, y] = toScreen(a.x, a.y); ctx.fillRect(x - 2, y - 2, 4, 4); }
-    // CLOSER-style tag above the head (debug only — the reveal tag is C3)
-    const r = p.reading, line1 = `#${p.id}  ${r ? STEM[r.stem].hanja + ' ' + STEM[r.stem].tag : 'READING…'}`;
-    const line2 = r ? r.ratio.slice(0, 3).map(([e, v]) => `${ELEMENTS[e].en} ${Math.round(v * 100)}`).join(' · ') + (p.handsUp > .5 ? '  ↑' : '') : '';
-    ctx.font = '600 12px Inter, Pretendard, sans-serif';
-    const bw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 30, bh = line2 ? 42 : 26;
-    const bx = fx - bw / 2, by = fy - p.geo.face.r * k - bh - 10;
-    ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = '#fff'; ctx.strokeRect(bx + .5, by + .5, bw - 1, bh - 1);
-    if (r){ const c = r.color; ctx.fillStyle = `hsl(${c.h},${c.s}%,${c.l}%)`; ctx.fillRect(bx + 10, by + 10, 7, 7); }
-    ctx.fillStyle = '#fff'; ctx.textBaseline = 'top'; ctx.fillText(line1, bx + 22, by + 8);
-    if (line2){ ctx.fillStyle = '#a3a3a3'; ctx.fillText(line2, bx + 22, by + 24); }
     ctx.restore();
   }
 }
-function hslRgb(h, s, l){ s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0) * 255, f(8) * 255, f(4) * 255]; }
 
-// ───────── HUD ─────────
+// ───────── HUD (v0.4 wording, English) ─────────
 let fps = 60, fpsN = 0, fpsT = 0, hudT = 0;
-function hud(now, people){
-  const here = people.filter(p => p.present);
-  const st = vision.stats.state;
-  $('status').textContent = noCamera ? 'NO CAMERA' : st === 'loading' ? 'WAKING UP THE CAMERA' : st === 'error' ? 'CAMERA MODEL UNAVAILABLE'
-    : here.length ? `${here.length} ${here.length === 1 ? 'PERSON' : 'PEOPLE'} HERE` : 'WAITING FOR PRESENCE';
-  // C3 replaces this with the full flow (detect → reveal → stay → connect → send)
-  $('capEn').textContent = here.length ? 'Reading your aura' : 'Step closer to see your aura';
+function hud(t, people, links){
+  const here = people.filter(p => p.present), revealed = here.filter(p => p.locked), st = vision.stats.state;
+  let status, cap = '';
+  if (noCamera) status = 'NO CAMERA';
+  else if (st === 'loading') status = 'WAKING UP THE CAMERA';
+  else if (st === 'error') status = 'CAMERA MODEL UNAVAILABLE';
+  else if (!here.length) status = 'STEP CLOSER TO SEE YOUR AURA';
+  else if (here.some(p => !p.locked)) status = 'READING YOUR AURA';
+  else if (links.length) status = `CONNECTED · ${here.length} PEOPLE`;
+  else status = `AURA REVEALED · ${here.length} ${here.length > 1 ? 'PEOPLE' : 'PERSON'}`;
+  for (const p of revealed) if ((p.handsUp || 0) > .5) p.raisedOnce = true;
+  if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = 'Your aura is joining the world →';
+  else if (!here.length) cap = 'Step closer to see your aura';
+  else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
+    if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';
+    else if (revealed.some(p => !p.raisedOnce)) cap = 'Raise your hands';
+    else cap = 'Walk away to send your aura to the world →';
+  }
+  $('status').textContent = status;
+  if (cap){ $('caption').textContent = cap; $('caption').style.opacity = 1; } else $('caption').style.opacity = 0;
+  $('soundNote').classList.toggle('on', chorus.state !== 'running');
   if (!debugOn) return;
   const s = vision.stats;
   $('debug').textContent = [
@@ -166,45 +432,62 @@ function hud(now, people){
     `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms`,
     `model       ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}`,
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''}`,
-    `aura        ${aura.ok ? 'webgl2' : 'off · ' + aura.error}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
-    `people      ${here.length} / ${people.length}`,
-    ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.reading ? STEM[p.reading.stem].hanja + (p.reading.yin ? ' yin' : ' yang') : '··'}`
-      + ` bw ${(p.bw || 0).toFixed(2)} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s px ${p.samples || 0}`
-      + (p.reading ? `\n     ${p.reading.ratio.map(([e, v]) => ELEMENTS[e].en + ' ' + Math.round(v * 100)).join(' ')}${p.reading.trace ? ' · trace ' + ELEMENTS[p.reading.trace].en : ''}` : '')),
+    `gl          ${aura.ok ? (CONFIG.gl ? 'on' : 'hidden') : 'off · ' + aura.error}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
+    `audio       ${chorus.state}`,
+    `people      ${here.length} / ${people.length} · links ${links.length}`,
+    ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.state || '-'} ${p.locked ? STEM[p.locked.stem].hanja + ' ' + p.locked.time : '··'}`
+      + ` read ${p.reading ? STEM[p.reading.stem].hanja : '··'} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s`),
     s.error ? `error       ${s.error}` : '',
-    `\nkeys: 1–9, 0 = pin aura to 甲木…癸水 · backspace = unpin`,
+    `\nkeys: 1–9, 0 = pin 甲木…癸水 · backspace = unpin · d = debug · f = fullscreen`,
     CONFIG.model === 'sim' ? `sim: mouse = #1 · drag others · space = hands up · +/- people` : '',
   ].filter(Boolean).join('\n');
 }
 
+// ───────── frame ─────────
 let lastNow = performance.now();
 function frame(now){
   const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
+  const t = now / 1000;
   const people = vision.step(now);
   fitView();
-  // C3 replaces this with the reveal flow; for now the aura blooms as soon as a reading exists
-  for (const p of people){
-    p.stem = override || (p.reading && p.reading.stem) || null;
-    const target = p.present && p.stem ? 1 : 0;
-    p.intensity = (p.intensity || 0) + (target - (p.intensity || 0)) * Math.min(1, dt / CONFIG.fadeIn * 3);
-    p.boost = (p.boost || 0) + ((p.handsUp || 0) - (p.boost || 0)) * Math.min(1, dt * CONFIG.boostEase);
-  }
+  updateFlow(people, t, dt);
+  const links = findLinks(people);
   aura.frame({ now, dt, people, labels: vision.labels, view, fw: vision.fw, fh: vision.fh });
+
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   vision.drawSource(ctx, view.S, view.ox, view.oy, DPR);
-  ctx.fillStyle = `rgba(10,8,12,${Math.min(.2, CONFIG.overlay)})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = `rgba(14,10,16,${Math.min(.2, CONFIG.overlay)})`; ctx.fillRect(0, 0, W, H);
   if (debugOn) drawDebug(people);
+  for (const p of people){
+    if (!p.geo) continue;
+    p.phase = (p.phase || rnd(TAU)) + .02;
+    const B = screenBody(p);
+    if (p.present && !p.locked) drawReadingHalo(p, B, t);
+    if (p.stem && p.intensity > .01){ drawWarmAura(p, B); if (p.present && Math.random() < CONFIG.closer.spawn * p.intensity) spawnRising(p); }
+  }
+  for (const L of links) drawEmbrace(L, t);
+  drawRisingAndRipples();
+  updateDom(people);
+
+  // sound: everyone revealed plays; the closest pair sets the pad
+  chorus.setVoices(people.filter(p => p.present && p.locked).map(p => ({ id: p.id, stem: p.locked.stem, boost: 1 + (p.boost || 0) * .8, raised: p.raised })));
+  chorus.setLink(links[0] ? { a: links[0].a.locked.stem, b: links[0].b.locked.stem, strength: .35 + links[0].close * .65 } : null);
+  chorus.tick();
+
   fpsN++; if (now - fpsT > 500){ fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
-  if (now - hudT > 200){ hudT = now; hud(now, people); }
+  if (now - hudT > 200){ hudT = now; hud(t, people, links); }
   requestAnimationFrame(frame);
 }
 
 // ───────── input (operator + sim only; visitors never touch anything) ─────────
+const unlock = () => chorus.start();
+addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 addEventListener('keydown', e => {
   if (e.key === 'd' || e.key === 'D'){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); }
   if (/^[0-9]$/.test(e.key)) override = STEM_ORDER[(+e.key + 9) % 10];   // operator check: 1 = 甲木 … 0 = 癸水
   if (e.key === 'Backspace') override = null;
+  if (e.key === 'f') document.documentElement.requestFullscreen?.().catch(() => {});
   if (CONFIG.model !== 'sim') return;
   if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
   if (e.key === '+' || e.key === '='){ vision.simAdd(); }
@@ -222,6 +505,7 @@ if (CONFIG.model === 'sim'){
 
 // ───────── boot ─────────
 resize();
+chorus.start();      // runs at once under the kiosk autoplay flag; otherwise the first click resumes it
 if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
 else if (await startCamera()) vision.init(video);
 requestAnimationFrame(frame);
