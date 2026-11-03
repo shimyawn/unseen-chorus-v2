@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unseen Chorus — Aura</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; user-select:none; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#000; color:#fff; font-family:'Inter','Pretendard',sans-serif; }
+  #cv { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
+  #cam { position:fixed; top:-9999px; left:-9999px; width:2px; height:2px; opacity:0; pointer-events:none; }
+  /* CLOSER: solid black boxes, white type */
+  .box { background:#000; color:#fff; border:1px solid #262626; }
+  #top { position:fixed; top:20px; left:20px; display:flex; align-items:center; gap:14px; padding:10px 16px; font-size:clamp(11px,1.3vmin,15px); letter-spacing:.14em; text-transform:uppercase; pointer-events:none; }
+  #top .dot { width:8px; height:8px; border-radius:50%; background:#fff; }
+  #top .sep { color:#525252; }
+  #top #status { color:#d4d4d4; }
+  #caption { position:fixed; left:50%; bottom:6vh; transform:translateX(-50%); padding:16px 26px; text-align:center; pointer-events:none; max-width:min(92vw, 900px); transition:opacity .6s; }
+  #caption .en { font-size:clamp(16px,2.4vmin,34px); font-weight:600; letter-spacing:-.01em; }
+  #caption .ko { margin-top:6px; font-size:clamp(13px,1.8vmin,26px); color:#a3a3a3; }
+  #msg { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); padding:26px 30px; max-width:min(90vw,520px); font-size:14px; line-height:1.55; display:none; }
+  #msg.on { display:block; }
+  #msg b { display:block; font-size:12px; letter-spacing:.14em; color:#a3a3a3; margin-bottom:8px; }
+  #msg code { color:#fff; background:#171717; padding:1px 5px; }
+  #debug { position:fixed; top:20px; right:20px; padding:10px 14px; font:11px/1.55 ui-monospace,Menlo,monospace; white-space:pre; display:none; pointer-events:none; }
+  #debug.on { display:block; }
+</style>
+</head>
+<body>
+<video id="cam" playsinline autoplay muted></video>
+<canvas id="cv"></canvas>
+
+<div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span></div>
+<div id="caption" class="box"><div class="en" id="capEn">Step closer to see your aura</div><div class="ko" id="capKo">가까이 와서 당신의 아우라를 보세요</div></div>
+<div id="msg" class="box"></div>
+<div id="debug" class="box"></div>
+
+<script type="module">
+import { Vision } from './js/vision.js';
+import { STEM, ELEMENTS } from './js/elements.js';
+
+const q = new URLSearchParams(location.search);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
+
+const CONFIG = {
+  overlay: 0.15,                       // dark film over the camera — keep ≤ 0.2 (CLAUDE.md)
+  camera: { width: 1280, height: 720 },
+  rotate: +(q.get('rotate') || 0),     // 90 / -90 when the webcam is mounted sideways for the portrait monitor
+  mirror: q.get('mirror') !== '0',
+  model: q.has('sim') ? 'sim' : (q.get('model') === 'movenet' ? 'movenet' : 'mediapipe'),
+  sim: clamp(+(q.get('sim') || 1), 1, 4),
+  stems: stemParam('stem') ? [stemParam('stem')] : [stemParam('a'), stemParam('b')].filter(Boolean),
+  debug: q.has('debug'),
+  labelAlpha: 0.38,                    // debug mask tint
+};
+
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
+const video = $('cam');
+let W = 0, H = 0, DPR = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false;
+let debugOn = CONFIG.debug;
+$('debug').classList.toggle('on', debugOn);
+
+const vision = new Vision({
+  model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems,
+  onEnter: p => console.debug('enter', p.id), onLeave: p => console.debug('leave', p.id, p.reading && p.reading.stem),
+});
+
+function resize(){
+  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  if (CONFIG.model === 'sim') vision.setSimSize(W, H);
+}
+addEventListener('resize', resize);
+
+// frame (cover-fit, like CLOSER) ↔ screen
+function fitView(){
+  if (!vision.fw) return;
+  const S = Math.max(W / vision.fw, H / vision.fh);
+  view = { S, ox: (W - vision.fw * S) / 2, oy: (H - vision.fh * S) / 2 };
+}
+const toScreen = (nx, ny) => [view.ox + nx * vision.fw * view.S, view.oy + ny * vision.fh * view.S];
+const toFrame = (sx, sy) => [(sx - view.ox) / view.S / vision.fw, (sy - view.oy) / view.S / vision.fh];
+
+// ───────── camera ─────────
+async function startCamera(){
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: CONFIG.camera.width }, height: { ideal: CONFIG.camera.height }, facingMode: 'user' }, audio: false });
+    video.srcObject = stream;
+    await new Promise(ok => { if (video.readyState >= 1) ok(); else video.onloadedmetadata = ok; });
+    await video.play().catch(() => {});
+    return true;
+  } catch (e){
+    noCamera = true;
+    showMsg('CAMERA NOT AVAILABLE', `The camera could not start (<code>${e.name}</code>). The page needs <code>localhost</code> or https and camera permission.<br><br>To test without a camera, open <code>aura.html?sim=2</code>.`);
+    return false;
+  }
+}
+function showMsg(title, html){ $('msg').innerHTML = `<b>${title}</b>${html}`; $('msg').classList.add('on'); }
+
+// ───────── draw ─────────
+let labelCv = null, labelImg = null;
+function drawDebug(people){
+  const { w, h, data } = vision.labels;
+  if (w){
+    if (!labelCv || labelCv.width !== w || labelCv.height !== h){ labelCv = document.createElement('canvas'); labelCv.width = w; labelCv.height = h; labelImg = labelCv.getContext('2d').createImageData(w, h); }
+    const tint = people.map(p => { const c = p.reading ? STEM[p.reading.stem].aura[0] : { h: 0, s: 0, l: 80 }; return hslRgb(c.h, c.s, Math.max(45, c.l)); });
+    const d = labelImg.data;
+    for (let i = 0; i < w * h; i++){ const s = data[i]; if (s && tint[s - 1]){ const t = tint[s - 1]; d[i * 4] = t[0]; d[i * 4 + 1] = t[1]; d[i * 4 + 2] = t[2]; d[i * 4 + 3] = 255; } else d[i * 4 + 3] = 0; }
+    labelCv.getContext('2d').putImageData(labelImg, 0, 0);
+    ctx.save(); ctx.globalAlpha = CONFIG.labelAlpha; ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(labelCv, view.ox, view.oy, vision.fw * view.S, vision.fh * view.S); ctx.restore();
+  }
+  const k = view.S;
+  for (const p of people){
+    if (!p.geo) continue;
+    ctx.save(); ctx.globalAlpha = p.present ? 1 : .35;
+    const sp = (x, y) => [view.ox + x * k, view.oy + y * k];
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
+    ctx.beginPath(); p.geo.quad.forEach(([x, y], i) => { const [sx, sy] = sp(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.closePath(); ctx.stroke();
+    const [fx, fy] = sp(p.geo.face.x, p.geo.face.y);
+    ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(fx, fy, p.geo.face.r * k, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#fff';
+    for (const n in p.kp){ const a = p.kp[n]; if (a.v < .5) continue; const [x, y] = toScreen(a.x, a.y); ctx.fillRect(x - 2, y - 2, 4, 4); }
+    // CLOSER-style tag above the head (debug only — the reveal tag is C3)
+    const r = p.reading, line1 = `#${p.id}  ${r ? r.stem + ' ' + STEM[r.stem].tag : 'READING…'}`;
+    const line2 = r ? r.ratio.slice(0, 3).map(([e, v]) => `${e} ${Math.round(v * 100)}`).join(' · ') + (p.handsUp > .5 ? '  ↑' : '') : '';
+    ctx.font = '600 12px Inter, Pretendard, sans-serif';
+    const bw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 30, bh = line2 ? 42 : 26;
+    const bx = fx - bw / 2, by = fy - p.geo.face.r * k - bh - 10;
+    ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = '#fff'; ctx.strokeRect(bx + .5, by + .5, bw - 1, bh - 1);
+    if (r){ const c = r.color; ctx.fillStyle = `hsl(${c.h},${c.s}%,${c.l}%)`; ctx.fillRect(bx + 10, by + 10, 7, 7); }
+    ctx.fillStyle = '#fff'; ctx.textBaseline = 'top'; ctx.fillText(line1, bx + 22, by + 8);
+    if (line2){ ctx.fillStyle = '#a3a3a3'; ctx.fillText(line2, bx + 22, by + 24); }
+    ctx.restore();
+  }
+}
+function hslRgb(h, s, l){ s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0) * 255, f(8) * 255, f(4) * 255]; }
+
+// ───────── HUD ─────────
+let fps = 60, fpsN = 0, fpsT = 0, hudT = 0;
+function hud(now, people){
+  const here = people.filter(p => p.present);
+  const st = vision.stats.state;
+  $('status').textContent = noCamera ? 'NO CAMERA' : st === 'loading' ? 'WAKING UP THE CAMERA' : st === 'error' ? 'CAMERA MODEL UNAVAILABLE'
+    : here.length ? `${here.length} ${here.length === 1 ? 'PERSON' : 'PEOPLE'} HERE` : 'WAITING FOR PRESENCE';
+  // C3 replaces this with the full flow (detect → reveal → stay → connect → send)
+  if (here.length){ $('capEn').textContent = 'Reading your aura'; $('capKo').textContent = '당신의 기운을 읽고 있어요'; }
+  else { $('capEn').textContent = 'Step closer to see your aura'; $('capKo').textContent = '가까이 와서 당신의 아우라를 보세요'; }
+  if (!debugOn) return;
+  const s = vision.stats;
+  $('debug').textContent = [
+    `AURA        fps ${fps}`,
+    `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms`,
+    `model       ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}`,
+    `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''}`,
+    `people      ${here.length} / ${people.length}`,
+    ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.reading ? p.reading.stem + (p.reading.yin ? '陰' : '陽') : '··'}`
+      + ` bw ${(p.bw || 0).toFixed(2)} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s px ${p.samples || 0}`
+      + (p.reading ? `\n     ${p.reading.ratio.map(([e, v]) => e + Math.round(v * 100)).join(' ')}${p.reading.trace ? ' · trace ' + p.reading.trace : ''}` : '')),
+    s.error ? `error       ${s.error}` : '',
+    CONFIG.model === 'sim' ? `\nsim: mouse = #1 · drag others · space = hands up · +/- people` : '',
+  ].filter(Boolean).join('\n');
+}
+
+function frame(now){
+  const people = vision.step(now);
+  fitView();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  vision.drawSource(ctx, view.S, view.ox, view.oy, DPR);
+  ctx.fillStyle = `rgba(10,8,12,${Math.min(.2, CONFIG.overlay)})`; ctx.fillRect(0, 0, W, H);
+  if (debugOn) drawDebug(people);
+  fpsN++; if (now - fpsT > 500){ fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
+  if (now - hudT > 200){ hudT = now; hud(now, people); }
+  requestAnimationFrame(frame);
+}
+
+// ───────── input (operator + sim only; visitors never touch anything) ─────────
+addEventListener('keydown', e => {
+  if (e.key === 'd' || e.key === 'D'){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); }
+  if (CONFIG.model !== 'sim') return;
+  if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
+  if (e.key === '+' || e.key === '='){ vision.simAdd(); }
+  if (e.key === '-'){ vision.simRemove(); }
+});
+addEventListener('keyup', e => { if (CONFIG.model === 'sim' && e.code === 'Space') vision.simHands(false); });
+if (CONFIG.model === 'sim'){
+  const at = (type, e) => vision.simPointer(type, ...toFrame(e.clientX, e.clientY));
+  addEventListener('pointermove', e => at('move', e));
+  addEventListener('pointerdown', e => at('down', e));
+  addEventListener('pointerup', e => at('up', e));
+  document.documentElement.addEventListener('mouseleave', () => vision.simPointer('leave'));
+  document.documentElement.addEventListener('mouseenter', () => vision.simPointer('enter'));
+}
+
+// ───────── boot ─────────
+resize();
+if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
+else if (await startCamera()) vision.init(video);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

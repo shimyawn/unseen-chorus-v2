@@ -1,0 +1,491 @@
+// Unseen Chorus v2 — Step 1 vision (PLAN §3, §4).
+// Camera frame → people (pose + per-person mask) → stable ids → upper-body colour vote.
+// Privacy: frames live only in memory on this machine. Nothing here stores or sends
+// pixels; downstream code only ever sees keypoints, masks-as-labels and the reading.
+import { STEM_ORDER, ELEMENT_ORDER, ELEMENT_HUES } from './elements.js';
+
+export const CONFIG = {
+  maxPeople: 4,          // Step 1 limit (CLAUDE.md): 1–4 people, best 2
+  detectW: 384,          // width the pose model sees (frame is scaled down to this)
+  sampleW: 128,          // width of the colour-sampling grid and the label map
+  minVis: 0.5,           // keypoint visibility needed to trust it
+  smooth: 0.55,          // keypoint EMA (1 = no smoothing)
+  detectInterval: 0,     // ms between pose detections (0 = every frame); raise if the render fps drops
+  lostSec: 0.6,          // a person missing this long has left the frame
+  matchDist: 0.2,        // max centre jump between frames (× frame width) for the same id
+  voteSmooth: 0.12,      // colour vote EMA per detection
+  minPixels: 24,         // fewer sampled pixels than this → keep the previous reading
+  traceMin: 0.1,         // second element shown as "a trace of…" above this share
+  torsoTop: 0.12,        // sample region starts this far (× shoulder width) below the shoulders (skip neck)
+  torsoLen: 1.35,        // torso length (× shoulder width) when hips are not visible
+  torsoInset: 0.08,      // pull the sample region in from the shoulder edges
+  faceExpand: 1.4,       // face exclusion circle, × face radius
+  colour: {
+    achroma: 0.12,       // chroma below this = grey / white / black
+    dark: 22,            // achromatic and lighter than this… else black → 癸
+    veryDark: 9,         // anything this dark → 癸 (webcam noise)
+    metalYinL: 76,       // achromatic lighter than this → 辛 (white, ivory, pearl); else 庚 (grey, charcoal, silver)
+    brownH: [8, 50], brownL: 38,                  // dark orange/yellow = brown → 戊
+    fireYinH: [285, 345], fireYinDark: 32, fireYinLight: 75,   // purple / burgundy / pale pink → 丁
+    earthYinL: 68,       // beige, cream, pale yellow → 己
+    woodYinL: 60,        // lime, mint, pastel green → 乙
+    waterYinL: 65, waterYinS: 30,                 // pale sky / slate → 癸
+  },
+  mediapipe: {
+    cdn: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',
+    pose: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  },
+  movenet: [
+    'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.10.0/dist/tf-core.min.js',
+    'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.10.0/dist/tf-converter.min.js',
+    'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.10.0/dist/tf-backend-webgl.min.js',
+    'https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.0/dist/pose-detection.min.js',
+  ],
+};
+
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// ───────────────────────── colour reading (pure) ─────────────────────────
+export function rgbToHsl(r, g, b){
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (mx !== mn){
+    const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60;
+  }
+  return [h, s * 100, l * 100];
+}
+export function hslToRgb(h, s, l){
+  s /= 100; l /= 100;
+  const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+const inRanges = (h, ranges) => ranges.some(([a, b]) => h >= a && h < b);
+
+/**
+ * One pixel → stem index 0–9 (STEM_ORDER). Stems are ordered element × (陽, 陰), so
+ * index = element * 2 + yin with elements 木火土金水.
+ * PLAN §3 rule 1: low-saturation bright → 金, dark → 水. 陽 = vivid / bright, 陰 = soft, pale or deep.
+ */
+export function classifyPixel(r, g, b, C = CONFIG.colour){
+  const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255;
+  const chroma = mx - mn, l = (mx + mn) * 50;
+  if (l < C.veryDark || (chroma < C.achroma && l < C.dark)) return 9;     // 癸 black
+  if (chroma < C.achroma) return l > C.metalYinL ? 7 : 6;                   // 辛 white / 庚 grey
+  const [h, s] = rgbToHsl(r, g, b);
+  if (h >= C.brownH[0] && h < C.brownH[1] && l < C.brownL) return 4;       // 戊 brown
+  if (inRanges(h, ELEMENT_HUES.火)) return 2 + (inRanges(h, [C.fireYinH]) || l < C.fireYinDark || l > C.fireYinLight ? 1 : 0);
+  if (inRanges(h, ELEMENT_HUES.土)) return 4 + (l > C.earthYinL ? 1 : 0);
+  if (inRanges(h, ELEMENT_HUES.木)) return 0 + (l > C.woodYinL ? 1 : 0);
+  return 8 + (l > C.waterYinL || s < C.waterYinS ? 1 : 0);                 // 水
+}
+
+/**
+ * Ten stem bins (counts or shares) → reading. The element with the most votes wins;
+ * 陰 if its 陰 bin outweighs its 陽 bin. The runner-up is the trace (PLAN §3 rules 2–3).
+ */
+export function readStem(bins, traceMin = CONFIG.traceMin){
+  const el = ELEMENT_ORDER.map((_, i) => bins[i * 2] + bins[i * 2 + 1]);
+  const total = el.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return null;
+  const order = el.map((v, i) => i).sort((a, b) => el[b] - el[a]);
+  const top = order[0], yin = bins[top * 2 + 1] > bins[top * 2];
+  const ratio = order.filter(i => el[i] > 0).map(i => [ELEMENT_ORDER[i], el[i] / total]);
+  return {
+    element: ELEMENT_ORDER[top], yin, stem: STEM_ORDER[top * 2 + (yin ? 1 : 0)],
+    ratio, trace: ratio[1] && ratio[1][1] >= traceMin ? ratio[1][0] : null,
+  };
+}
+
+// ───────────────────────── frame geometry (pure) ─────────────────────────
+/**
+ * Video pixel → frame pixel, as a canvas matrix [a,b,c,d,e,f]. The frame is what the
+ * visitor sees: rotated (camera mounted sideways for a portrait monitor) and mirrored.
+ */
+export function frameMatrix(vw, vh, rot = 0, mirror = true){
+  let m, fw = vw, fh = vh;
+  if (rot === 90){ m = [0, 1, -1, 0, vh, 0]; fw = vh; fh = vw; }
+  else if (rot === -90 || rot === 270){ m = [0, -1, 1, 0, 0, vw]; fw = vh; fh = vw; }
+  else m = [1, 0, 0, 1, 0, 0];
+  if (mirror) m = [-m[0], m[1], -m[2], m[3], fw - m[4], m[5]];
+  return { m, fw, fh };
+}
+
+export const KP = ['nose', 'leye', 'reye', 'lear', 'rear', 'lsh', 'rsh', 'lel', 'rel', 'lwr', 'rwr', 'lhip', 'rhip'];
+const MP_INDEX = { nose: 0, leye: 2, reye: 5, lear: 7, rear: 8, lsh: 11, rsh: 12, lel: 13, rel: 14, lwr: 15, rwr: 16, lhip: 23, rhip: 24 };
+const MN_NAME = { nose: 'nose', leye: 'left_eye', reye: 'right_eye', lear: 'left_ear', rear: 'right_ear', lsh: 'left_shoulder', rsh: 'right_shoulder',
+  lel: 'left_elbow', rel: 'right_elbow', lwr: 'left_wrist', rwr: 'right_wrist', lhip: 'left_hip', rhip: 'right_hip' };
+const FACE_KP = ['nose', 'leye', 'reye', 'lear', 'rear'];
+
+/**
+ * Keypoints (normalized frame coords) → body geometry in frame pixels:
+ * shoulder centre, shoulder width, torso sample quad, face circle, hands-up 0–1.
+ */
+export function bodyGeometry(kp, fw, fh, C = CONFIG){
+  const P = n => kp[n] && kp[n].v >= C.minVis ? [kp[n].x * fw, kp[n].y * fh] : null;
+  const ls = P('lsh'), rs = P('rsh'); if (!ls || !rs) return null;
+  const bw = Math.hypot(rs[0] - ls[0], rs[1] - ls[1]); if (bw < 4) return null;
+  const cx = (ls[0] + rs[0]) / 2, cy = (ls[1] + rs[1]) / 2;
+  const sx = (rs[0] - ls[0]) / bw, sy = (rs[1] - ls[1]) / bw;     // along the shoulders
+  let ux = -sy, uy = sx; if (uy < 0){ ux = -ux; uy = -uy; }        // down the body
+  const lh = P('lhip'), rh = P('rhip');
+  const len = lh && rh ? Math.hypot((lh[0] + rh[0]) / 2 - cx, (lh[1] + rh[1]) / 2 - cy) : bw * C.torsoLen;
+  const L = clamp(len, bw * .8, bw * 1.8), top = C.torsoTop * bw;
+  const half = bw / 2 * (1 - C.torsoInset), hip = bw * .42;
+  const quad = [
+    [cx - sx * half + ux * top, cy - sy * half + uy * top], [cx + sx * half + ux * top, cy + sy * half + uy * top],
+    [cx + sx * hip + ux * L, cy + sy * hip + uy * L],       [cx - sx * hip + ux * L, cy - sy * hip + uy * L],
+  ];
+  const fp = FACE_KP.map(P).filter(Boolean);
+  let face;
+  if (fp.length){
+    const fx = fp.reduce((a, p) => a + p[0], 0) / fp.length, fy = fp.reduce((a, p) => a + p[1], 0) / fp.length;
+    const spread = Math.max(...fp.map(p => Math.hypot(p[0] - fx, p[1] - fy)));
+    face = { x: fx, y: fy, r: Math.max(bw * .3, spread * 1.3) * C.faceExpand };
+  } else face = { x: cx - ux * bw * .8, y: cy - uy * bw * .8, r: bw * .35 * C.faceExpand };
+  let up = 0;
+  for (const w of ['lwr', 'rwr']){ const p = P(w); if (!p) continue; const d = ((p[0] - cx) * ux + (p[1] - cy) * uy) / bw; up += clamp((-d - .1) / .9, 0, 1); }
+  return { cx, cy, bw, ux, uy, quad, face, faceSeen: fp.length >= 2, handsUp: up / 2, L };
+}
+
+function inQuad(x, y, q){
+  let sign = 0;
+  for (let i = 0; i < 4; i++){
+    const [ax, ay] = q[i], [bx, by] = q[(i + 1) % 4];
+    const c = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+    if (c !== 0){ if (sign && Math.sign(c) !== sign) return false; sign = Math.sign(c); }
+  }
+  return true;
+}
+
+// ───────────────────────── sim people (?sim=N) ─────────────────────────
+// A stand-in for the camera: drawn figures wearing a shirt that reads as a given stem,
+// with a band of a second colour (the trace). They go through the same colour vote.
+export const SIM_SHIRTS = {
+  甲: [125, 55, 30], 乙: [95, 60, 72], 丙: [8, 85, 50], 丁: [335, 60, 35], 戊: [42, 70, 42],
+  己: [44, 55, 80], 庚: [210, 5, 40], 辛: [40, 20, 92], 壬: [218, 80, 42], 癸: [220, 8, 9],
+};
+const css = ([h, s, l]) => `hsl(${h},${s}%,${l}%)`;
+
+function simKp(f, fw, fh){
+  const B = f.bw * fw, x = f.x * fw, y = f.y * fh, t = f.hands;
+  const P = (dx, dy) => ({ x: (x + dx * B) / fw, y: (y + dy * B) / fh, v: 1 });
+  const m = (a, b) => lerp(a, b, t);
+  return {
+    nose: P(0, -.78), leye: P(-.12, -.86), reye: P(.12, -.86), lear: P(-.25, -.8), rear: P(.25, -.8),
+    lsh: P(-.5, 0), rsh: P(.5, 0), lel: P(m(-.64, -.8), m(.75, -.3)), rel: P(m(.64, .8), m(.75, -.3)),
+    lwr: P(m(-.68, -.66), m(1.45, -1.15)), rwr: P(m(.68, .66), m(1.45, -1.15)), lhip: P(-.4, 1.45), rhip: P(.4, 1.45),
+  };
+}
+// Sim figure for display and for the sample frame (not used in world.html — no ctx.arc rule there)
+function drawSimFigure(g, kp, fw, fh, st){
+  const p = n => [kp[n].x * fw, kp[n].y * fh];
+  const ls = p('lsh'), rs = p('rsh'), lh = p('lhip'), rh = p('rhip'), nose = p('nose');
+  const B = Math.hypot(rs[0] - ls[0], rs[1] - ls[1]), cx = (ls[0] + rs[0]) / 2, cy = (ls[1] + rs[1]) / 2;
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  g.fillStyle = st.skin; g.fillRect(cx - B * .1, nose[1], B * .2, cy - nose[1] + B * .06);   // neck
+  g.strokeStyle = st.shirt; g.lineWidth = B * .24;                                       // arms
+  for (const s of ['l', 'r']){ const a = p(s + 'sh'), e = p(s + 'el'), w = p(s + 'wr'); g.beginPath(); g.moveTo(...a); g.lineTo(...e); g.lineTo(...w); g.stroke();
+    g.fillStyle = st.skin; g.beginPath(); g.ellipse(w[0], w[1], B * .1, B * .11, 0, 0, TAU); g.fill(); }
+  const torso = new Path2D();
+  torso.moveTo(ls[0] - B * .08, ls[1]); torso.quadraticCurveTo(cx, cy - B * .14, rs[0] + B * .08, rs[1]);
+  torso.lineTo(rh[0] + B * .06, rh[1]); torso.lineTo(lh[0] - B * .06, lh[1]); torso.closePath();
+  g.fillStyle = st.shirt; g.fill(torso);
+  g.save(); g.clip(torso); g.fillStyle = st.trace; g.fillRect(cx - B, cy + B * .42, B * 2, B * .38); g.restore();
+  const hx = (p('leye')[0] + p('reye')[0]) / 2, hy = nose[1] - B * .04;
+  g.fillStyle = st.skin; g.beginPath(); g.ellipse(hx, hy, B * .27, B * .33, 0, 0, TAU); g.fill();
+  g.fillStyle = st.hair; g.beginPath(); g.ellipse(hx, hy - B * .1, B * .29, B * .26, 0, Math.PI, TAU); g.fill();
+  g.restore();
+}
+// Silhouette for the label map when there is no segmentation (sim, MoveNet)
+function drawLabelFigure(g, kp, geo, fw, fh, C){
+  const { cx, cy, bw, ux, uy, L, face } = geo, sx = uy, sy = -ux;
+  g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath();
+  g.moveTo(cx - sx * bw * .58 - ux * bw * .05, cy - sy * bw * .58 - uy * bw * .05); g.lineTo(cx + sx * bw * .58 - ux * bw * .05, cy + sy * bw * .58 - uy * bw * .05);
+  g.lineTo(cx + sx * bw * .48 + ux * L, cy + sy * bw * .48 + uy * L); g.lineTo(cx - sx * bw * .48 + ux * L, cy - sy * bw * .48 + uy * L); g.fill();
+  g.beginPath(); g.ellipse(face.x, face.y, face.r / C.faceExpand * 1.05, face.r / C.faceExpand * 1.25, 0, 0, TAU); g.fill();
+  g.beginPath(); g.moveTo(cx - ux * bw * .2, cy - uy * bw * .2); g.lineTo(face.x, face.y); g.lineWidth = bw * .25; g.stroke();
+  g.lineWidth = bw * .24;
+  for (const s of ['l', 'r']){
+    const pts = [s + 'sh', s + 'el', s + 'wr'].map(n => kp[n] && kp[n].v >= C.minVis ? [kp[n].x * fw, kp[n].y * fh] : null);
+    if (!pts[0] || !pts[1]) continue;
+    g.beginPath(); g.moveTo(...pts[0]); g.lineTo(...pts[1]); if (pts[2]) g.lineTo(...pts[2]); g.stroke();
+  }
+}
+
+function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('load failed: ' + src)); document.head.appendChild(s); }); }
+
+// ───────────────────────── Vision ─────────────────────────
+/**
+ * const v = new Vision({ model: 'mediapipe' | 'movenet' | 'sim', rotate, mirror, sim: N, stems: ['丙','甲'] });
+ * await v.init(videoEl)        // or v.init(null) + v.setSimSize(w, h) for sim
+ * v.step(now) → people         // call every animation frame
+ * Each person: { id, present, kp, center{x,y}, bw, face{x,y,r}, handsUp, seenFor, reading }
+ * Coordinates are normalized to the frame (mirrored / rotated as shown); r and bw are × frame width.
+ * v.labels = { w, h, data } — Uint8 map, value = index in people + 1 (0 = background), for aura-gl.js.
+ */
+export class Vision {
+  constructor(opts = {}){
+    this.C = { ...CONFIG, ...(opts.config || {}) };
+    this.model = opts.model || 'mediapipe';
+    this.rotate = opts.rotate || 0; this.mirror = opts.mirror ?? true;
+    this.onEnter = opts.onEnter || null; this.onLeave = opts.onLeave || null;
+    this.people = []; this.nextId = 1;
+    this.fw = 0; this.fh = 0; this.m = [1, 0, 0, 1, 0, 0];
+    this.labels = { w: 0, h: 0, data: new Uint8Array(0) };
+    this.stats = { model: this.model, state: 'idle', detectMs: 0, detectFps: 0, error: null };
+    this.ready = false; this._busy = false; this._lastTs = 0; this._lastDetect = -1e9; this._fpsN = 0; this._fpsT = 0;
+    if (this.model === 'sim'){
+      const n = clamp(opts.sim || 1, 1, this.C.maxPeople);
+      this.simStems = opts.stems || [];
+      this.sim = []; for (let i = 0; i < n; i++) this.simAdd();
+      this.sim.forEach((f, j) => { f.x = (j + 1) / (n + 1); });
+      this._drag = null;
+    }
+  }
+
+  async init(video){
+    this.video = video;
+    this.frameCv = document.createElement('canvas'); this.frameG = this.frameCv.getContext('2d', { willReadFrequently: true });
+    this.sampleCv = document.createElement('canvas'); this.sampleG = this.sampleCv.getContext('2d', { willReadFrequently: true });
+    this.labCv = document.createElement('canvas'); this.labG = this.labCv.getContext('2d', { willReadFrequently: true });
+    if (this.model === 'sim'){ this.stats.state = 'ready'; this.ready = true; return; }
+    this._fitVideo();
+    this.stats.state = 'loading';
+    try {
+      if (this.model === 'movenet') await this._loadMoveNet(); else await this._loadMediaPipe();
+      this.stats.state = 'ready'; this.ready = true;
+    } catch (e){ console.warn('vision model failed', e); this.stats.state = 'error'; this.stats.error = String(e.message || e); }
+  }
+
+  async _loadMediaPipe(){
+    const { cdn, pose } = this.C.mediapipe;
+    const vision = await import(`${cdn}/vision_bundle.mjs`);
+    const fileset = await vision.FilesetResolver.forVisionTasks(`${cdn}/wasm`);
+    const opts = delegate => ({
+      baseOptions: { modelAssetPath: pose, delegate }, runningMode: 'VIDEO', numPoses: this.C.maxPeople,
+      minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5, outputSegmentationMasks: true,
+    });
+    try { this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); this.stats.delegate = 'GPU'; }
+    catch (e){ console.warn('GPU delegate failed, using CPU', e); this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); this.stats.delegate = 'CPU'; }
+  }
+  async _loadMoveNet(){
+    for (const src of this.C.movenet) await loadScript(src);
+    const tf = window.tf, pd = window.poseDetection;
+    await tf.setBackend('webgl'); await tf.ready();
+    this.mn = await pd.createDetector(pd.SupportedModels.MoveNet, { modelType: pd.movenet.modelType.MULTIPOSE_LIGHTNING, enableSmoothing: true, minPoseScore: .3 });
+    this.stats.delegate = 'webgl';
+  }
+
+  _size(fw, fh){
+    if (fw === this.fw && fh === this.fh) return;
+    this.fw = fw; this.fh = fh;
+    this.frameCv.width = this.C.detectW; this.frameCv.height = Math.round(fh * this.C.detectW / fw);
+    const sw = this.C.sampleW, sh = Math.max(8, Math.round(fh * sw / fw));
+    this.sampleCv.width = this.labCv.width = sw; this.sampleCv.height = this.labCv.height = sh;
+    this.labels = { w: sw, h: sh, data: new Uint8Array(sw * sh) };
+    this._best = new Float32Array(sw * sh);
+  }
+  _fitVideo(){
+    const v = this.video; if (!v || !v.videoWidth) return false;
+    const { m, fw, fh } = frameMatrix(v.videoWidth, v.videoHeight, this.rotate, this.mirror);
+    this.m = m; this._size(fw, fh); return true;
+  }
+  /** sim frame = the screen (in CSS px), so the sim maps 1:1 */
+  setSimSize(w, h){ if (this.frameCv) this._size(Math.round(w), Math.round(h)); }
+
+  /** Draw what the visitor sees (camera or sim scene) into ctx, frame → screen = scale S + offset (ox, oy). */
+  drawSource(ctx, S, ox, oy, dpr = 1){
+    if (this.model === 'sim'){ ctx.setTransform(dpr * S, 0, 0, dpr * S, dpr * ox, dpr * oy); this._drawSimScene(ctx); }
+    else if (this.video && this.video.readyState >= 2){ const [a, b, c, d, e, f] = this.m; ctx.setTransform(dpr * S * a, dpr * S * b, dpr * S * c, dpr * S * d, dpr * (S * e + ox), dpr * (S * f + oy)); ctx.drawImage(this.video, 0, 0); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  step(now){
+    if (!this.ready || !this.fw && this.model !== 'sim') { if (this.video) this._fitVideo(); return this.people; }
+    if (!this.fw) return this.people;
+    const g = this.frameG, k = this.frameCv.width / this.fw;
+    if (this.model === 'sim'){
+      this._simTick(now);
+      g.setTransform(k, 0, 0, k, 0, 0); this._drawSimScene(g);
+      const t0 = performance.now();
+      const cands = this.sim.filter(f => f.present && f.x > 0 && f.x < 1).map(f => ({ kp: simKp(f, this.fw, this.fh), sim: f }));
+      this._process(cands, now); this._tick(performance.now() - t0, now);
+      return this.people;
+    }
+    if (!this._fitVideo() || this.video.readyState < 2 || now - this._lastDetect < this.C.detectInterval) return this.people;
+    this._lastDetect = now;
+    const [a, b, c, d, e, f] = this.m;
+    g.setTransform(k * a, k * b, k * c, k * d, k * e, k * f); g.drawImage(this.video, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
+    const ts = Math.max(now, this._lastTs + 1); this._lastTs = ts;
+    if (this.model === 'movenet'){
+      if (this._busy) return this.people;
+      this._busy = true; const t0 = performance.now(), W = this.frameCv.width, H = this.frameCv.height;
+      this.mn.estimatePoses(this.frameCv).then(poses => {
+        const cands = poses.map(p => { const kp = {}; for (const n of KP){ const q = p.keypoints.find(k => k.name === MN_NAME[n]); if (q) kp[n] = { x: q.x / W, y: q.y / H, v: q.score ?? 0 }; } return { kp }; });
+        this._process(cands, performance.now()); this._tick(performance.now() - t0, performance.now());
+      }).catch(err => { this.stats.error = String(err.message || err); }).finally(() => { this._busy = false; });
+      return this.people;
+    }
+    const t0 = performance.now(); let res;
+    try { res = this.pose.detectForVideo(this.frameCv, ts); } catch (err){ this.stats.error = String(err.message || err); return this.people; }
+    const cands = (res.landmarks || []).map((lm, i) => {
+      const kp = {}; for (const n of KP){ const q = lm[MP_INDEX[n]]; kp[n] = { x: q.x, y: q.y, v: q.visibility ?? 1 }; }
+      return { kp, mask: res.segmentationMasks ? res.segmentationMasks[i] : null };
+    });
+    this._process(cands, now);
+    for (const c of cands) if (c.mask) c.mask.close();
+    this._tick(performance.now() - t0, now);
+    return this.people;
+  }
+
+  _tick(ms, now){
+    this.stats.detectMs = lerp(this.stats.detectMs, ms, .2); this._fpsN++;
+    if (now - this._fpsT > 500){ this.stats.detectFps = Math.round(this._fpsN * 1000 / (now - this._fpsT)); this._fpsN = 0; this._fpsT = now; }
+  }
+
+  // cands → tracked people → label map → colour vote
+  _process(cands, now){
+    const C = this.C, fw = this.fw, fh = this.fh;
+    for (const c of cands) c.geo = bodyGeometry(c.kp, fw, fh, C);
+    let valid = cands.filter(c => c.geo).sort((a, b) => b.geo.bw - a.geo.bw).slice(0, C.maxPeople);
+    // greedy nearest match on shoulder centre
+    const pairs = [];
+    for (const c of valid) for (const p of this.people){
+      const d = Math.hypot(c.geo.cx - p.geo.cx, c.geo.cy - p.geo.cy);
+      if (d < Math.max(C.matchDist * fw, c.geo.bw * 1.2)) pairs.push([d, c, p]);
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const usedC = new Set(), usedP = new Set();
+    for (const [, c, p] of pairs){
+      if (usedC.has(c) || usedP.has(p)) continue; usedC.add(c); usedP.add(p);
+      for (const n of KP){ const a = p.kp[n], b = c.kp[n]; if (!b) continue; if (!a || a.v < C.minVis) p.kp[n] = { ...b }; else { a.x = lerp(a.x, b.x, C.smooth); a.y = lerp(a.y, b.y, C.smooth); a.v = lerp(a.v, b.v, .5); } }
+      p.present = true; p.lastSeen = now; c.person = p;
+    }
+    for (const c of valid){
+      if (usedC.has(c) || !c.geo.faceSeen || this.people.length >= C.maxPeople) continue;   // PLAN §4: face + upper body to start
+      const p = { id: this.nextId++, kp: JSON.parse(JSON.stringify(c.kp)), present: true, firstSeen: now, lastSeen: now, sim: c.sim || null,
+        bins: new Float32Array(10), col: Array.from({ length: 10 }, () => [0, 0, 0, 0]), reading: null };
+      this.people.push(p); c.person = p; if (this.onEnter) this.onEnter(p);
+    }
+    for (let i = this.people.length - 1; i >= 0; i--){
+      const p = this.people[i];
+      if (p.lastSeen !== now) p.present = false;
+      if (now - p.lastSeen > C.lostSec * 1000){ this.people.splice(i, 1); if (this.onLeave) this.onLeave(p); }
+    }
+    for (const p of this.people){
+      const geo = bodyGeometry(p.kp, fw, fh, C); if (geo) p.geo = geo;
+      const G = p.geo;
+      p.center = { x: G.cx / fw, y: G.cy / fh }; p.bw = G.bw / fw; p.face = { x: G.face.x / fw, y: G.face.y / fh, r: G.face.r / fw };
+      p.handsUp = G.handsUp; p.seenFor = (now - p.firstSeen) / 1000;
+    }
+    valid = valid.filter(c => c.person);
+    if (valid.some(c => c.mask)) this._labelsFromMasks(valid); else this._labelsFromFigures();
+    this._colour();
+  }
+
+  _labelsFromMasks(cands){
+    const { w, h, data } = this.labels, best = this._best;
+    data.fill(0); best.fill(.5);
+    for (const c of cands){
+      if (!c.mask) continue;
+      const slot = this.people.indexOf(c.person) + 1, arr = c.mask.getAsFloat32Array(), mw = c.mask.width, mh = c.mask.height;
+      for (let y = 0; y < h; y++){
+        const row = Math.min(mh - 1, Math.floor((y + .5) * mh / h)) * mw;
+        for (let x = 0; x < w; x++){ const v = arr[row + Math.min(mw - 1, Math.floor((x + .5) * mw / w))], i = y * w + x; if (v > best[i]){ best[i] = v; data[i] = slot; } }
+      }
+    }
+  }
+  _labelsFromFigures(){
+    const { w, h, data } = this.labels, g = this.labG; data.fill(0);
+    this.people.forEach((p, s) => {
+      if (!p.present) return;
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.setTransform(w / this.fw, 0, 0, h / this.fh, 0, 0);
+      drawLabelFigure(g, p.kp, p.geo, this.fw, this.fh, this.C);
+      const d = g.getImageData(0, 0, w, h).data;
+      for (let i = 0; i < w * h; i++) if (d[i * 4 + 3] > 128) data[i] = s + 1;
+    });
+  }
+
+  // upper body (face excluded, own mask only) → ten stem bins, smoothed over time
+  _colour(){
+    const { w, h, data: L } = this.labels, C = this.C;
+    this.sampleG.drawImage(this.frameCv, 0, 0, w, h);
+    const px = this.sampleG.getImageData(0, 0, w, h).data, kx = w / this.fw, ky = h / this.fh;
+    const bins = new Float32Array(10), acc = Array.from({ length: 10 }, () => [0, 0, 0, 0]);
+    this.people.forEach((p, s) => {
+      if (!p.present) return;
+      const q = p.geo.quad.map(([x, y]) => [x * kx, y * ky]), fx = p.geo.face.x * kx, fy = p.geo.face.y * ky, fr = p.geo.face.r * kx;
+      const x0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[0])))), x1 = Math.min(w - 1, Math.ceil(Math.max(...q.map(v => v[0]))));
+      const y0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[1])))), y1 = Math.min(h - 1, Math.ceil(Math.max(...q.map(v => v[1]))));
+      bins.fill(0); for (const a of acc) a.fill(0); let n = 0;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){
+        const i = y * w + x, cx = x + .5, cy = y + .5;
+        if (L[i] !== s + 1 || !inQuad(cx, cy, q) || Math.hypot(cx - fx, cy - fy) < fr) continue;
+        const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], k = classifyPixel(r, g, b, C.colour);
+        const [hh, ss, ll] = rgbToHsl(r, g, b);
+        bins[k]++; acc[k][0] += Math.cos(hh * Math.PI / 180); acc[k][1] += Math.sin(hh * Math.PI / 180); acc[k][2] += ss; acc[k][3] += ll; n++;
+      }
+      if (n < C.minPixels) return;
+      const t = p.reading ? C.voteSmooth : 1;     // first reading lands at once
+      for (let k = 0; k < 10; k++){
+        p.bins[k] = lerp(p.bins[k], bins[k] / n, t);
+        if (bins[k]) for (let j = 0; j < 4; j++) p.col[k][j] = lerp(p.col[k][j], acc[k][j] / bins[k], p.col[k][3] ? t : 1);
+      }
+      const r = readStem(p.bins, C.traceMin);
+      if (r){
+        const c = p.col[STEM_ORDER.indexOf(r.stem)];
+        r.color = { h: (Math.atan2(c[1], c[0]) * 180 / Math.PI + 360) % 360, s: c[2], l: c[3] };
+        p.reading = r;
+      }
+      p.samples = n;
+    });
+  }
+
+  // ── sim controls ──
+  simAdd(){
+    if (!this.sim || this.sim.length >= this.C.maxPeople) return;
+    // ?stem=壬 → everyone 壬 · ?a=丙&b=甲 → first two · otherwise a varied default
+    const i = this.sim.length, stem = this.simStems[i] || (this.simStems.length === 1 ? this.simStems[0] : STEM_ORDER[(i * 3 + 8) % 10]);
+    const ti = (STEM_ORDER.indexOf(stem) + 3) % 10;
+    // a new sim person steps into the widest gap (existing people don't jump — ids stay stable)
+    const xs = this.sim.map(f => f.x), x = [.5, .25, .75, .12, .88, .38, .62].reduce((b, c) => Math.min(...xs.map(v => Math.abs(v - c)), 9) > Math.min(...xs.map(v => Math.abs(v - b)), 9) ? c : b);
+    this.sim.push({ i, stem, x, y: .46, bw: .2, hands: 0, handsTarget: 0, present: true, phase: i * 1.7,
+      style: { shirt: css(SIM_SHIRTS[stem]), trace: css(SIM_SHIRTS[STEM_ORDER[ti]]), skin: ['#e9c6aa', '#d9b08f', '#f1d2bb', '#c99a78'][i % 4], hair: ['#2b2320', '#4a3729', '#1d1a19', '#5c4433'][i % 4] } });
+  }
+  simRemove(){ if (this.sim && this.sim.length > 1) this.sim.pop(); }
+  simHands(up){ if (this.sim) for (const f of this.sim) f.handsTarget = up ? 1 : 0; }
+  /** type: move | down | up | leave | enter; x, y normalized to the frame */
+  simPointer(type, x, y){
+    if (!this.sim) return;
+    const lead = this.sim[0];
+    if (type === 'leave'){ lead.present = false; return; }
+    if (type === 'enter'){ lead.present = true; return; }
+    if (type === 'down'){
+      const aspect = this.fh / this.fw; let best = 1e9;
+      for (const f of this.sim){ const d = Math.hypot(f.x - x, (f.y + f.bw * .5 / aspect - y) * aspect); if (d < f.bw * 1.2 && d < best){ best = d; this._drag = f; } }
+      return;
+    }
+    if (type === 'up'){ this._drag = null; return; }
+    const f = this._drag || lead; f.x = x; f.y = y; f.present = true;
+  }
+  _simTick(now){
+    for (const f of this.sim){
+      f.hands = lerp(f.hands, f.handsTarget, .15);
+      if (f !== this.sim[0] && f !== this._drag) f.y = .46 + Math.sin(now / 1400 + f.phase) * .004;
+      // portrait screens: shoulder width relative to the short side
+      f.bw = .2 * Math.min(1, this.fh / this.fw);
+    }
+  }
+  _drawSimScene(g){
+    const W = this.fw, H = this.fh, grad = g.createRadialGradient(W * .5, H * .45, 40, W * .5, H * .5, Math.max(W, H) * .75);
+    grad.addColorStop(0, '#2a2530'); grad.addColorStop(1, '#0d0b10');
+    g.fillStyle = grad; g.fillRect(0, 0, W, H);
+    for (const f of this.sim) if (f.present) drawSimFigure(g, simKp(f, W, H), W, H, f.style);
+  }
+}
