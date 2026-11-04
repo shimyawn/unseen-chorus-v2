@@ -105,6 +105,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         if not self.is_local() and url.path not in PHONE_FILES:
             return self.reply(403, {"error": "not available"})
+        if not self.is_local() and url.path == "/name.html":
+            print("A phone opened the name page.", flush=True)
         if url.path == "/api/lan":
             open_to_phones = self.server.server_address[0] != "127.0.0.1"
             return self.reply(200, {"ip": lan_ip() if open_to_phones else None, "port": self.server.server_address[1]})
@@ -149,7 +151,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             seq += 1
             names.append({"seq": seq, "code": code, "name": name})
             del names[:-MAX_KEPT]
+        print("A name arrived." if not self.is_local() else "A name arrived from this computer.", flush=True)
         return self.reply(200, {"ok": True})
+
+
+def vpn_on():
+    """All traffic through a tunnel? Then phones usually can't reach this computer."""
+    try:
+        out = subprocess.run(["route", "-n", "get", "default"], capture_output=True, text=True, timeout=3).stdout
+        return bool(re.search(r"interface:\s*(utun|tun|ppp|ipsec)", out))
+    except (OSError, subprocess.SubprocessError):
+        return False
 
 
 def main():
@@ -160,6 +172,8 @@ def main():
     print(f"Unseen Chorus: http://localhost:{port}/world.html  ·  http://localhost:{port}/aura.html")
     ip = lan_ip() if bind != "127.0.0.1" else None
     print(f"Phones on the same Wi-Fi can reach only the name page: http://{ip}:{port}/name.html" if ip else "Phone naming is off.")
+    if ip and vpn_on():
+        print("A VPN is on. It will probably stop phones from connecting: turn it off, or allow local network access in it.", flush=True)
     http.server.ThreadingHTTPServer((bind, port), handler).serve_forever()
 
 

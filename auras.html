@@ -30,7 +30,9 @@ const out = document.getElementById('out'), MW = 96, MH = 128, tiles = [];
 const fig = document.createElement('canvas'); fig.width = MW; fig.height = MH; const fg = fig.getContext('2d', { willReadFrequently: true });
 fg.fillStyle = '#fff'; fg.beginPath(); fg.ellipse(48, 42, 13, 16, 0, 0, 6.3); fg.fill(); fg.fillRect(43, 54, 10, 10); fg.beginPath(); fg.moveTo(22, 72); fg.quadraticCurveTo(48, 54, 74, 72); fg.lineTo(70, 128); fg.lineTo(26, 128); fg.closePath(); fg.fill();
 const pix = fg.getImageData(0, 0, MW, MH).data, data = new Uint8Array(MW * MH); for (let i = 0; i < data.length; i++) data[i] = pix[i * 4 + 3] > 128 ? 1 : 0;
-for (const st of STEM_ORDER){
+const only = new URLSearchParams(location.search).get('only');   // ?only=丁壬 shows just those, larger
+if (only) out.style.gridTemplateColumns = `repeat(${Math.min(4, only.length)},1fr)`;
+for (const st of STEM_ORDER.filter(x => !only || only.includes(x))){
   const f = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption'), S = SPIRITS[st];
   cap.innerHTML = `<b><span class="hz">${STEM[st].hanja}</span>${SPIRITS[st].motif}</b>${S.feel}`; f.append(c, cap); out.append(f);
   tiles.push({ st, c, g: c.getContext('2d'), aura: new SoftAura() });
