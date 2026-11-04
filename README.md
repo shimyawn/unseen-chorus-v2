@@ -2,23 +2,25 @@
 
 > Everyone has an aura of their own. Come closer and you can see it; come together and it becomes a world.
 
-Two screens, one PC, one Chrome. **Step 1 · Aura** (portrait monitor + webcam): come closer, your clothes are read as one of ten spirits (天干 = five elements × yin/yang), your aura blooms around you, and standing next to someone shows what your two spirits make together. Walk away and your aura flies into **Step 2 · World** (projector): a hand-drawn city where you arrive as a resident, are welcomed, sing in the five-element chorus, and finally rise as a star.
+Two screens, one PC, one Chrome. **Step 1 · Aura** (portrait monitor + webcam): come closer, your clothes are read as one of ten spirits (天干 = five elements × yin/yang), your aura blooms around you, and standing next to someone shows what your two spirits make together. An arrow fills up and shows the way; walk away and your aura flies into **Step 2 · World** (projector): a hand-drawn city where one of the grey people becomes you, in your clothes, with a name made from what you did, doing what you did. Neighbours gather and answer your song, anyone you meet is joined to you by a line of light that acts out your relation, and every few minutes the whole city falls to night and sings.
+
+**This is Version B.** [VERSIONS.md](VERSIONS.md) lists what changed from Version A and how to go back.
 
 Built from Hayeon's previous versions: **CLOSER** (Step 1 look), **v0.4** (Step 1 flow and sound, Step 2 world), **v0.3** (the hand-drawn city). PLAN.md is the design; CLAUDE.md the working rules.
 
 ## Run
 
 ```bash
-python3 -m http.server 8000          # in this folder
+python3 -m http.server 8080          # in this folder
 ```
 
 Open in the **same** Chrome window/profile:
 
 | Page | What |
 | --- | --- |
-| `http://localhost:8000/world.html` | Step 2 — projector |
-| `http://localhost:8000/aura.html` | Step 1 — portrait monitor + webcam |
-| `http://localhost:8000/admin.html` | operator page (never shown to visitors) |
+| `http://localhost:8080/world.html` | Step 2 — projector |
+| `http://localhost:8080/aura.html` | Step 1 — portrait monitor + webcam |
+| `http://localhost:8080/admin.html` | operator page (never shown to visitors) |
 
 ## Exhibition
 
@@ -38,9 +40,10 @@ Open in the **same** Chrome window/profile:
 | `aura.html?sim=2&a=丙&b=甲` | a chosen pair, side by side (see their relation) |
 | `aura.html?sim=4&soak=1&debug` | four visitors who come and go by themselves (8-hour test) |
 | `world.html?demo=1` | simulated arrivals every 9–15 s |
-| `world.html?floorsim=1` | mouse in the bottom strip = someone standing in front of the wall |
+| `world.html?wallsim=1` | mouse in the bottom strip = someone at the wall. Stand still 3 s = your character comes · `space` = hands up · `w` = a second visitor (both hands up = chorus) |
+| `aura.html?sim=1&stem=癸&accent=1` | a black shirt with a coloured band: the accent colour names the spirit |
 
-Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `+` / `-` = people, mouse leaving the window = visitor 1 leaves.
+Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smile, `+` / `-` = people, mouse leaving the window = visitor 1 leaves.
 
 ## Options
 
@@ -55,15 +58,19 @@ Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `+` / `-` 
 | `?cam=Logitech` | pick the webcam by name (when a floor camera is also plugged in) |
 | `?sink=USB` | send this screen's sound to a named speaker (also on world.html) |
 | `?bench=1` (with `sim`) | fps for 1–4 people |
+| `?fps=0` | remove the 60 fps cap (also on world.html) |
+| `?smile=1` | optional smile score (loads the face model; measure on the exhibition PC first) |
 
 | world.html | |
 | --- | --- |
-| `?max=100` | walking residents before the oldest become stars |
+| `?max=300` | walking residents before the oldest become stars |
+| `?night=0` | the chorus without the fall to night |
+| `?wall=1` | camera above the wall looking at visitors (`&wallcam=1` index, `&walllabel=name`, `&wallmirror=0`) |
 | `?side=left` | arrivals come in from the left |
 | `?floor=1` | floor camera (`&floorcam=1` index, `&floorlabel=name`, `&floormirror`) |
 | `?bench=1` | PLAN §8-1 table: fps with 0–400 residents (nothing saved) |
 
-Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲木…癸水, `Backspace` unpin · world `A` admin panel.
+Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲木…癸水, `Backspace` unpin · world `A` admin panel, `C` chorus now.
 
 ## Files
 
@@ -72,6 +79,14 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `aura.html` | Step 1: camera, CLOSER aura, reveal card, connections, send |
 | `world.html` | Step 2: the city, arrivals, residents, chorus, stars, floor sensing |
 | `admin.html` | residents, export, settings, checks |
+| `js/traits.js` | movement → persona → automatic name, colour words, why this spirit |
+| `js/lifecycle.js` | stages of a resident, stars, who gets a voice |
+| `js/world-social.js` | encounters, waking the grey, welcome ring |
+| `js/world-chorus.js` | the grand chorus |
+| `js/world-audio.js` | the world's sound, element timbres, the choir |
+| `js/wall.js` | people in front of the projection |
+| `js/smile.js` | optional smile score |
+| `js/hand.js` | hand-drawn primitives from v0.3 |
 | `js/elements.js` | the ten spirits, colours, motion, notes, lines, `relation(a, b)` |
 | `js/vision.js` | pose + per-person masks + tracking + clothing-colour vote, sim people |
 | `js/aura-gl.js` | GPU particles, feedback trails, bloom, rim light |
@@ -86,8 +101,8 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 
 ## Privacy
 
-No video, image or face is stored or sent. Only the spirit, colour values, body ratio, a random seed, the time and a pair id cross between the windows and into storage.
+No video, image, face or skin tone is stored or sent. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
 
 ## Measured (this Mac, Chrome, 120 Hz)
 
-World 2048×1536, 524 crowd: 3 / 50 / 100 / 200 residents → 120 / 120 / 119 / 98 fps. Aura sim, 4 people: 120 fps, soak min 116 fps, heap 14 MB. Re-measure on the exhibition PC with `?bench=1`.
+M1 Pro, 16 GB, with a 60 fps cap on a 120 Hz screen: world 1920×1080, 600 people with 40 residents, about 0.9 CPU core, the same at the chorus peak. Aura sim, 2 people, about 0.4 core (no pose model in the sim). Without the cap the same pages use about twice as much. A real camera adds the pose model, not yet measured. Re-measure on the exhibition PC with `?bench=1`.

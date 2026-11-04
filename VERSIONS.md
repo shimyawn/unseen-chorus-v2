@@ -1,0 +1,90 @@
+# Versions
+
+## How to go back to Version A
+
+Version A is kept in three places. Nothing in Version B changes them.
+
+| Where | What |
+| --- | --- |
+| Git tag `version-a` (commit 74cfbf3) and branch `main` | `git checkout main` in this folder; `git checkout version-b` returns here |
+| Folder `~/Downloads/unseen-chorus-v2-versionA` | a full copy, runs by itself |
+| GitHub | tag `version-a`, branch `main` (shimyawn/unseen-chorus-v2) |
+
+To compare them side by side, run them on different ports:
+
+```bash
+cd ~/Downloads/unseen-chorus-v2-versionA && python3 -m http.server 8081
+```
+
+Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
+
+## Version B: what changed, and why
+
+The art style did not change: same hand-drawn city, same figures, same line, same black-box labels. These are changes to function and idea.
+
+### 1. "That's me!"
+
+| Change | Why | Where |
+| --- | --- | --- |
+| The character wears your real clothing colour, with your second colour as an accent and your hair colour if seen | A gave every visitor of one spirit the same pastel. Colour is what people and their friends recognise first | `vision.js`, `channel.js`, `residentLook` in `world.html` |
+| It repeats what you did: waved, raised hands, moved a lot, stayed quiet. This sets its gesture, speed, bounce and pauses | A's look was random. Cause and effect is what makes it feel like you | `traits.js`, `applyMotion` |
+| A name with no typing: `丁火 Waving Candle`, No.37 today. It changes on the card as you move | `14:32` was not a name. Typing blocks the queue, and voice input would leave the machine | `traits.js`, card and tags |
+| It lands on the side you walk in from, not anywhere along the wall | So you are looking at the right place | `startShow` |
+| Your spirit keeps its own timbre and notes in the world | In A the sound was chosen from the shirt hue and random numbers | `world-audio.js`, `synthNote` in `audio.js` |
+| The card says why: "Read from the red in your black clothes" | "Why am I rain?" had no answer | `readingReason` |
+| A strong colour on colourless clothes names the spirit, and the ratio stays true | Black, grey and white clothes would put most winter visitors in two or three spirits | `readWithAccent` in `vision.js` |
+| Larger name tags and banner, scaled to the screen | About 2 cm tall on a 2.5 m wall in A | `world.html` |
+| Bug fix: a new arrival always gets a voice | A went silent after 12 residents | `pickVoices` |
+| Bug fix: the glow round the head fades out | A commented-out line left a hard disc | `drawWarmAura` |
+
+### 2. The way to the world
+
+The arrow does not appear at detection: leaving within 5 s of the reveal means you are not sent, so it would send people away too early. It fills up during those 5 s, then flows toward the projection carrying your own aura's particles. A floor line in the room is still recommended, because the screen is behind you once you turn. `drawArrow` in `aura.html`.
+
+### 3. Interaction at the wall
+
+`?wall=1`: a camera above the wall. Step closer and people nearby turn and take colour. Stand still for 3 s and the recent resident dressed most like you walks over and does their gesture. Raise your hands and that area sings. Two people with hands up start the chorus. `?floor=1` still works with position only. `?wallsim=1` tests it without a camera. `wall.js`, `updateFloor`.
+
+### 4. Harmony at every scale
+
+| Scale | What | Where |
+| --- | --- | --- |
+| Encounter, about 10 s | Two people very close are joined by a line of light and act out their relation | `world-social.js` |
+| Welcome ring, every arrival, about 14 s | Neighbours gather, answer your song one by one, and a wave of colour goes out | `world-social.js` |
+| Grand chorus, every 5 min, about 50 s, no words | hush → five entries → all together → release | `world-chorus.js` |
+
+In the chorus the city falls to night, because light needs dark: the glows of A barely showed on pale paper. It uses the same drawing, with lit windows. Turn it off with `?night=0` or in admin. The sound is a sung choir: one vowel per element, voiced as stacked fifths (C G D A E, the pentatonic itself). Level measured on the outgoing signal: everyday about 0.03, hush 0.005, entries 0.02 → 0.12, all together about 0.15. In A the final chord was softer than the notes before it. The centre sentence is gone. Today's meetings light up as a web at the peak.
+
+### 5. Newcomers and the crowd
+
+| Stage | When | Looks |
+| --- | --- | --- |
+| Arrival | first 2 minutes, always | 2.5×, halo, large name |
+| Settled | newest 20 | 1.6×, halo, small name for 10 min |
+| Citizen | the rest | crowd size, keeps colour and voice |
+| Star | beyond 300 | rises together as the chorus ends |
+
+A comet lands on a grey person who becomes the visitor, so there is no "NPC vs added" difference and the population stays the same. Grey now means "not seen yet"; over the exhibition the city fills with colour. The crowd has hidden spirits, so it can welcome and meet from the very first visitor, and a resident passing grey people wakes them for a moment. `lifecycle.js`, `addResident`.
+
+### 6. Personal movement and encounters
+
+Speed, bounce and pauses come from how you moved. Six acts: UNION (a third colour blooms), BOND (something is given and a small mark stays on the pavement: flower, sprout, gem, puddle, embers, chips), SPARK (bump, sparks, both hurry off), NOURISH (light flows, the receiver grows), BALANCE (circle each other), KIN (walk on together).
+
+### Also
+
+- Both pages cap at 60 fps (`?fps=0` removes it). On a 120 Hz screen this halves the load and the heat.
+- New world code lives in its own modules; `tests/traits.test.mjs` and `tests/world.test.mjs` are new.
+
+## Not changed, on purpose (art style)
+
+- The black-box look of labels and banners
+- The city and figure drawing
+- The small particle aura on residents (A's 9 motes, 5 elements rather than 10 stems)
+
+## Not verified yet
+
+- Real webcam: colour reading under gallery light, and the movement thresholds (`TRAITS_CONFIG`), which are tuned on simulated figures only
+- Wall camera in the room: the projection lights visitors unevenly, so pose detection may struggle
+- Two pose models at once (aura + wall) on the exhibition PC
+- How the choir and everything else actually sound. Levels were measured; nobody has listened
+- `?smile=1`: the code is in, the face model is not in `vendor/` (it loads from Google's model store unless added), and its load is not measured

@@ -12,8 +12,8 @@ export const SOCIAL = {
   meetK: 1.15,            // feet closer than this × PERSON × mean size counts as meeting
   maxActive: 5,
   personCool: 26, pairCool: 180,
-  crowdChance: .08,       // per check, resident + grey person, once the city has residents
-  coldChance: .3,         // … while there are few residents, so the first visitors have someone to meet
+  crowdChance: .03,       // per check, resident + grey person, once the city has residents
+  coldChance: .12,        // … while there are few residents, so the first visitors have someone to meet
   coldBelow: 8,
   dur: { union: 8, bond: 8, spark: 2.8, nourish: 7, balance: 7, kin: 1.6 },
   walkTogether: 14,

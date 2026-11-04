@@ -497,7 +497,7 @@ function update(dt, now){
     // going somewhere on purpose: a ring forming round a newcomer, someone coming to the wall
     if (p.goto && !p.hugging){
       const G = p.goto, dx = G.x - p.x, dy = G.y - p.y, d = Math.hypot(dx, dy);
-      if (d > 2){ const st = Math.min(1, p.speed * 1.5 * dt / d); p.x += dx * st; p.y += dy * st; if (Math.abs(dx) > .5) p.dir = dx >= 0 ? 1 : -1; p.frame += dt * 8; p.walking = true; }
+      if (d > 2){ const st = Math.min(1, p.speed * (p.wall ? 3.5 : 1.5) * dt / d); p.x += dx * st; p.y += dy * st; if (Math.abs(dx) > .5) p.dir = dx >= 0 ? 1 : -1; p.frame += dt * 8; p.walking = true; }
       else { if (G.face) p.dir = G.face; p.frame += dt * 2.2; p.walking = false; }
       continue;
     }
@@ -667,7 +667,7 @@ function addResident(r, fresh, host){
   }
   p.stem = r.stem; p.big = fresh ? 1 : LIFECYCLE.scale.citizen;
   p.arrT = nowS() - age; p.frontUntil = p.arrT + W2.frontSec; p.stage = age < LIFECYCLE.protectSec ? 'arrival' : 'citizen';
-  applyMotion(p, r);
+  applyMotion(p, r); p.coolUntil = nowS() + (fresh ? 20 : rnd(4, 40));   // newcomers have their welcome first; a reload doesn't start everyone meeting at once
   if (r.landAt){ p.x = r.landAt.x; p.y = r.landAt.y; } delete r.landAt;
   // two who arrived together walk hand in hand
   if (mp){ const q = mp; p.follow = q; q.followedBy = p; p.x = q.x + 7 * (q.big || 1); p.y = q.y; p.speed = q.speed; p.speedK = q.speedK; }
@@ -899,7 +899,7 @@ function maybeChorus(t){
 // ?floor=1 uses a second camera looking at the floor (?floorcam=1 index, ?floorlabel=name);
 // ?floorsim=1 lets the operator test with the mouse in the bottom strip. Off otherwise.
 const FQ = new URLSearchParams(location.search);
-const FLOOR = { stillSec: 3, nearPx: 170, glowPx: 130, singPx: 260, mineMaxAge: 15 * 60, mineFresh: 3 * 60, mineColour: .3 };
+const FLOOR = { stillSec: 3, nearPx: 170, glowPx: 130, singPx: 260, mineMaxAge: 15 * 60, mineFresh: 3 * 60, mineColour: .3, waitForMineSec: 9 };
 const floor = new WallSense({ mirror: FQ.has('floormirror') });
 let floorSpots = [], bothUpSince = null;
 if (FQ.has('wall')) floor.startPose({ index: +(FQ.get('wallcam') || 1), label: FQ.get('walllabel'), mirror: FQ.get('wallmirror') !== '0', rotate: +(FQ.get('wallrotate') || 0) });
@@ -935,7 +935,8 @@ function updateFloor(now){
     if (s.still >= FLOOR.stillSec && !s.chosen){
       const mine = findMine(s);
       if (mine){ s.chosen = mine; mine.wall = s.id; mine.goto = { x: clamp(cx, 20, W - 20), y: frontY, face: 1 }; mine.followedBy = mine.followedBy || null; bloom(cx, frontY, wearable(mine.resident.shirt || mine.resident.color), .9); audio.sing(mine.stem, 0, 0, .1, (cx / W) * 1.6 - .8); }
-      else { let best = null, bd = 1e9; for (const q of people){ if (q.resident || q.held || q.mix > .2) continue; const d = Math.hypot(q.x - cx, (q.y - H * .86) * 1.6); if (d < bd){ bd = d; best = q; } }
+      // someone recent is only busy with a meeting: wait for them a little before a stranger answers
+      else if (s.still >= FLOOR.waitForMineSec || !walkingResidents().some(p => t - p.arrT < FLOOR.mineFresh)){ let best = null, bd = 1e9; for (const q of people){ if (q.resident || q.held || q.mix > .2) continue; const d = Math.hypot(q.x - cx, (q.y - H * .86) * 1.6); if (d < bd){ bd = d; best = q; } }
         if (best){ s.chosen = best; best.held = true; best.holdT = 0; bloom(best.x, best.y + 1, best.t.color, .8); audio.sing(best.hidden, 2, 0, .1, (best.x / W) * 1.6 - .8); } }
     }
     if (s.chosen && s.chosen.resident && Math.hypot(s.chosen.x - s.chosen.goto?.x, s.chosen.y - s.chosen.goto?.y) < 4){ if (s.chosen.gesture === 'raise') s.chosen.singT = Math.max(s.chosen.singT, .4); else s.chosen.waveT = Math.max(s.chosen.waveT, .4); if (s.chosen.goto) s.chosen.goto.face = cx >= W / 2 ? -1 : 1; }
@@ -1046,7 +1047,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTi
   grand.cancel(); document.body.classList.remove('singing'); social.cancelAll(); floorSpots = [];
   const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage]; relinkEdges(); }, 300); });
 let booted = false;
-if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
+if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, get spots(){ return floorSpots; }, findMine, isFree, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
 setTimeout(() => { if (!people.length) boot(); }, 1500);
