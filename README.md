@@ -37,7 +37,7 @@ Open in the **same** Chrome window/profile:
 The reveal card shows a QR code. A phone on the **same Wi-Fi** opens `name.html`, and the typed name replaces the automatic one. If the phone can't connect, nothing breaks: the automatic name stays.
 
 - Phones can reach only the name page and send a name; everything else answers this computer only. To close it completely: `python3 scripts/serve.py 8080 127.0.0.1`.
-- Turn **VPN off** on the exhibition computer, and allow Python if the firewall asks. Wi-Fi that isolates devices (many guest networks) blocks phones: use a hotspot and set `?wifi=name`.
+- Turn **VPN off** on the exhibition computer (or allow local network access in it), and allow Python if the firewall asks. The server warns about a VPN when it starts, and prints a line when a phone opens the page or sends a name. Wi-Fi that isolates devices (many guest networks) blocks phones: use a hotspot and set `?wifi=name`.
 - If the wrong address appears in the QR: `UC_PHONE_IP=192.168.x.x python3 scripts/serve.py 8080`.
 - Typed names are personal data: they appear on the wall and in admin exports. "Clear all residents" in admin removes them. Reset a bad name with "Reset name".
 

@@ -27,6 +27,7 @@ Residents are saved per address (port). Keep A and B on different ports: A would
 | The aura looks too much like fire | The particle streaks are off. A blur now follows the body's outline, sways in a slow wave and swells gently. Objects float up, turn and fade | `js/aura-soft.js` |
 | Research the ten kinds | Each spirit has its own colours, sway, reach and motif: pine sprig 甲, plum blossom 乙, the round sun 丙, silk lantern and stars 丁, five peaks 戊, dandelion seed 己, shiny coin 庚, cut jewel 辛, scallop waves 壬, dewdrops 癸. All ten are on `auras.html` | `SPIRITS` |
 | A prettier, cleaner Korean card | Hanji paper, vertical hanja in ink, one red seal, a stripe of 오방색 showing the elements' shares. Head tags, relation box and caption match | `aura.html` |
+| More detail and shimmer on the floating objects | All ten redrawn as small illustrations, and each object now has its own light: a halo that breathes, a bright copy that swells, a band of light that crosses it, small stars | `SHAPES`, `spriteFor` |
 | The QR stands out too much | Ink on the paper with no white box, 82 px, and it fades in 3.5 s after the reveal | `drawQR` |
 
 `?gl=1` brings back the particle layer and `?soft=0` the earlier warm glow, for comparison. The new blur first ran at 3 fps at a device pixel ratio of 2; on its own half-size canvas it holds 60.
