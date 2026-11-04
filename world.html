@@ -834,7 +834,7 @@ function drawResidentFx(p, x, y, w, h, now){
   const age = nowS() - (p.arrT || 0);
   if (p.resident && p.resident.tag && age < (LIFECYCLE.tagSec[p.stage] ?? 0)){
     const txt = p.resident.tag, U = clamp(H / 720, 1, 2.2), big = p.stage === 'arrival', fs = (big ? 10.5 : 8) * U, th = fs * 1.65, sw = fs * .42;
-    ctx.save(); ctx.font = `600 ${fs}px Inter, "Noto Serif KR", sans-serif`; const tw = ctx.measureText(txt).width + fs * 1.7; const bx = p.x - tw / 2, by = y + h * .08 - th - 2;
+    ctx.save(); ctx.font = `600 ${fs}px Inter, "Noto Serif KR", sans-serif`; const tw = ctx.measureText(txt).width + fs * 1.7; const bx = clamp(p.x - tw / 2, 4, W - tw - 4), by = Math.max(4, y + h * .08 - th - 2);
     ctx.globalAlpha = .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, by, tw, th); ctx.fillStyle = hslStr(S.c1, 1); ctx.fillRect(bx + fs * .4, by + (th - sw) / 2, sw, sw); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + fs * 1.15, by + th / 2 + .5); ctx.restore();
   }
 }
@@ -1023,7 +1023,10 @@ function drawBench(){
 
 // ───────────────────────── 루프 ─────────────────────────
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 60, uiT = 0;
+// 60 fps is plenty for this drawing and for any projector; a 120 Hz screen would otherwise double the heat. ?fps=0 = no cap
+const FPS_CAP = BENCH ? 0 : +(QS.get('fps') ?? 60);
 function loop(now){
+  if (FPS_CAP && now - last < 1000 / FPS_CAP - 2){ requestAnimationFrame(loop); return; }
   const dt = clamp((now - last) / 1000, 0, .05); last = now;
   update(dt, now); updateFloor(now); w2Update(dt, now / 1000); benchTick(dt); render(now); drawBench(); audio.tick(people, harmony, W, stemOf);
   fpsAcc += dt; fpsN++; if (fpsAcc > .5){ fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }

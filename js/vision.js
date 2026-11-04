@@ -24,7 +24,7 @@ export const CONFIG = {
   faceExpand: 1.4,       // face exclusion circle, × face radius
   accent: { greyMin: 0.55, min: 0.08, chroma: 0.28, lMin: 18, lMax: 86 },   // Version B: a strong colour on colourless clothes
   second: 0.1,           // a second clothing colour needs this share to be remembered
-  hair: { band: 0.6, minPixels: 3 },   // band above the face, × face radius. Colour only; never skin (hairFrom)
+  hair: { band: 0.45, minPixels: 3 },   // band at the top of the head, × head radius. Colour only; never skin (hairFrom)
   colour: {
     achroma: 0.12,       // chroma below this = grey / white / black
     dark: 22,            // achromatic and lighter than this… else black → 癸
@@ -500,7 +500,7 @@ export class Vision {
   }
   // the band just above the face, own mask only, smoothed. Colour values only (hairFrom drops anything skin-like)
   _hair(p, px, w, h, L, s, kx, ky){
-    const C = this.C.hair, f = p.geo.face, R = f.r / this.C.faceExpand * kx, cx = f.x * kx, top = f.y * ky - f.r * kx;
+    const C = this.C.hair, f = p.geo.face, R = f.r / this.C.faceExpand * kx, cx = f.x * kx, top = f.y * ky - R * .8;
     let n = 0, a = 0, b = 0, ss = 0, ll = 0;
     for (let y = Math.max(0, Math.floor(top - R * C.band)); y <= Math.min(h - 1, Math.floor(top)); y++)
       for (let x = Math.max(0, Math.floor(cx - R * .7)); x <= Math.min(w - 1, Math.ceil(cx + R * .7)); x++){

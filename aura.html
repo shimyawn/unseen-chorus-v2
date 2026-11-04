@@ -757,7 +757,10 @@ function hud(t, people, links){
 
 // ───────── frame ─────────
 let lastNow = performance.now();
+// 60 fps is enough for the camera (usually 30) and the particles; a 120 Hz screen would otherwise double the heat. ?fps=0 = no cap
+const FPS_CAP = q.has('bench') ? 0 : +(q.get('fps') ?? 60);
 function frame(now){
+  if (FPS_CAP && now - lastNow < 1000 / FPS_CAP - 2){ requestAnimationFrame(frame); return; }
   const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
   const t = now / 1000;
   const people = vision.step(now);
