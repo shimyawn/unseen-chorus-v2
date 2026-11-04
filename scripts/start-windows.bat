@@ -27,7 +27,7 @@ where python >nul 2>nul || set PY=py -3
 powershell -NoProfile -Command "try { $r = Invoke-WebRequest -UseBasicParsing %URL%/world.html -TimeoutSec 2; if ($r.Content -notmatch Unseen Chorus) { exit 2 } else { exit 0 } } catch { exit 1 }"
 if errorlevel 2 ( echo Port %PORT% is used by another program. & pause & exit /b 1 )
 if errorlevel 1 (
-  start "unseen-chorus-server" /min %PY% scripts\serve.py %PORT% 127.0.0.1
+  start "unseen-chorus-server" /min %PY% scripts\serve.py %PORT%
   timeout /t 3 /nobreak >nul
 )
 

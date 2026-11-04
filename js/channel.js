@@ -37,7 +37,7 @@ export function createChannel({ name = CHANNEL, onMessage = null } = {}){
  * stem: '壬' · ratio: { 水: .62, … } · bw: shoulder width ÷ frame width · time: '14:32'
  * pairId: shared by two people who left while connected · rel: relation(a, b) result or null
  */
-export function arrivalMessage({ id, stem, ratio, bw, time, pairId = null, rel = null, now = new Date(), name = null, no = null, shirt = null, accent = null, hair = null, motion = null }){
+export function arrivalMessage({ id, stem, ratio, bw, time, pairId = null, rel = null, now = new Date(), name = null, code = null, no = null, shirt = null, accent = null, hair = null, motion = null }){
   const st = STEM[stem], c = st.aura[0];
   const round = v => v ? { h: Math.round(v.h), s: Math.round(v.s), l: Math.round(v.l) } : null;
   return {
@@ -55,7 +55,7 @@ export function arrivalMessage({ id, stem, ratio, bw, time, pairId = null, rel =
     relKo: rel ? rel.text.ko : null,
     tag: name ? `${st.hanja} ${name}` : `${st.hanja} ${time}`,
     // Version B: what makes this resident recognisable. Colour values and one movement word only.
-    name, no, shirt: round(shirt), accent: round(accent), hair: round(hair), motion,
+    name, code, no, shirt: round(shirt), accent: round(accent), hair: round(hair), motion,
     at: now.toISOString(),
   };
 }

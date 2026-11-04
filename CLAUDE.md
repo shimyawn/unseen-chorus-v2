@@ -31,10 +31,11 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
 
 ## Interaction rules
-- No buttons for visitors. Come closer = read. Leave the frame (after reveal ≥ 5 s) = send to the world.
+- No buttons for visitors at the installation; the only optional input is typing a name on their own phone (QR on the card). Come closer = read. Leave the frame (after reveal ≥ 5 s) = send to the world.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people
   in front of the projection: step closer = colour wakes, stand still = your character comes, hands up = the area sings,
   two people with hands up = the chorus.
+- Automatic names are images from clothing colour, movement and spirit (traits.js). English by default, ?namelang=ko.
 - Dropped on purpose: drawing, photo upload, hug detection, per-person story bubbles, touch on the world.
 
 ## Ten spirits (天干 = five elements × yin/yang)

@@ -24,13 +24,22 @@ Open in the **same** Chrome window/profile:
 
 ## Exhibition
 
-`scripts/start-mac.command` / `scripts/start-windows.bat` start a local server (127.0.0.1 only) and both windows in kiosk mode in **one** Chrome profile (`~/.unseen-chorus-profile`, which also keeps the residents between days). They refuse to start twice, and refuse a port held by another program. `scripts/admin-mac.command` / `admin-windows.bat` open admin.html in the same profile (close it with Cmd/Ctrl+W).
+`scripts/start-mac.command` / `scripts/start-windows.bat` start a local server and both windows in kiosk mode in **one** Chrome profile (`~/.unseen-chorus-profile`, which also keeps the residents between days). They refuse to start twice, and refuse a port held by another program. `scripts/admin-mac.command` / `admin-windows.bat` open admin.html in the same profile (close it with Cmd/Ctrl+W).
 
 - `WORLD_X` / `AURA_X`: left edge of each display; `SIDE=left|right`: which edge of the aura screen faces the projection; `EXTRA="&rotate=90&cam=Logitech&sink=USB"` for a sideways webcam, a named camera and a named speaker.
 - First run: allow the camera once in the aura window (the profile remembers it).
 - macOS: System Settings › Desktop & Dock › **Displays have separate Spaces** ON. If both kiosk windows open on one screen, quit, open the aura page without `--kiosk`, drag it to the monitor, press F. Windows: Win+Shift+Arrow moves a window to the other screen. Set screen / sleep to **Never**.
 - Offline: MediaPipe, its wasm, the pose model and the fonts are in `vendor/` (loaded first; CDN only as a fallback), so no internet is needed. `?model=movenet` still needs tfhub.dev, which no longer serves the model — MediaPipe is the exhibition model.
 - If the camera disconnects or the GPU resets, the aura page reloads itself.
+
+## Names from phones
+
+The reveal card shows a QR code. A phone on the **same Wi-Fi** opens `name.html`, and the typed name replaces the automatic one. If the phone can't connect, nothing breaks: the automatic name stays.
+
+- Phones can reach only the name page and send a name; everything else answers this computer only. To close it completely: `python3 scripts/serve.py 8080 127.0.0.1`.
+- Turn **VPN off** on the exhibition computer, and allow Python if the firewall asks. Wi-Fi that isolates devices (many guest networks) blocks phones: use a hotspot and set `?wifi=name`.
+- If the wrong address appears in the QR: `UC_PHONE_IP=192.168.x.x python3 scripts/serve.py 8080`.
+- Typed names are personal data: they appear on the wall and in admin exports. "Clear all residents" in admin removes them. Reset a bad name with "Reset name".
 
 ## Without a camera
 
@@ -59,6 +68,9 @@ Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smil
 | `?sink=USB` | send this screen's sound to a named speaker (also on world.html) |
 | `?bench=1` (with `sim`) | fps for 1–4 people |
 | `?fps=0` | remove the 60 fps cap (also on world.html) |
+| `?namelang=ko` | automatic names in Korean (also on world.html) |
+| `?wifi=GalleryGuest` | tell visitors which Wi-Fi to join for the name QR |
+| `?names=0` | no QR and no typed names (also on world.html) |
 | `?smile=1` | optional smile score (loads the face model; measure on the exhibition PC first) |
 
 | world.html | |
@@ -81,7 +93,9 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `admin.html` | residents, export, settings, checks |
 | `effects.html` | all 15 relation effects, on loop |
 | `js/relation-art.js` | the 15 drawn effects, shared by both screens |
-| `js/traits.js` | movement → persona → automatic name, colour words, why this spirit |
+| `name.html` | the phone page for typing a name |
+| `js/names.js` · `js/qr.js` | name rules and QR codes, no internet needed |
+| `js/traits.js` | movement and colour → automatic name, colour words, why this spirit |
 | `js/lifecycle.js` | stages of a resident, stars, who gets a voice |
 | `js/world-social.js` | encounters, waking the grey, welcome ring |
 | `js/world-chorus.js` | the song of the city, about 15 s |
@@ -103,7 +117,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 
 ## Privacy
 
-No video, image, face or skin tone is stored or sent. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
+No video, image, face or skin tone is stored or sent. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
 
 ## Measured (this Mac, Chrome, 120 Hz)
 

@@ -109,7 +109,8 @@ import { WallSense } from './js/wall.js';
 import { createSocial, isFree } from './js/world-social.js';
 import { createGrandChorus } from './js/world-chorus.js';
 import { LIFECYCLE, assignStages, dueForStars } from './js/lifecycle.js';
-import { PERSONAS, wearable, colourDistance, colourWord, randomTraits, autoName } from './js/traits.js';
+import { PERSONAS, wearable, colourDistance, colourWord, randomTraits, autoName, nameTag } from './js/traits.js';
+import { followNames, escapeHtml } from './js/names.js';
 import { INK, INK_SOFT, TAU, clamp, lerp, mulberry, hsl, hslStr, curveThrough, blobPts, fillBlob, sketchBlob, wline } from './js/hand.js';
 (() => {
 'use strict';
@@ -579,7 +580,7 @@ function render(now){
     const x = p.x - w / 2, y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob - hop;
     const posed = singing && sp.sing.length ? sp.sing[((Math.floor(beat) % 2) + 2) % 2] : waving && sp.wave.length ? sp.wave[Math.floor(now / 240) % 2] : null;
     const fade = p.ascending ? 1 - clamp((p.ascending.t / p.ascending.dur - .55) / .45, 0, 1) : 1;
-    const shown = p.stem && p.stage !== 'citizen';
+    const shown = p.stem && (p.stage !== 'citizen' || nowS() < (p.tagUntil || 0));
     if (shown) drawHalo(p, x, y, w, h, now);
     if (p.intoT > 0 && p.intoC){ const R0 = w * .9 * Math.min(1, p.intoT / 6); ctx.save(); ctx.globalAlpha = .55; ctx.drawImage(glowSprite(p.intoC), p.x - R0, y + h * .35 - R0, R0 * 2, R0 * 2); ctx.restore(); }
     ctx.save(); ctx.globalAlpha = fade;
@@ -649,6 +650,7 @@ async function loadResidents(){
 // admin.html (another window) can hide residents or clear the world
 const control = createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
   if (m.type === 'hide') hideResident(m.id);
+  if (m.type === 'name-reset') resetName(m.id);
   if (m.type === 'clear'){ $('bClear').click(); }
   if (m.type === 'chorus'){ $('bChorus').click(); }
   if (m.type === 'simulate'){ $('bSimArr').click(); }
@@ -666,6 +668,21 @@ function residentLook(r){
 function applyMotion(p, r){
   const m = r.motion || { persona: 'lively', energy: .3 }, P = PERSONAS[m.persona] || PERSONAS.lively;
   p.speedK = P.speed * (.9 + (m.energy || 0) * .35) * .85; p.bounce = P.bounce; p.pauseRate = P.pause; p.gesture = P.gesture;
+}
+// a name typed on a phone: the character reacts when it arrives, so the visitor sees it take effect.
+// It may come before the character lands (still at the aura screen), or minutes later.
+const pendingNames = new Map();
+function applyName(code, name){
+  const r = residents.find(x => x.code === code && !x.star);
+  if (!r){ pendingNames.set(code, name); if (pendingNames.size > 300) pendingNames.delete(pendingNames.keys().next().value); return; }
+  if (r.name === name) return;
+  r.name = name; r.tag = nameTag(r.stem, name); saveResidents(); logEvent('named', { stem: r.stem });
+  const p = people.find(q => q.id === r.pid); if (!p || grand.active) return;
+  p.tagUntil = nowS() + 90; p.hopT = .3; setEmote(p, 'heart', 2); p.sprites.bakeWave(); p.waveT = 2; bloom(p.x, p.y + 2, wearable(r.shirt || r.color), 1.2); audio.sing(r.stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
+}
+function resetName(id){
+  const r = residents.find(x => x.id === id); if (!r) return;
+  r.name = autoName(r.stem, (r.motion && r.motion.persona) || 'quiet', { shirt: r.shirt, key: r.code || r.id, lang: QS.get('namelang') === 'ko' ? 'ko' : 'en' }); r.tag = nameTag(r.stem, r.name); saveResidents();
 }
 function replaceWithGrey(p){ people = people.filter(q => q !== p); if (p.followedBy){ p.followedBy.follow = null; p.followedBy = null; } if (p.follow){ p.follow.followedBy = null; } spawnGrey(); }
 function hideResident(id){ const r = residents.find(x => x.id === id); if (!r) return; const p = people.find(q => q.id === r.pid); if (p) replaceWithGrey(p); residents = residents.filter(x => x !== r); stars.splice(0, stars.length, ...stars.filter(s => s.r !== r)); saveResidents(); }
@@ -727,7 +744,7 @@ function renderLog(){
 }
 function renderResidents(){
   $('sRes').textContent = todayCount();
-  $('aRes').innerHTML = residents.slice().reverse().map(r => `<div>${swatch(r.color)}<span>${r.tag || hanjaOf(r.stem) + ' ' + new Date(r.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${r.star ? ' · star' : ''}${r.pair ? ' · pair' : ''}</span><button class="btn" style="margin-left:auto;font-size:13px;padding:1px 7px" data-rm="${r.id}">Hide</button></div>`).join('') || '<div class="small">No visitors have joined yet</div>';
+  $('aRes').innerHTML = residents.slice().reverse().map(r => `<div>${swatch(r.color)}<span>${escapeHtml(r.tag || hanjaOf(r.stem) + ' ' + new Date(r.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }))}${r.star ? ' · star' : ''}${r.pair ? ' · pair' : ''}</span><button class="btn" style="margin-left:auto;font-size:13px;padding:1px 7px" data-rm="${r.id}">Hide</button></div>`).join('') || '<div class="small">No visitors have joined yet</div>';
   $('aRes').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => hideResident(b.dataset.rm));
 }
 let outText = '';
@@ -791,7 +808,8 @@ function landComet(c){
   const m = c.m, h = c.host, hostOk = h && people.includes(h) && !h.resident;
   if (hostOk){ c.tx = h.x; c.ty = h.y; }
   const r = { id: m.id, source: 'aura', stem: m.stem, color: residentColor(m.stem), seed: m.seed || Math.floor(R() * 1e6), bw: m.bw || 1, pair: m.partner || null, createdAt: m.at || new Date().toISOString(), tag: m.tag || `${hanjaOf(m.stem)} ${hhmm(new Date())}`,
-    name: m.name || null, no: m.no || null, shirt: m.shirt || null, accent: m.accent || null, hair: m.hair || null, motion: m.motion || null, met: [], landAt: { x: c.tx, y: c.ty, node: c.node } };
+    name: pendingNames.get(m.code) || m.name || null, code: m.code || null, no: m.no || null, shirt: m.shirt || null, accent: m.accent || null, hair: m.hair || null, motion: m.motion || null, met: [], landAt: { x: c.tx, y: c.ty, node: c.node } };
+  if (pendingNames.has(m.code)){ r.tag = nameTag(m.stem, r.name); pendingNames.delete(m.code); }
   const p = addResident(r, true, hostOk ? h : null); if (!p) return;
   c.person = p; bloom(c.tx, c.ty + 2, wearable(r.shirt || r.color), 2.2);
   const P = PERSONAS[(m.motion && m.motion.persona) || 'lively'] || PERSONAS.lively;
@@ -859,7 +877,7 @@ function drawResidentFx(p, x, y, w, h, now){
   ctx.restore();
   // the name, large enough to read from where the visitor is standing
   const age = nowS() - (p.arrT || 0);
-  if (p.resident && p.resident.tag && age < (LIFECYCLE.tagSec[p.stage] ?? 0)){
+  if (p.resident && p.resident.tag && (age < (LIFECYCLE.tagSec[p.stage] ?? 0) || nowS() < (p.tagUntil || 0))){
     const txt = p.resident.tag, U = clamp(H / 720, 1, 2.2), big = p.stage === 'arrival', fs = (big ? 10.5 : 8) * U, th = fs * 1.65, sw = fs * .42;
     ctx.save(); ctx.font = `600 ${fs}px Inter, "Noto Serif KR", sans-serif`; const tw = ctx.measureText(txt).width + fs * 1.7; const bx = clamp(p.x - tw / 2, 4, W - tw - 4), by = Math.max(4, y + h * .08 - th - 2);
     ctx.globalAlpha = .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, by, tw, th); ctx.fillStyle = hslStr(S.c1, 1); ctx.fillRect(bx + fs * .4, by + (th - sw) / 2, sw, sw); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + fs * 1.15, by + th / 2 + .5); ctx.restore();
@@ -1001,7 +1019,7 @@ let nextDemo = nowS() + 4, demoNo = 0;
 function demoTick(t){
   if (!W2.demo || Date.now() - joinAlive < 15000 || show || arrivals.length || t < nextDemo) return;
   nextDemo = t + 9 + R() * 6;
-  const make = (stem, partner, rel) => { const tr = randomTraits(stem, R); return { type: 'arrival', id: 'demo' + Math.random().toString(36).slice(2), stem, element: STEMS[stem].el, seed: Math.floor(R() * 1e6), bw: .9 + R() * .25, partner, relation: rel ? rel.type : null, relKo: rel ? rel.ko : null, relEn: rel ? rel.en : null, tag: `${hanjaOf(stem)} ${tr.name}`, at: new Date().toISOString(), ...tr, no: ++demoNo }; };
+  const make = (stem, partner, rel) => { const tr = randomTraits(stem, R); return { type: 'arrival', id: 'demo' + Math.random().toString(36).slice(2), code: null, stem, element: STEMS[stem].el, seed: Math.floor(R() * 1e6), bw: .9 + R() * .25, partner, relation: rel ? rel.type : null, relKo: rel ? rel.ko : null, relEn: rel ? rel.en : null, tag: `${hanjaOf(stem)} ${tr.name}`, at: new Date().toISOString(), ...tr, no: ++demoNo }; };
   // prefer a missing element so the chorus can happen
   const missing = CYCLE.filter(e => !presentElements().has(e)); const pool = STEM_KEYS.filter(k => !missing.length || missing.includes(STEMS[k].el));
   const a = pool[Math.floor(R() * pool.length)];
@@ -1075,6 +1093,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTi
   const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage]; relinkEdges(); }, 300); });
 let booted = false;
 if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, get spots(){ return floorSpots; }, findMine, isFree, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
+if (QS.get('names') !== '0') followNames(applyName);
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
 setTimeout(() => { if (!people.length) boot(); }, 1500);

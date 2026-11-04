@@ -31,7 +31,7 @@ if lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
     echo "Port $PORT is used by another program. Close it, or run with PORT=8001 (residents are kept per port)."; read -r; exit 1
   fi
 else
-  nohup python3 scripts/serve.py "$PORT" 127.0.0.1 >/tmp/unseen-chorus-server.log 2>&1 &
+  nohup python3 scripts/serve.py "$PORT" >/tmp/unseen-chorus-server.log 2>&1 &
   for _ in $(seq 1 50); do curl -fs "$URL/world.html" >/dev/null && break; sleep 0.2; done
 fi
 

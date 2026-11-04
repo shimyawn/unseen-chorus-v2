@@ -60,9 +60,16 @@
     .card .bars span em { display:block; }
     .card .mark > span { display:none; }
   }
-  @container (max-width: 210px){ .card .line, .card .sub { display:none; } }
+  @container (max-width: 330px){ .card .qr { flex-direction:column; align-items:flex-start; } .card .qr canvas { width:clamp(84px,10vmin,130px); } }
+  @container (max-width: 210px){ .card .line, .card .sub, .card .qr span { display:none; } }
   .card .mark { margin-top:clamp(10px,1.5vmin,18px); padding-top:clamp(8px,1.2vmin,12px); border-top:1px solid #222; display:flex; justify-content:space-between; align-items:baseline; font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
-  .card .mark b { color:#fff; font-size:clamp(12px,1.5vmin,18px); letter-spacing:.06em; }
+  .card .mark b { color:#fff; font-size:clamp(12px,1.5vmin,18px); letter-spacing:.04em; text-align:right; }
+  /* Version B: optional, put your own name on it from your phone */
+  .card .qr { display:none; align-items:center; gap:clamp(10px,1.4vmin,16px); margin-top:clamp(10px,1.4vmin,16px); padding-top:clamp(10px,1.4vmin,14px); border-top:1px solid #222; }
+  .card .qr.on { display:flex; }
+  .card .qr canvas { width:clamp(92px,13vmin,170px); height:auto; flex:none; display:block; image-rendering:pixelated; }
+  .card .qr b { display:block; font-size:clamp(12px,1.55vmin,19px); line-height:1.25; }
+  .card .qr span { display:block; margin-top:4px; font-size:clamp(11px,1.25vmin,15px); color:#bdbdbd; }
   /* v0.4 relation box over the strongest pair */
   #relbox { position:absolute; left:0; top:0; transform:translate(-50%,-100%); padding:clamp(10px,1.4vmin,16px) clamp(16px,2vmin,24px); background:#000; border:1px solid #fff; text-align:center; white-space:nowrap; opacity:0; transition:opacity .5s; }
   #relbox .kind { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.2em; color:#8a8a8a; }
@@ -101,8 +108,11 @@ import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relat
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nameTag, nextDayNumber, readingReason } from './js/traits.js';
 import { SmileReader } from './js/smile.js';
 import { artFor, drawRelationArt, ART_SEC } from './js/relation-art.js';
+import { newNameCode, followNames, phoneAddress, escapeHtml } from './js/names.js';
+import { drawQR } from './js/qr.js';
 
 const q = new URLSearchParams(location.search);
+const NAME_LANG = q.get('namelang') === 'ko' ? 'ko' : 'en';   // automatic names: English (the visitor UI rule) or ?namelang=ko
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
 const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
@@ -249,6 +259,7 @@ function reveal(p, stem, t){
     ratio: r ? Object.fromEntries(r.ratio) : { [el]: 1 }, trace: r ? r.trace : null,
     reason: r ? readingReason(r) : '',
   };
+  p.nameCode = p.nameCode || newNameCode(); p.locked.shirt = r && r.shirt ? { ...r.shirt } : null;
   p.state = 'reveal'; p.revealAt = t; p.firstRevealAt = p.firstRevealAt ?? t; p.burst = 1; p.diffSince = null; p.cardDirty = true;
   p.stem = stem;
   chorus.reveal(stem);
@@ -297,14 +308,18 @@ function leave(p){
 // ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
 const seeds = [];
 let simSmile = false;
+// the name: what the visitor typed on their phone, otherwise one made from their colours and movement
+const typedNames = new Map(); let phoneBase = null;
+const fullName = p => typedNames.get(p.nameCode) || autoName(p.locked.stem, personaOf(p.motion || newMotion()), { shirt: p.locked.shirt, key: p.nameCode, lang: NAME_LANG });
+if (q.get('names') !== '0'){ phoneAddress().then(base => { phoneBase = base; }); followNames((code, name) => typedNames.set(code, name)); }
 function sendToWorld(p){
   const t = nowSec(), together = p.connStem && t - p.connAt < CONFIG.flow.pairWithinSec;
   const rel = together ? relation(p.locked.stem, p.connStem) : null;
-  const motion = motionSummary(p.motion || newMotion()), name = autoName(p.locked.stem, motion.persona), read = p.reading;
+  const motion = motionSummary(p.motion || newMotion()), name = fullName(p), read = p.reading;
   const msg = channel.post(arrivalMessage({
     id: 'a' + Date.now().toString(36) + p.id, stem: p.locked.stem, ratio: p.locked.ratio, bw: p.bw,
     time: p.locked.time, pairId: together ? p.pairId : null, rel,
-    name, no: nextDayNumber(localStorage), motion, hair: p.hair || null,
+    name, code: p.nameCode, no: nextDayNumber(localStorage), motion, hair: p.hair || null,
     shirt: read && read.shirt, accent: read && (read.accentColor || read.second),
   }));
   sentCount++; lastSend = t; chorus.send(p.locked.stem);
@@ -642,7 +657,7 @@ function domFor(p){
   let d = dom.get(p.id); if (d) return d;
   const tag = document.createElement('div'); tag.className = 'tag';
   const card = document.createElement('div'); card.className = 'card';
-  card.innerHTML = `<div class="k">YOUR AURA</div><div class="row"><div class="big hz"></div><div><div class="name"></div><div class="sub"></div></div></div><div class="line"></div><div class="bars"></div><div class="mark"><span>FIND YOURSELF IN THE WORLD</span><b></b></div>`;
+  card.innerHTML = `<div class="k">YOUR AURA</div><div class="row"><div class="big hz"></div><div><div class="name"></div><div class="sub"></div></div></div><div class="line"></div><div class="bars"></div><div class="mark"><span>FIND YOURSELF IN THE WORLD</span><b></b></div><div class="qr"><canvas></canvas><div><b>Put your own name on it</b><span>Optional. Scan with your phone.</span><span class="wifi"></span></div></div>`;
   $('people').append(tag, card); d = { tag, card, tagKey: '' }; dom.set(p.id, d); return d;
 }
 function removeDom(p){ const d = dom.get(p.id); if (!d) return; d.tag.remove(); d.card.classList.remove('on'); setTimeout(() => d.card.remove(), 700); dom.delete(p.id); }
@@ -661,9 +676,15 @@ function fillCard(d, p){
 }
 // the name grows out of what the visitor does while standing here, so it can change until they leave
 function fillName(d, p){
-  const stem = p.locked.stem, name = autoName(stem, personaOf(p.motion || newMotion()));
+  const stem = p.locked.stem, name = fullName(p), typed = typedNames.has(p.nameCode), base = typed ? null : phoneBase;
+  // a phone that has already named this spirit doesn't need the code any more
+  if (d.qrFor !== (base ? base + p.nameCode : '')){
+    d.qrFor = base ? base + p.nameCode : '';
+    const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base);
+    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, 340); box.querySelector('.wifi').textContent = q.get('wifi') ? `Wi-Fi: ${q.get('wifi')}` : 'On the gallery Wi-Fi.'; }
+  }
   if (d.nameKey === stem + name) return; d.nameKey = stem + name;
-  d.card.querySelector('.mark b').innerHTML = `<span class="hz">${STEM[stem].hanja}</span> ${name}`;
+  d.card.querySelector('.mark b').innerHTML = `<span class="hz">${STEM[stem].hanja}</span> ${escapeHtml(name)}`;
 }
 function updateDom(people, rel){
   const revealed = people.filter(p => p.locked && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);

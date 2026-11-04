@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unseen Chorus — Your Name</title>
+<style>
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; background:#000; color:#fff; font:17px/1.45 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:40px 16px 32px; }
+  .mark { font-size:12px; font-weight:600; letter-spacing:.16em; color:#8a8a8a; margin:0; }
+  h1 { font-size:27px; line-height:1.2; letter-spacing:-.01em; margin:14px 0 8px; }
+  p { margin:0 0 22px; color:#bdbdbd; }
+  label { display:block; font-size:13px; font-weight:600; margin-bottom:8px; }
+  input { width:100%; font:inherit; font-size:20px; color:#fff; background:#000; border:1px solid #fff; border-radius:0; padding:14px; appearance:none; }
+  input:focus { outline:2px solid #fff; outline-offset:2px; }
+  button { width:100%; margin-top:14px; font:inherit; font-weight:700; color:#000; background:#fff; border:1px solid #fff; border-radius:0; padding:14px; cursor:pointer; }
+  button:disabled { opacity:.5; }
+  #msg { min-height:48px; margin:14px 0 0; color:#fff; }
+  #msg.err { color:#fca5a5; }
+  .small { margin:18px 0 0; font-size:13px; color:#8a8a8a; }
+</style>
+</head>
+<body>
+<main>
+  <p class="mark">UNSEEN CHORUS</p>
+  <h1>Put your name on your spirit</h1>
+  <p>It will walk through the city on the wall with this name. A nickname is fine.</p>
+  <form id="f" autocomplete="off">
+    <label for="name">Your name, up to 12 characters</label>
+    <input id="name" name="name" type="text" maxlength="24" autocapitalize="words" enterkeyhint="send" required>
+    <button id="send" type="submit">Show it on the wall</button>
+  </form>
+  <p id="msg" role="status"></p>
+  <p class="small">Your name appears in the gallery where everyone can see it, and is kept with the work until the exhibition team clears it. Nothing else about you or your phone is kept.</p>
+</main>
+<script type="module">
+import { cleanName, NAME_RULES } from './js/names.js';
+const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
+const say = (text, err) => { $('msg').textContent = text; $('msg').classList.toggle('err', !!err); };
+if (!code || !/^[a-z0-9]{4,10}$/.test(code)){ $('send').disabled = $('name').disabled = true; say('Please scan the code on the screen again.', true); }
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  const name = cleanName($('name').value);
+  if (!name) return say(`Please try a different name, up to ${NAME_RULES.maxChars} characters.`, true);
+  $('send').disabled = true; say('Sending…');
+  try {
+    const res = await fetch('/api/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name }) });
+    if (res.ok){ say(`“${name}” is on its way. Look for it on the wall.`); $('send').textContent = 'Change it'; }
+    else say(res.status === 429 ? 'One moment, then try again.' : 'That did not work. Please scan the code again.', true);
+  } catch (_){ say('Can\'t reach the screen. Check that your phone is on the gallery Wi-Fi.', true); }
+  setTimeout(() => { $('send').disabled = false; }, 1600);
+};
+</script>
+</body>
+</html>

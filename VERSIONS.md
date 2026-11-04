@@ -31,6 +31,7 @@ Residents are saved per address (port). Keep A and B on different ports: A would
 | Newcomers should do something fun right away | Land with a hop and their own gesture, look left and right with a "?", neighbours come over, wave and react, the newcomer turns and waves back, then they sing. Hand-drawn reaction bubbles, no words | `welcome`, `drawEmotes` |
 | Skin tone pushes readings to Earth and Fire | Skin leaves the vote: the visitor's own face colour gives a tight test, a general range is the fallback. Room light is balanced from the background. Used in memory for that one calculation; never stored or sent | `isSkinPixel`, `whiteBalanceGains` in `js/vision.js` |
 | Clearer yin and yang | One rule for all elements: 진하면 陽, 연하면 陰. Lightness 60+ or dusty (saturation under 28, lightness 45+) is Yin. So burgundy and purple are now 丙, pink and peach 丁; black and navy are 壬, sky blue and slate 癸; light grey is 辛. The card says "a deep colour" or "a pale colour" | `isYin`, `classifyPixel`, `reads` in `js/elements.js` |
+| Name input | Automatic names are now images: what you did + your spirit + the season or place your clothes suggest (`Waving Sun of Summer`, `?namelang=ko`: 여름의 손 흔드는 태양). Optional: a QR on the reveal card opens a phone page; the typed name replaces the automatic one, also after the character has landed, and the character reacts. Insults are refused, and the operator can reset a name in admin | `autoName`, `js/names.js`, `js/qr.js`, `name.html`, `scripts/serve.py` |
 | (found while testing) old files kept running | `http.server` let the browser reuse old modules. `scripts/serve.py` sends no-store, and the launch scripts use it. After updating from an older server, press Cmd+Shift+R once | `scripts/serve.py` |
 
 The sections below describe the first build; where they differ, the table above wins.
@@ -105,4 +106,5 @@ Speed, bounce and pauses come from how you moved. Six acts: UNION (a third colou
 - Two pose models at once (aura + wall) on the exhibition PC
 - How the choir and everything else actually sound. Levels were measured; nobody has listened
 - `?smile=1`: the code is in and the model is in `vendor/`, but it has never run on a real face, and its load is not measured
+- QR naming on a real phone over real Wi-Fi: the code decodes with a QR reader and the address limits were tested from this computer, but no phone has opened it. Gallery or guest Wi-Fi that isolates devices from each other will block it; a hotspot from the exhibition computer or phone is the fallback
 - Skin exclusion and white balance on a real camera and real skin tones: only tested on sample colour values and simulated figures

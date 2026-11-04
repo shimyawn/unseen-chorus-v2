@@ -1,7 +1,7 @@
 // Run: node tests/traits.test.mjs
 // Version B: movement → persona → name, colours, lifecycle, voices.
 import assert from 'node:assert/strict';
-import { newMotion, trackMotion, personaOf, motionSummary, autoName, nameTag, nextDayNumber, colourWord, colourDistance, wearable, readingReason, randomTraits, PERSONA_KEYS } from '../js/traits.js';
+import { NAME_NOUNS, NAME_SETTINGS, newMotion, trackMotion, personaOf, motionSummary, autoName, nameTag, nextDayNumber, colourWord, colourDistance, wearable, readingReason, randomTraits, PERSONA_KEYS } from '../js/traits.js';
 import { stageFor, assignStages, dueForStars, pickVoices } from '../js/lifecycle.js';
 import { STEM_ORDER } from '../js/elements.js';
 
@@ -43,10 +43,21 @@ test('lost keypoints do not count as movement', () => {
   assert.ok(m.energy < .05);
 });
 test('names need no typing and name the spirit once', () => {
-  assert.equal(autoName('丁', 'waving'), 'Waving Candle');
-  assert.equal(autoName('甲', 'quiet'), 'Quiet Great Tree');
+  const red = { h: 355, s: 80, l: 48 }, beige = { h: 36, s: 45, l: 80 };
+  assert.equal(autoName('丙', 'waving', { shirt: red }), 'Waving Sun of Summer');
+  assert.equal(autoName('丙', 'waving', { shirt: red, lang: 'ko' }), '여름의 손 흔드는 태양');
+  assert.equal(autoName('丁', 'waving'), 'Waving Candle', 'before any colour is known');
   assert.equal(nameTag('丁', 'Waving Candle'), '丁火 Waving Candle');
-  for (const s of STEM_ORDER) for (const p of PERSONA_KEYS) assert.ok(autoName(s, p).length < 24);
+  assert.ok(['Oasis'].includes(NAME_NOUNS['癸'][2][0]));
+  const k = Array.from({ length: 40 }, (_, i) => 'k' + i).find(key => autoName('癸', 'quiet', { shirt: beige, key }).includes('Oasis'));
+  assert.equal(autoName('癸', 'quiet', { shirt: beige, key: k, lang: 'ko' }), '사막의 고요한 오아시스');
+  assert.equal(autoName('丙', 'lively', { shirt: red, key: 'a' }), autoName('丙', 'lively', { shirt: red, key: 'a' }), 'stable');
+});
+test('every colour the camera can name has a place, and every name fits a tag', () => {
+  for (let h = 0; h < 360; h += 7) for (let s = 0; s <= 100; s += 9) for (let l = 2; l <= 98; l += 6) assert.ok(NAME_SETTINGS[colourWord({ h, s, l })], colourWord({ h, s, l }));
+  for (const st of STEM_ORDER) for (const p of PERSONA_KEYS) for (const word of Object.keys(NAME_SETTINGS)) for (const n of NAME_NOUNS[st]){
+    const name = `${p === 'reaching' ? 'Reaching' : 'x'.repeat(8)} ${n[0]} of ${NAME_SETTINGS[word][0]}`; assert.ok(name.length <= 40, name);
+  }
 });
 test('the day number counts up and starts again tomorrow', () => {
   const box = {}; const st = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } };

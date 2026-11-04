@@ -62,7 +62,7 @@
       <button id="bJson">Residents · JSON</button>
       <button id="bCsv">Residents · CSV</button>
     </div>
-    <p class="muted">Only spirit, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video, faces or skin tone.</p>
+    <p class="muted">Only spirit, name, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video, faces or skin tone. Typed names are personal data: clear them when the exhibition ends.</p>
   </section>
 
   <section>
@@ -101,6 +101,7 @@ import { STEM, ELEMENTS } from './js/elements.js';
 import { openStore } from './js/store.js';
 import { createChannel } from './js/channel.js';
 import { loadSettings, saveSettings, SETTINGS_DEFAULT } from './js/settings.js';
+import { escapeHtml } from './js/names.js';
 
 const $ = id => document.getElementById(id);
 const store = await openStore();
@@ -122,7 +123,8 @@ async function refresh(){
   const els = new Set(todays.map(r => STEM[r.stem] && STEM[r.stem].element).filter(Boolean));
   $('nEls').textContent = Object.keys(ELEMENTS).map(e => ELEMENTS[e].en + (els.has(e) ? ' ●' : ' ○')).join('  ');
   $('list').innerHTML = list.slice().reverse().map(r => { const st = STEM[r.stem], c = st ? st.aura[0] : { h: 0, s: 0, l: 60 };
-    return `<div class="row"><span class="sw" style="background:hsl(${c.h},${c.s}%,${c.l}%)"></span><span class="t"><span class="hz">${st ? st.hanja : '?'}</span> ${r.name || (st ? st.en : '')}${r.no ? ' · No.' + r.no : ''} · ${new Date(r.createdAt).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}${r.pair ? ' · pair' : ''}${r.star ? ' · star' : ''}</span><button data-id="${r.id}">Hide</button></div>`; }).join('') || '<div class="muted">No visitors have joined yet</div>';
+    return `<div class="row"><span class="sw" style="background:hsl(${c.h},${c.s}%,${c.l}%)"></span><span class="t"><span class="hz">${st ? st.hanja : '?'}</span> ${escapeHtml(r.name || (st ? st.en : ''))}${r.no ? ' · No.' + r.no : ''} · ${new Date(r.createdAt).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}${r.pair ? ' · pair' : ''}${r.star ? ' · star' : ''}</span>${r.code ? `<button data-name="${escapeHtml(r.id)}">Reset name</button>` : ''}<button data-id="${escapeHtml(r.id)}">Hide</button></div>`; }).join('') || '<div class="muted">No visitors have joined yet</div>';
+  $('list').querySelectorAll('button[data-name]').forEach(b => b.onclick = () => { admin.post({ type: 'name-reset', id: b.dataset.name }); setTimeout(refresh, 800); });
   $('list').querySelectorAll('button[data-id]').forEach(b => b.onclick = async () => { await store.remove(b.dataset.id); admin.post({ type: 'hide', id: b.dataset.id }); refresh(); });
 }
 refresh(); setInterval(refresh, 4000);
@@ -131,10 +133,12 @@ $('bSim').onclick = () => admin.post({ type: 'simulate' });
 $('bChorus').onclick = () => admin.post({ type: 'chorus' });
 $('bClear').onclick = async () => { if (!confirm('Remove every visitor resident and star from the world?')) return; await store.clear(); admin.post({ type: 'clear' }); refresh(); };
 function download(name, text, type){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+// a typed name must stay plain text when the file is opened in a spreadsheet
+const csvText = v => { const s = String(v || ''); return '"' + (/^[=+\-@]/.test(s) ? "'" : '') + s.replace(/"/g, '""') + '"'; };
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 $('bJson').onclick = () => download(`unseen-chorus-residents-${stamp()}.json`, JSON.stringify({ work: 'Unseen Chorus', exportedAt: new Date().toISOString(), residents: list }, null, 1), 'application/json');
 $('bCsv').onclick = () => download(`unseen-chorus-residents-${stamp()}.csv`,
-  '\ufeff' + 'id,name,no,stem,hanja,element,yin,createdAt,pair,star,shirt,persona,met\n' + list.map(r => { const st = STEM[r.stem] || {}; const c = r.shirt || r.color; return [r.id, r.name || '', r.no || '', r.stem, st.hanja, st.element, st.yin, r.createdAt, r.pair || '', !!r.star, c ? `hsl(${c.h} ${c.s}% ${c.l}%)` : '', r.motion ? r.motion.persona : '', (r.met || []).length].join(','); }).join('\n'), 'text/csv');
+  '\ufeff' + 'id,name,no,stem,hanja,element,yin,createdAt,pair,star,shirt,persona,met\n' + list.map(r => { const st = STEM[r.stem] || {}; const c = r.shirt || r.color; return [r.id, csvText(r.name), r.no || '', r.stem, st.hanja, st.element, st.yin, r.createdAt, r.pair || '', !!r.star, c ? `hsl(${c.h} ${c.s}% ${c.l}%)` : '', r.motion ? r.motion.persona : '', (r.met || []).length].join(','); }).join('\n'), 'text/csv');
 
 // ── settings ──
 const S = loadSettings();

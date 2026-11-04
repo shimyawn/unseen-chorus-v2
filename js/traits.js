@@ -81,9 +81,42 @@ export function motionSummary(m, C = TRAITS_CONFIG){
 }
 
 // ───────────────────────── names: no typing, the name is what you did ─────────────────────────
-const title = s => s.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
-/** autoName('丁', 'waving') → 'Waving Candle' */
-export function autoName(stem, persona){ return `${(PERSONAS[persona] || PERSONAS.quiet).adj} ${title(STEM[stem].tag)}`; }
+// A name made of images: what you did + your spirit, in the place or season your clothes suggest.
+// 'Waving Sun of Summer' · '여름의 손 흔드는 태양'. Same colour words as the reveal card (colourWord).
+export const NAME_NOUNS = {
+  甲: [['Great Tree', '큰 나무'], ['Pine', '소나무'], ['Oak', '참나무']],
+  乙: [['Vine', '덩굴'], ['Wildflower', '들꽃'], ['Willow', '버들']],
+  丙: [['Sun', '태양'], ['Sunbeam', '햇살'], ['Blaze', '불길']],
+  丁: [['Candle', '촛불'], ['Starlight', '별빛'], ['Firefly', '반딧불']],
+  戊: [['Mountain', '산'], ['Ridge', '능선'], ['Great Rock', '큰 바위']],
+  己: [['Field', '들판'], ['Garden', '정원'], ['Meadow', '풀밭']],
+  庚: [['Iron', '무쇠'], ['Blade', '칼날'], ['Bell', '종']],
+  辛: [['Jewel', '보석'], ['Pearl', '진주'], ['Crystal', '수정']],
+  壬: [['Ocean', '바다'], ['River', '큰 강'], ['Waterfall', '폭포']],
+  癸: [['Rain', '비'], ['Dew', '이슬'], ['Oasis', '오아시스']],
+};
+export const NAME_SETTINGS = {
+  black: ['Midnight', '한밤'], charcoal: ['the Winter Night', '겨울밤'], grey: ['the Rainy Day', '비 오는 날'], 'light grey': ['the Morning Mist', '아침 안개'], white: ['First Snow', '첫눈'],
+  burgundy: ['Late Autumn', '늦가을'], red: ['Summer', '여름'], pink: ['Cherry Blossoms', '벚꽃'], magenta: ['the Evening Glow', '저녁노을'],
+  brown: ['the Autumn Earth', '가을 땅'], orange: ['Sunset', '해 질 녘'], peach: ['Daybreak', '새벽녘'], beige: ['the Desert', '사막'],
+  mustard: ['the Harvest', '추수'], yellow: ['High Noon', '한낮'], 'pale yellow': ['Early Spring', '이른 봄'], cream: ['the Sandy Shore', '모래사장'],
+  olive: ['the Old Hills', '옛 언덕'], 'deep green': ['the Deep Forest', '깊은 숲'], green: ['Midsummer', '한여름'], mint: ['the Spring Breeze', '봄바람'],
+  teal: ['the Hidden Lagoon', '숨은 호수'], 'pale teal': ['the Clear Stream', '맑은 시내'],
+  navy: ['the Deep Sea', '깊은 바다'], blue: ['the Clear Sky', '맑은 하늘'], 'sky blue': ['the Morning Sky', '아침 하늘'], 'slate blue': ['the Dusk', '해거름'],
+  purple: ['Twilight', '황혼'], lilac: ['the Dawn', '동틀 녘'],
+};
+const ADJ_KO = { waving: '손 흔드는', reaching: '하늘로 뻗은', dancing: '춤추는', smiling: '웃는', lively: '뛰노는', quiet: '고요한' };
+const hashOf = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 9973; return h; };
+/**
+ * autoName('丙', 'waving', { shirt: red }) → 'Waving Sun of Summer'. lang 'ko' → '여름의 손 흔드는 태양'.
+ * key: anything stable for this person (their code), so two people in the same colours rarely share a name.
+ */
+export function autoName(stem, persona, { shirt = null, key = '', lang = 'en' } = {}){
+  const key2 = PERSONAS[persona] ? persona : 'quiet', list = NAME_NOUNS[stem], noun = list[key === '' ? 0 : hashOf(key) % list.length];
+  const place = shirt ? NAME_SETTINGS[colourWord(shirt)] : null;
+  if (lang === 'ko') return `${place ? place[1] + '의 ' : ''}${ADJ_KO[key2]} ${noun[1]}`;
+  return `${PERSONAS[key2].adj} ${noun[0]}${place ? ' of ' + place[0] : ''}`;
+}
 /** the name tag: '丁火 Waving Candle' */
 export function nameTag(stem, name){ return `${STEM[stem].hanja} ${name}`; }
 /** today's visitor number; storage is localStorage or anything with getItem / setItem */
@@ -130,11 +163,12 @@ export function readingReason(r){
 // ───────────────────────── a stand-in visitor (demo arrivals, operator simulate, benchmark) ─────────────────────────
 export function randomTraits(stem, rand = Math.random){
   const a = STEM[stem].aura[0], persona = PERSONA_KEYS[Math.floor(rand() * PERSONA_KEYS.length)];
+  const shirt = { h: (a.h + (rand() - .5) * 24 + 360) % 360, s: clamp(a.s + (rand() - .5) * 20, 8, 90), l: clamp(a.l + (rand() - .5) * 16, 15, 90) };
   return {
-    shirt: { h: (a.h + (rand() - .5) * 24 + 360) % 360, s: clamp(a.s + (rand() - .5) * 20, 8, 90), l: clamp(a.l + (rand() - .5) * 16, 15, 90) },
+    shirt,
     accent: rand() < .5 ? { h: rand() * 360, s: 50 + rand() * 30, l: 45 + rand() * 25 } : null,
     hair: null,
     motion: { persona, energy: Math.round(rand() * 100) / 100, smile: rand() < .3 },
-    name: autoName(stem, persona),
+    name: autoName(stem, persona, { shirt, key: rand() }),
   };
 }
