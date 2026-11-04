@@ -11,6 +11,7 @@
   #cv { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
   /* aura layer: GPU particles, screen-blended over the camera */
   #gl { position:fixed; inset:0; width:100vw; height:100vh; display:block; mix-blend-mode:screen; pointer-events:none; }
+  #art { position:fixed; inset:0; width:100vw; height:100vh; display:block; pointer-events:none; }   /* relation pictures, above the particles */
   #cam { position:fixed; top:-9999px; left:-9999px; width:2px; height:2px; opacity:0; pointer-events:none; }
   .hz { font-family:'Noto Serif KR', serif; }
   /* CLOSER: solid black boxes, white type */
@@ -74,6 +75,7 @@
 <video id="cam" playsinline autoplay muted></video>
 <canvas id="cv"></canvas>
 <canvas id="gl"></canvas>
+<canvas id="art"></canvas>
 <div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span><span class="sep">|</span><span id="link">WORLD ○ OFFLINE</span></div>
@@ -92,12 +94,13 @@
 //   v2 additions → vision.js (pose + masks + colour vote), aura-gl.js (TouchDesigner-style particles)
 import { Vision } from './js/vision.js';
 import { AuraGL } from './js/aura-gl.js';
-import { Chorus } from './js/audio.js';
+import { Chorus, stemMidi, TIMBRE } from './js/audio.js';
 import { createChannel, arrivalMessage } from './js/channel.js';
 import { loadSettings } from './js/settings.js';
 import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relation, RELATION_LABEL } from './js/elements.js';
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nameTag, nextDayNumber, readingReason } from './js/traits.js';
 import { SmileReader } from './js/smile.js';
+import { artFor, drawRelationArt, ART_SEC } from './js/relation-art.js';
 
 const q = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
@@ -125,6 +128,7 @@ const CONFIG = {
     sendCaptionSec: 4,
     pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
+  artEvery: 9,                         // seconds between replays of the relation picture while two people stay together
   arrow: { chevrons: 5, reach: .42, particleRate: .45, speed: 1.1 },   // Version B: fills during the 5 s, then flows toward the world
   worldSide: q.get('side') === 'left' ? 'left' : 'right',   // which edge faces the projection (PLAN §7)
   seedSec: 1.3,                        // flight time of a seed to the edge
@@ -141,6 +145,7 @@ let override = CONFIG.model !== 'sim' ? stemParam('stem') : null;
 
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d', { alpha: false });
+const artCv = $('art'), artCtx = artCv.getContext('2d'); let artShown = false;
 const video = $('cam');
 let W = 0, H = 0, DPR = 1, U = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false;
 let debugOn = CONFIG.debug;
@@ -176,7 +181,7 @@ const smile = q.has('smile') && CONFIG.model !== 'sim' ? new SmileReader(vision)
 
 function resize(){
   DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; U = Math.min(W, H) / 800;
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cv.width = artCv.width = Math.round(W * DPR); cv.height = artCv.height = Math.round(H * DPR);
   if (CONFIG.model === 'sim') vision.setSimSize(W, H);
   aura.resize(W, H, DPR);
 }
@@ -526,6 +531,20 @@ function drawParts(t){
   }
   ctx.restore();
 }
+// the picture of what these two spirits do to each other: the same illustrations as the world, large
+function relationArt(L, t){
+  const sa = L.a.locked.stem, sb = L.b.locked.stem, art = artFor(sa, sb);
+  if (L.artId !== art.id || t - L.artAt > CONFIG.artEvery){
+    L.artId = art.id; L.artAt = t;
+    if (chorus.AC) chorus.note(stemMidi(art.to, 5), chorus.AC.currentTime + ART_SEC * .42, .12, TIMBRE[STEM[art.to].element], 1.2);
+  }
+  const k = (t - L.artAt) / ART_SEC; if (k >= 1) return; artShown = true;
+  const giver = sa === art.from ? L.a : L.b, other = giver === L.a ? L.b : L.a, G = screenBody(giver), O = screenBody(other);
+  const size = clamp(Math.hypot(G.torso.x - O.torso.x, G.torso.y - O.torso.y) * 1.5, 340 * U, Math.min(W * .78, 760 * U));
+  const x = clamp((G.torso.x + O.torso.x) / 2, size * .42, W - size * .42), y = clamp((G.torso.y + O.torso.y) / 2 - size * .08, size * .5, H - size * .5);
+  artCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawRelationArt(artCtx, art.id, k, x, y, size, { flip: G.torso.x > O.torso.x, theme: 'camera', t });
+}
 function updateRelBox(L){
   const el = $('relbox');
   const a = L ? clamp(L.strength * 1.4 - .2, 0, 1) : 0;
@@ -632,7 +651,7 @@ function fillCard(d, p){
   const q$ = s => d.card.querySelector(s);
   q$('.big').textContent = st.hanja; q$('.big').style.color = `hsl(${c.h},${c.s}%,${clamp(c.l + 6, 60, 88)}%)`;
   q$('.name').textContent = st.en;
-  q$('.sub').textContent = `${st.yin ? 'Yin' : 'Yang'} ${el.en}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
+  q$('.sub').textContent = `${st.yin ? 'Yin' : 'Yang'} ${el.en} · ${st.yin ? 'a pale colour' : 'a deep colour'}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
   q$('.line').textContent = L.line.en;
   q$('.k').textContent = L.reason ? `YOUR AURA · ${L.reason.toUpperCase()}` : 'YOUR AURA';
   q$('.bars').innerHTML = ELEMENT_ORDER.map(e => { const v = L.ratio[e] || 0, ac = ELEMENTS[e].aura[0];
@@ -747,7 +766,8 @@ function hud(t, people, links){
     `people      ${here.length} / ${people.length} · links ${links.length}${links.length ? ' · best ' + (bestLink(links)?.rel.id || '-') : ''} · fx ${parts.length}`,
     ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.state || '-'} ${p.locked ? STEM[p.locked.stem].hanja + ' ' + p.locked.time : '··'}`
       + ` read ${p.reading ? STEM[p.reading.stem].hanja : '··'} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s`
-      + (p.motion ? ` · ${personaOf(p.motion)} e${p.motion.energy.toFixed(2)} w${p.motion.waves} r${p.motion.raises}${p.reading && p.reading.accent ? ' accent' : ''}` : '')),
+      + (p.motion ? ` · ${personaOf(p.motion)} e${p.motion.energy.toFixed(2)} w${p.motion.waves} r${p.motion.raises}${p.reading && p.reading.accent ? ' accent' : ''} skin ${Math.round((p.skinShare || 0) * 100)}%` : '')),
+    `light       ${vision.gains ? vision.gains.map(v => v.toFixed(2)).join(' ') : '-'}`,
     smile ? `smile       ${smile.state}` : '',
     s.error ? `error       ${s.error}` : '',
     `\nkeys: 1–9, 0 = pin 甲木…癸水 · backspace = unpin · d = debug · f = fullscreen`,
@@ -794,6 +814,8 @@ function frame(now){
   drawParts(t);
   drawSeeds(dt);
   const shownRel = best && best.strength > .25 ? best : null;
+  if (artShown){ artCtx.setTransform(1, 0, 0, 1, 0, 0); artCtx.clearRect(0, 0, artCv.width, artCv.height); artShown = false; }
+  if (shownRel) relationArt(shownRel, t);
   updateDom(people, shownRel);
   updateRelBox(shownRel);
 

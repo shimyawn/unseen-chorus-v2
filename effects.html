@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unseen Chorus — Relation Effects</title>
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
+<style>
+  :root { --bg:#111; --fg:#fff; --mute:#9a9a9a; --line:#2a2a2a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 'Inter',sans-serif; padding:18px 16px 40px; }
+  header { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-bottom:14px; }
+  h1 { font-size:15px; letter-spacing:.14em; margin:0; }
+  button { font:600 12px 'Inter',sans-serif; background:#000; color:#fff; border:1px solid #666; padding:7px 11px; cursor:pointer; }
+  button.on { background:#fff; color:#000; }
+  .note { color:var(--mute); font-size:12px; }
+  h2 { font-size:11px; letter-spacing:.18em; color:var(--mute); margin:18px 0 8px; font-weight:600; }
+  .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px; }
+  figure { margin:0; border:1px solid var(--line); background:#000; }
+  figure.paper { background:#efece6; color:#3b3530; }
+  canvas { display:block; width:100%; aspect-ratio:1; }
+  figcaption { padding:7px 10px 9px; font-size:12px; border-top:1px solid var(--line); }
+  figcaption b { font-family:'Noto Serif KR',serif; font-size:14px; margin-right:6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>RELATION EFFECTS</h1>
+  <button id="bPaper" class="on">World</button>
+  <button id="bCamera">Aura</button>
+  <button id="bSlow">Slow</button>
+  <span class="note">Every pair of spirits plays one of these, on both screens. Giver on the left.</span>
+</header>
+<div id="out"></div>
+<script type="module">
+import { drawRelationArt, ART_SEC } from './js/relation-art.js';
+const GROUPS = [
+  ['FEEDS', [['木>火', 'Wood feeds Fire: a log catches'], ['火>土', 'Fire makes Earth: ash piles up'], ['土>金', 'Earth bears Metal: ore rises'], ['金>水', 'Metal gathers Water: drops fall'], ['水>木', 'Water grows Wood: a tree rises']]],
+  ['OVERCOMES', [['金x木', 'Metal cuts Wood: the axe'], ['木x土', 'Wood splits Earth: the roots'], ['土x水', 'Earth stops Water: the wall'], ['水x火', 'Water puts out Fire: steam'], ['火x金', 'Fire melts Metal: the blade bends']]],
+  ['THE SAME KIND', [['木=木', 'One canopy'], ['火=火', 'One blaze'], ['土=土', 'One peak'], ['金=金', 'A clang'], ['水=水', 'One whirlpool']]],
+];
+const q = new URLSearchParams(location.search), frozen = q.has('k') ? +q.get('k') : null, out = document.getElementById('out'), tiles = [];
+let theme = q.get('theme') || 'paper', slow = 1;
+for (const [title, list] of GROUPS){
+  const h = document.createElement('h2'); h.textContent = title; out.append(h);
+  const row = document.createElement('div'); row.className = 'row'; out.append(row);
+  for (const [id, label] of list){
+    const f = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption');
+    cap.innerHTML = `<b>${id[0]}${id[1] === '=' ? '' : ' ' + (id[1] === '>' ? '→' : '✕') + ' '}${id[1] === '=' ? '' : id[2]}</b>${label}`; f.append(c, cap); row.append(f); tiles.push({ id, c, f, g: c.getContext('2d') });
+  }
+}
+function setTheme(t){ theme = t; document.getElementById('bPaper').classList.toggle('on', t === 'paper'); document.getElementById('bCamera').classList.toggle('on', t === 'camera'); }
+document.getElementById('bPaper').onclick = () => setTheme('paper'); document.getElementById('bCamera').onclick = () => setTheme('camera');
+document.getElementById('bSlow').onclick = e => { slow = slow === 1 ? .35 : 1; e.target.classList.toggle('on', slow !== 1); };
+setTheme(theme);
+let clock = 0, last = performance.now();
+function frame(now){
+  clock += (now - last) / 1000 * slow; last = now;
+  for (const T of tiles){
+    const w = Math.round(T.c.clientWidth * Math.min(2, devicePixelRatio || 1)); if (T.c.width !== w){ T.c.width = T.c.height = w; }
+    T.f.classList.toggle('paper', theme === 'paper');
+    T.g.setTransform(1, 0, 0, 1, 0, 0); T.g.clearRect(0, 0, w, w);
+    const k = frozen ?? (clock % (ART_SEC + .6)) / ART_SEC;
+    drawRelationArt(T.g, T.id, Math.min(k, 1), w / 2, w / 2, w * .96, { theme, t: clock });
+  }
+  if (frozen == null) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+if (frozen != null) addEventListener('resize', () => requestAnimationFrame(frame));
+</script>
+</body>
+</html>

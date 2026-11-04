@@ -22,19 +22,18 @@ export const CONFIG = {
   torsoLen: 1.35,        // torso length (× shoulder width) when hips are not visible
   torsoInset: 0.08,      // pull the sample region in from the shoulder edges
   faceExpand: 1.4,       // face exclusion circle, × face radius
+  skin: { cb: [78, 126], cr: [134, 172], minY: 45, tolerance: 10, minFacePixels: 6, maxShare: 0.45, faceInner: 0.55, ease: .1 },
+  light: { strength: 0.75, min: 0.78, max: 1.28, ease: .03, stride: 3 },
   accent: { greyMin: 0.55, min: 0.08, chroma: 0.28, lMin: 18, lMax: 86 },   // Version B: a strong colour on colourless clothes
   second: 0.1,           // a second clothing colour needs this share to be remembered
   hair: { band: 0.45, minPixels: 3 },   // band at the top of the head, × head radius. Colour only; never skin (hairFrom)
   colour: {
     achroma: 0.12,       // chroma below this = grey / white / black
-    dark: 22,            // achromatic and lighter than this… else black → 癸
-    veryDark: 9,         // anything this dark → 癸 (webcam noise)
-    metalYinL: 76,       // achromatic lighter than this → 辛 (white, ivory, pearl); else 庚 (grey, charcoal, silver)
+    dark: 22,            // achromatic and lighter than this… else black → 壬
+    veryDark: 9,         // anything this dark → 壬 (webcam noise)
+    yinL: 60,            // the one yin/yang rule: lighter than this = 陰, for every element and for greys
+    yinDullS: 28, yinDullL: 45,                   // … or greyed out and not dark (dusty pink, slate) = 陰
     brownH: [8, 50], brownL: 38,                  // dark orange/yellow = brown → 戊
-    fireYinH: [285, 345], fireYinDark: 32, fireYinLight: 75,   // purple / burgundy / pale pink → 丁
-    earthYinL: 68,       // beige, cream, pale yellow → 己
-    woodYinL: 60,        // lime, mint, pastel green → 乙
-    waterYinL: 65, waterYinS: 30,                 // pale sky / slate → 癸
   },
   mediapipe: {                // local copies first (offline after install), CDN as a fallback
     local: './vendor/tasks-vision', localPose: './vendor/models/pose_landmarker_lite.task',
@@ -75,21 +74,57 @@ export function hslToRgb(h, s, l){
 const inRanges = (h, ranges) => ranges.some(([a, b]) => h >= a && h < b);
 
 /**
+ * One rule for yin and yang, for every element: 진하면 陽, 연하면 陰. A deep or vivid colour is Yang,
+ * a pale or dusty one is Yin. Light enough (l ≥ yinL), or greyed out and not dark (s < yinDullS, l ≥ yinDullL).
+ */
+export function isYin(l, s, C = CONFIG.colour){ return l >= C.yinL || (s < C.yinDullS && l >= C.yinDullL); }
+
+/**
  * One pixel → stem index 0–9 (STEM_ORDER). Stems are ordered element × (陽, 陰), so
  * index = element * 2 + yin with elements 木火土金水.
- * PLAN §3 rule 1: low-saturation bright → 金, dark → 水. 陽 = vivid / bright, 陰 = soft, pale or deep.
+ * Colourless: black is the deep end of Water (壬), grey Yang Metal (庚), white and light grey Yin Metal (辛).
  */
 export function classifyPixel(r, g, b, C = CONFIG.colour){
   const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255;
   const chroma = mx - mn, l = (mx + mn) * 50;
-  if (l < C.veryDark || (chroma < C.achroma && l < C.dark)) return 9;     // 癸 black
-  if (chroma < C.achroma) return l > C.metalYinL ? 7 : 6;                   // 辛 white / 庚 grey
-  const [h, s] = rgbToHsl(r, g, b);
+  if (l < C.veryDark || (chroma < C.achroma && l < C.dark)) return 8;       // 壬 black
+  if (chroma < C.achroma) return l >= C.yinL ? 7 : 6;                       // 辛 white, light grey / 庚 grey, charcoal
+  const [h, s] = rgbToHsl(r, g, b), yin = isYin(l, s, C) ? 1 : 0;
   if (h >= C.brownH[0] && h < C.brownH[1] && l < C.brownL) return 4;       // 戊 brown
-  if (inRanges(h, ELEMENT_HUES.火)) return 2 + (inRanges(h, [C.fireYinH]) || l < C.fireYinDark || l > C.fireYinLight ? 1 : 0);
-  if (inRanges(h, ELEMENT_HUES.土)) return 4 + (l > C.earthYinL ? 1 : 0);
-  if (inRanges(h, ELEMENT_HUES.木)) return 0 + (l > C.woodYinL ? 1 : 0);
-  return 8 + (l > C.waterYinL || s < C.waterYinS ? 1 : 0);                 // 水
+  if (inRanges(h, ELEMENT_HUES.火)) return 2 + yin;
+  if (inRanges(h, ELEMENT_HUES.土)) return 4 + yin;
+  if (inRanges(h, ELEMENT_HUES.木)) return 0 + yin;
+  return 8 + yin;                                                          // 水
+}
+/** colourless pixel? (black, grey, white) */
+export function isAchromatic(r, g, b, C = CONFIG.colour){ const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255; return mx - mn < C.achroma || (mx + mn) * 50 < C.veryDark; }
+
+// ───────────────────────── skin and light (pure) ─────────────────────────
+// A warm skin tone in the sampled area pulled most readings to Fire and Earth. Skin is dropped from the vote:
+// the person's own face colour gives a tight model, a general range is the fallback. It is used for this one
+// calculation in memory and is never stored or sent. If nearly the whole body looks like skin, those are
+// skin-coloured clothes (beige, tan), so they count after all.
+export function toChroma(r, g, b){ return { y: .299 * r + .587 * g + .114 * b, cb: 128 - .169 * r - .331 * g + .5 * b, cr: 128 + .5 * r - .419 * g - .081 * b }; }
+export function inSkinRange(r, g, b, C = CONFIG.skin){ const { y, cb, cr } = toChroma(r, g, b); return y > C.minY && r > g && g >= b * .92 && cb >= C.cb[0] && cb <= C.cb[1] && cr >= C.cr[0] && cr <= C.cr[1]; }
+/** median chroma of face pixels, or null when they are not skin (a face mask, a hand, a bad frame) */
+export function skinModelFrom(pixels, C = CONFIG.skin){
+  if (pixels.length < C.minFacePixels) return null;
+  const mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1], ch = pixels.map(p => toChroma(p[0], p[1], p[2]));
+  const m = { cb: mid(ch.map(c => c.cb)), cr: mid(ch.map(c => c.cr)) };
+  return m.cb >= C.cb[0] && m.cb <= C.cb[1] && m.cr >= C.cr[0] && m.cr <= C.cr[1] ? m : null;
+}
+export function isSkinPixel(r, g, b, model, C = CONFIG.skin){
+  if (!model) return inSkinRange(r, g, b, C);
+  const { y, cb, cr } = toChroma(r, g, b);
+  return y > C.minY && Math.hypot(cb - model.cb, cr - model.cr) < C.tolerance;
+}
+/**
+ * Warm or cool room light would tint everything. Mean colour of the background → channel gains that pull it
+ * partway to neutral (grey world), limited so a strongly coloured wall can't shift clothes too far.
+ */
+export function whiteBalanceGains(r, g, b, C = CONFIG.light){
+  const m = (r + g + b) / 3; if (!(m > 8) || !r || !g || !b) return [1, 1, 1];
+  return [r, g, b].map(v => Math.max(C.min, Math.min(C.max, 1 + (m / v - 1) * C.strength)));
 }
 
 /**
@@ -112,11 +147,9 @@ export function readStem(bins, traceMin = CONFIG.traceMin){
 // Version B: black, grey and white clothes would put most winter visitors in two or three spirits.
 // When the clothes are mostly colourless and there is a clear strong colour on them (scarf, bag, print),
 // that colour names the spirit, and the colourless part stays in the ratio.
-const ACHROMATIC_BINS = [6, 7, 9];   // 庚 grey · 辛 white · 癸 black
-/** bins: all pixels · vivid: only strongly coloured pixels (both as shares of the body) */
-export function readWithAccent(bins, vivid, C = CONFIG){
+/** bins: all pixels · vivid: only strongly coloured pixels · grey: share of colourless pixels (all shares of the body) */
+export function readWithAccent(bins, vivid, grey, C = CONFIG){
   const r = readStem(bins, C.traceMin); if (!r) return null;
-  const grey = ACHROMATIC_BINS.reduce((a, k) => a + bins[k], 0);
   const el = ELEMENT_ORDER.map((_, i) => vivid[i * 2] + vivid[i * 2 + 1]);
   let top = 0; for (let i = 1; i < el.length; i++) if (el[i] > el[top]) top = i;
   if (grey < C.accent.greyMin || el[top] < C.accent.min) return r;
@@ -201,8 +234,8 @@ function inQuad(x, y, q){
 // A stand-in for the camera: drawn figures wearing a shirt that reads as a given stem,
 // with a band of a second colour (the trace). They go through the same colour vote.
 export const SIM_SHIRTS = {
-  甲: [125, 55, 30], 乙: [95, 60, 72], 丙: [8, 85, 50], 丁: [335, 60, 35], 戊: [42, 70, 42],
-  己: [44, 55, 80], 庚: [210, 5, 40], 辛: [40, 20, 92], 壬: [218, 80, 42], 癸: [220, 8, 9],
+  甲: [125, 55, 30], 乙: [95, 60, 72], 丙: [8, 85, 50], 丁: [335, 60, 74], 戊: [42, 70, 42],
+  己: [44, 55, 80], 庚: [210, 5, 40], 辛: [40, 20, 92], 壬: [218, 80, 38], 癸: [205, 60, 78],
 };
 const css = ([h, s, l]) => `hsl(${h},${s}%,${l}%)`;
 
@@ -276,6 +309,7 @@ export class Vision {
     this.stats = { model: this.model, state: 'idle', detectMs: 0, detectFps: 0, error: null };
     this.ready = false; this._busy = false; this._lastTs = 0; this._lastDetect = -1e9; this._fpsN = 0; this._fpsT = 0;
     this.accentOn = opts.accent ?? this.model !== 'sim';
+    this.wbOn = this.model !== 'sim'; this.gains = [1, 1, 1];   // sim scenes are drawn in true colour
     if (this.model === 'sim'){
       const n = clamp(opts.sim || 1, 1, this.C.maxPeople);
       this.simStems = opts.stems || [];
@@ -459,6 +493,8 @@ export class Vision {
     const { w, h, data: L } = this.labels, C = this.C;
     this.sampleG.drawImage(this.frameCv, 0, 0, w, h);
     const px = this.sampleG.getImageData(0, 0, w, h).data, kx = w / this.fw, ky = h / this.fh;
+    if (this.wbOn) this._whiteBalance(px, L, w, h);
+    const [gr, gg, gb] = this.gains, cl = v => v > 255 ? 255 : v;
     const bins = new Float32Array(10), vivid = new Float32Array(10), acc = Array.from({ length: 10 }, () => [0, 0, 0, 0]);
     const colourOf = c => ({ h: (Math.atan2(c[1], c[0]) * 180 / Math.PI + 360) % 360, s: c[2], l: c[3] });
     this.people.forEach((p, s) => {
@@ -466,25 +502,39 @@ export class Vision {
       const q = p.geo.quad.map(([x, y]) => [x * kx, y * ky]), fx = p.geo.face.x * kx, fy = p.geo.face.y * ky, fr = p.geo.face.r * kx;
       const x0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[0])))), x1 = Math.min(w - 1, Math.ceil(Math.max(...q.map(v => v[0]))));
       const y0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[1])))), y1 = Math.min(h - 1, Math.ceil(Math.max(...q.map(v => v[1]))));
-      bins.fill(0); vivid.fill(0); for (const a of acc) a.fill(0); let n = 0;
+      bins.fill(0); vivid.fill(0); for (const a of acc) a.fill(0); let n = 0, grey = 0;
+      // this person's own skin colour, this frame only, to leave skin out of the vote
+      const inner = fr / C.faceExpand * C.skin.faceInner, face = [];
+      for (let y = Math.max(0, Math.floor(fy - inner)); y <= Math.min(h - 1, Math.ceil(fy + inner)); y++) for (let x = Math.max(0, Math.floor(fx - inner)); x <= Math.min(w - 1, Math.ceil(fx + inner)); x++){ const i = y * w + x; if (L[i] === s + 1 && Math.hypot(x + .5 - fx, y + .5 - fy) < inner) face.push([cl(px[i * 4] * gr), cl(px[i * 4 + 1] * gg), cl(px[i * 4 + 2] * gb)]); }
+      const model = p.geo.faceSeen ? skinModelFrom(face, C.skin) : null;
+      const cand = []; let skinN = 0;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){
         const i = y * w + x, cx = x + .5, cy = y + .5;
         if (L[i] !== s + 1 || !inQuad(cx, cy, q) || Math.hypot(cx - fx, cy - fy) < fr) continue;
-        const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], k = classifyPixel(r, g, b, C.colour);
+        const r = cl(px[i * 4] * gr), g = cl(px[i * 4 + 1] * gg), b = cl(px[i * 4 + 2] * gb), skin = isSkinPixel(r, g, b, model, C.skin);
+        if (skin) skinN++; cand.push(r, g, b, skin ? 1 : 0);
+      }
+      const total = cand.length / 4, keepSkin = total > 0 && skinN / total > C.skin.maxShare;   // nearly all "skin" = skin-coloured clothes
+      p.skinShare = total ? (keepSkin ? 0 : skinN / total) : 0;
+      for (let c = 0; c < cand.length; c += 4){
+        if (cand[c + 3] && !keepSkin) continue;
+        const r = cand[c], g = cand[c + 1], b = cand[c + 2], k = classifyPixel(r, g, b, C.colour);
         const [hh, ss, ll] = rgbToHsl(r, g, b);
         bins[k]++; acc[k][0] += Math.cos(hh * Math.PI / 180); acc[k][1] += Math.sin(hh * Math.PI / 180); acc[k][2] += ss; acc[k][3] += ll; n++;
+        if (isAchromatic(r, g, b, C.colour)) grey++;
         if ((Math.max(r, g, b) - Math.min(r, g, b)) / 255 >= C.accent.chroma && ll >= C.accent.lMin && ll <= C.accent.lMax) vivid[k]++;
       }
       if (n < C.minPixels) return;
       const t = p.reading ? C.voteSmooth : 1;     // first reading lands at once
       p.vivid = p.vivid || new Float32Array(10);
+      p.grey = lerp(p.grey || 0, grey / n, t);
       for (let k = 0; k < 10; k++){
         p.bins[k] = lerp(p.bins[k], bins[k] / n, t);
         p.vivid[k] = lerp(p.vivid[k], vivid[k] / n, t);
         if (bins[k]) for (let j = 0; j < 4; j++) p.col[k][j] = lerp(p.col[k][j], acc[k][j] / bins[k], p.col[k][3] ? t : 1);
       }
       // sim shirts carry a printed band of a second colour, which must not rename a pinned test figure
-      const r = this.accentOn ? readWithAccent(p.bins, p.vivid, C) : readStem(p.bins, C.traceMin);
+      const r = this.accentOn ? readWithAccent(p.bins, p.vivid, p.grey, C) : readStem(p.bins, C.traceMin);
       if (r){
         const byShare = Array.from(p.bins).map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
         r.color = colourOf(p.col[STEM_ORDER.indexOf(r.stem)]);
@@ -497,6 +547,14 @@ export class Vision {
       p.samples = n;
       this._hair(p, px, w, h, L, s, kx, ky);
     });
+  }
+  // grey world on the background (people excluded), slowly, so a passing shadow changes nothing
+  _whiteBalance(px, L, w, h){
+    const C = this.C.light; let r = 0, g = 0, b = 0, n = 0;
+    for (let y = 0; y < h; y += C.stride) for (let x = 0; x < w; x += C.stride){ const i = y * w + x; if (L[i]) continue; r += px[i * 4]; g += px[i * 4 + 1]; b += px[i * 4 + 2]; n++; }
+    if (n < 40) return;
+    const want = whiteBalanceGains(r / n, g / n, b / n, C);
+    this.gains = this.gains.map((v, i) => lerp(v, want[i], C.ease));
   }
   // the band just above the face, own mask only, smoothed. Colour values only (hairFrom drops anything skin-like)
   _hair(p, px, w, h, L, s, kx, ky){

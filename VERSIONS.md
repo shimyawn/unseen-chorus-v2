@@ -16,7 +16,24 @@ To compare them side by side, run them on different ports:
 cd ~/Downloads/unseen-chorus-v2-versionA && python3 -m http.server 8081
 ```
 
+The first build of Version B is kept as tag `version-b1`: `git checkout version-b1`.
+
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
+
+## Version B, second pass (Hayeon's notes after trying it)
+
+| Note | What changed | Where |
+| --- | --- | --- |
+| The show is too long, the synth sounds bad, the start is confusing | About 15 s instead of 50. The city dims in 1 s. No more synth choir: one short tune of 16 beats played by the five sounds visitors carry (flute, bell, pad, bowl, pluck). Measured: everyday about 0.036, the song peaks at about 0.09 | `SONG` in `js/world-chorus.js` |
+| Characters meeting and relating doesn't really work | Measured first: 8 characters, about 45 s, 12 meetings, only 1 between two characters; some walked off screen. They now walk toward each other and meet halfway, newest first, and stay on screen | `findEachOther` in `js/world-social.js` |
+| Effects should be precise illustrations, different per element, clear like game effects, 1–3 s, on both screens | 15 drawn animations, 2.6 s: 5 feeding, 5 overcoming, 5 same-kind. Every pair of spirits resolves to one. On the aura screen they sit above the particles. All are on `effects.html` | `js/relation-art.js` |
+| New characters too much bigger than the crowd | 1.5× → 1.2× → 1× (was 2.5× → 1.6× → 1×) | `LIFECYCLE` |
+| Newcomers should do something fun right away | Land with a hop and their own gesture, look left and right with a "?", neighbours come over, wave and react, the newcomer turns and waves back, then they sing. Hand-drawn reaction bubbles, no words | `welcome`, `drawEmotes` |
+| Skin tone pushes readings to Earth and Fire | Skin leaves the vote: the visitor's own face colour gives a tight test, a general range is the fallback. Room light is balanced from the background. Used in memory for that one calculation; never stored or sent | `isSkinPixel`, `whiteBalanceGains` in `js/vision.js` |
+| Clearer yin and yang | One rule for all elements: 진하면 陽, 연하면 陰. Lightness 60+ or dusty (saturation under 28, lightness 45+) is Yin. So burgundy and purple are now 丙, pink and peach 丁; black and navy are 壬, sky blue and slate 癸; light grey is 辛. The card says "a deep colour" or "a pale colour" | `isYin`, `classifyPixel`, `reads` in `js/elements.js` |
+| (found while testing) old files kept running | `http.server` let the browser reuse old modules. `scripts/serve.py` sends no-store, and the launch scripts use it. After updating from an older server, press Cmd+Shift+R once | `scripts/serve.py` |
+
+The sections below describe the first build; where they differ, the table above wins.
 
 ## Version B: what changed, and why
 
@@ -87,4 +104,5 @@ Speed, bounce and pauses come from how you moved. Six acts: UNION (a third colou
 - Wall camera in the room: the projection lights visitors unevenly, so pose detection may struggle
 - Two pose models at once (aura + wall) on the exhibition PC
 - How the choir and everything else actually sound. Levels were measured; nobody has listened
-- `?smile=1`: the code is in, the face model is not in `vendor/` (it loads from Google's model store unless added), and its load is not measured
+- `?smile=1`: the code is in and the model is in `vendor/`, but it has never run on a real face, and its load is not measured
+- Skin exclusion and white balance on a real camera and real skin tones: only tested on sample colour values and simulated figures

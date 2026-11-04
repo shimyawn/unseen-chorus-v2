@@ -3,21 +3,12 @@
 //  · a spirit keeps its own voice: same timbre and notes as on the aura screen (Version A picked them from the
 //    shirt hue and random numbers, so "my sound" did not survive the trip to the world)
 //  · pickVoices: a new arrival is always heard (Version A went silent after 12 residents)
-//  · an actual choir for the grand chorus: formant synthesis, one vowel per element
 import { synthNote, stemMidi, TIMBRE } from './audio.js';
 import { STEM } from './elements.js';
 import { pickVoices } from './lifecycle.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function seeded(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-
-// Stacked fifths: C G D A E is the pentatonic itself, so all five elements together are an open, wide chord.
-export const CHOIR = {
-  midi: { 土: 48, 火: 55, 金: 62, 水: 69, 木: 76 },         // 宮 C3 · 徵 G3 · 商 D4 · 羽 A4 · 角 E5
-  vowel: { 土: [570, 840, 2410], 火: [730, 1090, 2440], 金: [530, 1840, 2480], 水: [390, 1990, 2550], 木: [440, 1020, 2240] },   // oh · ah · eh · ih · oo
-  gain: .5, attack: 2.6, release: 8, detuneCents: 6, vibratoHz: 4.8, vibratoCents: 9,
-};
-export const choirMidi = el => CHOIR.midi[el];
 
 export class WorldAudio {
   constructor(config){ this.C = config; this.AC = null; this.mute = 1; this.nextStep = 0; this.step = 0; }
@@ -91,28 +82,4 @@ export class WorldAudio {
     }
     this.amb.gain.setTargetAtTime(.05 * this.mute * (1 - clamp(harmony * 1.4, 0, 1)), AC.currentTime, .4);
   }
-
-  // ───────── the choir ─────────
-  /** one sung note: two detuned saws through three vowel formants, slow attack, vibrato. Returns a handle for choirStop. */
-  choirNote(midi, el, gain = CHOIR.gain, attack = CHOIR.attack, pan = 0){
-    const AC = this.AC; if (!AC || AC.state !== 'running') return null;
-    const t = AC.currentTime, f = 440 * Math.pow(2, (midi - 69) / 12), out = AC.createGain(), oscs = [];
-    out.gain.setValueAtTime(.0001, t); out.gain.exponentialRampToValueAtTime(Math.max(gain, .0002), t + attack);
-    const sum = AC.createGain(); sum.gain.value = 1;
-    const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = CHOIR.vibratoHz; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(CHOIR.vibratoCents, t + attack * 1.2); lfo.connect(lg); lfo.start(t);
-    for (const d of [-CHOIR.detuneCents, CHOIR.detuneCents]){ const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; lg.connect(o.detune); o.connect(sum); o.start(t); oscs.push(o); }
-    CHOIR.vowel[el].forEach((hz, i) => { const b = AC.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = hz; b.Q.value = 7 + i * 3; const g = AC.createGain(); g.gain.value = [1, .55, .3][i]; sum.connect(b); b.connect(g); g.connect(out); });
-    // the fundamental, so high voices don't vanish above their first formant
-    const body = AC.createGain(); body.gain.value = .14; sum.connect(body); body.connect(out);
-    let dest = out; if (AC.createStereoPanner){ dest = AC.createStereoPanner(); dest.pan.value = clamp(pan, -.9, .9); out.connect(dest); }
-    dest.connect(this.master); dest.connect(this.wet);
-    return { out, oscs, lfo };
-  }
-  choirStop(h, release = CHOIR.release){
-    if (!h || !this.AC) return; const t = this.AC.currentTime;
-    h.out.gain.cancelScheduledValues(t); h.out.gain.setValueAtTime(Math.max(h.out.gain.value, .0002), t); h.out.gain.linearRampToValueAtTime(.0001, t + release);   // a long breath out, not a drop
-    for (const o of h.oscs) o.stop(t + release + .1); h.lfo.stop(t + release + .1);
-  }
-  /** swell an already sounding note */
-  choirGain(h, gain, sec = 3){ if (!h || !this.AC) return; const t = this.AC.currentTime; h.out.gain.cancelScheduledValues(t); h.out.gain.setValueAtTime(Math.max(h.out.gain.value, .0002), t); h.out.gain.exponentialRampToValueAtTime(Math.max(gain, .0002), t + sec); }
 }

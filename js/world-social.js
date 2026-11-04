@@ -4,21 +4,25 @@
 // · Waking: a resident walking past greys makes them briefly take colour. "Come closer and you can see it."
 // · Welcome ring: neighbours gather round every newcomer and answer their song, and a wave of colour goes out.
 // The grey crowd carries hidden spirits, so all of this works from the very first visitor.
-import { STEM, GENERATES } from './elements.js';
+import { STEM, GENERATES, RELATION_LABEL } from './elements.js';
 import { clamp, lerp, mulberry, hslStr } from './hand.js';
+import { artFor, drawRelationArt, ART_SEC } from './relation-art.js';
 
 export const SOCIAL = {
   tick: .2,
   meetK: 1.15,            // feet closer than this × PERSON × mean size counts as meeting
   maxActive: 5,
-  personCool: 26, pairCool: 180,
-  crowdChance: .03,       // per check, resident + grey person, once the city has residents
-  coldChance: .12,        // … while there are few residents, so the first visitors have someone to meet
+  personCool: 14, pairCool: 90,
+  // Measured in the first build: 8 residents, 45 s, 12 meetings, only 1 between two residents. The city is too big
+  // to leave it to chance, so residents go and find each other (newest first).
+  seekEvery: [5, 12], seekRadius: .34, maxSeeks: 4, seekTimeout: 12,
+  crowdChance: .012,      // per check, resident + grey person, once the city has residents
+  coldChance: .04,        // … while there are few residents, so the first visitors have someone to meet
   coldBelow: 8,
-  dur: { union: 8, bond: 8, spark: 2.8, nourish: 7, balance: 7, kin: 1.6 },
+  dur: { union: 7, bond: 7, spark: 3.6, nourish: 6, balance: 6, kin: 4.5 },
   walkTogether: 14,
   wakeK: 2.3, wakeEvery: { arrival: 1, settled: 1.6, citizen: 5 }, wakeNotesPerSec: 1.5,
-  ring: { radius: 340, max: 6, singAt: 3.4, answerGap: .55, endAt: 13.5, wavePxPerSec: 150, waveMax: 420, waveNotes: 5, maxRings: 2 },
+  ring: { radius: 280, max: 5, comeAt: 3, singAt: 5.4, answerGap: .5, endAt: 11.5, wavePxPerSec: 170, waveMax: 380, waveNotes: 5, maxRings: 2 },
   maxMotes: 140, maxEdges: 500,
 };
 const ACT = { 合: 'union', sig: 'bond', 沖: 'spark', 生: 'nourish', 剋: 'balance', 比和: 'kin' };
@@ -28,12 +32,12 @@ export const pairKey = (a, b) => a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.
 /** which small lasting mark a signature pair leaves on the pavement */
 export const MARK_OF = { rays: 'sprout', grow: 'sprout', rain: 'flower', gem: 'gem', wash: 'puddle', sunsea: 'puddle', lake: 'puddle', fuel: 'ember', forge: 'ember', carve: 'chips' };
 /** may p take part in anything right now? */
-export const isFree = (p, t) => !p.meet && !p.ring && !p.hostFor && !p.ascending && !p.hugging && !p.goto && !p.follow && !p.followedBy && !p.seek && !p.wall && !((p.coolUntil || 0) > t) && !!(p.stem || p.hidden);
+export const isFree = (p, t) => !p.meet && !p.pending && !p.ring && !p.hostFor && !p.ascending && !p.hugging && !p.goto && !p.follow && !p.followedBy && !p.seek && !p.wall && !((p.coolUntil || 0) > t) && !!(p.stem || p.hidden);
 /** may this pair meet (again)? */
 export const pairMayMeet = (a, b, t, log, C = SOCIAL) => { const last = log.get(pairKey(a, b)); return last == null || t - last > C.pairCool; };
 
 export function createSocial(env){
-  const C = SOCIAL, active = [], rings = [], motes = [], pairLog = new Map(), edges = [], walkers = [];
+  const C = SOCIAL, active = [], rings = [], motes = [], pairLog = new Map(), edges = [], walkers = [], seeks = [], stats = { meet: 0, residents: 0, byAct: {} };
   let scanT = 0, wakeBudget = 0, ringId = 1;
   const stemOf = p => p.stem || p.hidden, chest = p => ({ x: p.x, y: p.y - env.PERSON() * .55 * (p.big || 1) });
   const pan = p => (p.x / env.W()) * 1.6 - .8;
@@ -46,19 +50,25 @@ export function createSocial(env){
   function startMeet(a, b, t){
     const rel = env.relation(stemOf(a), stemOf(b)), act = relationAct(rel), dur = C.dur[act];
     const giver = stemOf(a) === rel.from ? a : b, recv = giver === a ? b : a;
-    const e = { a, b, rel, act, t: 0, dur, giver, recv, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, did: {} };
-    if (act === 'balance'){ e.r = Math.max(Math.hypot(a.x - b.x, a.y - b.y) / 2, env.PERSON() * .7); e.a0 = Math.atan2((a.y - b.y) * 2, a.x - b.x); }
+    const art = artFor(stemOf(a), stemOf(b)), artFrom = stemOf(a) === art.from ? a : b, artTo = artFrom === a ? b : a;
+    const e = { a, b, rel, act, t: 0, dur, giver, recv, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, did: {}, art, artFrom, artTo };
+    // a little reaction from both, then the picture of what their spirits do
+    const face = { union: 'heart', bond: 'note', spark: 'bang', nourish: 'note', balance: 'query', kin: 'heart' }[act];
+    env.emote(a, face, 1.6); env.emote(b, face, 1.6); a.hopT = b.hopT = .3;
+    env.audio.sing(stemOf(artTo), 5, ART_SEC * .42, .1, pan(artTo), 1.2);
+    if (act === 'balance'){ e.r = Math.max(Math.hypot(a.x - b.x, a.y - b.y) / 2, env.PERSON() * 1.1); e.a0 = Math.atan2((a.y - b.y) * 2, a.x - b.x); }
     a.meet = b.meet = e; a.pause = Math.max(a.pause, dur + .2); b.pause = Math.max(b.pause, dur + .2);
     a.dir = b.x >= a.x ? 1 : -1; b.dir = a.x >= b.x ? 1 : -1;
     for (const p of [a, b]) if (!p.resident){ p.target = 1; p.tintT = dur + 3; }
     active.push(e); pairLog.set(pairKey(a, b), t);
+    stats.meet++; if (a.resident && b.resident) stats.residents++; stats.byAct[act] = (stats.byAct[act] || 0) + 1;
     env.audio.sing(stemOf(a), 0, 0, .075, pan(a)); env.audio.sing(stemOf(b), 2, .16, .07, pan(b));
   }
   function endMeet(e, t){
     const { a, b } = e;
     a.meet = b.meet = null; a.coolUntil = b.coolUntil = t + C.personCool * (.8 + Math.random() * .5);
     if (e.act !== 'kin' || !b.follow){ a.pause = 0; b.pause = 0; }
-    if (e.act === 'balance'){ env.snap(a); env.snap(b); }
+    if (!b.follow){ env.snap(a); env.snap(b); }   // they may have left the street to reach each other
     remember(a, b);
     active.splice(active.indexOf(e), 1);
   }
@@ -78,8 +88,8 @@ export function createSocial(env){
         break; }
       case 'bond':      // signature pairs: something is given, and something stays on the pavement
       case 'nourish': { // 生: particles flow, the one who receives grows a little
-        if (Math.random() < (e.act === 'bond' ? .32 : .22)) mote(chest(giver), recv, col(giver));
-        recv.bigBoost = Math.min(.22, (recv.bigBoost || 0) + dt * .08);
+        if (Math.random() < (e.act === 'bond' ? .4 : .32)) mote(chest(giver), recv, col(giver), { s: .3 });
+        recv.bigBoost = Math.min(.32, (recv.bigBoost || 0) + dt * .14);
         once('n1', 1, () => env.audio.sing(stemOf(giver), 0, 0, .08, pan(giver))); once('n2', 1.7, () => env.audio.sing(stemOf(recv), 2, 0, .085, pan(recv)));
         if (e.act === 'bond') once('mark', e.dur * .55, () => env.mark(recv.x + (Math.random() - .5) * 8, recv.y + 3, MARK_OF[rel.fx] || 'flower', col(giver)));
         break; }
@@ -101,11 +111,41 @@ export function createSocial(env){
     if (e.t >= e.dur) endMeet(e, t);
   }
 
+  // ───────── residents walk toward each other and meet halfway ─────────
+  function findEachOther(walking, t){
+    if (seeks.length >= C.maxSeeks || active.length >= C.maxActive) return;
+    const free = walking.filter(p => isFree(p, t)).sort((a, b) => b.arrT - a.arrT), far = env.W() * C.seekRadius;
+    for (const r of free){
+      if (seeks.length >= C.maxSeeks) return;
+      if (r.pending) continue;
+      if (r.seekAt == null) r.seekAt = t + Math.random() * C.seekEvery[0];
+      if (r.seekAt > t) continue;
+      r.seekAt = t + C.seekEvery[0] + Math.random() * (C.seekEvery[1] - C.seekEvery[0]);
+      let best = null, bd = far;
+      for (const q of free){ if (q === r || q.pending || !pairMayMeet(r, q, t, pairLog)) continue; const d = Math.hypot(q.x - r.x, q.y - r.y); if (d < bd){ bd = d; best = q; } }
+      if (!best) continue;
+      const m = { x: (r.x + best.x) / 2, y: (r.y + best.y) / 2 }, s = { a: r, b: best, until: t + C.seekTimeout };
+      r.pending = best.pending = s; r.goto = { x: m.x, y: m.y }; best.goto = { x: m.x, y: m.y }; r.pause = best.pause = 0; seeks.push(s); stats.seek = (stats.seek || 0) + 1;
+    }
+  }
+  function stepSeeks(t){
+    const people = env.people(), P = env.PERSON();
+    for (let i = seeks.length - 1; i >= 0; i--){
+      const s = seeks[i], { a, b } = s, gone = !people.includes(a) || !people.includes(b) || a.ascending || b.ascending;
+      const near = !gone && Math.hypot(a.x - b.x, a.y - b.y) < P * C.meetK * ((a.big || 1) + (b.big || 1)) / 2;
+      if (!gone && !near && t < s.until) continue;
+      a.pending = b.pending = null; a.goto = b.goto = null; seeks.splice(i, 1);
+      if (near && active.length < C.maxActive) startMeet(a, b, t);
+      else { if (people.includes(a)) env.snap(a); if (people.includes(b)) env.snap(b); }
+    }
+  }
+
   // ───────── waking the grey ─────────
   function scan(t){
     const people = env.people(), cell = 72, grid = new Map(), PERSON = env.PERSON(), walking = people.filter(p => p.resident && !p.ascending);
     for (const p of people){ const k = Math.floor(p.x / cell) * 4096 + Math.floor(p.y / cell); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(p); }
     const chance = walking.length < C.coldBelow ? C.coldChance : C.crowdChance;
+    findEachOther(walking, t);
     for (const r of walking){
       const cx = Math.floor(r.x / cell), cy = Math.floor(r.y / cell);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++){
@@ -131,18 +171,18 @@ export function createSocial(env){
     const score = q => (q.resident ? 0 : 400) + (GENERATES[STEM[stemOf(q)].element] === el ? -300 : 0) + Math.hypot(q.x - n.x, q.y - n.y);
     const members = near.sort((a, b) => score(a) - score(b)).slice(0, R.max);
     if (!members.length) return 0;
-    const ring = { id: ringId++, n, members, t: 0, answered: 0, wave: 0, notes: 0, giver: members.find(q => GENERATES[STEM[stemOf(q)].element] === el) || null };
+    const ring = { id: ringId++, n, members, t: 0, answered: 0, wave: 0, notes: 0, greets: 0, giver: members.find(q => GENERATES[STEM[stemOf(q)].element] === el) || null };
     n.ring = ring; n.pause = Math.max(n.pause, R.endAt);
-    const rad = P * 2.4;
+    const rad = P * 2;
     members.forEach((m, i) => {
       const a = (i + .5) / members.length * 6.283 + Math.PI / 2, x = clamp(n.x + Math.cos(a) * rad, 12, env.W() - 12), y = clamp(n.y + Math.sin(a) * rad * .5, 12, env.H() - 12);
-      m.ring = ring; m.goto = { x, y, face: n.x >= x ? 1 : -1 }; m.target = Math.max(m.target, .9); m.tintT = R.endAt + 3;
+      m.ring = ring; m.ringAt = { x, y, face: n.x >= x ? 1 : -1 }; m.greeted = false; m.pause = Math.max(m.pause, R.comeAt); m.target = Math.max(m.target, .9); m.tintT = R.endAt + 3;
     });
     rings.push(ring);
     return members.length;
   }
   function endRing(ring){
-    for (const m of ring.members){ m.ring = null; m.goto = null; m.coolUntil = env.now() + 10; m.pause = 0; if (env.people().includes(m)) env.snap(m); }
+    for (const m of ring.members){ m.ring = null; m.goto = null; m.ringAt = null; m.coolUntil = env.now() + 10; m.pause = 0; if (env.people().includes(m)) env.snap(m); }
     ring.n.ring = null; ring.n.pause = 0;
     if (ring.giver && env.people().includes(ring.giver) && env.people().includes(ring.n)) { ring.giver.seek = ring.n; ring.giver.seekUntil = env.now() + 8; ring.giver.hugCool = 0; ring.n.pause = 5; }   // the last thing: a hug from whoever feeds this element
     for (const m of ring.members) if (m !== ring.giver) remember(ring.n, m);
@@ -151,6 +191,14 @@ export function createSocial(env){
   function stepRing(ring, dt){
     const R = C.ring, n = ring.n; ring.t += dt;
     if (!env.people().includes(n)) return endRing(ring);
+    // the neighbours notice and come over, the closest arrive first and say hello, and the newcomer turns and answers
+    if (ring.t >= R.comeAt && !ring.came){ ring.came = true; for (const m of ring.members) if (m.ringAt) m.goto = m.ringAt; }
+    for (const m of ring.members){
+      if (m.greeted || !m.goto || Math.hypot(m.goto.x - m.x, m.goto.y - m.y) > 4) continue;
+      m.greeted = true; m.pause = Math.max(m.pause, 2); env.ensureWave(m); m.waveT = 1.8; m.hopT = .3; env.emote(m, ring.greets % 2 ? 'note' : 'heart', 1.8); env.audio.sing(stemOf(m), 1 + (ring.greets % 3), 0, .07, pan(m), 1);
+      if (!ring.greets){ n.lookT = 0; n.dir = m.x >= n.x ? 1 : -1; env.ensureWave(n); n.waveT = 2.2; n.hopT = .3; env.emote(n, 'bang', 1.2); }
+      ring.greets++;
+    }
     if (!ring.sang && ring.t >= R.singAt){ ring.sang = true; n.singT = R.endAt - R.singAt - 1; [0, 2, 4].forEach((s, i) => env.audio.sing(n.stem, s, i * .22, .11, pan(n), 2)); }
     while (ring.answered < ring.members.length && ring.t >= R.singAt + 1.1 + ring.answered * R.answerGap){
       const m = ring.members[ring.answered++]; m.singT = Math.max(2.5, R.endAt - ring.t - .5); m.pause = Math.max(m.pause, 3);
@@ -167,7 +215,7 @@ export function createSocial(env){
   }
 
   return {
-    edges,
+    edges, stats,
     get busy(){ return active.length + rings.length; },
     get active(){ return active; }, get rings(){ return rings; },
     welcome, meet: startMeet,
@@ -178,12 +226,14 @@ export function createSocial(env){
       active.length = 0;
       for (const ring of rings.slice()){ ring.giver = null; endRing(ring); }
       for (const w of walkers){ w.b.follow = null; w.a.followedBy = null; env.snap(w.b); }
-      walkers.length = 0; motes.length = 0;
+      for (const q of seeks){ q.a.pending = q.b.pending = null; q.a.goto = q.b.goto = null; }
+      seeks.length = 0; walkers.length = 0; motes.length = 0;
       for (const p of env.people()) if (p.coolUntil > t + 5) p.coolUntil = t + 5;
     },
     update(dt, t, enabled){
       wakeBudget = Math.min(3, wakeBudget + dt * C.wakeNotesPerSec);
       if (enabled){ scanT += dt; if (scanT >= C.tick){ scanT = 0; scan(t); } }
+      stepSeeks(t);
       for (const e of active.slice()) stepMeet(e, dt, t);
       for (const r of rings.slice()) stepRing(r, dt);
       for (let i = walkers.length - 1; i >= 0; i--){ const w = walkers[i]; if (t > w.until || !env.people().includes(w.a) || !env.people().includes(w.b)){ if (w.b.follow === w.a){ w.b.follow = null; w.a.followedBy = null; if (env.people().includes(w.b)) env.snap(w.b); } w.a.coolUntil = w.b.coolUntil = t + C.personCool; walkers.splice(i, 1); } }
@@ -200,12 +250,18 @@ export function createSocial(env){
         const rr = mulberry(Math.floor(now / 110) + seed), mx = (A.x + B.x) / 2 + (rr() - .5) * wob, my = Math.min(A.y, B.y) - Math.hypot(A.x - B.x, A.y - B.y) * .18 + (rr() - .5) * wob;
         ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = a;
         const g = ctx.createLinearGradient(A.x, A.y, B.x, B.y); g.addColorStop(0, hslStr(ca, .95, -4)); g.addColorStop(1, hslStr(cb, .95, -4));
-        ctx.strokeStyle = g; ctx.lineWidth = Math.max(2.4, P * .13); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(mx, my, B.x, B.y); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = Math.max(1, P * .05); ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = g; ctx.lineWidth = Math.max(3, P * .18); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(mx, my, B.x, B.y); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = Math.max(1.2, P * .07); ctx.stroke(); ctx.restore();
       };
       for (const e of active){
         const k = clamp(e.t / .5, 0, 1) * clamp((e.dur - e.t) / .6, 0, 1); if (k <= 0) continue;
+        const artK = e.t / ART_SEC, size = Math.max(190, P * 10), headY = Math.min(e.a.y - P * 1.3 * (e.a.big || 1), e.b.y - P * 1.3 * (e.b.big || 1)), artY = Math.max(size * .46, headY - size * .36);
         lightLine(chest(e.a), chest(e.b), col(e.a), col(e.b), k * .95, e.act === 'spark' ? 10 : 3, e.a.id);
+        if (artK > 0 && artK < 1) drawRelationArt(ctx, e.art.id, artK, clamp(e.m.x, size * .4, env.W() - size * .4), artY, size, { flip: e.artFrom.x > e.artTo.x, theme: 'paper', t: now / 1000 });
+        // what is happening between them, in the same words as the aura screen
+        { const U = clamp(env.H() / 720, 1, 2.2), fs = 8 * U, head = RELATION_LABEL[e.rel.type], txt = e.rel.text.en, x = e.m.x, y = Math.max(fs * 3, (artK < 1 ? artY - size * .46 : headY) - fs * .8);
+          ctx.save(); ctx.font = `600 ${fs}px Inter, sans-serif`; const w = ctx.measureText(head + '  ' + txt).width + fs * 1.6, h = fs * 1.75, bx = clamp(x - w / 2, 4, env.W() - w - 4);
+          ctx.globalAlpha = k * .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, y - h, w, h); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = hslStr(col(e.giver), 1, 8); ctx.fillText(head, bx + fs * .8, y - h / 2 + .5); const hw = ctx.measureText(head + '  ').width; ctx.fillStyle = '#fff'; ctx.font = `400 ${fs}px Inter, sans-serif`; ctx.fillText(txt, bx + fs * .8 + hw, y - h / 2 + .5); ctx.restore(); }
         if (e.act === 'union' && e.t > .6){ const c = env.elementColor(e.rel.into), R0 = P * (.7 + Math.min(1, e.t / 2.4) * 1.1); ctx.save(); ctx.globalAlpha = k * .9; ctx.drawImage(env.glow(c), e.m.x - R0, e.m.y - P * .5 - R0, R0 * 2, R0 * 2); ctx.restore(); }
       }
       for (const r of rings){

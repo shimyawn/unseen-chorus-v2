@@ -5,7 +5,7 @@
 export const LIFECYCLE = {
   protectSec: 120,        // always full size for this long after arriving
   settledCount: 20,       // the newest N stay at "settled" size
-  scale: { arrival: 2.5, settled: 1.6, citizen: 1 },
+  scale: { arrival: 1.5, settled: 1.2, citizen: 1 },   // close to the crowd: colour, name and movement mark a newcomer, not size
   tagSec: { arrival: Infinity, settled: 600, citizen: 0 },
 };
 

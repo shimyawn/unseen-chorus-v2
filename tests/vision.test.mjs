@@ -1,7 +1,7 @@
 // Run: node tests/vision.test.mjs
 // Pure parts of vision.js: colour vote, stem reading, frame matrix, body geometry.
 import assert from 'node:assert/strict';
-import { classifyPixel, readStem, readWithAccent, hairFrom, frameMatrix, bodyGeometry, hslToRgb, SIM_SHIRTS, CONFIG } from '../js/vision.js';
+import { classifyPixel, isYin, inSkinRange, isSkinPixel, skinModelFrom, whiteBalanceGains, readStem, readWithAccent, hairFrom, frameMatrix, bodyGeometry, hslToRgb, SIM_SHIRTS, CONFIG } from '../js/vision.js';
 import { STEM_ORDER } from '../js/elements.js';
 
 let passed = 0;
@@ -17,25 +17,55 @@ test('each sim shirt reads as its own stem', () => {
 test('PLAN §3 colour words land on the right spirit', () => {
   const cases = [
     ['deep green', [130, 50, 28], '甲'], ['olive', [75, 45, 35], '甲'], ['mint', [150, 45, 75], '乙'], ['pastel green', [110, 40, 78], '乙'],
-    ['vivid red', [355, 80, 48], '丙'], ['orange', [25, 90, 55], '丙'], ['burgundy', [345, 60, 25], '丁'], ['purple', [290, 45, 40], '丁'],
+    ['vivid red', [355, 80, 48], '丙'], ['orange', [25, 90, 55], '丙'], ['burgundy', [345, 60, 25], '丙'], ['purple', [290, 45, 40], '丙'], ['pink', [340, 70, 78], '丁'], ['peach', [20, 80, 80], '丁'],
     ['mustard', [48, 75, 45], '戊'], ['brown', [25, 45, 28], '戊'], ['khaki', [55, 30, 45], '戊'], ['beige', [36, 45, 80], '己'], ['pale yellow', [52, 80, 82], '己'],
-    ['grey', [0, 0, 50], '庚'], ['charcoal', [210, 6, 26], '庚'], ['silver', [210, 8, 70], '庚'], ['white', [0, 0, 96], '辛'], ['ivory', [45, 30, 92], '辛'],
-    ['vivid blue', [215, 85, 50], '壬'], ['navy', [228, 55, 22], '壬'], ['black', [0, 0, 6], '癸'], ['pale sky', [200, 60, 80], '癸'], ['slate', [210, 22, 45], '癸'],
+    ['grey', [0, 0, 50], '庚'], ['charcoal', [210, 6, 26], '庚'], ['light grey', [210, 8, 70], '辛'], ['white', [0, 0, 96], '辛'], ['ivory', [45, 30, 92], '辛'],
+    ['vivid blue', [215, 85, 50], '壬'], ['navy', [228, 55, 22], '壬'], ['black', [0, 0, 6], '壬'], ['pale sky', [200, 60, 80], '癸'], ['slate', [210, 22, 45], '癸'],
   ];
   for (const [name, hsl, stem] of cases) assert.equal(stemOf(hsl), stem, name);
+});
+
+test('one yin/yang rule for every element: deep is Yang, pale is Yin', () => {
+  // the same step in lightness flips every element at the same place
+  for (const h of [130, 5, 45, 215]){ const dark = stemOf([h, 60, 40]), pale = stemOf([h, 60, 75]); assert.equal(STEM_ORDER.indexOf(pale), STEM_ORDER.indexOf(dark) + 1, `hue ${h}: ${dark} ${pale}`); assert.equal(STEM_ORDER.indexOf(dark) % 2, 0); }
+  assert.equal(stemOf([0, 0, 50]), '庚'); assert.equal(stemOf([0, 0, 75]), '辛'); assert.equal(stemOf([0, 0, 6]), '壬');
+  assert.ok(isYin(60, 80)); assert.ok(!isYin(59, 80)); assert.ok(isYin(50, 20), 'dusty'); assert.ok(!isYin(30, 20), 'dark stays Yang');
+});
+
+test('skin is left out of the vote, clothes are not', () => {
+  const skins = [[232, 195, 165], [222, 180, 145], [205, 160, 125], [185, 140, 110], [150, 108, 82], [240, 208, 182]];   // warm East Asian tones, lit to shaded
+  for (const s of skins) assert.ok(inSkinRange(...s), 'skin ' + s);
+  const clothes = { navy: [228, 55, 22], green: [130, 50, 35], white: [0, 0, 96], grey: [210, 5, 50], black: [0, 0, 6], blue: [215, 85, 50], red: [355, 80, 48], purple: [290, 45, 40], mint: [150, 45, 75], teal: [175, 60, 35] };
+  for (const [n, c] of Object.entries(clothes)) assert.ok(!inSkinRange(...hslToRgb(...c)), n + ' is not skin');
+});
+
+test('a person\'s own face makes the skin test tighter, and a face mask is ignored', () => {
+  const face = Array.from({ length: 12 }, () => [222, 180, 145]), m = skinModelFrom(face);
+  assert.ok(m); assert.ok(isSkinPixel(205, 165, 132, m), 'their neck in shade'); assert.ok(!isSkinPixel(...hslToRgb(44, 55, 80), m), 'a beige shirt is not their skin');
+  assert.equal(skinModelFrom(Array.from({ length: 12 }, () => [235, 235, 238])), null, 'white mask'); assert.equal(skinModelFrom([[222, 180, 145]]), null, 'too few');
+});
+
+test('more than half the body looking like skin means skin-coloured clothes', () => { assert.ok(CONFIG.skin.maxShare <= .5); });
+
+test('warm room light does not turn a white shirt into Earth', () => {
+  const warm = [255, 225, 170], g = whiteBalanceGains(150, 128, 95);   // a warm-lit background
+  assert.ok(g[0] < 1 && g[2] > 1); assert.ok(g.every(v => v >= .78 && v <= 1.28));
+  const shirt = warm.map((v, i) => Math.min(255, v * g[i])); assert.equal(STEM_ORDER[classifyPixel(...shirt)], '辛', shirt.join());
+  assert.deepEqual(whiteBalanceGains(0, 0, 0), [1, 1, 1]);
+  assert.equal(STEM_ORDER[classifyPixel(...warm)], '己', 'without it, the same shirt read as Earth');
 });
 
 test('Version B: a strong colour on colourless clothes names the spirit', () => {
   //              甲 乙 丙 丁 戊 己 庚 辛 壬 癸
   const coat =  [ 0, 0,.2, 0, 0, 0, 0, 0, 0,.8], red = [0, 0,.2, 0, 0, 0, 0, 0, 0, 0];
-  const r = readWithAccent(coat, red);
+  const r = readWithAccent(coat, red, .8);
   assert.equal(r.stem, '丙'); assert.equal(r.accent, true); assert.equal(r.trace, '水');
   assert.equal(r.ratio[0][0], '水', 'the ratio still tells the truth');
-  const plain = readWithAccent(coat, new Array(10).fill(0));
-  assert.equal(plain.stem, '癸'); assert.equal(plain.accent, undefined);
-  const faint = readWithAccent(coat, [0, 0, .03, 0, 0, 0, 0, 0, 0, 0]);
+  const plain = readWithAccent(coat, new Array(10).fill(0), .8);
+  assert.equal(plain.stem, '癸', 'bins given as 癸'); assert.equal(plain.accent, undefined);
+  const faint = readWithAccent(coat, [0, 0, .03, 0, 0, 0, 0, 0, 0, 0], .8);
   assert.equal(faint.stem, '癸', 'noise does not rename anyone');
-  const blueShirt = readWithAccent([0, 0, .2, 0, 0, 0, 0, 0, .8, 0], [0, 0, .2, 0, 0, 0, 0, 0, .8, 0]);
+  const blueShirt = readWithAccent([0, 0, .2, 0, 0, 0, 0, 0, .8, 0], [0, 0, .2, 0, 0, 0, 0, 0, .8, 0], 0);
   assert.equal(blueShirt.stem, '壬', 'colourful clothes read as before');
 });
 

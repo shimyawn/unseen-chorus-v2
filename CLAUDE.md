@@ -18,8 +18,8 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   The goal is a refined experience; Hayeon directs and trims it step by step.
 - `world.html` Step 2 — projector. The hand-drawn grey city from reference/v03-world-index.html.
   Keep that art style (no ctx.arc / geometric shapes for people). Version B: a visitor turns one grey person
-  into themselves (real clothing colour, their movement, an automatic name), starts at 2.5× size with a small
-  particle aura, settles to 1.6× and then to crowd size while keeping colour and voice. See VERSIONS.md.
+  into themselves (real clothing colour, their movement, an automatic name), starts at 1.5× size with a small
+  particle aura, settles to 1.2× and then to crowd size while keeping colour and voice. See VERSIONS.md.
 - `admin.html` operations only (settings, hide residents, export log, benchmark). Never visible to visitors.
 - Both visitor windows run fullscreen in the same Chrome on one PC → linked by BroadcastChannel
   ('unseen-chorus'). No server, no internet needed after first load.
@@ -40,13 +40,13 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
 ## Ten spirits (天干 = five elements × yin/yang)
 - Data lives in `js/elements.js` (PLAN.md §3): stem, element, yin/yang, spirit name KO/EN, colours read,
   aura motion parameters, note, reveal lines (3 variants each).
-- Element from the dominant clothing colour (upper body, face excluded); yang = vivid/bright, yin = soft/deep.
+- Element from the dominant clothing colour (upper body, face and skin excluded). One rule: 진하면 陽, 연하면 陰.
 - Sound: C pentatonic only. 宮=C(土) 商=D(金) 角=E(木) 徵=G(火) 羽=A(水). Yang = low octave, yin = high.
 - Pair relation, first match wins: 天干合 > signature pairs (10) > 沖 > 相生 > 相剋 > 比和.
   Every one of the 55 pairs must resolve. A shared base connection line sits under every pair.
 
 ## Privacy
-Never store or send video, faces or skin tone. Only stem, clothing and hair colour values, one movement word,
+Never store or send video, faces or skin tone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour values, one movement word,
 body ratio, seed, partner id and who met whom cross windows or get stored. ?smile=1 is optional and sends only smiled / not.
 
 ## Engineering
@@ -59,7 +59,7 @@ body ratio, seed, partner id and who met whom cross windows or get stored. ?smil
 - Both pages cap at 60 fps (?fps=0 removes it): on a 120 Hz screen this halves the load.
 - Work one step at a time (C0 → C9 in PLAN.md §8-3). Finish, verify, commit + push, then go straight on to
   the next step without waiting for approval — Hayeon reviews the finished build and directs changes after.
-- Run locally with `python3 -m http.server 8000` (camera needs localhost or https).
+- Run locally with `python3 scripts/serve.py 8080` (no browser cache; camera needs localhost or https).
 
 ## Previous versions (Hayeon's own work — develop from them)
 These are not outside references: they are earlier versions of this piece. Carry their code

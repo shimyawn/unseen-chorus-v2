@@ -2,7 +2,7 @@
 
 > Everyone has an aura of their own. Come closer and you can see it; come together and it becomes a world.
 
-Two screens, one PC, one Chrome. **Step 1 · Aura** (portrait monitor + webcam): come closer, your clothes are read as one of ten spirits (天干 = five elements × yin/yang), your aura blooms around you, and standing next to someone shows what your two spirits make together. An arrow fills up and shows the way; walk away and your aura flies into **Step 2 · World** (projector): a hand-drawn city where one of the grey people becomes you, in your clothes, with a name made from what you did, doing what you did. Neighbours gather and answer your song, anyone you meet is joined to you by a line of light that acts out your relation, and every few minutes the whole city falls to night and sings.
+Two screens, one PC, one Chrome. **Step 1 · Aura** (portrait monitor + webcam): come closer, your clothes are read as one of ten spirits (天干 = five elements × yin/yang), your aura blooms around you, and standing next to someone shows what your two spirits make together. An arrow fills up and shows the way; walk away and your aura flies into **Step 2 · World** (projector): a hand-drawn city where one of the grey people becomes you, in your clothes, with a name made from what you did, doing what you did. Neighbours gather and answer your song, anyone you meet is joined to you by a line of light that acts out your relation, and every few minutes the whole city falls to night for a 15-second song.
 
 **This is Version B.** [VERSIONS.md](VERSIONS.md) lists what changed from Version A and how to go back.
 
@@ -11,7 +11,7 @@ Built from Hayeon's previous versions: **CLOSER** (Step 1 look), **v0.4** (Step 
 ## Run
 
 ```bash
-python3 -m http.server 8080          # in this folder
+python3 scripts/serve.py 8080         # in this folder
 ```
 
 Open in the **same** Chrome window/profile:
@@ -41,7 +41,7 @@ Open in the **same** Chrome window/profile:
 | `aura.html?sim=4&soak=1&debug` | four visitors who come and go by themselves (8-hour test) |
 | `world.html?demo=1` | simulated arrivals every 9–15 s |
 | `world.html?wallsim=1` | mouse in the bottom strip = someone at the wall. Stand still 3 s = your character comes · `space` = hands up · `w` = a second visitor (both hands up = chorus) |
-| `aura.html?sim=1&stem=癸&accent=1` | a black shirt with a coloured band: the accent colour names the spirit |
+| `aura.html?sim=1&stem=庚&accent=1` | a grey shirt with a coloured band: the accent colour names the spirit |
 
 Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smile, `+` / `-` = people, mouse leaving the window = visitor 1 leaves.
 
@@ -79,11 +79,13 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `aura.html` | Step 1: camera, CLOSER aura, reveal card, connections, send |
 | `world.html` | Step 2: the city, arrivals, residents, chorus, stars, floor sensing |
 | `admin.html` | residents, export, settings, checks |
+| `effects.html` | all 15 relation effects, on loop |
+| `js/relation-art.js` | the 15 drawn effects, shared by both screens |
 | `js/traits.js` | movement → persona → automatic name, colour words, why this spirit |
 | `js/lifecycle.js` | stages of a resident, stars, who gets a voice |
 | `js/world-social.js` | encounters, waking the grey, welcome ring |
-| `js/world-chorus.js` | the grand chorus |
-| `js/world-audio.js` | the world's sound, element timbres, the choir |
+| `js/world-chorus.js` | the song of the city, about 15 s |
+| `js/world-audio.js` | the world's sound, element timbres |
 | `js/wall.js` | people in front of the projection |
 | `js/smile.js` | optional smile score |
 | `js/hand.js` | hand-drawn primitives from v0.3 |
@@ -101,8 +103,8 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 
 ## Privacy
 
-No video, image, face or skin tone is stored or sent. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
+No video, image, face or skin tone is stored or sent. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
 
 ## Measured (this Mac, Chrome, 120 Hz)
 
-M1 Pro, 16 GB, with a 60 fps cap on a 120 Hz screen: world 1920×1080, 600 people with 40 residents, about 0.9 CPU core, the same at the chorus peak. Aura sim, 2 people, about 0.4 core (no pose model in the sim). Without the cap the same pages use about twice as much. A real camera adds the pose model, not yet measured. Re-measure on the exhibition PC with `?bench=1`.
+M1 Pro, 16 GB, with a 60 fps cap on a 120 Hz screen: world 1920×1080, 600 people with 40 residents, about 0.9 CPU core, the same at the peak of the first, longer chorus. Aura sim, 2 people, about 0.4 core (no pose model in the sim). Without the cap the same pages use about twice as much. A real camera adds the pose model, not yet measured. Re-measure on the exhibition PC with `?bench=1`.

@@ -410,7 +410,9 @@ function bakeSprites(t, mult = 1, withWave = false){
   const out = { gray: [], color: [], sing: [], wave: [], scale, mult };
   const frame = (f, colored, pose) => { const c = mk(); const g = c.getContext('2d'); g.scale(scale, scale); g.translate(0, 8); renderPersonFrame(g, t, f, colored, pose); return c; };
   for (let f = 0; f < 4; f++) for (const colored of [false, true]) (colored ? out.color : out.gray).push(frame(f, colored, null));
-  for (let f = 0; f < 2; f++){ out.sing.push(frame(f, true, 'sing')); if (withWave) out.wave.push(frame(f, true, 'wave')); }
+  out.bakeWave = () => { if (!out.wave.length) for (let f = 0; f < 2; f++) out.wave.push(frame(f, true, 'wave')); };
+  for (let f = 0; f < 2; f++) out.sing.push(frame(f, true, 'sing'));
+  if (withWave) out.bakeWave();
   return out;
 }
 
@@ -441,6 +443,8 @@ class Person {
     const n = this.node; const opts = [];
     if (n.i > 0) opts.push(nodeAt(n.i - 1, n.j)); if (n.i < streetsX.length - 1) opts.push(nodeAt(n.i + 1, n.j));
     if (n.j > 0) opts.push(nodeAt(n.i, n.j - 1)); if (n.j < streetsY.length - 1) opts.push(nodeAt(n.i, n.j + 1));
+    // residents stay where they can be seen (the street grid runs past the screen edge)
+    if (this.resident){ const seen = opts.filter(o => o.x > 16 && o.x < W - 16 && o.y > 70 && o.y < H - 30); if (seen.length) opts.splice(0, opts.length, ...seen); }
     let nx = pick(opts.filter(o => o !== this.prev)) || pick(opts);
     if (this.frontUntil && performance.now() / 1000 < this.frontUntil){ const row = frontRow(); const f = opts.filter(o => o.j === row); if (f.length) nx = pick(f.filter(o => o !== this.prev)) || pick(f); else { const dn = opts.filter(o => o.j > n.j); if (dn.length) nx = pick(dn); } }
     this.prev = n; this.next = nx;
@@ -472,11 +476,14 @@ function update(dt, now){
     if (p.ascending){ const A = p.ascending; A.t += dt; const k = clamp(A.t / A.dur, 0, 1), e = k * k * (3 - 2 * k); p.x = lerp(A.sx, A.star.x, e); p.y = lerp(A.sy, A.star.y + PERSON, e) - Math.sin(e * Math.PI) * 30; p.big = lerp(A.big, .35, e); p.frame += dt * 3; if (k >= 1){ stars.push(A.star); gone.push(p); } sum += p.mix; continue; }
     // 귀 기울이기
     if (p.held){ p.holdT += dt; if (p.holdT > CONFIG.holdSec) p.target = 1; else p.target = Math.max(p.target, CONFIG.tapLevel); }
-    if (idle && !p.held && !p.resident && !(p.tintT > 0)){ p.target = 0; p.mix = Math.max(0, p.mix - dt / (CONFIG.fadeSec * (p.hugging || p.huggedOnce ? 2 : 1))); }
+    if (idle && !p.held && !p.resident && !(p.tintT > 0)){ p.target = 0; p.mix = Math.max(0, p.mix - dt / (p.fadeFast ? 2.5 : CONFIG.fadeSec * (p.hugging || p.huggedOnce ? 2 : 1))); if (p.mix === 0) p.fadeFast = false; }
     else if (p.mix < p.target) p.mix = Math.min(p.target, p.mix + dt / CONFIG.riseSec);
     if (p.mix === 0) p.huggedOnce = false;
     sum += p.mix;
     if (p.hugCool > 0) p.hugCool -= dt; if (p.tintT > 0) p.tintT -= dt;
+    if (p.emoteT > 0) p.emoteT -= dt; if (p.hopT > 0) p.hopT -= dt;
+    // a newcomer looks left and right to see where they are
+    if (p.lookT > 0){ p.lookT -= dt; p.lookFlip = (p.lookFlip ?? 0) - dt; if (p.lookFlip <= 0){ p.lookFlip = .4; p.dir = -(p.dir || 1); } }
     if (p.singT > 0) p.singT -= dt; if (p.waveT > 0) p.waveT -= dt; if (p.boostT > 0) p.boostT -= dt; if (p.intoT > 0) p.intoT -= dt;
     if (p.seek && nowSec > (p.seekUntil ?? 1e12)) p.seek = null;
     // a resident settles to their size, and keeps doing the thing they did at the aura screen
@@ -497,7 +504,7 @@ function update(dt, now){
     // going somewhere on purpose: a ring forming round a newcomer, someone coming to the wall
     if (p.goto && !p.hugging){
       const G = p.goto, dx = G.x - p.x, dy = G.y - p.y, d = Math.hypot(dx, dy);
-      if (d > 2){ const st = Math.min(1, p.speed * (p.wall ? 3.5 : 1.5) * dt / d); p.x += dx * st; p.y += dy * st; if (Math.abs(dx) > .5) p.dir = dx >= 0 ? 1 : -1; p.frame += dt * 8; p.walking = true; }
+      if (d > 2){ const st = Math.min(1, p.speed * (p.wall ? 3.5 : p.ring ? 2.6 : 1.5) * dt / d); p.x += dx * st; p.y += dy * st; if (Math.abs(dx) > .5) p.dir = dx >= 0 ? 1 : -1; p.frame += dt * 8; p.walking = true; }
       else { if (G.face) p.dir = G.face; p.frame += dt * 2.2; p.walking = false; }
       continue;
     }
@@ -549,7 +556,7 @@ function bloom(x, y, c, k = 1){
 }
 // ───────────────────────── 렌더 ─────────────────────────
 const handFont = (px, w = 400) => `${w} ${px}px Gaegu, 'Gamja Flower', sans-serif`;
-const NIGHT = 'rgb(52,50,92)';
+const NIGHT = 'rgb(52,50,92)';   // also in worldEnv
 function render(now){
   const night = grand.night, beat = now / 1000 * CONFIG.bpm / 60;
   ctx.drawImage(bg, 0, 0, W, H);
@@ -568,7 +575,8 @@ function render(now){
     const big = p.big || 1, singing = p.singT > 0, waving = !singing && p.waveT > 0;
     // Version B: singers share one beat, which is what makes a crowd read as together. Walkers bounce their own way.
     const bob = singing ? Math.abs(Math.sin(beat * Math.PI)) * PERSON * .16 * Math.min(big, 1.6) : (p.bounce && p.walking ? Math.abs(Math.sin(p.frame * Math.PI / 2)) * p.bounce * PERSON * .09 * Math.min(big, 1.6) : 0);
-    const x = p.x - w / 2, y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob;
+    const hop = p.hopT > 0 ? Math.sin(p.hopT / .3 * Math.PI) * PERSON * .4 : 0;
+    const x = p.x - w / 2, y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob - hop;
     const posed = singing && sp.sing.length ? sp.sing[((Math.floor(beat) % 2) + 2) % 2] : waving && sp.wave.length ? sp.wave[Math.floor(now / 240) % 2] : null;
     const fade = p.ascending ? 1 - clamp((p.ascending.t / p.ascending.dur - .55) / .45, 0, 1) : 1;
     const shown = p.stem && p.stage !== 'citizen';
@@ -586,6 +594,23 @@ function render(now){
   // 손잡은 두 사람
   for (const p of people){ if (p.follow && people.includes(p.follow)){ const q = p.follow, hy = p.y - PERSON * .5 * (p.big || 1); wline(ctx, q.x, hy, p.x, hy, mulberry(Math.floor(now / 150) + p.id), .6, 1.1, INK, .75); } }
   drawWorldOverlays(now);
+}
+// small hand-drawn reactions above someone's head: no words, the same line as the city
+function setEmote(p, kind, sec){ p.emote = kind; p.emoteT = sec; p.emoteDur = sec; }
+function drawEmotes(now){
+  for (const p of people){
+    if (!(p.emoteT > 0)) continue;
+    const u = 1 - p.emoteT / p.emoteDur, a = clamp(u * 7, 0, 1) * clamp(p.emoteT * 4, 0, 1), s = PERSON * .42 * Math.min(1.3, clamp(u * 7, 0, 1) * 1.2), x = p.x + PERSON * .5 * (p.big || 1), y = p.y - PERSON * 1.45 * (p.big || 1) - s;
+    if (s < .5) continue;
+    const rr = mulberry(p.id * 7 + 1), pts = blobPts(x, y, s * 1.15, s, 9, .1, rr);
+    ctx.save(); ctx.globalAlpha = a; fillBlob(ctx, pts, 'rgba(255,252,244,.97)'); sketchBlob(ctx, pts, rr, Math.max(1, PERSON * .05)); wline(ctx, x - s * .55, y + s * .78, x - s * .85, y + s * 1.25, rr, .3, Math.max(1, PERSON * .05));
+    ctx.strokeStyle = INK; ctx.fillStyle = INK; ctx.lineWidth = Math.max(1.3, PERSON * .075); ctx.lineCap = 'round';
+    if (p.emote === 'heart') drawHeart(x, y + s * .05, s * .5);
+    else if (p.emote === 'bang'){ ctx.beginPath(); ctx.moveTo(x, y - s * .55); ctx.lineTo(x, y + s * .15); ctx.stroke(); fillBlob(ctx, blobPts(x, y + s * .5, s * .11, s * .11, 6, .1, rr), INK); }
+    else if (p.emote === 'query'){ ctx.beginPath(); ctx.moveTo(x - s * .32, y - s * .3); ctx.bezierCurveTo(x - s * .3, y - s * .8, x + s * .42, y - s * .75, x + s * .3, y - s * .25); ctx.quadraticCurveTo(x + s * .22, y, x, y + s * .15); ctx.stroke(); fillBlob(ctx, blobPts(x, y + s * .55, s * .1, s * .1, 6, .1, rr), INK); }
+    else { fillBlob(ctx, blobPts(x - s * .18, y + s * .42, s * .2, s * .15, 6, .1, rr), INK); ctx.beginPath(); ctx.moveTo(x, y + s * .4); ctx.lineTo(x, y - s * .55); ctx.quadraticCurveTo(x + s * .3, y - s * .4, x + s * .36, y - s * .12); ctx.stroke(); }
+    ctx.restore();
+  }
 }
 function drawHeart(x, y, s, c){ ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + s * .9); ctx.bezierCurveTo(x - s * 1.6, y - s * .1, x - s * .9, y - s * 1.3, x, y - s * .45); ctx.bezierCurveTo(x + s * .9, y - s * 1.35, x + s * 1.7, y - s * .1, x + .2, y + s * .9); ctx.fillStyle = 'rgba(244,150,160,.85)'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = .9; ctx.stroke(); ctx.restore(); }
 
@@ -772,8 +797,10 @@ function landComet(c){
   const P = PERSONAS[(m.motion && m.motion.persona) || 'lively'] || PERSONAS.lively;
   // the first thing they do is what the visitor did a moment ago
   if (grand.active){ grand.join(p); audio.sing(m.stem, 0, 0, .12, 0, 2.4); return; }
-  p.pause = Math.max(p.pause, 4);
-  if (P.gesture === 'wave') p.waveT = 3.4; else if (P.gesture === 'raise') p.singT = 3;
+  // first their own gesture, so the visitor recognises it; then they look round the new place until someone comes
+  p.pause = Math.max(p.pause, 4); p.hopT = .3; setEmote(p, 'bang', 1.3);
+  if (P.gesture === 'wave') p.waveT = 1.5; else if (P.gesture === 'raise') p.singT = 1.5;
+  setTimeout(() => { if (p.resident && !grand.active && !p.meet){ p.lookT = 2.4; p.lookFlip = .05; setEmote(p, 'query', 1.8); } }, 1500);
   p.gestureAt = nowS() + 18;
   c.welcomed = c.mate ? 0 : social.welcome(p, nowS());
 }
@@ -881,7 +908,7 @@ const flowerMark = (g, x, y, kind, c, rr) => {
 };
 const worldEnv = {
   people: () => people, W: () => W, H: () => H, PERSON: () => PERSON, dpr: () => DPR, now: nowS, stems: STEMS, audio,
-  relation, bloom, glow: c => glowSprite(c), snap: snapToNode, saved: saveResidents,
+  relation, bloom, glow: c => glowSprite(c), snap: snapToNode, saved: saveResidents, emote: setEmote, ensureWave: p => p.sprites.bakeWave(),
   elementColor: el => EL_COLOR[el], pitchOf: el => [0, 2, 4, 7, 9][EL_INFO[el].degree],
   // a small lasting trace of a meeting on the pavement, on the slowly fading walking layer
   mark: (x, y, kind, c) => flowerMark(flx, x, y, kind, c, mulberry(Math.floor(x * 7 + y * 13))),
@@ -959,7 +986,7 @@ function drawFloor(now){
     ctx.save(); ctx.globalAlpha = .35 * k; const rr = mulberry(Math.floor(now / 160) + s.id); const pts = blobPts(cx, H - 6, R0 * .45, 14, 10, .12, rr); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); curveThrough(ctx, pts, true); ctx.stroke(); ctx.restore();
   }
 }
-function drawWorldOverlays(now){ drawFloor(now); social.draw(ctx, now); grand.drawFront(ctx, now); drawShow(now); }
+function drawWorldOverlays(now){ drawFloor(now); drawEmotes(now); social.draw(ctx, now); grand.drawFront(ctx, now); drawShow(now); }
 
 // HUD
 function w2Hud(){
