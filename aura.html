@@ -96,6 +96,8 @@ import { Chorus } from './js/audio.js';
 import { createChannel, arrivalMessage } from './js/channel.js';
 import { loadSettings } from './js/settings.js';
 import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relation, RELATION_LABEL } from './js/elements.js';
+import { newMotion, trackMotion, personaOf, motionSummary, autoName, nameTag, nextDayNumber, readingReason } from './js/traits.js';
+import { SmileReader } from './js/smile.js';
 
 const q = new URLSearchParams(location.search);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, TAU = Math.PI * 2;
@@ -123,6 +125,7 @@ const CONFIG = {
     sendCaptionSec: 4,
     pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
+  arrow: { chevrons: 5, reach: .42, particleRate: .45, speed: 1.1 },   // Version B: fills during the 5 s, then flows toward the world
   worldSide: q.get('side') === 'left' ? 'left' : 'right',   // which edge faces the projection (PLAN §7)
   seedSec: 1.3,                        // flight time of a seed to the edge
   closer: {                            // CLOSER visual layer
@@ -165,8 +168,11 @@ createChannel({ name: 'unseen-chorus-admin', onMessage: m => { if (m.type === 'c
 
 const vision = new Vision({
   model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems,
+  accent: q.has('accent') ? q.get('accent') !== '0' : undefined,
   onLeave: p => leave(p),
 });
+// Version B, off by default: ?smile=1 reads a smile score for a character who walks smiling. See js/smile.js.
+const smile = q.has('smile') && CONFIG.model !== 'sim' ? new SmileReader(vision) : null;
 
 function resize(){
   DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; U = Math.min(W, H) / 800;
@@ -236,6 +242,7 @@ function reveal(p, stem, t){
   p.locked = {
     stem, line: nextReveal(stem), time: `${fmt2(d.getHours())}:${fmt2(d.getMinutes())}`,
     ratio: r ? Object.fromEntries(r.ratio) : { [el]: 1 }, trace: r ? r.trace : null,
+    reason: r ? readingReason(r) : '',
   };
   p.state = 'reveal'; p.revealAt = t; p.firstRevealAt = p.firstRevealAt ?? t; p.burst = 1; p.diffSince = null; p.cardDirty = true;
   p.stem = stem;
@@ -245,6 +252,10 @@ function reveal(p, stem, t){
 function updateFlow(people, t, dt){
   for (const p of people){
     if (!p.state){ p.state = 'detect'; p.raised = false; }
+    // how this person moves: what their character will do in the world (numbers only)
+    p.motion = p.motion || newMotion();
+    if (p.present) trackMotion(p.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt);
+    if (p.sim) p.motion.smile = simSmile ? 1 : 0;
     const want = wantedStem(p);
     if (p.state === 'detect'){
       if (p.present && p.seenFor >= CONFIG.flow.readSec && want) reveal(p, want, t);
@@ -280,12 +291,16 @@ function leave(p){
 
 // ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
 const seeds = [];
+let simSmile = false;
 function sendToWorld(p){
   const t = nowSec(), together = p.connStem && t - p.connAt < CONFIG.flow.pairWithinSec;
   const rel = together ? relation(p.locked.stem, p.connStem) : null;
+  const motion = motionSummary(p.motion || newMotion()), name = autoName(p.locked.stem, motion.persona), read = p.reading;
   const msg = channel.post(arrivalMessage({
     id: 'a' + Date.now().toString(36) + p.id, stem: p.locked.stem, ratio: p.locked.ratio, bw: p.bw,
     time: p.locked.time, pairId: together ? p.pairId : null, rel,
+    name, no: nextDayNumber(localStorage), motion, hair: p.hair || null,
+    shirt: read && read.shirt, accent: read && (read.accentColor || read.second),
   }));
   sentCount++; lastSend = t; chorus.send(p.locked.stem);
   console.info('arrival →', msg.tag, msg.partner ? 'with ' + msg.partner : 'alone');
@@ -313,6 +328,28 @@ function drawSeeds(dt){
     if (s.t >= 1.05) seeds.splice(i, 1);
   }
   ctx.restore();
+}
+
+// ───────── Version B: the way to the world ─────────
+// A leaving visitor only goes to the world after 5 s with their reveal, so the arrow cannot appear when
+// they are first detected: it fills up during those seconds, and once full it flows and carries their own aura.
+const ARROW_PARTICLE = { 甲: 'streak', 乙: 'petal', 丙: 'streak', 丁: 'ember', 戊: 'dot', 己: 'dot', 庚: 'shard', 辛: 'spark', 壬: 'streak', 癸: 'drop' };
+function arrowCharge(p, t){ return p.firstRevealAt == null ? 0 : clamp((t - p.firstRevealAt) / CONFIG.flow.sendAfterSec, 0, 1); }
+function drawArrow(p, B, t){
+  const k = arrowCharge(p, t); if (k <= 0 || !p.present) return;
+  const A = CONFIG.arrow, dir = CONFIG.worldSide === 'right' ? 1 : -1, y = B.torso.y + B.bw * .9;
+  const x0 = B.torso.x + dir * B.bw * .85, far = dir > 0 ? W - 24 * U : 24 * U, len = Math.min(Math.abs(far - x0), W * A.reach);
+  if (len < 40 * U) return;
+  const c = stemCol(p.locked.stem), full = k >= 1, n = A.chevrons, s = 22 * U * (1 + (full ? .12 * Math.sin(t * 4) : 0));
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 5 * U;
+  for (let i = 0; i < n; i++){
+    const lit = clamp(k * n - i, 0, 1), travel = full ? ((t * A.speed + i / n) % 1) : (i + .5) / n, x = x0 + dir * len * travel;
+    const a = full ? Math.sin(travel * Math.PI) * .62 : .1 + lit * .42;
+    ctx.globalAlpha = a; ctx.strokeStyle = hslStr(c, 1, 10);
+    ctx.beginPath(); ctx.moveTo(x - dir * s * .5, y - s * .8); ctx.lineTo(x + dir * s * .5, y); ctx.lineTo(x - dir * s * .5, y + s * .8); ctx.stroke();
+  }
+  ctx.restore();
+  if (full && Math.random() < A.particleRate) spawn({ x: x0, y: y + rnd(-B.bw * .3, B.bw * .3), vx: dir * rnd(2.4, 4.2), vy: rnd(-.25, .25), type: ARROW_PARTICLE[p.locked.stem], size: rnd(2.5, 5), len: 14, life: 1, decay: .012, c: Math.random() < .6 ? c : stemCol(p.locked.stem, true), flick: rnd(TAU), tw: rnd(TAU) });
 }
 
 // ───────── connections (v0.4 links: every close pair, relation effect on the strongest) ─────────
@@ -532,7 +569,8 @@ function drawWarmAura(p, B){
   body.addColorStop(0, hsla(c.h, c.s, c.l, .5 * k)); body.addColorStop(.5, hsla(c.h2, c.s2, c.l2, .25 * k)); body.addColorStop(1, hsla(c.h, c.s, c.l, 0));
   ctx.fillStyle = body; ctx.beginPath(); ctx.arc(tx, ty, r * 1.55, 0, TAU); ctx.fill();
   const head = ctx.createRadialGradient(hx, hy, 5, hx, hy, r * .9);
-  head.addColorStop(0, hsla(c.h2, c.s2, Math.min(90, c.l2 + 8), .38 * k));   // softer than CLOSER's .55 so the face stays readable on camera head.addColorStop(1, hsla(c.h, c.s, c.l, 0));
+  head.addColorStop(0, hsla(c.h2, c.s2, Math.min(90, c.l2 + 8), .38 * k));   // softer than CLOSER's .55 so the face stays readable on camera
+  head.addColorStop(1, hsla(c.h, c.s, c.l, 0));
   ctx.fillStyle = head; ctx.beginPath(); ctx.arc(hx, hy, r * .9, 0, TAU); ctx.fill();
   // organic harmony curves round the body
   ctx.translate(tx, ty); ctx.strokeStyle = hsla(c.h, c.s * .9, Math.min(88, c.l + 10), .45 * k); ctx.lineWidth = 1.8 * U;
@@ -596,10 +634,17 @@ function fillCard(d, p){
   q$('.name').textContent = st.en;
   q$('.sub').textContent = `${st.yin ? 'Yin' : 'Yang'} ${el.en}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
   q$('.line').textContent = L.line.en;
+  q$('.k').textContent = L.reason ? `YOUR AURA · ${L.reason.toUpperCase()}` : 'YOUR AURA';
   q$('.bars').innerHTML = ELEMENT_ORDER.map(e => { const v = L.ratio[e] || 0, ac = ELEMENTS[e].aura[0];
     return `<div><i><b style="background:hsl(${ac.h},${ac.s}%,${clamp(ac.l, 50, 80)}%)" data-w="${Math.round(v * 100)}"></b></i><span class="${e === st.element ? 'me' : ''}"><em>${ELEMENTS[e].en}</em> ${Math.round(v * 100)}%</span></div>`; }).join('');
-  q$('.mark b').innerHTML = `<span class="hz">${st.hanja}</span> ${L.time}`;
+  fillName(d, p);
   requestAnimationFrame(() => d.card.querySelectorAll('.bars b').forEach(b => b.style.width = b.dataset.w + '%'));
+}
+// the name grows out of what the visitor does while standing here, so it can change until they leave
+function fillName(d, p){
+  const stem = p.locked.stem, name = autoName(stem, personaOf(p.motion || newMotion()));
+  if (d.nameKey === stem + name) return; d.nameKey = stem + name;
+  d.card.querySelector('.mark b').innerHTML = `<span class="hz">${STEM[stem].hanja}</span> ${name}`;
 }
 function updateDom(people, rel){
   const revealed = people.filter(p => p.locked && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
@@ -620,7 +665,7 @@ function updateDom(people, rel){
     // card along the bottom, one slot per revealed person, left to right
     const i = revealed.indexOf(p);
     if (i >= 0){
-      if (p.cardDirty){ fillCard(d, p); p.cardDirty = false; }
+      if (p.cardDirty){ fillCard(d, p); p.cardDirty = false; } else fillName(d, p);
       d.card.style.setProperty('--cw', cw + 'px'); d.card.style.left = (x0 + i * (cw + gap) + cw / 2) + 'px';
       d.card.classList.add('on');
     } else d.card.classList.remove('on');
@@ -682,7 +727,7 @@ function hud(t, people, links){
   else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
   else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
     if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';
-    else if (revealed.some(p => !p.raisedOnce)) cap = 'Raise your hands';
+    else if (revealed.some(p => !p.raisedOnce)) cap = 'Wave or raise your hands — your spirit will remember';
     else cap = CONFIG.worldSide === 'right' ? 'Walk away to send your aura to the world →' : '← Walk away to send your aura to the world';
   }
   $('status').textContent = status;
@@ -701,10 +746,12 @@ function hud(t, people, links){
     SOAK ? `soak        up ${((performance.now() / 1000 - soak.start) / 60).toFixed(1)} min · min fps ${soak.minFps === 999 ? '-' : soak.minFps}${performance.memory ? ' · heap ' + Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : ''}` : '',
     `people      ${here.length} / ${people.length} · links ${links.length}${links.length ? ' · best ' + (bestLink(links)?.rel.id || '-') : ''} · fx ${parts.length}`,
     ...people.map(p => `  #${p.id} ${p.present ? '●' : '○'} ${p.state || '-'} ${p.locked ? STEM[p.locked.stem].hanja + ' ' + p.locked.time : '··'}`
-      + ` read ${p.reading ? STEM[p.reading.stem].hanja : '··'} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s`),
+      + ` read ${p.reading ? STEM[p.reading.stem].hanja : '··'} up ${(p.handsUp || 0).toFixed(1)} t ${(p.seenFor || 0).toFixed(1)}s`
+      + (p.motion ? ` · ${personaOf(p.motion)} e${p.motion.energy.toFixed(2)} w${p.motion.waves} r${p.motion.raises}${p.reading && p.reading.accent ? ' accent' : ''}` : '')),
+    smile ? `smile       ${smile.state}` : '',
     s.error ? `error       ${s.error}` : '',
     `\nkeys: 1–9, 0 = pin 甲木…癸水 · backspace = unpin · d = debug · f = fullscreen`,
-    CONFIG.model === 'sim' ? `sim: mouse = #1 · drag others · space = hands up · +/- people` : '',
+    CONFIG.model === 'sim' ? `sim: mouse = #1 · drag others · space = hands up · s = smile ${simSmile ? 'on' : 'off'} · +/- people` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -715,6 +762,7 @@ function frame(now){
   const t = now / 1000;
   const people = vision.step(now);
   fitView();
+  if (smile) smile.step(now, people);
   updateFlow(people, t, dt);
   const all = updateLinks(people, t), linked = all.filter(L => L.last === t), best = bestLink(all);
   if (CONFIG.gl) aura.frame({ now, dt, people, labels: vision.labels, view, fw: vision.fw, fh: vision.fh });
@@ -733,6 +781,7 @@ function frame(now){
     const B = screenBody(p);
     if (p.present && !p.locked) drawReadingHalo(p, B, t);
     if (p.stem && p.intensity > .01){ drawWarmAura(p, B); if (p.present && Math.random() < CONFIG.closer.spawn * p.intensity) spawnRising(p); }
+    if (p.locked) drawArrow(p, B, t);
   }
   for (const L of all) if (L.strength > .05){ drawEmbraceCloud(L, t); drawBaseLine(L, t); }
   if (best) relationFx(best, t);
@@ -794,6 +843,7 @@ addEventListener('keydown', e => {
   if (e.key === 'f') document.documentElement.requestFullscreen?.().catch(() => {});
   if (CONFIG.model !== 'sim') return;
   if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
+  if (e.key === 's' || e.key === 'S') simSmile = !simSmile;
   if (e.key === '+' || e.key === '='){ vision.simAdd(); }
   if (e.key === '-'){ vision.simRemove(); }
 });

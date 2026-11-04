@@ -42,5 +42,7 @@ export async function openStore(){
 
 /** clean copy of a resident for storage (drops runtime fields like pid / landAt) */
 export function residentRecord(r){
-  return { id: r.id, stem: r.stem || null, tag: r.tag || null, color: r.color, createdAt: r.createdAt, seed: r.seed, bw: r.bw || null, pair: r.pair || null, star: !!r.star };
+  return { id: r.id, stem: r.stem || null, tag: r.tag || null, color: r.color, createdAt: r.createdAt, seed: r.seed, bw: r.bw || null, pair: r.pair || null, star: !!r.star,
+    // Version B
+    name: r.name || null, no: r.no || null, shirt: r.shirt || null, accent: r.accent || null, hair: r.hair || null, motion: r.motion || null, met: r.met || [] };
 }

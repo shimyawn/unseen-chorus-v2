@@ -62,15 +62,17 @@
       <button id="bJson">Residents · JSON</button>
       <button id="bCsv">Residents · CSV</button>
     </div>
-    <p class="muted">Only spirit, colour, time, body ratio and pair id are kept. No video or faces.</p>
+    <p class="muted">Only spirit, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video, faces or skin tone.</p>
   </section>
 
   <section>
     <h2>SETTINGS</h2>
     <label>World volume <b id="vWorldVol"></b></label><input type="range" id="sWorldVol" min="0" max="100">
     <label>Aura volume <b id="vAuraVol"></b></label><input type="range" id="sAuraVol" min="0" max="100">
-    <label>Walking residents before stars <b id="vMax"></b></label><input type="range" id="sMax" min="20" max="200" step="10">
+    <label>Walking residents before they become stars <b id="vMax"></b></label><input type="range" id="sMax" min="20" max="500" step="10">
+    <label>Newest residents kept larger than citizens <b id="vSettled"></b></label><input type="range" id="sSettled" min="0" max="60">
     <label>Chorus at least every <b id="vChorus"></b> min</label><input type="range" id="sChorus" min="2" max="20">
+    <label>City falls to night during the chorus <b id="vNight"></b></label><input type="range" id="sNight" min="0" max="1">
     <label>Aura particle layer <b id="vGl"></b></label><input type="range" id="sGl" min="0" max="60">
     <label>Camera film (dark overlay, ≤ 20%) <b id="vFilm"></b></label><input type="range" id="sFilm" min="0" max="20">
     <p class="muted">Saved in this browser and sent live to both screens.</p>
@@ -87,7 +89,7 @@
       <a href="world.html?bench=1" target="_blank"><button>World benchmark</button></a>
       <a href="aura.html?sim=1&bench=1" target="_blank"><button>Aura benchmark (1–4 people)</button></a>
       <a href="aura.html?sim=4&soak=1&debug" target="_blank"><button>Aura soak test</button></a>
-      <a href="world.html?floorsim=1&demo=0" target="_blank"><button>World with floor simulation</button></a>
+      <a href="world.html?wallsim=1&demo=0" target="_blank"><button>World with wall simulation</button></a>
     </div>
     <p class="muted">Soak: four virtual visitors come, read, connect and leave on their own for as long as it runs — open it next to world.html and leave it for 8 hours (PLAN §8-3 C9). The debug panel shows uptime, arrivals sent and the lowest fps.</p>
   </section>
@@ -119,7 +121,7 @@ async function refresh(){
   const els = new Set(todays.map(r => STEM[r.stem] && STEM[r.stem].element).filter(Boolean));
   $('nEls').textContent = Object.keys(ELEMENTS).map(e => ELEMENTS[e].en + (els.has(e) ? ' ●' : ' ○')).join('  ');
   $('list').innerHTML = list.slice().reverse().map(r => { const st = STEM[r.stem], c = st ? st.aura[0] : { h: 0, s: 0, l: 60 };
-    return `<div class="row"><span class="sw" style="background:hsl(${c.h},${c.s}%,${c.l}%)"></span><span class="t"><span class="hz">${st ? st.hanja : '?'}</span> ${st ? st.en : ''} · ${new Date(r.createdAt).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}${r.pair ? ' · pair' : ''}${r.star ? ' · star' : ''}</span><button data-id="${r.id}">Hide</button></div>`; }).join('') || '<div class="muted">No visitors have joined yet</div>';
+    return `<div class="row"><span class="sw" style="background:hsl(${c.h},${c.s}%,${c.l}%)"></span><span class="t"><span class="hz">${st ? st.hanja : '?'}</span> ${r.name || (st ? st.en : '')}${r.no ? ' · No.' + r.no : ''} · ${new Date(r.createdAt).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}${r.pair ? ' · pair' : ''}${r.star ? ' · star' : ''}</span><button data-id="${r.id}">Hide</button></div>`; }).join('') || '<div class="muted">No visitors have joined yet</div>';
   $('list').querySelectorAll('button[data-id]').forEach(b => b.onclick = async () => { await store.remove(b.dataset.id); admin.post({ type: 'hide', id: b.dataset.id }); refresh(); });
 }
 refresh(); setInterval(refresh, 4000);
@@ -131,7 +133,7 @@ function download(name, text, type){ const a = document.createElement('a'); a.hr
 const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
 $('bJson').onclick = () => download(`unseen-chorus-residents-${stamp()}.json`, JSON.stringify({ work: 'Unseen Chorus', exportedAt: new Date().toISOString(), residents: list }, null, 1), 'application/json');
 $('bCsv').onclick = () => download(`unseen-chorus-residents-${stamp()}.csv`,
-  '\ufeff' + 'id,stem,hanja,element,yin,createdAt,pair,star,color\n' + list.map(r => { const st = STEM[r.stem] || {}; return [r.id, r.stem, st.hanja, st.element, st.yin, r.createdAt, r.pair || '', !!r.star, r.color ? `hsl(${r.color.h} ${r.color.s}% ${r.color.l}%)` : ''].join(','); }).join('\n'), 'text/csv');
+  '\ufeff' + 'id,name,no,stem,hanja,element,yin,createdAt,pair,star,shirt,persona,met\n' + list.map(r => { const st = STEM[r.stem] || {}; const c = r.shirt || r.color; return [r.id, r.name || '', r.no || '', r.stem, st.hanja, st.element, st.yin, r.createdAt, r.pair || '', !!r.star, c ? `hsl(${c.h} ${c.s}% ${c.l}%)` : '', r.motion ? r.motion.persona : '', (r.met || []).length].join(','); }).join('\n'), 'text/csv');
 
 // ── settings ──
 const S = loadSettings();
@@ -143,6 +145,8 @@ const bind = (id, key, fmt, toVal = v => v, fromVal = v => v) => {
 bind('WorldVol', 'worldVolume', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
 bind('AuraVol', 'auraVolume', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
 bind('Max', 'maxWalking', v => v);
+bind('Settled', 'settledCount', v => v);
+bind('Night', 'chorusNight', v => v ? 'on' : 'off', v => !!v, v => v ? 1 : 0);
 bind('Chorus', 'chorusEveryMin', v => v);
 bind('Gl', 'glGain', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
 bind('Film', 'overlay', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));

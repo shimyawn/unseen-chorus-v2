@@ -86,7 +86,8 @@ export class FloorSense {
         const dt = Math.max(1e-3, t - best.t);
         best.still = Math.abs(f.x - best.x) < C.stillBand ? best.still + dt : 0;   // a dead band, so edge flicker doesn't reset it
         best.x += (f.x - best.x) * .4; best.w = f.w; best.t = t; best.seen = t; best.matched = true;
-      } else this.spots.push({ id: this.nextId++, x: f.x, w: f.w, still: 0, t, seen: t, matched: true });
+        best.hands = f.hands || 0; if (f.color) best.color = f.color;   // Version B: only the wall camera knows these
+      } else this.spots.push({ id: this.nextId++, x: f.x, w: f.w, still: 0, t, seen: t, matched: true, hands: f.hands || 0, color: f.color || null });
     }
     this.spots = this.spots.filter(s => s.matched || t - s.seen < C.lostSec);
     return this.spots;

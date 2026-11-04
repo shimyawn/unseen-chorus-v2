@@ -44,6 +44,28 @@ export async function routeAudio(ac, label){
   return false;
 }
 
+/**
+ * One note in one of the element timbres (v0.4 note()), shared by both screens so a spirit sounds the
+ * same on the aura screen and in the world. outs: nodes the note feeds. Extra timbre: marimba (the city's bass).
+ */
+export function synthNote(AC, outs, m, when, vel, timbre, dur = 1.2){
+  const o = AC.createOscillator(), g = AC.createGain(); let d = dur;
+  if (timbre === 'bowl' || timbre === 'bell'){
+    o.type = 'sine'; const mo = AC.createOscillator(), mg = AC.createGain();
+    mo.frequency.value = hz(m) * (timbre === 'bowl' ? 2.76 : 3.5);
+    mg.gain.setValueAtTime(hz(m) * (timbre === 'bowl' ? .6 : 1.4), when); mg.gain.exponentialRampToValueAtTime(1, when + d);
+    mo.connect(mg); mg.connect(o.frequency); mo.start(when); mo.stop(when + d + .1); d *= timbre === 'bowl' ? 2.2 : 1.3;
+  } else if (timbre === 'pad'){ o.type = 'triangle'; d *= 2; }
+  else if (timbre === 'flute'){
+    o.type = 'sine'; const n = AC.createOscillator(), ng = AC.createGain(); n.type = 'triangle'; n.frequency.value = hz(m) * 2.01;
+    ng.gain.value = vel * .15; n.connect(ng); ng.connect(g); n.start(when); n.stop(when + d + .1);
+  } else if (timbre === 'marimba'){ o.type = 'sine'; d *= .75; }
+  else { o.type = 'triangle'; d *= .8; }
+  o.frequency.value = hz(m); const atk = timbre === 'pad' || timbre === 'flute' ? .18 : .01;
+  g.gain.setValueAtTime(.0001, when); g.gain.exponentialRampToValueAtTime(Math.max(vel, .0002), when + atk); g.gain.exponentialRampToValueAtTime(.0001, when + d);
+  o.connect(g); for (const out of outs) g.connect(out); o.start(when); o.stop(when + d + .05);
+}
+
 export class Chorus {
   constructor(config = {}){
     this.C = { ...AUDIO_CONFIG, ...config };
@@ -71,20 +93,7 @@ export class Chorus {
   /** one note (v0.4 note()) */
   note(m, when, vel, timbre, dur = 1.2){
     const AC = this.AC; if (!AC || AC.state !== 'running') return;   // suspended (no autoplay yet): don't pile up nodes
-    const o = AC.createOscillator(), g = AC.createGain(); let d = dur;
-    if (timbre === 'bowl' || timbre === 'bell'){
-      o.type = 'sine'; const mo = AC.createOscillator(), mg = AC.createGain();
-      mo.frequency.value = hz(m) * (timbre === 'bowl' ? 2.76 : 3.5);
-      mg.gain.setValueAtTime(hz(m) * (timbre === 'bowl' ? .6 : 1.4), when); mg.gain.exponentialRampToValueAtTime(1, when + d);
-      mo.connect(mg); mg.connect(o.frequency); mo.start(when); mo.stop(when + d + .1); d *= timbre === 'bowl' ? 2.2 : 1.3;
-    } else if (timbre === 'pad'){ o.type = 'triangle'; d *= 2; }
-    else if (timbre === 'flute'){
-      o.type = 'sine'; const n = AC.createOscillator(), ng = AC.createGain(); n.type = 'triangle'; n.frequency.value = hz(m) * 2.01;
-      ng.gain.value = vel * .15; n.connect(ng); ng.connect(g); n.start(when); n.stop(when + d + .1);
-    } else { o.type = 'triangle'; d *= .8; }
-    o.frequency.value = hz(m); const atk = timbre === 'pad' || timbre === 'flute' ? .18 : .01;
-    g.gain.setValueAtTime(.0001, when); g.gain.exponentialRampToValueAtTime(Math.max(vel, .0002), when + atk); g.gain.exponentialRampToValueAtTime(.0001, when + d);
-    o.connect(g); g.connect(this.master); g.connect(this.wet); o.start(when); o.stop(when + d + .05);
+    synthNote(AC, [this.master, this.wet], m, when, vel, timbre, dur);
   }
 
   /** reveal: root – third – fifth of the spirit's note */

@@ -1,7 +1,8 @@
 // Unseen Chorus v2 — link between the two windows (aura.html → world.html).
 // BroadcastChannel with a localStorage fallback, as in v0.3 / v0.4. Same Chrome, same origin,
 // no server. Swappable for Supabase later without touching the pages.
-// Privacy (CLAUDE.md): only the spirit, colour values, body ratio, seed and pair id cross windows.
+// Privacy (CLAUDE.md): only the spirit, clothing and hair colour values, one movement word, body ratio,
+// seed and pair id cross windows. Never an image, a face or a skin tone.
 import { STEM } from './elements.js';
 
 export const CHANNEL = 'unseen-chorus';
@@ -36,8 +37,9 @@ export function createChannel({ name = CHANNEL, onMessage = null } = {}){
  * stem: '壬' · ratio: { 水: .62, … } · bw: shoulder width ÷ frame width · time: '14:32'
  * pairId: shared by two people who left while connected · rel: relation(a, b) result or null
  */
-export function arrivalMessage({ id, stem, ratio, bw, time, pairId = null, rel = null, now = new Date() }){
+export function arrivalMessage({ id, stem, ratio, bw, time, pairId = null, rel = null, now = new Date(), name = null, no = null, shirt = null, accent = null, hair = null, motion = null }){
   const st = STEM[stem], c = st.aura[0];
+  const round = v => v ? { h: Math.round(v.h), s: Math.round(v.s), l: Math.round(v.l) } : null;
   return {
     type: 'arrival',
     id,
@@ -51,7 +53,9 @@ export function arrivalMessage({ id, stem, ratio, bw, time, pairId = null, rel =
     relationId: rel ? rel.id : null,
     relEn: rel ? rel.text.en : null,
     relKo: rel ? rel.text.ko : null,
-    tag: `${st.hanja} ${time}`,
+    tag: name ? `${st.hanja} ${name}` : `${st.hanja} ${time}`,
+    // Version B: what makes this resident recognisable. Colour values and one movement word only.
+    name, no, shirt: round(shirt), accent: round(accent), hair: round(hair), motion,
     at: now.toISOString(),
   };
 }

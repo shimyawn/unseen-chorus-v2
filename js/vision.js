@@ -22,6 +22,9 @@ export const CONFIG = {
   torsoLen: 1.35,        // torso length (× shoulder width) when hips are not visible
   torsoInset: 0.08,      // pull the sample region in from the shoulder edges
   faceExpand: 1.4,       // face exclusion circle, × face radius
+  accent: { greyMin: 0.55, min: 0.08, chroma: 0.28, lMin: 18, lMax: 86 },   // Version B: a strong colour on colourless clothes
+  second: 0.1,           // a second clothing colour needs this share to be remembered
+  hair: { band: 0.6, minPixels: 3 },   // band above the face, × face radius. Colour only; never skin (hairFrom)
   colour: {
     achroma: 0.12,       // chroma below this = grey / white / black
     dark: 22,            // achromatic and lighter than this… else black → 癸
@@ -104,6 +107,33 @@ export function readStem(bins, traceMin = CONFIG.traceMin){
     element: ELEMENT_ORDER[top], yin, stem: STEM_ORDER[top * 2 + (yin ? 1 : 0)],
     ratio, trace: ratio[1] && ratio[1][1] >= traceMin ? ratio[1][0] : null,
   };
+}
+
+// Version B: black, grey and white clothes would put most winter visitors in two or three spirits.
+// When the clothes are mostly colourless and there is a clear strong colour on them (scarf, bag, print),
+// that colour names the spirit, and the colourless part stays in the ratio.
+const ACHROMATIC_BINS = [6, 7, 9];   // 庚 grey · 辛 white · 癸 black
+/** bins: all pixels · vivid: only strongly coloured pixels (both as shares of the body) */
+export function readWithAccent(bins, vivid, C = CONFIG){
+  const r = readStem(bins, C.traceMin); if (!r) return null;
+  const grey = ACHROMATIC_BINS.reduce((a, k) => a + bins[k], 0);
+  const el = ELEMENT_ORDER.map((_, i) => vivid[i * 2] + vivid[i * 2 + 1]);
+  let top = 0; for (let i = 1; i < el.length; i++) if (el[i] > el[top]) top = i;
+  if (grey < C.accent.greyMin || el[top] < C.accent.min) return r;
+  const yin = vivid[top * 2 + 1] > vivid[top * 2], element = ELEMENT_ORDER[top];
+  return { ...r, element, yin, stem: STEM_ORDER[top * 2 + (yin ? 1 : 0)], accent: true, trace: r.element !== element ? r.element : r.trace };
+}
+
+/**
+ * Mean colour above the forehead → a hair colour, or null if it could be skin (bald, hat off, forehead).
+ * Skin-like colours are thrown away on purpose: skin tone is never read, stored or sent.
+ */
+export function hairFrom(h, s, l){
+  const skinLike = h >= 5 && h < 50 && l > 42 && s > 12;
+  if (skinLike) return null;
+  if (l < 20) return { h: 20, s: 12, l: 16 };
+  if (s < 16) return { h: Math.round(h), s: Math.round(s), l: Math.round(l) };   // grey, silver
+  return { h: Math.round(h), s: Math.round(Math.min(s, 70)), l: Math.round(Math.min(l, 62)) };   // brown, dyed
 }
 
 // ───────────────────────── frame geometry (pure) ─────────────────────────
@@ -245,6 +275,7 @@ export class Vision {
     this.labels = { w: 0, h: 0, data: new Uint8Array(0) };
     this.stats = { model: this.model, state: 'idle', detectMs: 0, detectFps: 0, error: null };
     this.ready = false; this._busy = false; this._lastTs = 0; this._lastDetect = -1e9; this._fpsN = 0; this._fpsT = 0;
+    this.accentOn = opts.accent ?? this.model !== 'sim';
     if (this.model === 'sim'){
       const n = clamp(opts.sim || 1, 1, this.C.maxPeople);
       this.simStems = opts.stems || [];
@@ -276,6 +307,7 @@ export class Vision {
     try { vision = await import(`${base}/vision_bundle.mjs`); const r = await fetch(pose, { method: 'HEAD' }); if (!r.ok) throw new Error('no local model'); this.stats.source = 'local'; }
     catch (e){ base = M.cdn; pose = M.pose; vision = await import(`${base}/vision_bundle.mjs`); this.stats.source = 'cdn'; }
     const fileset = await vision.FilesetResolver.forVisionTasks(`${base}/wasm`);
+    this.tasks = { vision, fileset };   // js/smile.js shares the loaded runtime
     const opts = delegate => ({
       baseOptions: { modelAssetPath: pose, delegate }, runningMode: 'VIDEO', numPoses: this.C.maxPeople,
       minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5, outputSegmentationMasks: true,
@@ -427,34 +459,57 @@ export class Vision {
     const { w, h, data: L } = this.labels, C = this.C;
     this.sampleG.drawImage(this.frameCv, 0, 0, w, h);
     const px = this.sampleG.getImageData(0, 0, w, h).data, kx = w / this.fw, ky = h / this.fh;
-    const bins = new Float32Array(10), acc = Array.from({ length: 10 }, () => [0, 0, 0, 0]);
+    const bins = new Float32Array(10), vivid = new Float32Array(10), acc = Array.from({ length: 10 }, () => [0, 0, 0, 0]);
+    const colourOf = c => ({ h: (Math.atan2(c[1], c[0]) * 180 / Math.PI + 360) % 360, s: c[2], l: c[3] });
     this.people.forEach((p, s) => {
       if (!p.present) return;
       const q = p.geo.quad.map(([x, y]) => [x * kx, y * ky]), fx = p.geo.face.x * kx, fy = p.geo.face.y * ky, fr = p.geo.face.r * kx;
       const x0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[0])))), x1 = Math.min(w - 1, Math.ceil(Math.max(...q.map(v => v[0]))));
       const y0 = Math.max(0, Math.floor(Math.min(...q.map(v => v[1])))), y1 = Math.min(h - 1, Math.ceil(Math.max(...q.map(v => v[1]))));
-      bins.fill(0); for (const a of acc) a.fill(0); let n = 0;
+      bins.fill(0); vivid.fill(0); for (const a of acc) a.fill(0); let n = 0;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){
         const i = y * w + x, cx = x + .5, cy = y + .5;
         if (L[i] !== s + 1 || !inQuad(cx, cy, q) || Math.hypot(cx - fx, cy - fy) < fr) continue;
         const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2], k = classifyPixel(r, g, b, C.colour);
         const [hh, ss, ll] = rgbToHsl(r, g, b);
         bins[k]++; acc[k][0] += Math.cos(hh * Math.PI / 180); acc[k][1] += Math.sin(hh * Math.PI / 180); acc[k][2] += ss; acc[k][3] += ll; n++;
+        if ((Math.max(r, g, b) - Math.min(r, g, b)) / 255 >= C.accent.chroma && ll >= C.accent.lMin && ll <= C.accent.lMax) vivid[k]++;
       }
       if (n < C.minPixels) return;
       const t = p.reading ? C.voteSmooth : 1;     // first reading lands at once
+      p.vivid = p.vivid || new Float32Array(10);
       for (let k = 0; k < 10; k++){
         p.bins[k] = lerp(p.bins[k], bins[k] / n, t);
+        p.vivid[k] = lerp(p.vivid[k], vivid[k] / n, t);
         if (bins[k]) for (let j = 0; j < 4; j++) p.col[k][j] = lerp(p.col[k][j], acc[k][j] / bins[k], p.col[k][3] ? t : 1);
       }
-      const r = readStem(p.bins, C.traceMin);
+      // sim shirts carry a printed band of a second colour, which must not rename a pinned test figure
+      const r = this.accentOn ? readWithAccent(p.bins, p.vivid, C) : readStem(p.bins, C.traceMin);
       if (r){
-        const c = p.col[STEM_ORDER.indexOf(r.stem)];
-        r.color = { h: (Math.atan2(c[1], c[0]) * 180 / Math.PI + 360) % 360, s: c[2], l: c[3] };
+        const byShare = Array.from(p.bins).map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
+        r.color = colourOf(p.col[STEM_ORDER.indexOf(r.stem)]);
+        r.shirt = colourOf(p.col[byShare[0][1]]);        // what the clothes actually look like
+        const second = byShare.find(([v, k]) => k !== byShare[0][1] && v >= C.second);
+        r.second = second ? colourOf(p.col[second[1]]) : null;
+        if (r.accent){ r.accentColor = r.color; r.second = r.color; }
         p.reading = r;
       }
       p.samples = n;
+      this._hair(p, px, w, h, L, s, kx, ky);
     });
+  }
+  // the band just above the face, own mask only, smoothed. Colour values only (hairFrom drops anything skin-like)
+  _hair(p, px, w, h, L, s, kx, ky){
+    const C = this.C.hair, f = p.geo.face, R = f.r / this.C.faceExpand * kx, cx = f.x * kx, top = f.y * ky - f.r * kx;
+    let n = 0, a = 0, b = 0, ss = 0, ll = 0;
+    for (let y = Math.max(0, Math.floor(top - R * C.band)); y <= Math.min(h - 1, Math.floor(top)); y++)
+      for (let x = Math.max(0, Math.floor(cx - R * .7)); x <= Math.min(w - 1, Math.ceil(cx + R * .7)); x++){
+        const i = y * w + x; if (L[i] !== s + 1) continue;
+        const [hh, sv, lv] = rgbToHsl(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+        a += Math.cos(hh * Math.PI / 180); b += Math.sin(hh * Math.PI / 180); ss += sv; ll += lv; n++;
+      }
+    if (n < C.minPixels) return;
+    p.hair = hairFrom((Math.atan2(b, a) * 180 / Math.PI + 360) % 360, ss / n, ll / n);
   }
 
   // ── sim controls ──

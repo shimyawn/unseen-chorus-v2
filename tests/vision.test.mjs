@@ -1,7 +1,7 @@
 // Run: node tests/vision.test.mjs
 // Pure parts of vision.js: colour vote, stem reading, frame matrix, body geometry.
 import assert from 'node:assert/strict';
-import { classifyPixel, readStem, frameMatrix, bodyGeometry, hslToRgb, SIM_SHIRTS, CONFIG } from '../js/vision.js';
+import { classifyPixel, readStem, readWithAccent, hairFrom, frameMatrix, bodyGeometry, hslToRgb, SIM_SHIRTS, CONFIG } from '../js/vision.js';
 import { STEM_ORDER } from '../js/elements.js';
 
 let passed = 0;
@@ -23,6 +23,27 @@ test('PLAN §3 colour words land on the right spirit', () => {
     ['vivid blue', [215, 85, 50], '壬'], ['navy', [228, 55, 22], '壬'], ['black', [0, 0, 6], '癸'], ['pale sky', [200, 60, 80], '癸'], ['slate', [210, 22, 45], '癸'],
   ];
   for (const [name, hsl, stem] of cases) assert.equal(stemOf(hsl), stem, name);
+});
+
+test('Version B: a strong colour on colourless clothes names the spirit', () => {
+  //              甲 乙 丙 丁 戊 己 庚 辛 壬 癸
+  const coat =  [ 0, 0,.2, 0, 0, 0, 0, 0, 0,.8], red = [0, 0,.2, 0, 0, 0, 0, 0, 0, 0];
+  const r = readWithAccent(coat, red);
+  assert.equal(r.stem, '丙'); assert.equal(r.accent, true); assert.equal(r.trace, '水');
+  assert.equal(r.ratio[0][0], '水', 'the ratio still tells the truth');
+  const plain = readWithAccent(coat, new Array(10).fill(0));
+  assert.equal(plain.stem, '癸'); assert.equal(plain.accent, undefined);
+  const faint = readWithAccent(coat, [0, 0, .03, 0, 0, 0, 0, 0, 0, 0]);
+  assert.equal(faint.stem, '癸', 'noise does not rename anyone');
+  const blueShirt = readWithAccent([0, 0, .2, 0, 0, 0, 0, 0, .8, 0], [0, 0, .2, 0, 0, 0, 0, 0, .8, 0]);
+  assert.equal(blueShirt.stem, '壬', 'colourful clothes read as before');
+});
+
+test('Version B: skin-like colour is never kept as hair', () => {
+  assert.equal(hairFrom(25, 45, 70), null);
+  assert.deepEqual(hairFrom(30, 20, 12), { h: 20, s: 12, l: 16 });
+  assert.ok(hairFrom(320, 60, 50).h === 320, 'dyed hair stays');
+  assert.ok(hairFrom(0, 3, 70).s === 3, 'grey hair stays');
 });
 
 test('readStem: majority element, yin/yang, trace and ratio', () => {

@@ -45,6 +45,8 @@
   .modal .small { font-size:15px; opacity:.7; }
   textarea { width:100%; height:120px; font-size:12px; font-family:monospace; }
   #flowImg { width:100%; border-radius:12px; border:1.5px solid rgba(59,53,48,.4); }
+  /* Version B: the chorus has no words; the labels step back */
+  .title, .hud { transition:opacity 2s; } body.singing .title, body.singing .hud { opacity:.12; }
   @media (max-width:560px){ .title h1{font-size:22px} .title p{font-size:13px} .hud{font-size:13.5px;padding:8px} .hud .stat{white-space:nowrap;padding:3px 8px 4px} .btn{font-size:15px;padding:4px 9px 5px} }
 </style>
 </head>
@@ -100,9 +102,15 @@
 import { STEMS as STEM_LIST, ELEMENTS as EL_DATA, ELEMENT_ORDER, STEM_ORDER, GENERATES, relation as relate } from './js/elements.js';
 import { createChannel } from './js/channel.js';
 import { openStore, residentRecord } from './js/store.js';
-import { FloorSense } from './js/floor.js';
 import { loadSettings } from './js/settings.js';
-import { routeAudio } from './js/audio.js';
+import { routeAudio, stemMidi } from './js/audio.js';
+import { WorldAudio } from './js/world-audio.js';
+import { WallSense } from './js/wall.js';
+import { createSocial, isFree } from './js/world-social.js';
+import { createGrandChorus } from './js/world-chorus.js';
+import { LIFECYCLE, assignStages, dueForStars } from './js/lifecycle.js';
+import { PERSONAS, wearable, colourDistance, colourWord, randomTraits, autoName } from './js/traits.js';
+import { INK, INK_SOFT, TAU, clamp, lerp, mulberry, hsl, hslStr, curveThrough, blobPts, fillBlob, sketchBlob, wline } from './js/hand.js';
 (() => {
 'use strict';
 // ───────────────────────── 10 STEMS — from js/elements.js (v0.4 field names kept for this file) ─────────────────────────
@@ -115,9 +123,6 @@ const STEM_KEYS = STEM_ORDER;
 const GEN = GENERATES;
 const relation = (a, b) => { const r = relate(a, b); return { ...r, ko: r.text.ko, en: r.text.en }; };
 const hanjaOf = st => STEMS[st] ? STEMS[st].hanja : (st || '');
-const PENTA_MIDI = [0, 2, 4, 7, 9];
-function stemMidi(stem, step = 0){ const S = STEMS[stem]; const base = S.yang ? 48 : 72; const d = EL_INFO[S.el].degree + step; return base + PENTA_MIDI[((d % 5) + 5) % 5] + 12 * Math.floor(d / 5); }
-const hslStr = (c, a = 1, dl = 0) => `hsla(${c.h},${c.s}%,${Math.max(0, Math.min(100, c.l + dl))}%,${a})`;
 
 // ───────────────────────── CONFIG ─────────────────────────
 const CONFIG = {
@@ -127,63 +132,10 @@ const CONFIG = {
   hintAfterSec: 25,
 };
 
-// ───────────────────────── utils ─────────────────────────
-const TAU = Math.PI * 2;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp = (a, b, t) => a + (b - a) * t;
-function mulberry(seed){ let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// ───────────────────────── utils (hand-drawn primitives: js/hand.js) ─────────────────────────
 const R = mulberry(20261103);
 const rnd = (a = 1, b) => b === undefined ? R() * a : a + R() * (b - a);
 const pick = arr => arr[Math.floor(R() * arr.length)];
-function hsl(h, s, l, a = 1){ return `hsla(${h.toFixed(1)},${s.toFixed(1)}%,${l.toFixed(1)}%,${a})`; }
-const INK = 'rgba(59,53,48,0.86)';
-const INK_SOFT = 'rgba(59,53,48,0.45)';
-
-// 손그림 곡선: 점들을 지나는 Catmull-Rom → Bezier
-function curveThrough(ctx, pts, closed){
-  const n = pts.length; if (n < 2) return;
-  const P = i => closed ? pts[(i + n) % n] : pts[clamp(i, 0, n - 1)];
-  ctx.moveTo(pts[0][0], pts[0][1]);
-  const last = closed ? n : n - 1;
-  for (let i = 0; i < last; i++){
-    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
-    ctx.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
-  }
-}
-// 떨리는 블롭(원 아님): 각도·반지름에 jitter
-function blobPts(cx, cy, rx, ry, n, jit, rr, squash){
-  const pts = []; const off = rr() * TAU;
-  for (let i = 0; i < n; i++){
-    const a = off + i / n * TAU + (rr() - .5) * .35;
-    const k = 1 + (rr() - .5) * jit;
-    let x = Math.cos(a) * rx * k, y = Math.sin(a) * ry * k;
-    if (squash && y > 0) x *= squash;
-    pts.push([cx + x, cy + y]);
-  }
-  return pts;
-}
-function fillBlob(ctx, pts, fill){ ctx.beginPath(); curveThrough(ctx, pts, true); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
-// 스케치 외곽선: 같은 모양을 살짝 어긋나게 두 번, 끝을 열어둠
-function sketchBlob(ctx, pts, rr, w, alpha = 1){
-  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.strokeStyle = INK; ctx.globalAlpha *= alpha; ctx.lineWidth = w;
-  ctx.beginPath(); curveThrough(ctx, pts.concat([pts[0], pts[1]].map(p => [p[0] + (rr() - .5) * w, p[1] + (rr() - .5) * w])), false); ctx.stroke();
-  ctx.globalAlpha *= .45; ctx.lineWidth = w * .6;
-  ctx.beginPath(); curveThrough(ctx, pts.map(p => [p[0] + (rr() - .5) * w * 1.4, p[1] + (rr() - .5) * w * 1.4]), false); ctx.stroke();
-  ctx.restore();
-}
-// 떨리는 선
-function wline(ctx, x1, y1, x2, y2, rr, j = 1, w = 1, color = INK, alpha = 1){
-  const len = Math.hypot(x2 - x1, y2 - y1); const n = Math.max(2, Math.round(len / 16));
-  const nx = -(y2 - y1) / (len || 1), ny = (x2 - x1) / (len || 1);
-  const pts = [];
-  for (let i = 0; i <= n; i++){ const t = i / n; const o = (i === 0 || i === n) ? (rr() - .5) * j * .6 : (rr() - .5) * j; pts.push([lerp(x1, x2, t) + nx * o, lerp(y1, y2, t) + ny * o]); }
-  // 시작/끝 살짝 넘치게
-  ctx.save(); ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha *= alpha;
-  ctx.lineWidth = w; ctx.beginPath(); curveThrough(ctx, pts, false); ctx.stroke();
-  ctx.lineWidth = w * .5; ctx.globalAlpha *= .5; ctx.beginPath(); curveThrough(ctx, pts.map(p => [p[0] + (rr() - .5) * j, p[1] + (rr() - .5) * j]), false); ctx.stroke();
-  ctx.restore();
-}
 function wrect(ctx, x, y, w, h, rr, j, lw, color, alpha){
   wline(ctx, x - 1, y, x + w + 1.5, y, rr, j, lw, color, alpha);
   wline(ctx, x + w, y - 1, x + w, y + h + 1.5, rr, j, lw, color, alpha);
@@ -216,14 +168,16 @@ const bg = document.createElement('canvas'), bgx = bg.getContext('2d');
 const stain = document.createElement('canvas'), stx = stain.getContext('2d');
 const flow = document.createElement('canvas'), flx = flow.getContext('2d');
 const tint = document.createElement('canvas'), tnx = tint.getContext('2d');
+const nightWindows = document.createElement('canvas'), nwx = nightWindows.getContext('2d');   // Version B: lit windows for the chorus
+const cityWindows = [];
 
 let streetsX = [], streetsY = [], nodes = [], blocks = [], exits = [];
 
 function layout(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
-  for (const c of [cv, bg, stain, flow, tint]){ c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
-  for (const x of [ctx, bgx, stx, flx, tnx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  for (const c of [cv, bg, stain, flow, tint, nightWindows]){ c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+  for (const x of [ctx, bgx, stx, flx, tnx, nwx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
   PERSON = clamp(H / 1080 * 24, 15, 26);
   // 도로 격자 (3/4 시점: 위쪽 블록이 조금 더 촘촘)
   streetsX = []; streetsY = [];
@@ -239,7 +193,7 @@ function layout(){
   }
   exits = nodes.filter(() => R() < .08);
   if (!exits.length) exits = [nodes[0]];
-  drawCity(); drawTint();
+  cityWindows.length = 0; drawCity(); drawTint(); drawNightWindows();
   stx.clearRect(0, 0, W, H); flx.clearRect(0, 0, W, H);
 }
 const nodeAt = (i, j) => nodes[j * streetsX.length + i];
@@ -294,6 +248,7 @@ function drawBuildings(g, b, rr){
     for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++){
       if (rr() < .2) continue;
       const wx = x + 3 + c * (w - 6) / cols, wy = b.y + hRoof + 3 + r * (hFront - 5) / rows;
+      cityWindows.push([wx + 2, wy + 2.3]);
       g.globalAlpha = .55 + rr() * .3; fillBlob(g, blobPts(wx + 2, wy + 2.3, 2.1, 2.4, 5, .25, rr), rr() < .15 ? '#f7f1e3' : '#bfb9b0'); g.globalAlpha = 1;
     }
     // 간판
@@ -348,6 +303,11 @@ function drawTint(){
     for (let k = 0; k < 4; k++){ const pts = blobPts(x + (rr() - .5) * 20, y + (rr() - .5) * 20, r * (1 - k * .18), r * .8 * (1 - k * .18), 10, .5, rr); fillBlob(g, pts, hsl(c.h, c.s + 10, c.l - 4, .07)); }
   }
 }
+// the same windows, lit, for the night of the chorus (same blobs as the day, so the drawing does not change)
+function drawNightWindows(){
+  const g = nwx, rr = mulberry(31); g.clearRect(0, 0, W, H);
+  for (const [x, y] of cityWindows){ if (rr() < .38) continue; fillBlob(g, blobPts(x, y, 4.4, 4.8, 6, .25, rr), 'rgba(255,205,130,.16)'); fillBlob(g, blobPts(x, y, 2.1, 2.4, 5, .25, rr), `rgba(255,${214 + Math.floor(rr() * 30)},${140 + Math.floor(rr() * 60)},.95)`); }
+}
 
 // ───────────────────────── 사람 스프라이트 ─────────────────────────
 // 단위 박스 24 × 34, 발 위치 (12, 31)
@@ -365,7 +325,8 @@ function makePerson(seed, opts = {}){
   t.accColor = PASTEL(t.colorIdx + 7);
   return t;
 }
-function renderPersonFrame(g, t, f, colored){
+function renderPersonFrame(g, t, f, colored, pose = null){
+  const posed = !!pose, tAcc = posed && (t.acc === 'phone' || t.acc === 'coffee' || t.acc === 'umbrella') ? 'none' : t.acc;   // hands in the air: nothing held
   const rr = mulberry(t.seed * 13 + f * 101 + (colored ? 7 : 0));
   const c = t.color, ac = t.accColor;
   const gray = (l, d = 0) => `rgb(${l + 3 + d},${l + 1 + d},${l - 3 + d})`;
@@ -375,12 +336,12 @@ function renderPersonFrame(g, t, f, colored){
   const hair = colored ? t.hair : gray(105);
   const skin = colored ? t.skin : gray(228);
   const acc = colored ? hsl(ac.h, ac.s + 8, ac.l - 6) : gray(178);
-  const swing = [-1, -.3, 1, .3][f];
+  const swing = posed ? (f % 2 ? .25 : -.25) : [-1, -.3, 1, .3][f];
   g.save(); g.translate(UW / 2, FOOT_Y); g.scale(t.bw, t.tall); g.translate(-12, -FOOT_Y);
   // 그림자 (블롭)
   fillBlob(g, blobPts(12, FOOT_Y + .3, 6, 1.6, 7, .25, rr), 'rgba(59,53,48,.13)');
   // 강아지
-  if (t.acc === 'dog'){
+  if (tAcc === 'dog'){
     const dx = 21, dy = 29.5, bob = f % 2 ? -.4 : 0;
     const dp = blobPts(dx, dy + bob, 3.2, 1.9, 7, .25, rr); fillBlob(g, dp, colored ? '#f1e2cf' : gray(222)); sketchBlob(g, dp, rr, .7);
     const hp = blobPts(dx + 2.6, dy - 1.5 + bob, 1.7, 1.5, 6, .25, rr); fillBlob(g, hp, colored ? '#f1e2cf' : gray(222)); sketchBlob(g, hp, rr, .7);
@@ -393,7 +354,7 @@ function renderPersonFrame(g, t, f, colored){
     g.strokeStyle = INK; g.lineWidth = .7; g.globalAlpha = .7; g.beginPath(); g.moveTo(hx + s * 1.8 - .8, FOOT_Y); g.lineTo(hx + s * 1.8 + 1.1, FOOT_Y - .1); g.stroke(); g.globalAlpha = 1; };
   leg(10.6, -swing); leg(13.4, swing);
   // 백팩 (몸 뒤)
-  if (t.acc === 'backpack'){ const bp = blobPts(16.6, 17.5, 2.6, 3.6, 7, .2, rr); fillBlob(g, bp, acc); sketchBlob(g, bp, rr, .8); }
+  if (tAcc === 'backpack'){ const bp = blobPts(16.6, 17.5, 2.6, 3.6, 7, .2, rr); fillBlob(g, bp, acc); sketchBlob(g, bp, rr, .8); }
   // 몸통: 아래가 퍼지는 주머니
   const body = blobPts(12, 18.6, 4.1, 5.2, 8, .14, rr, 1.22);
   fillBlob(g, body, shirt);
@@ -404,11 +365,15 @@ function renderPersonFrame(g, t, f, colored){
   const arm = (sx, s, up) => { g.strokeStyle = shirt; g.lineWidth = 2.1; g.beginPath(); g.moveTo(sx, 15.5);
     if (up) g.quadraticCurveTo(sx + s * 2.2, 15.5, sx + s * .8, 11.6); else g.quadraticCurveTo(sx + s * 1.4, 18.5, sx + s * 1.1 + swing * s * .9, 21.5); g.stroke();
     g.strokeStyle = INK; g.lineWidth = .55; g.globalAlpha = .55; g.stroke(); g.globalAlpha = 1; };
-  arm(8.4, -1, false); arm(15.6, 1, t.acc === 'phone' || t.acc === 'umbrella' || t.acc === 'coffee');
+  // Version B: arms in the air, in the same line as the walking arms
+  const raised = (sx, s, hx, hy) => { g.strokeStyle = shirt; g.lineWidth = 2.1; g.beginPath(); g.moveTo(sx, 15.5); g.quadraticCurveTo(sx + s * 2.4, 13.5, hx, hy); g.stroke(); g.strokeStyle = INK; g.lineWidth = .55; g.globalAlpha = .55; g.stroke(); g.globalAlpha = 1; };
+  if (pose === 'sing'){ const k = f % 2 ? 1 : -1; raised(8.4, -1, 4.6 - k * .6, 7.6 + k * .7); raised(15.6, 1, 19.4 - k * .6, 7.6 - k * .7); }
+  else if (pose === 'wave'){ arm(8.4, -1, false); raised(15.6, 1, f % 2 ? 21.6 : 18.4, 5.6); }
+  else { arm(8.4, -1, false); arm(15.6, 1, tAcc === 'phone' || tAcc === 'umbrella' || tAcc === 'coffee'); }
   // 소품
-  if (t.acc === 'bag'){ const bp = blobPts(6.4, 21, 2, 2.2, 6, .2, rr); fillBlob(g, bp, acc); sketchBlob(g, bp, rr, .7); wline(g, 6.6, 18.7, 9, 14.6, rr, .3, .45, INK, .7); }
-  if (t.acc === 'phone'){ g.fillStyle = colored ? '#8fa3b8' : gray(130); g.save(); g.translate(16.6, 11.2); g.rotate(.3); g.fillRect(-.8, -1.3, 1.6, 2.6); g.restore(); }
-  if (t.acc === 'coffee'){ const cp = blobPts(16.8, 11.8, 1, 1.4, 5, .15, rr); fillBlob(g, cp, colored ? '#fff6ea' : gray(236)); sketchBlob(g, cp, rr, .5); }
+  if (tAcc === 'bag'){ const bp = blobPts(6.4, 21, 2, 2.2, 6, .2, rr); fillBlob(g, bp, acc); sketchBlob(g, bp, rr, .7); wline(g, 6.6, 18.7, 9, 14.6, rr, .3, .45, INK, .7); }
+  if (tAcc === 'phone'){ g.fillStyle = colored ? '#8fa3b8' : gray(130); g.save(); g.translate(16.6, 11.2); g.rotate(.3); g.fillRect(-.8, -1.3, 1.6, 2.6); g.restore(); }
+  if (tAcc === 'coffee'){ const cp = blobPts(16.8, 11.8, 1, 1.4, 5, .15, rr); fillBlob(g, cp, colored ? '#fff6ea' : gray(236)); sketchBlob(g, cp, rr, .5); }
   // 머리
   const head = blobPts(12, 8.6, 4.5, 4.2, 8, .1, rr);
   // 뒷머리
@@ -424,11 +389,13 @@ function renderPersonFrame(g, t, f, colored){
   // 얼굴
   g.fillStyle = INK; g.fillRect(10.1, 9.4, .75, 1.05); g.fillRect(13.3, 9.4, .75, 1.05);
   if (colored){ fillBlob(g, blobPts(9.4, 11.3, 1, .6, 5, .2, rr), 'rgba(240,140,140,.45)'); fillBlob(g, blobPts(14.7, 11.3, 1, .6, 5, .2, rr), 'rgba(240,140,140,.45)'); }
+  if (colored && pose === 'sing') fillBlob(g, blobPts(12, 11.5, .95, 1.15, 6, .15, rr), 'rgba(110,55,55,.85)');
+  else if (colored && t.smile){ g.strokeStyle = INK; g.lineWidth = .55; g.lineCap = 'round'; g.beginPath(); g.moveTo(10.5, 11.1); g.quadraticCurveTo(12.1, 12.9, 13.7, 11.1); g.stroke(); }
   // 모자
   if (t.hat === 0){ const brim = blobPts(12, 5.4, 6.2, 1.3, 7, .15, rr); const crown = blobPts(12, 3.7, 3.6, 2.4, 7, .15, rr); fillBlob(g, crown, acc); fillBlob(g, brim, acc); sketchBlob(g, crown, rr, .7); sketchBlob(g, brim, rr, .6); }
   if (t.hat === 1){ const bean = blobPts(12, 4.6, 4.8, 2.8, 8, .15, rr); fillBlob(g, bean, acc); sketchBlob(g, bean, rr, .7); }
   // 우산
-  if (t.acc === 'umbrella'){
+  if (tAcc === 'umbrella'){
     wline(g, 16.4, 12, 15.2, -1, rr, .2, .6, INK, .8);
     g.beginPath(); g.moveTo(4, 0.8); g.bezierCurveTo(6, -6.6, 22, -7.4, 25.5, 0.6);
     for (let k = 0; k < 4; k++){ const x0 = 25.5 - k * 5.4; g.quadraticCurveTo(x0 - 2.7, -1.4 + (rr() - .5) * .4, x0 - 5.4, 0.6 + (rr() - .5) * .4); }
@@ -437,15 +404,13 @@ function renderPersonFrame(g, t, f, colored){
   }
   g.restore();
 }
-function bakeSprites(t, mult = 1){
+function bakeSprites(t, mult = 1, withWave = false){
   const scale = PERSON / 30 * DPR * 1.2 * mult;
   const mk = () => { const c = document.createElement('canvas'); c.width = Math.ceil(UW * scale) + 2; c.height = Math.ceil(UH * scale + 8 * scale) + 2; return c; };
-  const out = { gray: [], color: [], scale };
-  for (let f = 0; f < 4; f++) for (const colored of [false, true]){
-    const c = mk(); const g = c.getContext('2d'); g.scale(scale, scale); g.translate(0, 8);
-    renderPersonFrame(g, t, f, colored);
-    (colored ? out.color : out.gray).push(c);
-  }
+  const out = { gray: [], color: [], sing: [], wave: [], scale, mult };
+  const frame = (f, colored, pose) => { const c = mk(); const g = c.getContext('2d'); g.scale(scale, scale); g.translate(0, 8); renderPersonFrame(g, t, f, colored, pose); return c; };
+  for (let f = 0; f < 4; f++) for (const colored of [false, true]) (colored ? out.color : out.gray).push(frame(f, colored, null));
+  for (let f = 0; f < 2; f++){ out.sing.push(frame(f, true, 'sing')); if (withWave) out.wave.push(frame(f, true, 'wave')); }
   return out;
 }
 
@@ -453,76 +418,11 @@ function rgbToHsl(r, g, b){ r /= 255; g /= 255; b /= 255; const mx = Math.max(r,
   if (mx !== mn){ const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
   return { h, s: s * 100, l: l * 100 }; }
 
-// ───────────────────────── 사운드 (Web Audio, C 메이저 펜타토닉) ─────────────────────────
-const PENTA = [0, 2, 4, 7, 9];
-const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
-let AC = null, master = null, wet = null, ambGain = null, started = false;
-function initAudio(){
-  if (AC) return; try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){ return; }
-  master = AC.createGain(); master.gain.value = CONFIG.volume;
-  const comp = AC.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 4;
-  master.connect(comp); comp.connect(AC.destination);
-  // 리버브
-  const len = AC.sampleRate * 3.2, ir = AC.createBuffer(2, len, AC.sampleRate);
-  for (let ch = 0; ch < 2; ch++){ const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
-  const conv = AC.createConvolver(); conv.buffer = ir; wet = AC.createGain(); wet.gain.value = 1;
-  const rvGain = AC.createGain(); rvGain.gain.value = .55; wet.connect(conv); conv.connect(rvGain); rvGain.connect(master);
-  // 딜레이
-  const dl = AC.createDelay(2); dl.delayTime.value = 60 / CONFIG.bpm * .75; const fb = AC.createGain(); fb.gain.value = .32; const dlOut = AC.createGain(); dlOut.gain.value = .3;
-  wet.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(dlOut); dlOut.connect(master);
-  // 도시 앰비언스 (노이즈)
-  const nb = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate); const nd = nb.getChannelData(0); let last = 0;
-  for (let i = 0; i < nd.length; i++){ last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; nd[i] = last * 3.5; }
-  const ns = AC.createBufferSource(); ns.buffer = nb; ns.loop = true; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
-  ambGain = AC.createGain(); ambGain.gain.value = .0; ns.connect(lp); lp.connect(ambGain); ambGain.connect(master); ns.start();
-}
-function voice(person){
-  if (person.voice) return person.voice;
-  const rr = mulberry(person.t.seed * 7 + 3);
-  const hue = person.t.color.h;
-  const timbre = (hue < 70 || hue > 300) ? 'marimba' : (hue < 190 ? 'musicbox' : 'bell');
-  const reg = 60 + 12 * Math.floor(rr() * 2) + (timbre === 'bell' ? 12 : 0) - (timbre === 'marimba' ? 12 : 0);
-  const steps = []; const density = .35 + rr() * .35;
-  for (let i = 0; i < 8; i++) steps.push(rr() < density || i === 0 ? Math.floor(rr() * 7) : -1);
-  person.voice = { timbre, reg, steps };
-  return person.voice;
-}
-function noteMidi(v, deg){ return v.reg + PENTA[((deg % 5) + 5) % 5] + 12 * Math.floor(deg / 5); }
-function playNote(midi, when, vel, timbre, pan = 0){
-  if (!AC || AC.state !== 'running') return;
-  const o = AC.createOscillator(), g = AC.createGain(); const p = AC.createStereoPanner ? AC.createStereoPanner() : null;
-  const f = midiHz(midi); let dec = 1.2;
-  if (timbre === 'bell'){ o.type = 'sine'; const m = AC.createOscillator(), mg = AC.createGain(); m.frequency.value = f * 3.5; mg.gain.setValueAtTime(f * 1.2, when); mg.gain.exponentialRampToValueAtTime(1, when + 1.2); m.connect(mg); mg.connect(o.frequency); m.start(when); m.stop(when + 2.2); dec = 1.9; }
-  else if (timbre === 'musicbox'){ o.type = 'triangle'; dec = 1.4; const o2 = AC.createOscillator(), g2 = AC.createGain(); o2.type = 'sine'; o2.frequency.value = f * 4; g2.gain.setValueAtTime(vel * .25, when); g2.gain.exponentialRampToValueAtTime(.0001, when + .3); o2.connect(g2); g2.connect(p || master); g2.connect(wet); o2.start(when); o2.stop(when + .4); }
-  else { o.type = 'sine'; dec = .9; }
-  o.frequency.value = f;
-  g.gain.setValueAtTime(.0001, when); g.gain.exponentialRampToValueAtTime(Math.max(vel, .0002), when + .012); g.gain.exponentialRampToValueAtTime(.0001, when + dec);
-  o.connect(g);
-  if (p){ p.pan.value = clamp(pan, -.9, .9); g.connect(p); p.connect(master); p.connect(wet); } else { g.connect(master); g.connect(wet); }
-  o.start(when); o.stop(when + dec + .05);
-}
-let nextStepTime = 0, stepIdx = 0;
-function scheduler(){
-  if (!AC || !started || AC.state !== 'running') return;
-  const stepDur = 60 / CONFIG.bpm / 2;
-  if (nextStepTime < AC.currentTime) nextStepTime = AC.currentTime + .05;   // after a hidden tab / sleep: don't replay the missed steps
-  while (nextStepTime < AC.currentTime + .12){
-    const act = people.filter(p => p.mix > .04).sort((a, b) => (b.mix + (b.held ? 2 : 0)) - (a.mix + (a.held ? 2 : 0))).slice(0, CONFIG.maxVoices);
-    const anyHeld = people.some(p => p.held);
-    for (const p of act){
-      const v = voice(p); const deg = v.steps[stepIdx % 8]; if (deg < 0) continue;
-      const focus = anyHeld ? (p.held ? 1.6 : .45) : 1;
-      const vel = .11 * p.mix * focus / Math.sqrt(Math.max(1, act.length * .5));
-      const pan = (p.x / W) * 1.6 - .8;
-      playNote(noteMidi(v, deg), nextStepTime + (Math.random() * .012), vel, v.timbre, pan);
-      if (p.hugging) playNote(noteMidi(v, deg + 2), nextStepTime + .01, vel * .7, v.timbre, pan); // 안은 사람: 3도 위 화음
-    }
-    // 하모니가 크면 공통 베이스
-    if (harmony > .55 && stepIdx % 8 === 0){ const root = [48, 45, 43, 48][Math.floor(stepIdx / 8) % 4]; playNote(root, nextStepTime, .06 * harmony, 'marimba'); playNote(root + 7, nextStepTime + .02, .04 * harmony, 'bell'); }
-    nextStepTime += stepDur; stepIdx++;
-  }
-  ambGain.gain.setTargetAtTime(.05 * (1 - clamp(harmony * 1.4, 0, 1)), AC.currentTime, .4);
-}
+// ───────────────────────── 사운드: js/world-audio.js ─────────────────────────
+const audio = new WorldAudio(CONFIG);
+let AC = null, started = false;
+const playNote = (m, when, vel, timbre, pan = 0) => audio.note(m, when, vel, timbre, pan);
+const stemOf = p => p.stem || p.hidden;
 
 // ───────────────────────── 사람들 ─────────────────────────
 let people = [];
@@ -532,8 +432,8 @@ class Person {
     this.id = idSeq++; this.t = t; this.node = node; this.x = node.x + (R() - .5) * 20; this.y = node.y + (R() - .5) * 16;
     this.lane = (R() - .5) * 30; this.speed = rnd(14, 30) * (PERSON / 15); this.frame = R() * 4; this.dir = 1;
     this.mix = 0; this.target = 0; this.held = false; this.holdT = 0; this.seek = null; this.hugging = 0; this.hugCool = 0;
-    this.pause = 0;
-    this.resident = opts.resident || null; this.big = opts.big || 1; this.sprites = bakeSprites(t, this.big);
+    this.pause = 0; this.singT = 0; this.waveT = 0; this.boostT = 0; this.bigBoost = 0;
+    this.resident = opts.resident || null; this.big = opts.big || 1; this.sprites = bakeSprites(t, this.big, !!this.resident);
     this.lastTrail = null;
     this.pickNext();
   }
@@ -544,14 +444,18 @@ class Person {
     let nx = pick(opts.filter(o => o !== this.prev)) || pick(opts);
     if (this.frontUntil && performance.now() / 1000 < this.frontUntil){ const row = frontRow(); const f = opts.filter(o => o.j === row); if (f.length) nx = pick(f.filter(o => o !== this.prev)) || pick(f); else { const dn = opts.filter(o => o.j > n.j); if (dn.length) nx = pick(dn); } }
     this.prev = n; this.next = nx;
-    if (R() < .12) this.pause = rnd(.6, 2.5);
+    if (R() < (this.pauseRate ?? .12)) this.pause = Math.max(this.pause, rnd(.6, 2.5));
   }
 }
+// Version B: everyone in the crowd has a hidden spirit, shown when they take colour. The city can sing and
+// relate from the first visitor on, and a visitor arrives by turning one of these people into themselves.
+function crowdColor(stem, i){ const c = STEMS[stem].c1; return { h: (c.h + ((i * 37) % 21) - 10 + 360) % 360, s: clamp(c.s, 34, 62), l: clamp(c.l + 12, 72, 85) }; }
+function spawnGrey(node){ const i = idSeq * 7 + 1000, st = STEM_KEYS[i % 10], p = new Person(makePerson(i, { color: crowdColor(st, i) }), node || pick(exits.length ? exits : nodes)); p.hidden = st; people.push(p); return p; }
 function spawnCrowd(){
   people = [];
   const N = Math.round(clamp(W * H / 1500, 220, 600));
   const squares = blocks.filter(b => b.kind !== 'bld' && b.w > 30 && b.h > 24);
-  for (let i = 0; i < N; i++){ const t = makePerson(1000 + i); const p = new Person(t, pick(nodes)); if (squares.length && R() < .22){ p.block = pick(squares); p.x = p.block.x + R() * p.block.w; p.y = p.block.y + R() * p.block.h; p.wt = null; } people.push(p); }
+  for (let i = 0; i < N; i++){ const st = STEM_KEYS[i % 10], t = makePerson(1000 + i, { color: crowdColor(st, i) }); const p = new Person(t, pick(nodes)); p.hidden = st; if (squares.length && R() < .22){ p.block = pick(squares); p.x = p.block.x + R() * p.block.w; p.y = p.block.y + R() * p.block.h; p.wt = null; } people.push(p); }
 }
 
 // ───────────────────────── 상태 ─────────────────────────
@@ -561,32 +465,50 @@ const archive = [];
 function logEvent(type, data){ const e = Object.assign({ t: new Date().toISOString(), type }, data); archive.push(e); renderLog(); }
 
 function update(dt, now){
-  const idle = (now - lastInput) / 1000 > CONFIG.idleSec;
+  const idle = (now - lastInput) / 1000 > CONFIG.idleSec, nowSec = nowS(), gone = [];
   let sum = 0;
   for (const p of people){
+    // rising to the sky (Version B: a ceremony, not a disappearance)
+    if (p.ascending){ const A = p.ascending; A.t += dt; const k = clamp(A.t / A.dur, 0, 1), e = k * k * (3 - 2 * k); p.x = lerp(A.sx, A.star.x, e); p.y = lerp(A.sy, A.star.y + PERSON, e) - Math.sin(e * Math.PI) * 30; p.big = lerp(A.big, .35, e); p.frame += dt * 3; if (k >= 1){ stars.push(A.star); gone.push(p); } sum += p.mix; continue; }
     // 귀 기울이기
     if (p.held){ p.holdT += dt; if (p.holdT > CONFIG.holdSec) p.target = 1; else p.target = Math.max(p.target, CONFIG.tapLevel); }
-    if (p.welcome && (!people.includes(p.welcome) || nowS() - (p.welcomeAt || 0) > 20)){ p.welcome = null; p.seek = null; }
-    if (idle && !p.held && !p.resident && !(p.tintT > 0) && !(chorus && chorus.hold)){ p.target = 0; p.mix = Math.max(0, p.mix - dt / (CONFIG.fadeSec * (p.hugging || p.huggedOnce ? 2 : 1))); }
+    if (idle && !p.held && !p.resident && !(p.tintT > 0)){ p.target = 0; p.mix = Math.max(0, p.mix - dt / (CONFIG.fadeSec * (p.hugging || p.huggedOnce ? 2 : 1))); }
     else if (p.mix < p.target) p.mix = Math.min(p.target, p.mix + dt / CONFIG.riseSec);
     if (p.mix === 0) p.huggedOnce = false;
     sum += p.mix;
     if (p.hugCool > 0) p.hugCool -= dt; if (p.tintT > 0) p.tintT -= dt;
+    if (p.singT > 0) p.singT -= dt; if (p.waveT > 0) p.waveT -= dt; if (p.boostT > 0) p.boostT -= dt; if (p.intoT > 0) p.intoT -= dt;
+    if (p.seek && nowSec > (p.seekUntil ?? 1e12)) p.seek = null;
+    // a resident settles to their size, and keeps doing the thing they did at the aura screen
+    if (p.resident){
+      p.bigBoost = Math.max(0, p.bigBoost - dt * .03);
+      const want = (LIFECYCLE.scale[p.stage] || 1) * (1 + p.bigBoost); p.big += (want - p.big) * Math.min(1, dt * 1.6);
+      if (p.gesture && p.gesture !== 'none' && !grand.active && !p.meet && !p.ring && !p.wall && !p.hugging && nowSec > (p.gestureAt || 0)){
+        p.gestureAt = nowSec + (p.stage === 'citizen' ? rnd(45, 90) : rnd(14, 26));
+        if (p.gesture === 'wave') p.waveT = 2.4; else p.singT = Math.max(p.singT, 2.2);
+        p.pause = Math.max(p.pause, 2.2);
+      }
+    }
     // 이동
-    let speed = p.speed * (p.held ? 0 : 1);
+    let speed = p.speed * (p.speedK || 1) * (p.boostT > 0 ? 1.8 : 1) * (p.held ? 0 : 1);
     if (p.hugging > 0){ p.hugging -= dt; speed = 0; if (p.hugging <= 0){ p.hugging = 0; p.seek = null; p.hugCool = CONFIG.hugCooldown; snapToNode(p); } }
     else if (p.pause > 0){ p.pause -= dt; speed = 0; }
+    p.walking = speed > 0;
+    // going somewhere on purpose: a ring forming round a newcomer, someone coming to the wall
+    if (p.goto && !p.hugging){
+      const G = p.goto, dx = G.x - p.x, dy = G.y - p.y, d = Math.hypot(dx, dy);
+      if (d > 2){ const st = Math.min(1, p.speed * 1.5 * dt / d); p.x += dx * st; p.y += dy * st; if (Math.abs(dx) > .5) p.dir = dx >= 0 ? 1 : -1; p.frame += dt * 8; p.walking = true; }
+      else { if (G.face) p.dir = G.face; p.frame += dt * 2.2; p.walking = false; }
+      continue;
+    }
     // 손잡고 걷기 (함께 들어온 두 사람)
-    if (p.follow && !p.hugging && !p.seek){ const q = p.follow; if (!people.includes(q)){ p.follow = null; snapToNode(p); } else { const tx = q.x + 7 * (q.big || 1) * (q.dir >= 0 ? 1 : -1), ty = q.y; p.x = lerp(p.x, tx, Math.min(1, dt * 6)); p.y = lerp(p.y, ty, Math.min(1, dt * 6)); p.dir = q.dir; if (!q.pause && !q.held && !q.hugging) p.frame = q.frame; else p.frame += dt * 2.2; continue; } }
-    // 다가가기
-    // visitors never click in v2: only a welcomer (6장 C) walks up to someone
-    if (!p.hugging && p.mix > .5 && p.hugCool <= 0 && !p.held && p.welcome){
-      if (!p.seek || p.seek.mix < .4 || p.seek.hugging){ p.seek = null; let best = CONFIG.attractRadius, bp = null; for (const q of people){ if (q === p || q.resident || q.mix < .5 || q.hugging || q.hugCool > 0) continue; const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < best){ best = d; bp = q; } } p.seek = bp; }
-    } else if (p.mix < .4) p.seek = null;
+    if (p.follow && !p.hugging && !p.seek){ const q = p.follow; if (!people.includes(q)){ p.follow = null; snapToNode(p); } else { const tx = q.x + 7 * (q.big || 1) * (q.dir >= 0 ? 1 : -1), ty = q.y; p.x = lerp(p.x, tx, Math.min(1, dt * 6)); p.y = lerp(p.y, ty, Math.min(1, dt * 6)); p.dir = q.dir; if (!q.pause && !q.held && !q.hugging) p.frame = q.frame; else p.frame += dt * 2.2; p.walking = q.walking; continue; } }
+    // 다가가기: whoever feeds the newcomer's element comes for a hug at the end of the welcome ring
     if (p.seek && !p.hugging){
       const q = p.seek; const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy);
-      if (d < CONFIG.hugDist){ startHug(p, q); }
-      else { const s = speed * .75 * dt / (d || 1); p.x += dx * s; p.y += dy * s; p.dir = dx >= 0 ? 1 : -1; p.frame += dt * 7 * (speed > 0); }
+      if (!people.includes(q)) p.seek = null;
+      else if (d < CONFIG.hugDist * Math.max(1, (q.big + (p.big || 1)) / 2)){ startHug(p, q); }
+      else { const s = Math.max(speed, p.speed * .6) * dt / (d || 1); p.x += dx * s; p.y += dy * s; p.dir = dx >= 0 ? 1 : -1; p.frame += dt * 7; }
     } else if (speed > 0 && p.block){
       if (!p.wt){ p.wt = [p.block.x + R() * p.block.w, p.block.y + R() * p.block.h]; }
       const dx = p.wt[0] - p.x, dy = p.wt[1] - p.y, d = Math.hypot(dx, dy);
@@ -598,11 +520,12 @@ function update(dt, now){
       const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy);
       if (d < 2){ p.node = p.next; p.pickNext(); }
       else { const s = Math.min(1, speed * dt / d); p.x += dx * s; p.y += dy * s; if (Math.abs(dx) > .5) p.dir = dx >= 0 ? 1 : -1; }
-      p.frame += dt * (6 + p.speed * .12);
+      p.frame += dt * (6 + speed * .12);
     } else p.frame += dt * 2.2; // 멈춰 있어도 선이 살짝 boil
     // 흐름 레이어
     if (p.mix > .3){ if (p.lastTrail && Math.hypot(p.x - p.lastTrail[0], p.y - p.lastTrail[1]) < 7) {} else if (p.lastTrail){ flx.strokeStyle = hsl(p.t.color.h, p.t.color.s + 10, p.t.color.l - 8, .035 * p.mix); flx.lineWidth = 5; flx.lineCap = 'round'; flx.beginPath(); flx.moveTo(p.lastTrail[0], p.lastTrail[1]); flx.lineTo(p.x, p.y); flx.stroke(); p.lastTrail = [p.x, p.y]; } else p.lastTrail = [p.x, p.y]; } else p.lastTrail = null;
   }
+  for (const p of gone) replaceWithGrey(p);
   harmony = clamp(sum / Math.max(6, people.length * .12), 0, 1);
   // 번짐/흐름 레이어 페이드
   // fade in steps big enough to change an 8-bit canvas: blooms over ~20 s, walking trails over ~10 min
@@ -612,11 +535,11 @@ function update(dt, now){
 }
 function snapToNode(p){ let best = 1e9, bn = nodes[0]; for (const n of nodes){ const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < best){ best = d; bn = n; } } p.node = bn; p.prev = bn; p.next = bn; p.pickNext(); }
 function startHug(p, q){
-  p.welcome = q.welcome = null; p.hugging = q.hugging = CONFIG.hugSec; p.huggedOnce = q.huggedOnce = true; p.seek = q.seek = null; p.hugPartner = q; q.hugPartner = p;
+  p.hugging = q.hugging = CONFIG.hugSec; p.huggedOnce = q.huggedOnce = true; p.seek = q.seek = null; p.hugPartner = q; q.hugPartner = p;
   const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2; p.x = mx - 3.2; q.x = mx + 3.2; p.y = q.y = my; p.dir = 1; q.dir = -1;
   bloom(mx, my + 2, p.t.color, 1.6); bloom(mx, my + 2, q.t.color, 1.3);
   hugs++; logEvent('hug', { a: p.id, b: q.id, colors: [p.t.color, q.t.color] });
-  if (AC) { const v = voice(p), w = voice(q); playNote(noteMidi(v, 2), AC.currentTime + .02, .09, v.timbre); playNote(noteMidi(w, 4), AC.currentTime + .1, .08, w.timbre); }
+  audio.sing(stemOf(p), 2, 0, .09); audio.sing(stemOf(q), 4, .08, .08);
 }
 // 수채 번짐
 function bloom(x, y, c, k = 1){
@@ -626,12 +549,15 @@ function bloom(x, y, c, k = 1){
 }
 // ───────────────────────── 렌더 ─────────────────────────
 const handFont = (px, w = 400) => `${w} ${px}px Gaegu, 'Gamja Flower', sans-serif`;
+const NIGHT = 'rgb(52,50,92)';
 function render(now){
+  const night = grand.night, beat = now / 1000 * CONFIG.bpm / 60;
   ctx.drawImage(bg, 0, 0, W, H);
-  if (harmony > .01 || chorusH > .01){ ctx.save(); ctx.globalAlpha = clamp((Math.max(harmony, chorusH * .9) - .15) * 1.1, 0, .85); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(tint, 0, 0, W, H); ctx.restore(); }
+  if (harmony > .01 || night > .01){ ctx.save(); ctx.globalAlpha = clamp((Math.max(harmony, night * .9) - .15) * 1.1, 0, .85); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(tint, 0, 0, W, H); ctx.restore(); }
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(stain, 0, 0, W, H); ctx.drawImage(flow, 0, 0, W, H); ctx.restore();
   // 회색 상태일수록 살짝 바랜 막
   ctx.fillStyle = `rgba(239,236,230,${.12 * (1 - harmony)})`; ctx.fillRect(0, 0, W, H);
+  if (night > .005){ ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = night; ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.save(); ctx.globalAlpha = night; ctx.drawImage(nightWindows, 0, 0, W, H); ctx.restore(); }
   drawStars(now);
   people.sort((a, b) => a.y - b.y);
   for (const p of people){
@@ -639,14 +565,21 @@ function render(now){
     const sp = p.sprites; const f = ((Math.floor(p.frame) % 4) + 4) % 4;
     const g = sp.gray[f], c = sp.color[f]; const s = persp / (DPR * 1.2) * 1.0;
     const w = g.width / sp.scale * (PERSON / 30) * persp * (p.big || 1), h = g.height / sp.scale * (PERSON / 30) * persp * (p.big || 1);
-    const x = p.x - w / 2, y = p.y - h * ((FOOT_Y + 8) / (UH + 8));
-    if (p.stem) drawHalo(p, x, y, w, h, now);
-    ctx.save();
+    const big = p.big || 1, singing = p.singT > 0, waving = !singing && p.waveT > 0;
+    // Version B: singers share one beat, which is what makes a crowd read as together. Walkers bounce their own way.
+    const bob = singing ? Math.abs(Math.sin(beat * Math.PI)) * PERSON * .16 * Math.min(big, 1.6) : (p.bounce && p.walking ? Math.abs(Math.sin(p.frame * Math.PI / 2)) * p.bounce * PERSON * .09 * Math.min(big, 1.6) : 0);
+    const x = p.x - w / 2, y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob;
+    const posed = singing && sp.sing.length ? sp.sing[((Math.floor(beat) % 2) + 2) % 2] : waving && sp.wave.length ? sp.wave[Math.floor(now / 240) % 2] : null;
+    const fade = p.ascending ? 1 - clamp((p.ascending.t / p.ascending.dur - .55) / .45, 0, 1) : 1;
+    const shown = p.stem && p.stage !== 'citizen';
+    if (shown) drawHalo(p, x, y, w, h, now);
+    if (p.intoT > 0 && p.intoC){ const R0 = w * .9 * Math.min(1, p.intoT / 6); ctx.save(); ctx.globalAlpha = .55; ctx.drawImage(glowSprite(p.intoC), p.x - R0, y + h * .35 - R0, R0 * 2, R0 * 2); ctx.restore(); }
+    ctx.save(); ctx.globalAlpha = fade;
     if (p.dir < 0){ ctx.translate(p.x * 2, 0); ctx.scale(-1, 1); }
     if (p.mix < .999) ctx.drawImage(g, x, y, w, h);
-    if (p.mix > .001){ ctx.globalAlpha = p.mix; ctx.drawImage(c, x, y, w, h); }
+    if (p.mix > .001){ ctx.globalAlpha = p.mix * fade; ctx.drawImage(posed || c, x, y, w, h); }
     ctx.restore();
-    if (p.stem) drawResidentFx(p, x, y, w, h, now);
+    if (shown) drawResidentFx(p, x, y, w, h, now);
   }
   // 안기 하트
   for (const p of people){ if (p.hugging > 0 && p.hugPartner && p.id < p.hugPartner.id){ const hy = p.y - PERSON * 1.55 * (p.big || 1) - Math.sin((CONFIG.hugSec - p.hugging) * 2) * 1.5; drawHeart((p.x + p.hugPartner.x) / 2, hy, 4.2 + Math.sin(now / 180) * .4, p.t.color, q => q); } }
@@ -660,8 +593,8 @@ function drawHeart(x, y, s, c){ ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + s
 // Visitors never touch the world. A first gesture only unlocks audio
 // (kiosk Chrome runs with --autoplay-policy=no-user-gesture-required).
 function ensureStart(){
-  if (!started){ initAudio(); started = true; if (AC){ nextStepTime = AC.currentTime + .1; if (FQ.get('sink')) routeAudio(AC, FQ.get('sink')); } }
-  if (AC && AC.state === 'suspended') AC.resume();
+  if (!started){ audio.init(); AC = audio.AC; started = true; if (AC && FQ.get('sink')) routeAudio(AC, FQ.get('sink')); }
+  audio.resume();
 }
 addEventListener('pointerdown', ensureStart); addEventListener('keydown', ensureStart);
 cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -669,6 +602,7 @@ addEventListener('keydown', e => {
   if (e.key === 'd' || e.key === 'D') document.getElementById('debug').classList.toggle('on');
   if (e.key === 'a' || e.key === 'A') document.getElementById('panel').classList.toggle('open');
   if (e.key === 'f') document.documentElement.requestFullscreen?.().catch(() => {});
+  if (e.key === 'c' || e.key === 'C') startGrandChorus('operator');
 });
 
 // ───────────────────────── 관객 주민 ─────────────────────────
@@ -682,30 +616,69 @@ async function loadResidents(){
   for (const r of list){ if (!r.stem || !STEMS[r.stem]) continue;
     if (!r.tag || !r.tag.startsWith(hanjaOf(r.stem))) r.tag = `${hanjaOf(r.stem)} ${hhmm(new Date(r.createdAt || Date.now()))}`;
     if (r.star){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); }
-  promoteStars(); renderResidents();
+  // more than the city holds (after lowering the setting): the oldest are already stars
+  for (const p of dueForStars(walkingResidents(), maxWalkers())){ p.resident.star = true; stars.push(starFrom(p.resident)); replaceWithGrey(p); }
+  assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage];
+  relinkEdges(); renderResidents(); saveResidents();
 }
 // admin.html (another window) can hide residents or clear the world
 const control = createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
-  if (m.type === 'hide'){ const r = residents.find(x => x.id === m.id); if (r){ people = people.filter(p => p.id !== r.pid); residents = residents.filter(x => x !== r); stars.splice(0, stars.length, ...stars.filter(s => s.r !== r)); saveResidents(); } }
+  if (m.type === 'hide') hideResident(m.id);
   if (m.type === 'clear'){ $('bClear').click(); }
   if (m.type === 'chorus'){ $('bChorus').click(); }
   if (m.type === 'simulate'){ $('bSimArr').click(); }
   if (m.type === 'config' && m.settings) applySettings(m.settings);
 } });
-function addResident(r, fresh){
-  const exit = pick(exits);
-  const t = makePerson(r.seed || (5000 + Math.floor(R() * 1e6)), { color: residentColor(r.stem) }); if (r.bw) t.bw = r.bw; t.accColor = STEMS[r.stem].c2;
+// the figure on the wall: their clothes, their hair if we saw it, their way of moving
+function residentLook(r){
+  const t = makePerson(r.seed || (5000 + Math.floor(R() * 1e6)), { color: wearable(r.shirt || residentColor(r.stem)) });
+  if (r.bw) t.bw = r.bw;
+  t.accColor = r.accent ? wearable(r.accent) : STEMS[r.stem].c2;
+  if (r.hair) t.hair = hsl(r.hair.h, r.hair.s, r.hair.l);
+  t.smile = !!(r.motion && r.motion.smile);
+  return t;
+}
+function applyMotion(p, r){
+  const m = r.motion || { persona: 'lively', energy: .3 }, P = PERSONAS[m.persona] || PERSONAS.lively;
+  p.speedK = P.speed * (.9 + (m.energy || 0) * .35) * .85; p.bounce = P.bounce; p.pauseRate = P.pause; p.gesture = P.gesture;
+}
+function replaceWithGrey(p){ people = people.filter(q => q !== p); if (p.followedBy){ p.followedBy.follow = null; p.followedBy = null; } if (p.follow){ p.follow.followedBy = null; } spawnGrey(); }
+function hideResident(id){ const r = residents.find(x => x.id === id); if (!r) return; const p = people.find(q => q.id === r.pid); if (p) replaceWithGrey(p); residents = residents.filter(x => x !== r); stars.splice(0, stars.length, ...stars.filter(s => s.r !== r)); saveResidents(); }
+/**
+ * Version B: a visitor does not spawn beside the crowd as a different kind of creature. One of the grey people
+ * becomes them (host), so the population never changes and there is no "NPC vs added" difference to see.
+ */
+function addResident(r, fresh, host){
+  const t = residentLook(r);
   const mate = r.pair ? residents.find(x => x.pair === r.pair && x.pid && !x.star) : null;
   const mp = mate ? people.find(q => q.id === mate.pid) : null;
-  const startNode = mp ? mp.node : (r.landAt ? r.landAt.node : exit);
-  const p = new Person(t, startNode, { resident: r, big: W2.big });
-  p.stem = r.stem; p.mix = p.target = 1;
-  p.arrT = nowS() - Math.max(0, (Date.now() - Date.parse(r.createdAt || new Date().toISOString())) / 1000); p.frontUntil = p.arrT + W2.frontSec;
-  if (r.landAt){ p.x = r.landAt.x; p.y = r.landAt.y; } delete r.landAt; p.pickNext();
+  const age = Math.max(0, (Date.now() - Date.parse(r.createdAt || new Date().toISOString())) / 1000);
+  if (host === undefined){ const greys = people.filter(q => !q.resident && !q.hostFor && !q.ring && !q.meet); host = greys.length ? pick(greys) : null; }
+  let p;
+  if (host && people.includes(host) && !host.resident){
+    p = host; p.t = t; p.resident = r; p.voice = null; p.block = null; p.wt = null; p.hostFor = null; p.hidden = null; p.held = false;
+    p.sprites = bakeSprites(t, fresh || age < LIFECYCLE.protectSec ? W2.big : 1, true);
+    if (fresh){ p.mix = Math.max(p.mix, .05); p.target = 1; } else p.mix = p.target = 1;
+    snapToNode(p);
+  } else {
+    const startNode = mp ? mp.node : (r.landAt ? r.landAt.node : pick(exits));
+    p = new Person(t, startNode, { resident: r, big: 1 }); p.mix = fresh ? .05 : 1; p.target = 1; people.push(p);
+    p.sprites = bakeSprites(t, fresh || age < LIFECYCLE.protectSec ? W2.big : 1, true);
+  }
+  p.stem = r.stem; p.big = fresh ? 1 : LIFECYCLE.scale.citizen;
+  p.arrT = nowS() - age; p.frontUntil = p.arrT + W2.frontSec; p.stage = age < LIFECYCLE.protectSec ? 'arrival' : 'citizen';
+  applyMotion(p, r);
+  if (r.landAt){ p.x = r.landAt.x; p.y = r.landAt.y; } delete r.landAt;
   // two who arrived together walk hand in hand
-  if (mp){ const q = mp; p.follow = q; q.followedBy = p; p.x = q.x + 7 * (q.big || 1); p.y = q.y; p.speed = q.speed; }
-  p.speed *= .85; people.push(p); r.pid = p.id; residents.push(r);
+  if (mp){ const q = mp; p.follow = q; q.followedBy = p; p.x = q.x + 7 * (q.big || 1); p.y = q.y; p.speed = q.speed; p.speedK = q.speedK; }
+  r.pid = p.id; residents.push(r);
   if (fresh){ logEvent('resident', { id: r.id, stem: r.stem, color: r.color }); saveResidents(); } else renderResidents();
+  return p;
+}
+// the web of who met whom survives a reload
+function relinkEdges(){
+  social.edges.length = 0; const byId = new Map(residents.filter(r => r.pid && !r.star).map(r => [r.id, people.find(p => p.id === r.pid)]));
+  for (const r of residents){ const a = byId.get(r.id); if (!a || !r.met) continue; for (const id of r.met){ const b = byId.get(id); if (b && a.id < b.id) social.edges.push({ a, b }); } }
 }
 
 // ───────────────────────── aura 창 연결 (js/channel.js) ─────────────────────────
@@ -720,7 +693,7 @@ setInterval(() => { const hello = { type: 'city-hello', at: Date.now() }; channe
 const $ = id => document.getElementById(id);
 $('pClose').onclick = () => $('panel').classList.remove('open');
 $('rFade').oninput = e => { CONFIG.fadeSec = +e.target.value; $('vFade').textContent = e.target.value; };
-$('rVol').oninput = e => { CONFIG.volume = e.target.value / 100; $('vVol').textContent = e.target.value; if (master) master.gain.value = CONFIG.volume; };
+$('rVol').oninput = e => { CONFIG.volume = e.target.value / 100; $('vVol').textContent = e.target.value; audio.setVolume(CONFIG.volume); };
 function todayCount(){ const d = new Date().toDateString(); return residents.filter(r => new Date(r.createdAt).toDateString() === d).length; }
 function swatch(c){ return `<span class="sw" style="background:${hsl(c.h, c.s, c.l)}"></span>`; }
 function renderLog(){
@@ -730,7 +703,7 @@ function renderLog(){
 function renderResidents(){
   $('sRes').textContent = todayCount();
   $('aRes').innerHTML = residents.slice().reverse().map(r => `<div>${swatch(r.color)}<span>${r.tag || hanjaOf(r.stem) + ' ' + new Date(r.createdAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}${r.star ? ' · star' : ''}${r.pair ? ' · pair' : ''}</span><button class="btn" style="margin-left:auto;font-size:13px;padding:1px 7px" data-rm="${r.id}">Hide</button></div>`).join('') || '<div class="small">No visitors have joined yet</div>';
-  $('aRes').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const r = residents.find(x => x.id === b.dataset.rm); if (!r) return; people = people.filter(p => p.id !== r.pid); residents = residents.filter(x => x !== r); stars.splice(0, stars.length, ...stars.filter(s => s.r !== r)); saveResidents(); });
+  $('aRes').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => hideResident(b.dataset.rm));
 }
 let outText = '';
 function showModal(id, on){ $(id).classList.toggle('on', on); }
@@ -748,52 +721,65 @@ $('bExport').onclick = () => {
   $('oTitle').textContent = 'Archive log (JSON)'; $('oBody').innerHTML = `<textarea readonly>${outText.replace(/</g, '&lt;')}</textarea>`; $('oNote').textContent = 'No camera footage, faces or personal data are recorded.'; showModal('mOut', true);
 };
 $('bSimArr').onclick = () => { nextDemo = 0; const keep = W2.demo; W2.demo = true; const ja = joinAlive; joinAlive = 0; demoTick(nowS()); W2.demo = keep; joinAlive = ja; };
-$('bChorus').onclick = () => { if (!chorus && !show && walkingResidents().length) startChorus(nowS()); };
-$('bClear').onclick = () => { const ids = new Set(residents.map(r => r.pid)); people = people.filter(p => !ids.has(p.id)); residents = []; stars.length = 0; saveResidents(); };
+$('bChorus').onclick = () => startGrandChorus('operator');
+$('bClear').onclick = () => { social.cancelAll(); for (const p of people.filter(q => q.resident)) replaceWithGrey(p); residents = []; stars.length = 0; social.edges.length = 0; saveResidents(); };
 
 // ───────────────────────── World v2: arrivals · shows · five-element chorus · stars ─────────────────────────
 const QS = new URLSearchParams(location.search);
 const isLocalW = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-const W2 = { big: 2.5, maxWalking: +(QS.get('max') || 100), tagMinutes: 10, frontSec: 120,
+const W2 = { big: LIFECYCLE.scale.arrival, maxWalking: +(QS.get('max') || 300), frontSec: 120, night: true, wallCooldown: 120,
   chorusEvery: QS.has('demo') || !isLocalW ? 100 : 8 * 60, chorusCooldown: QS.has('demo') || !isLocalW ? 60 : 180,
   demo: QS.has('demo') ? QS.get('demo') !== '0' : !isLocalW, entrySide: QS.get('side') || 'right' };
 const nowS = () => performance.now() / 1000;
 const residentColor = stem => { const c = STEMS[stem].c1; return { h: c.h, s: clamp(c.s, 30, 62), l: clamp(c.l + 12, 72, 86) }; };
 const glowW = new Map();
 function glowSprite(c){ const k = `${Math.round(c.h / 6)}_${Math.round(c.s / 10)}_${Math.round(c.l / 8)}`; let g = glowW.get(k); if (g) return g; g = document.createElement('canvas'); g.width = g.height = 48; const x = g.getContext('2d'); const gr = x.createRadialGradient(24, 24, 0, 24, 24, 24); gr.addColorStop(0, hslStr(c, .95, 12)); gr.addColorStop(.3, hslStr(c, .7)); gr.addColorStop(1, hslStr(c, 0)); x.fillStyle = gr; x.fillRect(0, 0, 48, 48); glowW.set(k, g); return g; }
-function frontRow(){ let j = 0; for (let k = 0; k < streetsY.length; k++) if (streetsY[k] < H - 34) j = k; return j; }
+function frontRow(){ let j = 0; for (let k = 0; k < streetsY.length; k++) if (streetsY[k] < H - 64) j = k; return j; }
 const hhmm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 // arrivals queue & show
 const arrivals = []; let show = null;
 function queueArrival(m){ if (!m.stem || !STEMS[m.stem] || seenMsgs.has(m.id)) return; seenMsgs.add(m.id); arrivals.push(m); ensureStart(); }
+// the person a comet lands on: grey, near where the visitor is walking, near the front
+function findHost(tx, ty){
+  let best = null, bd = 1e9;
+  for (const q of people){ if (q.resident || q.hostFor || q.ring || q.meet || q.hugging || q.ascending) continue; const d = Math.hypot(q.x - tx, (q.y - ty) * 1.6); if (d < bd){ bd = d; best = q; } }
+  return best;
+}
 function startShow(list){
-  const side = W2.entrySide === 'left' ? -40 : W + 40; const row = frontRow();
+  const right = W2.entrySide !== 'left', side = right ? W + 40 : -40, row = frontRow(), quiet = grand.active;
   const comets = list.map((m, i) => {
     const mate = m.partner ? residents.find(x => x.pair === m.partner && x.pid && !x.star) : null; const mp = mate ? people.find(q => q.id === mate.pid) : null;
-    const node = mp ? mp.node : nodeAt(clamp(Math.round((.15 + .7 * R()) * (streetsX.length - 1)), 0, streetsX.length - 1), row);
-    const tx = mp ? mp.x + 10 : node.x + (R() - .5) * 20, ty = mp ? mp.y : node.y;
-    return { m, node, mate: mp, sx: side, sy: H * (.14 + .08 * i), tx, ty, delay: i * .35 };
+    // Version B: land where the visitor is, on the side they walked in from, not anywhere along the wall
+    const at = right ? .8 - .07 * (i % 5) : .32 + .07 * (i % 5);   // clear of the corner labels
+    const node = mp ? mp.node : nodeAt(clamp(Math.round(at * (streetsX.length - 1)), 0, streetsX.length - 1), row);
+    const wantX = mp ? mp.x + 10 : clamp(W * at, 30, W - 30), wantY = mp ? mp.y : node.y;
+    const host = findHost(wantX, wantY);
+    if (host){ host.hostFor = m.id; host.pause = Math.max(host.pause, i * .35 + 3); host.goto = null; }
+    const tx = host ? host.x : wantX, ty = host ? host.y : wantY;
+    return { m, node, host, mate: mp, sx: side, sy: H * (.14 + .08 * i), tx, ty, delay: i * .35 };
   });
-  show = { list, comets, t: 0, landed: false, pair: comets.length === 1 && comets[0].mate ? comets[0] : null };
+  show = { list, comets, t: 0, landed: false, quiet, pair: comets.length === 1 && comets[0].mate ? comets[0] : null };
   if (AC){ const t0 = AC.currentTime + .05; comets.forEach((c, i) => playNote(stemMidi(c.m.stem, 0), t0 + i * .3, .09, 'bell', 0)); }
 }
 function landComet(c){
-  {
-    const m = c.m; const r = { id: m.id, source: 'aura', stem: m.stem, color: residentColor(m.stem), seed: m.seed || Math.floor(R() * 1e6), bw: m.bw || 1, pair: m.partner || null, createdAt: m.at || new Date().toISOString(), tag: m.tag || `${hanjaOf(m.stem)} ${hhmm(new Date())}`, landAt: { x: c.tx, y: c.ty, node: c.node } };
-    addResident(r, true);
-    const p = people.find(q => q.id === r.pid); if (!p) return;
-    const col = STEMS[m.stem].c1; bloom(c.tx, c.ty + 2, residentColor(m.stem), 2.2);
-    // the world notices: nearby crowd turns and takes a little of the newcomer's colour
-    for (const q of people){ if (q.resident) continue; const d = Math.hypot(q.x - c.tx, q.y - c.ty); if (d < 190){ q.pause = Math.max(q.pause, 2.5 + R()); q.dir = c.tx > q.x ? 1 : -1; q.target = Math.max(q.target, .55 * (1 - d / 190) + .2); q.tintT = 3 + R() * 2; } }
-    // welcome: someone whose element generates the newcomer comes to greet
-    if (!c.mate){ const el = STEMS[m.stem].el; const giver = people.filter(q => q.resident && q.stem && q !== p && !q.follow && GEN[STEMS[q.stem].el] === el && !q.hugging).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-      if (giver){ giver.welcome = p; giver.welcomeAt = nowS(); giver.seek = p; giver.hugCool = 0; giver.frontUntil = nowS() + 30; c.welcomer = giver; } }
-  }
+  const m = c.m, h = c.host, hostOk = h && people.includes(h) && !h.resident;
+  if (hostOk){ c.tx = h.x; c.ty = h.y; }
+  const r = { id: m.id, source: 'aura', stem: m.stem, color: residentColor(m.stem), seed: m.seed || Math.floor(R() * 1e6), bw: m.bw || 1, pair: m.partner || null, createdAt: m.at || new Date().toISOString(), tag: m.tag || `${hanjaOf(m.stem)} ${hhmm(new Date())}`,
+    name: m.name || null, no: m.no || null, shirt: m.shirt || null, accent: m.accent || null, hair: m.hair || null, motion: m.motion || null, met: [], landAt: { x: c.tx, y: c.ty, node: c.node } };
+  const p = addResident(r, true, hostOk ? h : null); if (!p) return;
+  c.person = p; bloom(c.tx, c.ty + 2, wearable(r.shirt || r.color), 2.2);
+  const P = PERSONAS[(m.motion && m.motion.persona) || 'lively'] || PERSONAS.lively;
+  // the first thing they do is what the visitor did a moment ago
+  if (grand.active){ grand.join(p); audio.sing(m.stem, 0, 0, .12, 0, 2.4); return; }
+  p.pause = Math.max(p.pause, 4);
+  if (P.gesture === 'wave') p.waveT = 3.4; else if (P.gesture === 'raise') p.singT = 3;
+  p.gestureAt = nowS() + 18;
+  c.welcomed = c.mate ? 0 : social.welcome(p, nowS());
 }
 function updateShow(dt){
   if (!show){
-    if (arrivals.length && !chorus){ const list = arrivals.length >= 3 ? arrivals.splice(0, 8) : [arrivals.shift()]; startShow(list); }
+    if (arrivals.length && (!grand.active || grand.canLand())){ const list = arrivals.length >= 3 ? arrivals.splice(0, 8) : [arrivals.shift()]; startShow(list); }
     return;
   }
   show.t += dt;
@@ -803,31 +789,33 @@ function updateShow(dt){
 }
 function drawShow(now){
   if (!show) return; const t = show.t; const env = clamp(t / .6, 0, 1) * clamp((7.4 - t) / .9, 0, 1);
-  ctx.fillStyle = `rgba(28,24,34,${.3 * env})`; ctx.fillRect(0, 0, W, H);
+  if (!show.quiet){ ctx.fillStyle = `rgba(28,24,34,${.3 * env})`; ctx.fillRect(0, 0, W, H); }
   for (const c of show.comets){
     const S = STEMS[c.m.stem]; const k0 = clamp((t - c.delay) / 2.2, 0, 1);
     if (k0 < 1){ for (let i = 0; i < 16; i++){ const k = clamp(k0 - i * .022, 0, 1); if (k <= 0) continue; const e = 1 - Math.pow(1 - k, 2); const u = 1 - e; const cx = (c.sx + c.tx) / 2, cy = Math.min(c.sy, c.ty) - H * .12;
         const x = u * u * c.sx + 2 * u * e * cx + e * e * c.tx, y = u * u * c.sy + 2 * u * e * cy + e * e * (c.ty - PERSON * 1.4); const R0 = (22 - i * 1.2) * (1 + .3 * Math.sin(now / 90)); ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = (1 - i / 16) * env; ctx.drawImage(glowSprite(S.c1), x - R0, y - R0, R0 * 2, R0 * 2); ctx.restore(); } }
     else { const k = clamp((t - c.delay - 2.2) / 1.4, 0, 1); if (k < 1){ ctx.save(); ctx.globalAlpha = (1 - k) * .9; ctx.strokeStyle = hslStr(S.c1, 1); ctx.lineWidth = 2.5; const rr = mulberry(7 + c.m.seed % 99); const pts = blobPts(c.tx, c.ty - PERSON * .6, 14 + k * 90, 8 + k * 46, 12, .08, rr); ctx.beginPath(); curveThrough(ctx, pts, true); ctx.stroke(); ctx.restore(); } }
   }
-  // banner
+  // banner (never during the chorus: the chorus has no words)
+  if (show.quiet) return;
   const a = clamp((t - 1.4) / .5, 0, 1) * clamp((7.3 - t) / .6, 0, 1); if (a <= 0) return;
   ctx.save(); ctx.globalAlpha = a;
+  const sideWord = W2.entrySide === 'left' ? 'left' : 'right', U = clamp(H / 720, 1, 2.2);
   let k1, k2, k3, glyph, col;
-  if (show.comets.length > 1){ glyph = show.comets.map(c => hanjaOf(c.m.stem)).join(' '); col = { h: 0, s: 0, l: 100 }; k1 = `${show.comets.length} spirits have arrived together`; k2 = 'Find yourselves in the front row'; k3 = hhmm(new Date()); }
+  if (show.comets.length > 1){ glyph = show.comets.map(c => hanjaOf(c.m.stem)).join(' '); col = { h: 0, s: 0, l: 100 }; k1 = `${show.comets.length} spirits have arrived together`; k2 = `Find yourselves near the ${sideWord} edge`; k3 = hhmm(new Date()); }
   else { const c = show.comets[0], m = c.m, S = STEMS[m.stem]; col = S.c1; glyph = S.hanja;
+    const who = m.name || S.en.replace(/^Spirit/, 'The Spirit');
     if (c.mate && m.relEn){ glyph = `${hanjaOf(c.mate.stem)} ${S.hanja}`; k1 = m.relEn; k2 = 'You arrived hand in hand'; }
-    else { k1 = `The ${S.en} has arrived`; k2 = 'Find yourself in the front row'; }
-    // 6장 C: someone whose element nourishes the newcomer comes to greet them
-    const wt = c.welcomer && c.welcomer.resident && c.welcomer.resident.tag;
-    k3 = (m.tag || `${S.hanja} ${hhmm(new Date())}`) + (c.welcomer ? `  ·  welcomed by ${wt || hanjaOf(c.welcomer.stem)}, ${STEMS[c.welcomer.stem].en.replace(/^Spirit/, 'the Spirit')}` : ''); }
-  ctx.font = '600 17px Inter, sans-serif'; const w1 = ctx.measureText(k1).width; ctx.font = '400 12px Inter, sans-serif'; const w2 = Math.max(ctx.measureText(k2).width, ctx.measureText(k3).width);
-  ctx.font = '900 30px "Noto Serif KR", serif'; const gw = ctx.measureText(glyph).width;
-  const bw = gw + Math.max(w1, w2) + 64, bh = 74, bx = W / 2 - bw / 2, by = 64;
+    else { k1 = `${who} has arrived`; k2 = m.shirt ? `Look for the ${colourWord(m.shirt)} figure near the ${sideWord} edge` : `Find yourself near the ${sideWord} edge`; }
+    k3 = [m.no ? `No.${m.no} today` : hhmm(new Date()), c.welcomed ? `welcomed by ${c.welcomed} neighbour${c.welcomed > 1 ? 's' : ''}` : ''].filter(Boolean).join('  ·  '); }
+  const fA = `600 ${17 * U}px Inter, sans-serif`, fB = `400 ${12.5 * U}px Inter, "Noto Serif KR", sans-serif`, fG = `900 ${30 * U}px "Noto Serif KR", serif`;
+  ctx.font = fA; const w1 = ctx.measureText(k1).width; ctx.font = fB; const w2 = Math.max(ctx.measureText(k2).width, ctx.measureText(k3).width);
+  ctx.font = fG; const gw = ctx.measureText(glyph).width;
+  const bw = gw + Math.max(w1, w2) + 64 * U, bh = 76 * U, bx = W / 2 - bw / 2, by = 64;
   ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + .5, by + .5, bw - 1, bh - 1);
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = hslStr(col, 1, 4); ctx.font = '900 30px "Noto Serif KR", serif'; ctx.fillText(glyph, bx + 18, by + bh / 2 + 1);
-  const tx = bx + 18 + gw + 22; ctx.fillStyle = '#fff'; ctx.font = '600 17px Inter, sans-serif'; ctx.fillText(k1, tx, by + 22);
-  ctx.fillStyle = '#bdbdbd'; ctx.font = '400 12px Inter, sans-serif'; ctx.fillText(k2, tx, by + 43); ctx.fillStyle = '#8a8a8a'; ctx.font = '400 12px Inter, "Noto Serif KR", sans-serif'; ctx.fillText(k3, tx, by + 60);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = hslStr(col, 1, 4); ctx.font = fG; ctx.fillText(glyph, bx + 18 * U, by + bh / 2 + 1);
+  const tx = bx + 18 * U + gw + 22 * U; ctx.fillStyle = '#fff'; ctx.font = fA; ctx.fillText(k1, tx, by + 22 * U);
+  ctx.fillStyle = '#bdbdbd'; ctx.font = fB; ctx.fillText(k2, tx, by + 44 * U); ctx.fillStyle = '#8a8a8a'; ctx.fillText(k3, tx, by + 62 * U);
   ctx.restore();
 }
 
@@ -842,104 +830,124 @@ function drawResidentFx(p, x, y, w, h, now){
   for (let i = p.ap.length - 1; i >= 0; i--){ const o = p.ap[i]; o.life -= .012; o.x += o.vx; o.y += o.vy; if (o.life <= 0){ p.ap.splice(i, 1); continue; }
     const s = (el === '金' ? 2.4 + Math.sin(now / 160 + o.tw) * 1.6 : 3.2) * (PERSON / 16); ctx.globalAlpha = Math.sin(o.life * Math.PI) * .85; ctx.drawImage(glowSprite(o.c), o.x - s, o.y - s, s * 2, s * 2); }
   ctx.restore();
+  // the name, large enough to read from where the visitor is standing
   const age = nowS() - (p.arrT || 0);
-  if ((age < W2.tagMinutes * 60 || chorus) && p.resident && p.resident.tag){
-    const txt = p.resident.tag; ctx.save(); ctx.font = '600 9.5px Inter, "Noto Serif KR", sans-serif'; const tw = ctx.measureText(txt).width + 16, th = 15; const bx = p.x - tw / 2, by = y + h * .08 - th - 2;
-    ctx.globalAlpha = .9; ctx.fillStyle = '#000'; ctx.fillRect(bx, by, tw, th); ctx.fillStyle = hslStr(S.c1, 1); ctx.fillRect(bx + 4, by + 5, 4, 4); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + 11, by + th / 2 + .5); ctx.restore();
+  if (p.resident && p.resident.tag && age < (LIFECYCLE.tagSec[p.stage] ?? 0)){
+    const txt = p.resident.tag, U = clamp(H / 720, 1, 2.2), big = p.stage === 'arrival', fs = (big ? 10.5 : 8) * U, th = fs * 1.65, sw = fs * .42;
+    ctx.save(); ctx.font = `600 ${fs}px Inter, "Noto Serif KR", sans-serif`; const tw = ctx.measureText(txt).width + fs * 1.7; const bx = p.x - tw / 2, by = y + h * .08 - th - 2;
+    ctx.globalAlpha = .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, by, tw, th); ctx.fillStyle = hslStr(S.c1, 1); ctx.fillRect(bx + fs * .4, by + (th - sw) / 2, sw, sw); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + fs * 1.15, by + th / 2 + .5); ctx.restore();
   }
 }
 
 // stars: residents beyond the walking limit rise into the sky band
 const stars = [];
 function starFrom(r){ const rr = mulberry((r.seed || 7) * 3 + 11); return { x: 20 + rr() * (W - 40), y: 8 + rr() * 52, c: STEMS[r.stem] ? STEMS[r.stem].c1 : (r.color || { h: 40, s: 50, l: 80 }), tw: rr() * 6, r }; }
-function promoteStars(){
-  const walking = people.filter(p => p.resident && !p.resident.star);
-  while (walking.length > W2.maxWalking){ walking.sort((a, b) => a.arrT - b.arrT); const p = walking.shift(); p.resident.star = true; stars.push(starFrom(p.resident)); people = people.filter(q => q !== p); if (p.followedBy) p.followedBy.follow = null; saveResidents(); }
+const maxWalkers = () => Math.min(W2.maxWalking, BENCH ? 1e9 : Math.floor(people.length * .85));
+/** the oldest beyond the limit rise as stars. Normally this happens as the chorus ends, together. */
+function ascend(p){
+  if (p.ascending || !p.resident) return;
+  p.resident.star = true; if (p.followedBy){ p.followedBy.follow = null; p.followedBy = null; } if (p.follow){ p.follow.followedBy = null; p.follow = null; }
+  p.goto = null; p.seek = null; p.wall = null; p.ascending = { t: 0, dur: 3.6 + R() * 1.4, sx: p.x, sy: p.y, big: p.big, star: starFrom(p.resident) };
+  audio.sing(p.stem, 7, R() * 1.5, .05, (p.x / W) * 1.6 - .8, 2.4); saveResidents();
+}
+const ascendDue = () => { for (const p of dueForStars(walkingResidents(), maxWalkers())) ascend(p); };
+// the chorus is the ceremony; if the city is far over its limit between choruses, they go anyway
+function promoteStars(){ const w = walkingResidents(), max = maxWalkers(); if (w.length > max * 1.15) ascendDue(); }
+// a resident's sprite is drawn at the size they will be seen at. Only one per frame is redrawn, so it never stutters.
+function resizeSprites(){
+  for (const p of people){ if (!p.resident || p.ascending) continue; const need = p.stage === 'citizen' ? 1 : W2.big; if (p.sprites.mult !== need && (need > 1 || p.big < 1.2)){ p.sprites = bakeSprites(p.t, need, true); return; } }
 }
 function drawStars(now){
-  if (!stars.length) return; ctx.save(); const bright = chorus ? 1.6 : 1;
+  if (!stars.length) return; ctx.save(); const bright = grand.starBoost;
   for (const s of stars){ const k = (.7 + .3 * Math.sin(now / 700 + s.tw)) * bright; const r = 3.2 * k; ctx.globalAlpha = clamp(.55 * k, 0, 1);
     ctx.beginPath(); ctx.moveTo(s.x, s.y - r * 1.6); ctx.quadraticCurveTo(s.x + r * .25, s.y - r * .25, s.x + r * 1.6, s.y); ctx.quadraticCurveTo(s.x + r * .25, s.y + r * .25, s.x, s.y + r * 1.6); ctx.quadraticCurveTo(s.x - r * .25, s.y + r * .25, s.x - r * 1.6, s.y); ctx.quadraticCurveTo(s.x - r * .25, s.y - r * .25, s.x, s.y - r * 1.6);
     ctx.fillStyle = hslStr(s.c, 1, -4); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = .6; ctx.stroke(); }
   ctx.restore();
 }
 
-// five-element chorus
-let chorus = null, lastChorus = nowS(), chorusH = 0;
+// ───────────────────────── Version B: who relates to whom (js/world-social.js) and the grand chorus (js/world-chorus.js) ─────────────────────────
+let lastChorus = nowS();
 const CYCLE = ['木', '火', '土', '金', '水'];
 function walkingResidents(){ return people.filter(p => p.resident && p.stem && !p.resident.star); }
 function presentElements(){ const t = nowS(); return new Set(walkingResidents().filter(p => t - p.arrT < 1800).map(p => STEMS[p.stem].el)); }
+const flowerMark = (g, x, y, kind, c, rr) => {
+  const s = PERSON * .2, ink = hsl(c.h, Math.min(90, c.s + 10), Math.max(20, c.l - 14), .85);
+  if (kind === 'flower'){ for (let i = 0; i < 5; i++){ const a = i / 5 * TAU; const pts = blobPts(x + Math.cos(a) * s * .8, y + Math.sin(a) * s * .55, s * .55, s * .42, 6, .2, rr); fillBlob(g, pts, hsl(c.h, c.s, c.l, .8)); sketchBlob(g, pts, rr, .5, .6); } fillBlob(g, blobPts(x, y, s * .3, s * .25, 5, .2, rr), 'rgba(246,206,120,.95)'); }
+  else if (kind === 'sprout'){ wline(g, x, y + s * .9, x + (rr() - .5), y - s * .3, rr, .4, .9, ink, 1); for (const d of [-1, 1]){ const pts = blobPts(x + d * s * .55, y - s * .4, s * .55, s * .28, 6, .2, rr); fillBlob(g, pts, hsl(c.h, c.s, c.l, .85)); sketchBlob(g, pts, rr, .5, .6); } }
+  else if (kind === 'gem'){ for (const [dx, dy] of [[0, 0], [s * .9, s * .3], [-s * .8, s * .35]]){ const pts = blobPts(x + dx, y + dy, s * .42, s * .5, 4, .1, rr); fillBlob(g, pts, hsl(c.h, c.s, Math.min(90, c.l + 8), .9)); sketchBlob(g, pts, rr, .5, .7); } }
+  else if (kind === 'puddle'){ const pts = blobPts(x, y, s * 2.1, s * .9, 9, .25, rr); fillBlob(g, pts, hsl(c.h, c.s, c.l, .32)); sketchBlob(g, pts, rr, .6, .45); }
+  else if (kind === 'ember'){ const pts = blobPts(x, y, s * 1.2, s * .7, 8, .4, rr); fillBlob(g, pts, 'rgba(90,70,60,.3)'); for (let i = 0; i < 3; i++) fillBlob(g, blobPts(x + (rr() - .5) * s * 1.6, y + (rr() - .5) * s * .7, s * .2, s * .2, 5, .3, rr), hsl(c.h, c.s, c.l, .8)); }
+  else { for (let i = 0; i < 4; i++){ const a = rr() * TAU; wline(g, x + Math.cos(a) * s, y + Math.sin(a) * s * .5, x + Math.cos(a) * s + (rr() - .5) * s, y + Math.sin(a) * s * .5 + (rr() - .5) * s * .5, rr, .3, 1.1, ink, .85); } }
+};
+const worldEnv = {
+  people: () => people, W: () => W, H: () => H, PERSON: () => PERSON, dpr: () => DPR, now: nowS, stems: STEMS, audio,
+  relation, bloom, glow: c => glowSprite(c), snap: snapToNode, saved: saveResidents,
+  elementColor: el => EL_COLOR[el], pitchOf: el => [0, 2, 4, 7, 9][EL_INFO[el].degree],
+  // a small lasting trace of a meeting on the pavement, on the slowly fading walking layer
+  mark: (x, y, kind, c) => flowerMark(flx, x, y, kind, c, mulberry(Math.floor(x * 7 + y * 13))),
+};
+const social = createSocial(worldEnv);
+const grand = createGrandChorus({ ...worldEnv, social, nightColor: 'rgb(52,50,92)', nightOn: () => W2.night, ascendDue,
+  logChorus: stems => logEvent('chorus', { elements: stems }),
+  onChorusEnd: () => { lastChorus = nowS(); document.body.classList.remove('singing'); } });
+function startGrandChorus(reason){ if (grand.active) return; document.body.classList.add('singing'); grand.start(reason); }
 function maybeChorus(t){
-  if (chorus || show) return; const wr = walkingResidents(); if (!wr.length) return; const els = presentElements();
-  if ((els.size === 5 && t - lastChorus > W2.chorusCooldown) || (wr.length >= 3 && t - lastChorus > W2.chorusEvery)) startChorus(t);
-}
-function startChorus(t){
-  const wr = walkingResidents(); const cx = W / 2, cy = H / 2;
-  const reps = CYCLE.map(el => wr.filter(p => STEMS[p.stem].el === el).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0] || null);
-  chorus = { t: 0, reps, full: reps.every(Boolean), played: new Set() };
-  for (const p of people){ p.pause = Math.max(p.pause, 30); }
-  logEvent('chorus', { elements: reps.filter(Boolean).map(p => p.stem) });
-}
-function updateChorus(dt){
-  if (!chorus) { chorusH = lerp(chorusH, 0, dt * 1.5); return; }
-  const c = chorus; c.t += dt; const present = c.reps.map((p, i) => [p, i]).filter(([p]) => p && people.includes(p));
-  present.forEach(([p, i], k) => { const at = 2 + k * 2.1; if (c.t > at && !c.played.has(i)){ c.played.add(i); if (AC){ const deg = EL_INFO[CYCLE[i]].degree; playNote(60 + PENTA[deg], AC.currentTime + .02, .12, 'bell', 0); playNote(48 + PENTA[deg], AC.currentTime + .05, .07, 'marimba', 0); } } });
-  const tFull = 2 + present.length * 2.1 + .6;
-  if (c.t > tFull && !c.played.has('all')){ c.played.add('all'); if (AC){ const t0 = AC.currentTime + .05; [0, 2, 4, 7, 9].forEach((d, i) => { playNote(60 + d, t0 + i * .06, .07, 'bell', 0); playNote(48 + d, t0, .05, 'marimba', 0); }); }
-    for (const p of people) if (!p.resident){ p.target = 1; } c.hold = true; }
-  if (c.t > tFull && c.t < tFull + 13) chorusH = lerp(chorusH, 1, dt * 1.2); else chorusH = lerp(chorusH, 0, dt * 1.2);
-  if (c.t > tFull + 13 && !c.played.has('release')){ c.played.add('release'); c.hold = false; for (const p of people){ p.pause = 0; if (!p.resident) p.target = 0; } }
-  c.tFull = tFull; if (c.t > tFull + 16){ chorus = null; lastChorus = nowS(); }
-}
-function drawChorus(now){
-  if (!chorus) return; const c = chorus; const present = c.reps.map((p, i) => [p, i]).filter(([p]) => p && people.includes(p));
-  const fade = clamp(((c.tFull || 20) + 15 - c.t) / 1.5, 0, 1);
-  ctx.save(); ctx.fillStyle = `rgba(28,24,34,${.22 * clamp(c.t / 1.5, 0, 1) * fade})`; ctx.fillRect(0, 0, W, H); ctx.restore();
-  let prev = null;
-  present.forEach(([p, i], k) => { const at = 2 + k * 2.1; if (c.t < at) return; const a = clamp((c.t - at) / .8, 0, 1) * fade; const S = STEMS[p.stem];
-    ctx.save(); ctx.globalCompositeOperation = 'screen'; const gr = ctx.createLinearGradient(0, p.y, 0, 0); gr.addColorStop(0, hslStr(S.c1, .8 * a, 8)); gr.addColorStop(1, hslStr(S.c1, 0)); ctx.fillStyle = gr; const bw = 16 + 6 * Math.sin(now / 200 + i); ctx.fillRect(p.x - bw / 2, 0, bw, p.y - PERSON); ctx.drawImage(glowSprite(S.c1), p.x - 40, p.y - PERSON * 2 - 40, 80, 80); ctx.restore();
-    if (prev){ const q = prev; ctx.save(); ctx.globalAlpha = a; ctx.lineCap = 'round'; const mx = (p.x + q.x) / 2, my = Math.min(p.y, q.y) - 120; ctx.strokeStyle = hslStr(S.c1, .85, 6); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(q.x, q.y - PERSON * 2); ctx.quadraticCurveTo(mx, my, p.x, p.y - PERSON * 2); ctx.stroke(); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.4; ctx.stroke(); ctx.restore(); }
-    prev = p;
-    // the spirit who sings this element's note, named in hanja
-    ctx.save(); ctx.globalAlpha = a; ctx.font = '900 22px "Noto Serif KR", serif'; ctx.textAlign = 'center'; const gt = hanjaOf(p.stem), gw2 = ctx.measureText(gt).width + 16; ctx.fillStyle = '#000'; ctx.fillRect(p.x - gw2 / 2, p.y - PERSON * 3.6 - 18, gw2, 34); ctx.fillStyle = hslStr(EL_COLOR[CYCLE[i]], 1, 6); ctx.textBaseline = 'middle'; ctx.fillText(gt, p.x, p.y - PERSON * 3.6); ctx.restore(); });
-  // the message
-  const t0 = (c.tFull || 12) + 2, a = clamp((c.t - t0) / 1, 0, 1) * fade; if (a <= 0) return;
-  // the closing line of the piece (PLAN §5)
-  ctx.save(); ctx.globalAlpha = a; const l1 = 'Everyone carries a light of their own.', l2 = 'You see it only when you come closer.';
-  ctx.font = '600 24px Inter, sans-serif'; const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 80; const bh = 110, bx = W / 2 - w / 2, by = H / 2 - bh / 2;
-  ctx.fillStyle = '#000'; ctx.fillRect(bx, by, w, bh); ctx.strokeStyle = '#fff'; ctx.strokeRect(bx + .5, by + .5, w - 1, bh - 1);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(l1, W / 2, by + 38); ctx.fillStyle = '#bdbdbd'; ctx.fillText(l2, W / 2, by + 72); ctx.restore();
+  if (grand.active || show) return; const els = presentElements();
+  if ((els.size === 5 && t - lastChorus > W2.chorusCooldown) || t - lastChorus > W2.chorusEvery) startGrandChorus('time');
 }
 // ───────────────────────── C8: standing in front of the wall (js/floor.js) ─────────────────────────
 // ?floor=1 uses a second camera looking at the floor (?floorcam=1 index, ?floorlabel=name);
 // ?floorsim=1 lets the operator test with the mouse in the bottom strip. Off otherwise.
 const FQ = new URLSearchParams(location.search);
-const FLOOR = { stillSec: 3, nearPx: 170, glowPx: 130 };
-const floor = new FloorSense({ mirror: FQ.has('floormirror') });
-let floorSpots = [];
-if (FQ.has('floor')) floor.start({ index: +(FQ.get('floorcam') || 1), label: FQ.get('floorlabel') });
-if (FQ.has('floorsim')){
+const FLOOR = { stillSec: 3, nearPx: 170, glowPx: 130, singPx: 260, mineMaxAge: 15 * 60, mineFresh: 3 * 60, mineColour: .3 };
+const floor = new WallSense({ mirror: FQ.has('floormirror') });
+let floorSpots = [], bothUpSince = null;
+if (FQ.has('wall')) floor.startPose({ index: +(FQ.get('wallcam') || 1), label: FQ.get('walllabel'), mirror: FQ.get('wallmirror') !== '0', rotate: +(FQ.get('wallrotate') || 0) });
+else if (FQ.has('floor')) floor.start({ index: +(FQ.get('floorcam') || 1), label: FQ.get('floorlabel') });
+if (FQ.has('floorsim') || FQ.has('wallsim')){
   floor.simulate(null);
   addEventListener('pointermove', e => floor.simulate(e.clientY > H * .75 ? e.clientX / W : null));
   document.documentElement.addEventListener('mouseleave', () => floor.simulate(null));
+  addEventListener('keydown', e => { if (e.code === 'Space'){ floor.simHands = 1; e.preventDefault(); } if (e.key === 'w') floor.sim2 = floor.sim2 == null ? clamp((floor.sim ?? .5) + (floor.sim > .5 ? -.2 : .2), .05, .95) : null; });
+  addEventListener('keyup', e => { if (e.code === 'Space') floor.simHands = 0; });
 }
+// who answers someone standing at the wall: the recent resident dressed most like them, else simply the newest
+function findMine(s){
+  const t = nowS(), list = walkingResidents().filter(p => t - p.arrT < FLOOR.mineMaxAge && isFree(p, t));
+  if (!list.length) return null;
+  if (s.color){ const near = list.map(p => [colourDistance(s.color, p.resident.shirt || p.resident.color), p]).sort((a, b) => a[0] - b[0])[0]; if (near[0] < FLOOR.mineColour) return near[1]; }
+  const newest = list.sort((a, b) => b.arrT - a.arrT)[0];
+  return t - newest.arrT < FLOOR.mineFresh ? newest : null;
+}
+function letGo(chosen){ if (!chosen) return; if (chosen.resident){ chosen.wall = null; chosen.goto = null; chosen.pause = 0; chosen.waveT = 0; if (people.includes(chosen)) snapToNode(chosen); } else chosen.held = false; }
 function updateFloor(now){
-  const before = new Map(floorSpots.map(s => [s.id, s]));
-  floorSpots = floor.step(now).map(s => ({ ...s, chosen: (before.get(s.id) || {}).chosen || null }));
-  // someone walked away: the person they were listening to goes back to grey
-  for (const [id, s] of before) if (s.chosen && !floorSpots.some(f => f.id === id)) s.chosen.held = false;
+  const before = new Map(floorSpots.map(s => [s.id, s])), t = nowS();
+  floorSpots = floor.step(now).map(s => { const b = before.get(s.id) || {}; return { ...s, chosen: b.chosen || null, up: b.up || false }; });
+  // someone walked away: whoever came to them goes back to their day
+  for (const [id, s] of before) if (s.chosen && !floorSpots.some(f => f.id === id)) letGo(s.chosen);
+  if (grand.active){ for (const s of floorSpots) if (s.chosen){ letGo(s.chosen); s.chosen = null; } return; }
+  let raised = 0; const frontY = H - PERSON * 2.4;
   for (const s of floorSpots){
     const cx = s.x * W;
-    // nearby crowd notices and turns toward them
-    for (const q of people){ if (q.resident || Math.abs(q.x - cx) > FLOOR.nearPx || q.y < H * .55) continue; if (R() < .02){ q.dir = cx > q.x ? 1 : -1; q.pause = Math.max(q.pause, 1.2); } }
-    // standing still for a while: the closest grey neighbour takes colour and sings (the early idea of listening)
+    // step closer: the people nearby turn round and take colour
+    for (const q of people){ if (q.resident || q.y < H * .55) continue; const d = Math.abs(q.x - cx); if (d > FLOOR.nearPx) continue; if (R() < .02){ q.dir = cx > q.x ? 1 : -1; q.pause = Math.max(q.pause, 1.2); } if (d < FLOOR.nearPx * .7){ q.target = Math.max(q.target, .55); q.tintT = Math.max(q.tintT || 0, 1.2); } }
+    // stand still: your own character comes to you, and does what you did
     if (s.still >= FLOOR.stillSec && !s.chosen){
-      let best = null, bd = 1e9;
-      for (const q of people){ if (q.resident || q.held || q.mix > .2) continue; const d = Math.hypot(q.x - cx, (q.y - H * .86) * 1.6); if (d < bd){ bd = d; best = q; } }
-      if (best){ s.chosen = best; best.held = true; best.holdT = 0; bloom(best.x, best.y + 1, best.t.color, .8);
-        if (AC){ const v = voice(best); playNote(noteMidi(v, 2), AC.currentTime + .01, .1, v.timbre, (best.x / W) * 1.6 - .8); } }
+      const mine = findMine(s);
+      if (mine){ s.chosen = mine; mine.wall = s.id; mine.goto = { x: clamp(cx, 20, W - 20), y: frontY, face: 1 }; mine.followedBy = mine.followedBy || null; bloom(cx, frontY, wearable(mine.resident.shirt || mine.resident.color), .9); audio.sing(mine.stem, 0, 0, .1, (cx / W) * 1.6 - .8); }
+      else { let best = null, bd = 1e9; for (const q of people){ if (q.resident || q.held || q.mix > .2) continue; const d = Math.hypot(q.x - cx, (q.y - H * .86) * 1.6); if (d < bd){ bd = d; best = q; } }
+        if (best){ s.chosen = best; best.held = true; best.holdT = 0; bloom(best.x, best.y + 1, best.t.color, .8); audio.sing(best.hidden, 2, 0, .1, (best.x / W) * 1.6 - .8); } }
     }
+    if (s.chosen && s.chosen.resident && Math.hypot(s.chosen.x - s.chosen.goto?.x, s.chosen.y - s.chosen.goto?.y) < 4){ if (s.chosen.gesture === 'raise') s.chosen.singT = Math.max(s.chosen.singT, .4); else s.chosen.waveT = Math.max(s.chosen.waveT, .4); if (s.chosen.goto) s.chosen.goto.face = cx >= W / 2 ? -1 : 1; }
+    // hands up: this part of the city sings
+    if (s.hands > .5){
+      raised++;
+      if (!s.up){ s.up = true; audio.note(72 + [0, 2, 4, 7, 9][s.id % 5], undefined, .1, 'bell', (cx / W) * 1.6 - .8, 2); }
+      for (const q of people){ const d = Math.hypot(q.x - cx, (q.y - frontY) * .8); if (d > FLOOR.singPx) continue; q.singT = Math.max(q.singT, .7); q.target = Math.max(q.target, 1); if (!q.resident) q.tintT = Math.max(q.tintT || 0, 1.5); q.pause = Math.max(q.pause, .7); }
+    } else s.up = false;
   }
+  // two or more people with their hands up together: the whole city answers
+  if (raised >= 2){ bothUpSince = bothUpSince ?? t; if (t - bothUpSince > 1.5 && t - lastChorus > W2.wallCooldown && !show) startGrandChorus('wall'); } else bothUpSince = null;
 }
 function drawFloor(now){
   for (const s of floorSpots){
@@ -950,7 +958,7 @@ function drawFloor(now){
     ctx.save(); ctx.globalAlpha = .35 * k; const rr = mulberry(Math.floor(now / 160) + s.id); const pts = blobPts(cx, H - 6, R0 * .45, 14, 10, .12, rr); ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); curveThrough(ctx, pts, true); ctx.stroke(); ctx.restore();
   }
 }
-function drawWorldOverlays(now){ drawFloor(now); drawChorus(now); drawShow(now); }
+function drawWorldOverlays(now){ drawFloor(now); social.draw(ctx, now); grand.drawFront(ctx, now); drawShow(now); }
 
 // HUD
 function w2Hud(){
@@ -961,24 +969,30 @@ function w2Hud(){
 }
 
 // demo arrivals when no aura screen is connected (preview / ?demo=1)
-let nextDemo = nowS() + 4;
+let nextDemo = nowS() + 4, demoNo = 0;
 function demoTick(t){
   if (!W2.demo || Date.now() - joinAlive < 15000 || show || arrivals.length || t < nextDemo) return;
   nextDemo = t + 9 + R() * 6;
-  const make = (stem, partner, rel) => ({ type: 'arrival', id: 'demo' + Math.random().toString(36).slice(2), stem, element: STEMS[stem].el, seed: Math.floor(R() * 1e6), bw: .9 + R() * .25, partner, relation: rel ? rel.type : null, relKo: rel ? rel.ko : null, relEn: rel ? rel.en : null, tag: `${hanjaOf(stem)} ${hhmm(new Date())}`, at: new Date().toISOString() });
+  const make = (stem, partner, rel) => { const tr = randomTraits(stem, R); return { type: 'arrival', id: 'demo' + Math.random().toString(36).slice(2), stem, element: STEMS[stem].el, seed: Math.floor(R() * 1e6), bw: .9 + R() * .25, partner, relation: rel ? rel.type : null, relKo: rel ? rel.ko : null, relEn: rel ? rel.en : null, tag: `${hanjaOf(stem)} ${tr.name}`, at: new Date().toISOString(), ...tr, no: ++demoNo }; };
   // prefer a missing element so the chorus can happen
   const missing = CYCLE.filter(e => !presentElements().has(e)); const pool = STEM_KEYS.filter(k => !missing.length || missing.includes(STEMS[k].el));
   const a = pool[Math.floor(R() * pool.length)];
   if (R() < .3){ const b = STEM_KEYS[Math.floor(R() * 10)]; const pid = 'pair-' + Math.random().toString(36).slice(2); const rel = relation(a, b); queueArrival(make(a, pid, null)); setTimeout(() => queueArrival(make(b, pid, rel)), 2600); }
   else queueArrival(make(a, null, null));
 }
-function w2Update(dt, t){ updateShow(dt); updateChorus(dt); maybeChorus(t); promoteStars(); demoTick(t); }
+let stageT = 0;
+function w2Update(dt, t){
+  updateShow(dt); grand.update(dt); maybeChorus(t); social.update(dt, nowS(), !grand.active); demoTick(t);
+  stageT -= dt; if (stageT <= 0){ stageT = .5; assignStages(walkingResidents(), nowS(), LIFECYCLE); promoteStars(); }
+  resizeSprites();
+}
 
 // ───────────────────────── settings (admin.html) ─────────────────────────
 function applySettings(S){
-  CONFIG.volume = S.worldVolume; if (master) master.gain.value = S.worldVolume;
+  audio.setVolume(S.worldVolume);
   if (!QS.has('max')) W2.maxWalking = S.maxWalking;
   if (!W2.demo) W2.chorusEvery = S.chorusEveryMin * 60;
+  LIFECYCLE.settledCount = S.settledCount; W2.night = S.chorusNight !== false && QS.get('night') !== '0';
 }
 applySettings(loadSettings());
 
@@ -995,7 +1009,7 @@ function benchTick(dt){
     if (bench.i >= bench.stages.length){ bench.done = true; console.log('WORLD BENCHMARK\n' + JSON.stringify(bench.rows)); return; }
     W2.maxWalking = 1e9; W2.demo = false;
     const want = bench.stages[bench.i];
-    while (walkingResidents().length < want){ const st = STEM_KEYS[Math.floor(R() * 10)]; addResident({ id: 'bench' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(R() * 1e6), bw: 1, createdAt: new Date().toISOString(), tag: `${hanjaOf(st)} bench` }, false); }
+    while (walkingResidents().length < want){ const st = STEM_KEYS[Math.floor(R() * 10)], tr = randomTraits(st, R); addResident({ id: 'bench' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(R() * 1e6), bw: 1, createdAt: new Date().toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); }
   }
 }
 function drawBench(){
@@ -1011,14 +1025,14 @@ function drawBench(){
 let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 60, uiT = 0;
 function loop(now){
   const dt = clamp((now - last) / 1000, 0, .05); last = now;
-  update(dt, now); updateFloor(now); w2Update(dt, now / 1000); benchTick(dt); render(now); drawBench(); scheduler();
+  update(dt, now); updateFloor(now); w2Update(dt, now / 1000); benchTick(dt); render(now); drawBench(); audio.tick(people, harmony, W, stemOf);
   fpsAcc += dt; fpsN++; if (fpsAcc > .5){ fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
   uiT -= dt; if (uiT <= 0){ uiT = .25;
     const voices = Math.min(CONFIG.maxVoices, people.filter(p => p.mix > .04).length);
     w2Hud();
     $('aPop').textContent = people.length; $('aAct').textContent = people.filter(p => p.mix > .04).length; $('aHar').textContent = Math.round(harmony * 100) + '%'; $('aFps').textContent = fps;
     $('soundNote').classList.toggle('on', !AC || AC.state !== 'running');
-    if ($('debug').classList.contains('on')){ const wr = walkingResidents(); $('debug').textContent = `WORLD  fps ${fps}\ncrowd ${people.length - wr.length}  residents ${wr.length}  stars ${stars.length}\nqueue ${arrivals.length}${show ? '  show ' + show.t.toFixed(1) + 's' : ''}${chorus ? '  chorus ' + chorus.t.toFixed(1) + 's' : ''}\nvoices ${voices}  harmony ${Math.round(harmony * 100)}%\naura link ${Date.now() - joinAlive < 4000 ? 'on' : 'off'}  audio ${AC ? AC.state : 'off'}  demo ${W2.demo ? 'on' : 'off'}\nfloor ${floor.state}  spots ${floorSpots.map(s => s.x.toFixed(2) + (s.still > 0 ? '·' + s.still.toFixed(1) + 's' : '')).join(' ') || '-'}`; }
+    if ($('debug').classList.contains('on')){ const wr = walkingResidents(); $('debug').textContent = `WORLD  fps ${fps}\ncrowd ${people.length - wr.length}  residents ${wr.length}  stars ${stars.length}\nstages ${['arrival', 'settled', 'citizen'].map(k => k[0] + wr.filter(p => p.stage === k).length).join(' ')}  meetings ${social.active.length}  rings ${social.rings.length}  web ${social.edges.length}\nqueue ${arrivals.length}${show ? '  show ' + show.t.toFixed(1) + 's' : ''}${grand.active ? '  chorus ' + grand.phase + ' ' + grand.time.toFixed(1) + 's' : ''}\nvoices ${voices}  harmony ${Math.round(harmony * 100)}%  level ${audio.level().toFixed(3)}\naura link ${Date.now() - joinAlive < 4000 ? 'on' : 'off'}  audio ${AC ? AC.state : 'off'}  demo ${W2.demo ? 'on' : 'off'}\nfloor ${floor.state}  spots ${floorSpots.map(s => s.x.toFixed(2) + (s.still > 0 ? '·' + s.still.toFixed(1) + 's' : '')).join(' ') || '-'}`; }
   }
   requestAnimationFrame(loop);
 }
@@ -1026,9 +1040,10 @@ function loop(now){
 let resizeT = null;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => {
   if (show){ arrivals.unshift(...show.comets.filter(c => !c.landed).map(c => c.m)); show = null; }
-  chorus = null; floorSpots = [];
-  const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } }, 300); });
+  grand.cancel(); document.body.classList.remove('singing'); social.cancelAll(); floorSpots = [];
+  const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage]; relinkEdges(); }, 300); });
 let booted = false;
+if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
 setTimeout(() => { if (!people.length) boot(); }, 1500);

@@ -19,7 +19,7 @@ await test('arrival message has the PLAN §8-2 fields and nothing else about the
   assert.equal(m.at, '2026-11-04T05:32:00.000Z');
   assert.ok(Number.isInteger(m.seed));
   assert.ok(m.bw >= .85 && m.bw <= 1.2);
-  const allowed = ['type', 'id', 'stem', 'element', 'yin', 'ratio', 'color', 'seed', 'bw', 'partner', 'relation', 'relationId', 'relEn', 'relKo', 'tag', 'at'];
+  const allowed = ['type', 'id', 'stem', 'element', 'yin', 'ratio', 'color', 'seed', 'bw', 'partner', 'relation', 'relationId', 'relEn', 'relKo', 'tag', 'at', 'name', 'no', 'shirt', 'accent', 'hair', 'motion'];
   assert.deepEqual(Object.keys(m).sort(), allowed.sort(), 'no image, face or video data');
 });
 
