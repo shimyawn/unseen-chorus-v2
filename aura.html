@@ -32,50 +32,53 @@
   #soundNote { position:fixed; right:16px; bottom:12px; font-size:11px; letter-spacing:.12em; color:#525252; text-transform:uppercase; display:none; pointer-events:none; }
   #soundNote.on { display:block; }
 
-  /* people overlay: head tags + reveal cards (v0.4 layout, CLOSER style) */
+  /* people overlay. Version B: a Korean card. Hanji paper, ink, one red seal, a thin stripe of the five directional colours. */
+  :root { --paper:#f2ebdd; --ink:#27211b; --ink2:#6c6252; --ink3:#9a8f7c; --seal:#b23a2e; --rule:rgba(39,33,27,.2); --serif:Georgia,'Times New Roman',serif;
+    --hanji:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8 .3' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .13 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
   #people { position:fixed; inset:0; pointer-events:none; }
-  .tag { position:absolute; left:0; top:0; display:flex; align-items:center; gap:8px; padding:6px 12px 6px 10px; background:#000; border:1px solid #fff; font-size:clamp(11px,1.25vmin,15px); font-weight:600; letter-spacing:.08em; white-space:nowrap; transform:translate(-50%,-100%); transition:opacity .4s; }
-  .tag i { width:8px; height:8px; border-radius:50%; background:#fff; flex:none; }
-  .tag .hz { font-size:1.15em; letter-spacing:.02em; }
-  .card { position:absolute; left:0; bottom:calc(3.2vh + clamp(52px,6vmin,80px)); width:var(--cw,370px); padding:clamp(14px,1.9vmin,24px) clamp(16px,2.1vmin,26px); background:#000; border:1px solid #2a2a2a; opacity:0; transform:translate(-50%,20px); transition:opacity .6s, transform .6s; }
+  .tag { position:absolute; left:0; top:0; display:flex; align-items:center; gap:7px; padding:5px 11px 5px 9px; background:var(--paper) var(--hanji); color:var(--ink); font-size:clamp(11px,1.25vmin,15px); font-weight:600; letter-spacing:.06em; white-space:nowrap; transform:translate(-50%,-100%); transition:opacity .4s; }
+  .tag i { width:7px; height:7px; background:var(--seal); flex:none; }
+  .tag .hz { font-size:1.15em; letter-spacing:.02em; font-weight:900; }
+  .card { position:absolute; left:0; bottom:calc(3.2vh + clamp(52px,6vmin,80px)); width:var(--cw,370px); background:var(--paper) var(--hanji); color:var(--ink); opacity:0; transform:translate(-50%,16px); transition:opacity .9s, transform .9s; box-shadow:0 10px 40px rgba(0,0,0,.35); container-type:inline-size; }
   .card.on { opacity:1; transform:translate(-50%,0); }
-  .card .k { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
-  .card .row { display:flex; align-items:center; gap:clamp(12px,1.8vmin,22px); margin-top:clamp(8px,1.2vmin,14px); }
-  .card { container-type:inline-size; }
-  .card .big { font-size:clamp(38px,6.2vmin,84px); font-weight:900; line-height:1; letter-spacing:.02em; white-space:nowrap; }
-  .card .name { font-size:clamp(15px,2vmin,26px); font-weight:700; line-height:1.15; }
-  .card .sub { margin-top:4px; font-size:clamp(11px,1.3vmin,15px); color:#bdbdbd; }
-  .card .line { margin-top:clamp(10px,1.5vmin,18px); font-size:clamp(13px,1.6vmin,20px); line-height:1.4; color:#e8e8e8; }
-  .card .bars { margin-top:clamp(12px,1.8vmin,22px); display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
-  .card .bars i { display:block; height:5px; background:#1c1c1c; position:relative; overflow:hidden; }
-  .card .bars i b { position:absolute; left:0; top:0; bottom:0; width:0; transition:width 1s .2s; }
-  .card .bars span { display:block; margin-top:6px; font-size:clamp(9px,1.05vmin,12px); font-weight:600; color:#8a8a8a; letter-spacing:.04em; white-space:nowrap; }
-  .card .bars span.me { color:#fff; }
-  .card .bars span em { font-style:normal; }
-  /* three or four people side by side: a compact card */
+  .card .saek { display:flex; height:clamp(4px,.55vmin,7px); }
+  .card .saek b { display:block; flex:0 0 0; transition:flex-grow 1.2s .2s; }
+  .card .in { padding:clamp(14px,2vmin,26px) clamp(16px,2.2vmin,28px) clamp(12px,1.7vmin,22px); }
+  .card .row { display:flex; gap:clamp(14px,2vmin,26px); align-items:flex-start; }
+  .card .col { flex:none; display:flex; flex-direction:column; align-items:center; gap:clamp(8px,1vmin,12px); }
+  .card .big { writing-mode:vertical-rl; text-orientation:upright; font-size:clamp(38px,5.6vmin,74px); font-weight:900; line-height:1; letter-spacing:.06em; color:var(--ink); }
+  .card .sealbox { width:clamp(20px,2.5vmin,32px); height:clamp(20px,2.5vmin,32px); display:grid; place-items:center; background:var(--seal); color:var(--paper); font-size:clamp(13px,1.7vmin,21px); font-weight:900; line-height:1; border-radius:2px; }
+  .card .tx { min-width:0; flex:1; }
+  .card .name { font-family:var(--serif); font-size:clamp(18px,2.45vmin,31px); line-height:1.16; font-weight:400; letter-spacing:-.005em; }
+  .card .sub { margin-top:clamp(5px,.7vmin,9px); font-size:clamp(11px,1.25vmin,15px); color:var(--ink2); }
+  .card .line { margin-top:clamp(10px,1.4vmin,18px); font-family:var(--serif); font-style:italic; font-size:clamp(13px,1.6vmin,20px); line-height:1.42; color:var(--ink); }
+  .card .why { margin-top:clamp(8px,1.1vmin,14px); font-size:clamp(10px,1.1vmin,13px); color:var(--ink2); }
+  .card .bars { margin-top:clamp(3px,.4vmin,5px); font-size:clamp(10px,1.1vmin,13px); color:var(--ink3); }
+  .card .foot { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-top:clamp(10px,1.4vmin,18px); padding-top:clamp(8px,1.1vmin,13px); border-top:1px solid var(--rule); }
+  .card .mark { min-width:0; }
+  .card .mark > span { display:block; font-size:clamp(9px,1vmin,12px); letter-spacing:.03em; color:var(--ink3); }
+  .card .mark b { display:block; margin-top:3px; font-size:clamp(13px,1.65vmin,21px); line-height:1.25; font-weight:600; }
+  .card .mark b .hz { font-weight:900; margin-right:.3em; }
+  /* the name code stays quiet: ink on the paper, small, and it comes in after the spirit has been read */
+  .card .qr { display:flex; align-items:center; gap:8px; flex:none; opacity:0; transition:opacity 1.4s; height:0; overflow:hidden; }
+  .card .qr.on { height:auto; overflow:visible; }
+  .card .qr.show { opacity:1; }
+  .card .qr canvas { display:block; image-rendering:pixelated; flex:none; margin:-6px -6px -6px 0; }
+  .card .qr span { display:block; width:5.4em; text-align:right; font-size:clamp(9px,1vmin,12px); line-height:1.3; color:var(--ink3); }
   @container (max-width: 330px){
-    .card .row { flex-direction:column; align-items:flex-start; gap:6px; }
-    .card .big { font-size:clamp(34px,4.6vmin,60px); }
-    .card .name { font-size:clamp(14px,1.7vmin,20px); }
-    .card .bars span em { display:block; }
-    .card .mark > span { display:none; }
+    .card .big { font-size:clamp(32px,4.4vmin,56px); }
+    .card .name { font-size:clamp(15px,1.9vmin,22px); }
+    .card .foot { flex-direction:column; align-items:flex-start; }
+    .card .mark > span, .card .qr span { display:none; }
   }
-  @container (max-width: 330px){ .card .qr { flex-direction:column; align-items:flex-start; } .card .qr canvas { width:clamp(84px,10vmin,130px); } }
-  @container (max-width: 210px){ .card .line, .card .sub, .card .qr span { display:none; } }
-  .card .mark { margin-top:clamp(10px,1.5vmin,18px); padding-top:clamp(8px,1.2vmin,12px); border-top:1px solid #222; display:flex; justify-content:space-between; align-items:baseline; font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.16em; color:#8a8a8a; }
-  .card .mark b { color:#fff; font-size:clamp(12px,1.5vmin,18px); letter-spacing:.04em; text-align:right; }
-  /* Version B: optional, put your own name on it from your phone */
-  .card .qr { display:none; align-items:center; gap:clamp(10px,1.4vmin,16px); margin-top:clamp(10px,1.4vmin,16px); padding-top:clamp(10px,1.4vmin,14px); border-top:1px solid #222; }
-  .card .qr.on { display:flex; }
-  .card .qr canvas { width:clamp(92px,13vmin,170px); height:auto; flex:none; display:block; image-rendering:pixelated; }
-  .card .qr b { display:block; font-size:clamp(12px,1.55vmin,19px); line-height:1.25; }
-  .card .qr span { display:block; margin-top:4px; font-size:clamp(11px,1.25vmin,15px); color:#bdbdbd; }
-  /* v0.4 relation box over the strongest pair */
-  #relbox { position:absolute; left:0; top:0; transform:translate(-50%,-100%); padding:clamp(10px,1.4vmin,16px) clamp(16px,2vmin,24px); background:#000; border:1px solid #fff; text-align:center; white-space:nowrap; opacity:0; transition:opacity .5s; }
-  #relbox .kind { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.2em; color:#8a8a8a; }
+  @container (max-width: 210px){ .card .line, .card .sub, .card .why, .card .bars { display:none; } .card .sealbox { display:none; } }
+  /* the relation over the strongest pair */
+  #relbox { position:absolute; left:0; top:0; transform:translate(-50%,-100%); padding:clamp(9px,1.2vmin,15px) clamp(16px,2vmin,24px); background:var(--paper) var(--hanji); color:var(--ink); text-align:center; white-space:nowrap; opacity:0; transition:opacity .5s; box-shadow:0 8px 28px rgba(0,0,0,.3); }
+  #relbox .kind { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.2em; color:var(--seal); }
   #relbox .pair { margin-top:4px; font-size:clamp(14px,1.8vmin,22px); font-weight:900; letter-spacing:.04em; }
-  #relbox .pair em { font-style:normal; color:#525252; margin:0 .5em; font-family:'Inter',sans-serif; font-weight:400; }
-  #relbox .txt { margin-top:4px; font-size:clamp(13px,1.7vmin,21px); font-weight:600; }
+  #relbox .pair em { font-style:normal; color:var(--ink3); margin:0 .5em; font-family:'Inter',sans-serif; font-weight:400; }
+  #relbox .txt { margin-top:3px; font-family:var(--serif); font-size:clamp(13px,1.7vmin,21px); }
+  #caption { background:var(--paper) var(--hanji); color:var(--ink); border:none; font-family:var(--serif); font-weight:400; letter-spacing:0; }
 </style>
 </head>
 <body>
@@ -101,6 +104,7 @@
 //   v2 additions → vision.js (pose + masks + colour vote), aura-gl.js (TouchDesigner-style particles)
 import { Vision } from './js/vision.js';
 import { AuraGL } from './js/aura-gl.js';
+import { SoftAura } from './js/aura-soft.js';
 import { Chorus, stemMidi, TIMBRE } from './js/audio.js';
 import { createChannel, arrivalMessage } from './js/channel.js';
 import { loadSettings } from './js/settings.js';
@@ -127,7 +131,8 @@ const CONFIG = {
   stems: stemParam('stem') ? [stemParam('stem')] : [stemParam('a'), stemParam('b')].filter(Boolean),
   debug: q.has('debug'),
   labelAlpha: 0.38,                    // debug mask tint
-  gl: q.get('gl') !== '0',             // TouchDesigner particle layer
+  gl: q.get('gl') === '1',             // the first builds' fire-like particle layer, kept to compare: ?gl=1
+  soft: q.get('soft') !== '0' && q.get('gl') !== '1',         // swaying blur and floating motifs (js/aura-soft.js); ?soft=0 = the first builds' warm glow
   glGain: 0.22,
   flow: {                              // PLAN §4 / v0.4
     readSec: 1.6,                      // first seen → reveal
@@ -138,6 +143,7 @@ const CONFIG = {
     sendCaptionSec: 4,
     pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
+  qrAfterSec: 3.5,                     // the name code fades in this long after the reveal
   artEvery: 9,                         // seconds between replays of the relation picture while two people stay together
   arrow: { chevrons: 5, reach: .42, particleRate: .45, speed: 1.1 },   // Version B: fills during the 5 s, then flows toward the world
   worldSide: q.get('side') === 'left' ? 'left' : 'right',   // which edge faces the projection (PLAN §7)
@@ -160,8 +166,11 @@ const video = $('cam');
 let W = 0, H = 0, DPR = 1, U = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false;
 let debugOn = CONFIG.debug;
 $('debug').classList.toggle('on', debugOn);
-const aura = new AuraGL($('gl'), { gain: CONFIG.glGain });
-if (!CONFIG.gl) $('gl').style.display = 'none';
+const aura = CONFIG.gl ? new AuraGL($('gl'), { gain: CONFIG.glGain }) : { C: {}, ok: false, error: 'off (?gl=1 turns it on)', resize(){}, frame(){} };
+const soft = new SoftAura();
+if (!CONFIG.gl && !CONFIG.soft) $('gl').style.display = 'none';
+const GLOW_SCALE = .5;   // the soft aura's blur canvas, in CSS pixels
+const glowCtx = !CONFIG.gl && CONFIG.soft ? $('gl').getContext('2d') : null;
 const chorus = new Chorus({ sink: q.get('sink') });
 // 8-hour day: if the GPU drops the aura layer or the webcam disconnects, start the page again
 aura.onLost = () => setTimeout(() => location.reload(), 2000);
@@ -194,6 +203,7 @@ function resize(){
   cv.width = artCv.width = Math.round(W * DPR); cv.height = artCv.height = Math.round(H * DPR);
   if (CONFIG.model === 'sim') vision.setSimSize(W, H);
   aura.resize(W, H, DPR);
+  if (glowCtx){ $('gl').width = Math.round(W * GLOW_SCALE); $('gl').height = Math.round(H * GLOW_SCALE); }
 }
 addEventListener('resize', resize);
 
@@ -440,7 +450,7 @@ function strandPoint(A, B, t, i, time, amp){
 function drawBaseLine(L, time){
   const A = screenBody(L.a).torso, B = screenBody(L.b).torso, ca = colorOf(L.a), cb = colorOf(L.b), s = L.strength, n = 4 + Math.round(s * 4), amp = (26 + 34 * s) * U;
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 1.3 * U;
-  const gr = ctx.createLinearGradient(A.x, A.y, B.x, B.y); gr.addColorStop(0, hslStr(ca, .8 * s, 8)); gr.addColorStop(.5, `rgba(255,255,255,${.75 * s})`); gr.addColorStop(1, hslStr(cb, .8 * s, 8)); ctx.strokeStyle = gr;
+  const gr = ctx.createLinearGradient(A.x, A.y, B.x, B.y); gr.addColorStop(0, hslStr(ca, .5 * s, 8)); gr.addColorStop(.5, `rgba(255,255,255,${.3 * s})`); gr.addColorStop(1, hslStr(cb, .5 * s, 8)); ctx.strokeStyle = gr;
   for (let i = 0; i < n; i++){ ctx.beginPath(); for (let k = 0; k <= 24; k++){ const q = strandPoint(A, B, k / 24, i, time, amp); k ? ctx.lineTo(q.x + Math.sin(time * 3 + k * .7 + i) * 2 * U, q.y) : ctx.moveTo(q.x, q.y); } ctx.stroke(); }
   ctx.restore();
   if (Math.random() < .6 * s){ const i = Math.floor(rnd(n)), dir = Math.random() < .5;
@@ -582,6 +592,7 @@ function updateRelBox(L){
 // ───────── CLOSER visual layer (ported from reference/CLOSER.html §5–6) ─────────
 const rising = [], ripples = [];
 function spawnRising(p, big = false){
+  if (CONFIG.soft){ if (big) soft.burst(p.id); return; }
   if (!p.geo || !p.stem) return;
   if (rising.length >= CONFIG.closer.maxRising) rising.shift();
   const B = screenBody(p), c = colours(p.stem), spread = B.r * (big ? 1.35 : .95) * (1 + (p.boost || 0) * .3);
@@ -657,32 +668,37 @@ function domFor(p){
   let d = dom.get(p.id); if (d) return d;
   const tag = document.createElement('div'); tag.className = 'tag';
   const card = document.createElement('div'); card.className = 'card';
-  card.innerHTML = `<div class="k">YOUR AURA</div><div class="row"><div class="big hz"></div><div><div class="name"></div><div class="sub"></div></div></div><div class="line"></div><div class="bars"></div><div class="mark"><span>FIND YOURSELF IN THE WORLD</span><b></b></div><div class="qr"><canvas></canvas><div><b>Put your own name on it</b><span>Optional. Scan with your phone.</span><span class="wifi"></span></div></div>`;
+  card.innerHTML = `<div class="saek"></div><div class="in"><div class="row"><div class="col"><div class="big hz"></div><div class="sealbox hz"></div></div><div class="tx"><div class="name"></div><div class="sub"></div><div class="line"></div><div class="why"></div><div class="bars"></div></div></div><div class="foot"><div class="mark"><span>You will walk in the world as</span><b></b></div><div class="qr"><span class="wifi"></span><canvas></canvas></div></div></div>`;
   $('people').append(tag, card); d = { tag, card, tagKey: '' }; dom.set(p.id, d); return d;
 }
 function removeDom(p){ const d = dom.get(p.id); if (!d) return; d.tag.remove(); d.card.classList.remove('on'); setTimeout(() => d.card.remove(), 700); dom.delete(p.id); }
 function fillCard(d, p){
   const L = p.locked, st = STEM[L.stem], c = st.aura[0], el = ELEMENTS[st.element];
   const q$ = s => d.card.querySelector(s);
-  q$('.big').textContent = st.hanja; q$('.big').style.color = `hsl(${c.h},${c.s}%,${clamp(c.l + 6, 60, 88)}%)`;
+  q$('.big').textContent = st.hanja; q$('.sealbox').textContent = st.stem;
   q$('.name').textContent = st.en;
   q$('.sub').textContent = `${st.yin ? 'Yin' : 'Yang'} ${el.en} · ${st.yin ? 'a pale colour' : 'a deep colour'}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
   q$('.line').textContent = L.line.en;
-  q$('.k').textContent = L.reason ? `YOUR AURA · ${L.reason.toUpperCase()}` : 'YOUR AURA';
-  q$('.bars').innerHTML = ELEMENT_ORDER.map(e => { const v = L.ratio[e] || 0, ac = ELEMENTS[e].aura[0];
-    return `<div><i><b style="background:hsl(${ac.h},${ac.s}%,${clamp(ac.l, 50, 80)}%)" data-w="${Math.round(v * 100)}"></b></i><span class="${e === st.element ? 'me' : ''}"><em>${ELEMENTS[e].en}</em> ${Math.round(v * 100)}%</span></div>`; }).join('');
+  q$('.why').textContent = L.reason || '';
+  // 오방색: the five directional colours, as wide as each element's share
+  q$('.saek').innerHTML = ELEMENT_ORDER.map(e => `<b style="background:${OBANG[e]}" data-w="${Math.round((L.ratio[e] || 0) * 100)}"></b>`).join('');
+  q$('.bars').textContent = ELEMENT_ORDER.filter(e => (L.ratio[e] || 0) >= .05).sort((x, y) => L.ratio[y] - L.ratio[x]).map(e => `${ELEMENTS[e].en} ${Math.round(L.ratio[e] * 100)}%`).join(' · ');
+  requestAnimationFrame(() => d.card.querySelectorAll('.saek b').forEach(b => { b.style.flexGrow = b.dataset.w; }));
   fillName(d, p);
   requestAnimationFrame(() => d.card.querySelectorAll('.bars b').forEach(b => b.style.width = b.dataset.w + '%'));
 }
+const OBANG = { 木: '#2f6f8f', 火: '#b23a2e', 土: '#d9a93a', 金: '#fbf8f0', 水: '#27211b' };   // 청 적 황 백 흑
 // the name grows out of what the visitor does while standing here, so it can change until they leave
 function fillName(d, p){
   const stem = p.locked.stem, name = fullName(p), typed = typedNames.has(p.nameCode), base = typed ? null : phoneBase;
   // a phone that has already named this spirit doesn't need the code any more
   if (d.qrFor !== (base ? base + p.nameCode : '')){
     d.qrFor = base ? base + p.nameCode : '';
-    const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base);
-    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, 340); box.querySelector('.wifi').textContent = q.get('wifi') ? `Wi-Fi: ${q.get('wifi')}` : 'On the gallery Wi-Fi.'; }
+    const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base); box.classList.remove('show');
+    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Your own name? Scan. Wi-Fi: ${q.get('wifi')}` : 'Your own name? Scan.'; }
   }
+  // it arrives after the spirit has had its moment
+  if (base && p.firstRevealAt != null && performance.now() / 1000 - p.firstRevealAt > CONFIG.qrAfterSec) d.card.querySelector('.qr').classList.add('show');
   if (d.nameKey === stem + name) return; d.nameKey = stem + name;
   d.card.querySelector('.mark b').innerHTML = `<span class="hz">${STEM[stem].hanja}</span> ${escapeHtml(name)}`;
 }
@@ -796,6 +812,15 @@ function hud(t, people, links){
   ].filter(Boolean).join('\n');
 }
 
+// what the soft aura needs to know about each person
+function softItems(people){
+  const R = { x: view.ox, y: view.oy, w: vision.fw * view.S, h: vision.fh * view.S };
+  return people.filter(p => p.geo && p.stem && p.intensity > .01).map(p => {
+    const B = screenBody(p), hands = ['lwr', 'rwr'].map(n => kpS(p, n)).filter(Boolean);
+    return { id: p.id, stem: p.stem, k: p.intensity, boost: p.boost || 0, present: !!p.present, mask: vision.labels, slot: vision.people.indexOf(p) + 1, rect: R, body: { bw: B.bw, head: B.head, torso: B.torso, hands } };
+  });
+}
+
 // ───────── frame ─────────
 let lastNow = performance.now();
 // 60 fps is enough for the camera (usually 30) and the particles; a 120 Hz screen would otherwise double the heat. ?fps=0 = no cap
@@ -819,12 +844,16 @@ function frame(now){
   vision.drawSource(ctx, view.S, view.ox, view.oy, DPR);
   ctx.fillStyle = `rgba(14,10,16,${Math.min(.2, CONFIG.overlay)})`; ctx.fillRect(0, 0, W, H);
   if (debugOn) drawDebug(people);
+  if (CONFIG.soft){
+    if (glowCtx){ glowCtx.setTransform(GLOW_SCALE, 0, 0, GLOW_SCALE, 0, 0); glowCtx.clearRect(0, 0, W, H); }
+    soft.draw(ctx, softItems(people), dt, t, glowCtx);
+  }
   for (const p of people){
     if (!p.geo) continue;
     p.phase = (p.phase || rnd(TAU)) + .02;
     const B = screenBody(p);
     if (p.present && !p.locked) drawReadingHalo(p, B, t);
-    if (p.stem && p.intensity > .01){ drawWarmAura(p, B); if (p.present && Math.random() < CONFIG.closer.spawn * p.intensity) spawnRising(p); }
+    if (!CONFIG.soft && p.stem && p.intensity > .01){ drawWarmAura(p, B); if (p.present && Math.random() < CONFIG.closer.spawn * p.intensity) spawnRising(p); }
     if (p.locked) drawArrow(p, B, t);
   }
   for (const L of all) if (L.strength > .05){ drawEmbraceCloud(L, t); drawBaseLine(L, t); }

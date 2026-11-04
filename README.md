@@ -63,7 +63,8 @@ Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smil
 | `?model=movenet` | MoveNet instead of MediaPipe (to compare) |
 | `?stem=壬` | pin every visitor to one spirit |
 | `?side=left` | the projection is on the left |
-| `?gl=0` | turn off the TouchDesigner particle layer |
+| `?gl=1` | the earlier fire-like particle layer, to compare |
+| `?soft=0` | the earlier warm glow instead of the swaying blur |
 | `?cam=Logitech` | pick the webcam by name (when a floor camera is also plugged in) |
 | `?sink=USB` | send this screen's sound to a named speaker (also on world.html) |
 | `?bench=1` (with `sim`) | fps for 1–4 people |
@@ -91,6 +92,8 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `aura.html` | Step 1: camera, CLOSER aura, reveal card, connections, send |
 | `world.html` | Step 2: the city, arrivals, residents, chorus, stars, floor sensing |
 | `admin.html` | residents, export, settings, checks |
+| `auras.html` | all 10 auras side by side |
+| `js/aura-soft.js` | the swaying blur and the ten floating motifs |
 | `effects.html` | all 15 relation effects, on loop |
 | `js/relation-art.js` | the 15 drawn effects, shared by both screens |
 | `name.html` | the phone page for typing a name |
@@ -105,7 +108,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `js/hand.js` | hand-drawn primitives from v0.3 |
 | `js/elements.js` | the ten spirits, colours, motion, notes, lines, `relation(a, b)` |
 | `js/vision.js` | pose + per-person masks + tracking + clothing-colour vote, sim people |
-| `js/aura-gl.js` | GPU particles, feedback trails, bloom, rim light |
+| `js/aura-gl.js` | the earlier GPU particles, off unless `?gl=1` |
 | `js/audio.js` | Web Audio from v0.4: one timbre per element, C pentatonic |
 | `js/channel.js` | link between the windows + arrival message |
 | `js/store.js` | IndexedDB residents |

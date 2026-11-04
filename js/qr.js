@@ -79,10 +79,15 @@ export function encodeQR(text){
   for (let mask = 0; mask < 8; mask++){ const m = build(v, words, mask), p = penalty(m); if (p < low){ low = p; best = m; } }
   return best;
 }
-/** draw on a canvas: black on white with the required quiet zone */
-export function drawQR(canvas, text, px){
-  const m = encodeQR(text), quiet = 4, cells = m.length + quiet * 2, scale = Math.max(1, Math.floor(px / cells)), side = cells * scale;
-  canvas.width = canvas.height = side;
-  const g = canvas.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, side, side); g.fillStyle = '#000';
-  m.forEach((row, y) => row.forEach((on, x) => { if (on) g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale); }));
+/**
+ * Draw on a canvas in whole device pixels per cell, which is what keeps a small code readable.
+ * cssPx: wanted size on screen · dark: module colour · light: background, or null to let what's behind show
+ * (it must then be pale, and leave the 4-cell quiet zone clear).
+ */
+export function drawQR(canvas, text, cssPx, { dark = '#000', light = '#fff', dpr = 1, minCell = 2 } = {}){
+  const m = encodeQR(text), quiet = 4, cells = m.length + quiet * 2, scale = Math.max(minCell, Math.round(cssPx * dpr / cells)), side = cells * scale;
+  canvas.width = canvas.height = side; canvas.style.width = canvas.style.height = side / dpr + 'px';
+  const g = canvas.getContext('2d'); g.clearRect(0, 0, side, side);
+  if (light){ g.fillStyle = light; g.fillRect(0, 0, side, side); }
+  g.fillStyle = dark; m.forEach((row, y) => row.forEach((on, x) => { if (on) g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale); }));
 }

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unseen Chorus — Ten Auras</title>
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#0c0b0e; color:#fff; font:14px/1.45 'Inter',sans-serif; padding:18px 16px 40px; }
+  h1 { font-size:15px; letter-spacing:.14em; margin:0 0 4px; }
+  .note { color:#9a9a9a; font-size:12px; margin:0 0 14px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+  figure { margin:0; border:1px solid #2a2a2a; background:#141216; }
+  canvas { display:block; width:100%; aspect-ratio:3/4; }
+  figcaption { padding:8px 10px 10px; font-size:12px; border-top:1px solid #2a2a2a; color:#bdbdbd; }
+  figcaption b { display:block; color:#fff; font-size:13px; }
+  figcaption .hz { font-family:'Noto Serif KR',serif; font-weight:900; font-size:15px; margin-right:6px; }
+</style>
+</head>
+<body>
+<h1>TEN AURAS</h1>
+<p class="note">How each spirit appears on the camera screen: a swaying blur that follows the body, and one Korean motif floating in it.</p>
+<div class="row" id="out"></div>
+<script type="module">
+import { SoftAura, SPIRITS } from './js/aura-soft.js';
+import { STEM, STEM_ORDER } from './js/elements.js';
+const out = document.getElementById('out'), MW = 96, MH = 128, tiles = [];
+// a plain figure standing in for the camera's body mask
+const fig = document.createElement('canvas'); fig.width = MW; fig.height = MH; const fg = fig.getContext('2d', { willReadFrequently: true });
+fg.fillStyle = '#fff'; fg.beginPath(); fg.ellipse(48, 42, 13, 16, 0, 0, 6.3); fg.fill(); fg.fillRect(43, 54, 10, 10); fg.beginPath(); fg.moveTo(22, 72); fg.quadraticCurveTo(48, 54, 74, 72); fg.lineTo(70, 128); fg.lineTo(26, 128); fg.closePath(); fg.fill();
+const pix = fg.getImageData(0, 0, MW, MH).data, data = new Uint8Array(MW * MH); for (let i = 0; i < data.length; i++) data[i] = pix[i * 4 + 3] > 128 ? 1 : 0;
+for (const st of STEM_ORDER){
+  const f = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption'), S = SPIRITS[st];
+  cap.innerHTML = `<b><span class="hz">${STEM[st].hanja}</span>${SPIRITS[st].motif}</b>${S.feel}`; f.append(c, cap); out.append(f);
+  tiles.push({ st, c, g: c.getContext('2d'), aura: new SoftAura() });
+}
+let last = performance.now(), t = 0, shown = 0;
+function frame(now){
+  requestAnimationFrame(frame);
+  if (now - shown < 30) return; shown = now;   // a preview needs no more than 30 fps
+  const dt = Math.min(.1, (now - last) / 1000); last = now; t += dt;
+  for (const T of tiles){
+    const w = T.c.clientWidth, h = T.c.clientHeight, dpr = Math.min(1.5, devicePixelRatio || 1);
+    if (T.c.width !== Math.round(w * dpr)){ T.c.width = Math.round(w * dpr); T.c.height = Math.round(h * dpr); }
+    const g = T.g; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#17151a'; g.fillRect(0, 0, w, h);
+    const sx = w / MW, sy = h / MH;
+    // the stand-in person, dim, under the light
+    g.save(); g.globalAlpha = .55; g.filter = 'brightness(.2)'; g.drawImage(fig, 0, 0, w, h); g.restore();
+    const bw = 52 * sx, torso = { x: w / 2, y: 92 * sy };
+    T.aura.draw(g, [{ id: 1, stem: T.st, k: 1, boost: 0, present: true, mask: { w: MW, h: MH, data }, slot: 1, rect: { x: 0, y: 0, w, h }, body: { bw, head: { x: w / 2, y: 42 * sy }, torso, hands: [{ x: 24 * sx, y: 112 * sy }, { x: 72 * sx, y: 112 * sy }] } }], dt, t);
+  }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

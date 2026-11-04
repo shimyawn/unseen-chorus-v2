@@ -12,9 +12,9 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
 
 ## Two screens, one PC, one browser
 - `aura.html`  Step 1 — portrait monitor + webcam. Built on CLOSER (the professor preferred it):
-  clear mirror camera (dark overlay ≤ 20%), CLOSER's warm body glow, harmony curves, head halo +
-  black badge, rising orbs/petals/rings and the embrace connection, with the TouchDesigner-style GPU
-  particles (aura-gl.js) as an extra layer on top. UI = CLOSER style: solid black boxes, white type.
+  clear mirror camera (dark overlay ≤ 20%). The aura (js/aura-soft.js): a swaying blur that follows the body and
+  one Korean motif per spirit floating up and fading; Hayeon found the particle streaks too fire-like, so aura-gl.js
+  is off (?gl=1 to compare). Reveal card, tags, relation box and caption: hanji paper, ink, one red seal, a stripe of 오방색.
   The goal is a refined experience; Hayeon directs and trims it step by step.
 - `world.html` Step 2 — projector. The hand-drawn grey city from reference/v03-world-index.html.
   Keep that art style (no ctx.arc / geometric shapes for people). Version B: a visitor turns one grey person

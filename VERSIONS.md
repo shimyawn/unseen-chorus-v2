@@ -16,9 +16,20 @@ To compare them side by side, run them on different ports:
 cd ~/Downloads/unseen-chorus-v2-versionA && python3 -m http.server 8081
 ```
 
-The first build of Version B is kept as tag `version-b1`: `git checkout version-b1`.
+Earlier states of Version B are kept as tags: `git checkout version-b1` (first build), `git checkout version-b2` (before the aura and card redesign).
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
+
+## Version B, third pass: the aura and the card
+
+| Note | What changed | Where |
+| --- | --- | --- |
+| The aura looks too much like fire | The particle streaks are off. A blur now follows the body's outline, sways in a slow wave and swells gently. Objects float up, turn and fade | `js/aura-soft.js` |
+| Research the ten kinds | Each spirit has its own colours, sway, reach and motif: pine sprig 甲, plum blossom 乙, the round sun 丙, silk lantern and stars 丁, five peaks 戊, dandelion seed 己, old coin 庚, cut jewel 辛, scallop waves 壬, dewdrops 癸. All ten are on `auras.html` | `SPIRITS` |
+| A prettier, cleaner Korean card | Hanji paper, vertical hanja in ink, one red seal, a stripe of 오방색 showing the elements' shares. Head tags, relation box and caption match | `aura.html` |
+| The QR stands out too much | Ink on the paper with no white box, 82 px, and it fades in 3.5 s after the reveal | `drawQR` |
+
+`?gl=1` brings back the particle layer and `?soft=0` the earlier warm glow, for comparison. The new blur first ran at 3 fps at a device pixel ratio of 2; on its own half-size canvas it holds 60.
 
 ## Version B, second pass (Hayeon's notes after trying it)
 
