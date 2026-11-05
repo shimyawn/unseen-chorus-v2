@@ -11,6 +11,7 @@ export const SETTINGS_DEFAULT = {
   overlay: 0.18,        // aura.html dark film over the camera (≤ 0.2)
   // Visitor flow, seconds
   flow: { listenSec: 8, nextSec: 3, padIdleSec: 8, shotSec: 3, autoSendSec: 60, returnSec: 6 },
+  keepPhotos: true,     // a copy of each photo goes into the exhibition's record (Hayeon: all, with a notice on screen and the phone's delete button)
   liveSec: 300,         // how long a phone follows its avatar live, from the moment it enters the world
   smileAt: 0.5,
   voice: { minRms: 0.012, ratio: 2.6 },

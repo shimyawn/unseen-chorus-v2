@@ -20,6 +20,14 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, fourteenth pass: a full room, and a record for the artist
+
+**Stability.** Every phone poll made a new connection, and in a crowd some connections stalled for up to 8 s or failed. Phones now keep one connection open (HTTP/1.1). Screens send phones' news as one batch every 0.3 s. Phones poll out of step, back off after a failure and slow down when nothing is live. Reports from the world take turns (80 a second) and the wall is limited to 6 message notes and 12 dancers at once, while phones still get everything. The server turns away connections past 500 instead of slowing everyone, and on a Mac the launcher restarts it if it stops.
+
+Measured through localhost, with phones opening the page, fetching a photo, polling, dancing, naming and messaging: 150 phones 0.6 ms median, 3 ms worst. 450 phones 0.5 ms median, 174 ms worst, no failures. World 60 fps with 150 live residents under load, measured before the connection change. A real gallery is limited first by its Wi-Fi access point, which this doesn't test.
+
+**The record.** `data/<day>/`: `visitors.csv` (one row a visitor), `summary.json`, `photos/`, `visitors.jsonl` (written as it happens, so a crash loses nothing). `UC_BACKUP_DIR` writes a second copy. admin.html shows today's numbers and elements, per day, with a CSV download. Hayeon chose to keep all photos, told in the exhibition text and on the phone page, where delete removes the kept copy too.
+
 ## Version B, thirteenth pass: smooth, clear faces, five ways of moving
 
 **Stutter.** The pose model blocks the page while it runs, and it ran every frame. Now 15 times a second, with clothes read 5 times a second, the camera canvas at 1× (a 720p webcam gains nothing at retina), words and positions updated 15 times a second instead of forcing layout every frame, and the glow repainted less. If a frame's work still takes over 13 ms the page settles at a steady 30 fps. The debug panel shows work per frame.

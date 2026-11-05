@@ -50,10 +50,10 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
 - Pair relation, first match wins: 天干合 > signature pairs (10) > 沖 > 相生 > 相剋 > 比和.
   Every one of the 55 pairs must resolve. A shared base connection line sits under every pair.
 
-## Privacy
-Never write video, faces, skin tone or voices to disk, a birthday is never kept: it is gone once the stem is worked out, and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
-body ratio, seed, partner id and who met whom cross windows or get stored; smile reaches them only as smiled / not.
-Hayeon's one deliberate exception: at the click, one photo of the frame goes to scripts/serve.py, held in memory for 15 minutes under an unguessable code for the phone that scans it, with a delete button. With ?voice=1, speech is turned into text on this computer (js/speech-worker.js) and the sound is dropped; the date is shown for a few seconds to check it, then only the stem remains.
+## Privacy and the record
+No video, skin tone or voice is written to disk or leaves this computer (the face colour is used in memory only, to leave skin out of the vote). A birthday is never kept: it is gone once the stem is worked out.
+Hayeon decided the exhibition's record keeps a copy of every photo, told to visitors in the exhibition text and on the phone page, and the phone's delete button removes it. admin.html can turn this off.
+scripts/serve.py writes data/<day>/ as things happen (visitors.jsonl, visitors.csv, summary.json, photos/): spirit, birthday or clothes, name, movement word, clothing colour, entered, scanned. Message text is never kept, only how many. data/ is never in git and phones can't reach it. UC_DATA moves it, UC_BACKUP_DIR adds a second copy.
 
 ## Engineering
 - Vanilla JS modules. Libraries via CDN only: MediaPipe Tasks Vision 0.10.14 (or MoveNet from CLOSER —
@@ -64,6 +64,7 @@ Hayeon's one deliberate exception: at the click, one photo of the frame goes to 
 - Limits to respect: Step 1 = 1–4 people (best 2); world = ~600 people in all (residents are converted crowd),
   ≤ 300 walking residents, older residents become stars as the chorus ends. Store residents in IndexedDB.
 - Both pages cap at 60 fps (?fps=0 removes it): on a 120 Hz screen this halves the load.
+- A full room: scripts/serve.py keeps connections open (HTTP/1.1), the record is written by one thread, screens send phone news in batches, phones poll out of step and back off. tests/serve_test.py covers the record. Measured 450 simulated phones with no failures.
 - aura.html: the pose model blocks the page, so it runs at most 15 times a second (admin.html). The canvas stays at 1×. Keep work per frame under 13 ms, shown in the debug panel; above that it drops to 30 fps.
 - Work one step at a time (C0 → C9 in PLAN.md §8-3). Finish, verify, commit + push, then go straight on to
   the next step without waiting for approval — Hayeon reviews the finished build and directs changes after.

@@ -158,7 +158,7 @@ import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relat
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nameTag, nextDayNumber, readingReason } from './js/traits.js';
 import { SmileReader } from './js/smile.js';
 import { artFor, drawRelationArt, ART_SEC } from './js/relation-art.js';
-import { newNameCode, followNames, phoneAddress, escapeHtml, tellPhone } from './js/names.js';
+import { newNameCode, followNames, phoneAddress, escapeHtml, tellPhone, recordVisit } from './js/names.js';
 import { Voice } from './js/voice.js';
 import { BirthPad, padAction } from './js/keypad.js';
 import { assignSpeakers, turnOf, revealNow, birthdayLabel } from './js/birthday.js';
@@ -248,7 +248,7 @@ const nowSec = () => performance.now() / 1000;
 // operator settings from admin.html (saved in this browser, pushed live)
 function applySettings(S){
   chorus.setVolume(S.auraVolume); aura.C.gain = S.glGain; CONFIG.overlay = Math.min(.2, S.overlay);
-  Object.assign(CONFIG.flow, S.flow); CONFIG.smileAt = S.smileAt;
+  Object.assign(CONFIG.flow, S.flow); CONFIG.smileAt = S.smileAt; CONFIG.keepPhotos = S.keepPhotos !== false;
   if (typeof vision !== 'undefined') vision.tune(S.cv);
   if (typeof voice !== 'undefined' && voice) voice.tune(S.voice);
 }
@@ -507,12 +507,18 @@ function flash(){
   const el = $('flash'); el.style.transition = 'none'; el.style.opacity = .85;
   requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'opacity .5s ease-out'; el.style.opacity = 0; }));
 }
+// the exhibition's record: never the date, only what it came to
+function visitRecord(p, event){
+  const S = STEM[p.locked.stem], c = p.reading && p.reading.shirt;
+  return { event, code: p.nameCode, no: p.dayNo || null, stem: p.locked.stem, hanja: S.hanja, element: S.element, yin: S.yin, born: !!p.locked.born, name: fullName(p), persona: personaOf(p.motion || newMotion()), clothes: c ? `hsl(${Math.round(c.h)} ${Math.round(c.s)}% ${Math.round(c.l)}%)` : null };
+}
 function takeShots(people, t){
   const due = people.filter(p => p.shotDue != null && p.shotDue <= t && p.present && !p.ghost && p.locked);
   if (!due.length) return;
   for (const p of due){ p.shotDue = null; p.shotAt = t; p.cardDirty = true; }
   heardCaption = null;   // the click ends whatever was being said on the screen
   flash(); shutterSound();
+  for (const p of due) recordVisit(visitRecord(p, 'shot'));
   for (const p of due) tellPhone(p.nameCode, { ...(p.sent ? {} : { state: 'here' }), stem: p.locked.stem, hanja: STEM[p.locked.stem].hanja, spirit: STEM[p.locked.stem].en, name: fullName(p), born: !!p.locked.born, reason: p.locked.reason });
   if (!phoneBase) return;
   const k = Math.min(1, SHOT_MAX / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), strip = Math.round(Math.max(w, h) * .07);
@@ -525,8 +531,8 @@ function takeShots(people, t){
   g.textAlign = 'left'; g.font = `900 ${size * 1.25}px 'Noto Serif KR', serif`; const names = due.map(p => STEM[p.locked.stem].hanja).join('  ');
   g.fillText(names, strip * .3, h + strip / 2);
   g.textAlign = 'right'; g.fillStyle = '#6c6252'; g.font = `600 ${size * .62}px Inter, sans-serif`; g.fillText('UNSEEN CHORUS', w - strip * .3, h + strip / 2);
-  const codes = due.map(p => p.nameCode);
-  shotCv.toBlob(blob => { if (blob) for (const c of codes) fetch(`/api/photo?c=${c}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).catch(() => {}); }, 'image/jpeg', .84);
+  const codes = due.map(p => [p.nameCode, p.locked.stem]), keep = CONFIG.keepPhotos ? '&keep=1' : '';
+  shotCv.toBlob(blob => { if (blob) for (const [c, stem] of codes) fetch(`/api/photo?c=${c}&stem=${encodeURIComponent(stem)}${keep}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).catch(() => {}); }, 'image/jpeg', .84);
 }
 
 // ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
@@ -550,10 +556,11 @@ function sendToWorld(p){
   const t = now0, together = p.connStem && t - p.connAt < CONFIG.flow.pairWithinSec;
   const rel = together ? relation(p.locked.stem, p.connStem) : null;
   const motion = motionSummary(p.motion || newMotion()), name = fullName(p), read = p.reading;
+  p.dayNo = nextDayNumber(localStorage); recordVisit(visitRecord(p, 'entered'));
   const msg = channel.post(arrivalMessage({
     id: 'a' + Date.now().toString(36) + p.id, stem: p.locked.stem, ratio: p.locked.ratio, bw: p.bw,
     time: p.locked.time, pairId: together ? p.pairId : null, rel,
-    name, code: p.nameCode, no: nextDayNumber(localStorage), motion, hair: p.hair || null,
+    name, code: p.nameCode, no: p.dayNo, motion, hair: p.hair || null,
     shirt: read && read.shirt, accent: read && (read.accentColor || read.second),
   }));
   sentCount++; chorus.send(p.locked.stem);

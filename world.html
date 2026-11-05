@@ -477,7 +477,9 @@ const fadeAcc = { s: 0, f: 0 };
 const archive = [];
 function logEvent(type, data){ const e = Object.assign({ t: new Date().toISOString(), type }, data); archive.push(e); renderLog(); }
 
+let dancersNow = 0;
 function update(dt, now){
+  dancersNow = countOf(x => x.danceT > 0);
   const idle = (now - lastInput) / 1000 > CONFIG.idleSec, nowSec = nowS(), gone = [];
   let sum = 0;
   for (const p of people){
@@ -495,7 +497,7 @@ function update(dt, now){
     if (p.lookT > 0){ p.lookT -= dt; p.lookFlip = (p.lookFlip ?? 0) - dt; if (p.lookFlip <= 0){ p.lookFlip = .4; p.dir = -(p.dir || 1); } }
     if (p.danceT > 0){ p.danceT -= dt; if (grand.active) p.danceT = 0; }
     if (p.entryT > 0){ p.entryT -= dt; if (grand.active) p.entryT = 0; }
-    if (p.danceWant && !p.meet && !p.ring && !p.hugging && !grand.active) beginDance(p);
+    if (p.danceWant && !p.meet && !p.ring && !p.hugging && !grand.active && dancersNow < LIVE.dancers){ beginDance(p); dancersNow++; }
     if (p.singT > 0) p.singT -= dt; if (p.waveT > 0) p.waveT -= dt; if (p.boostT > 0) p.boostT -= dt; if (p.intoT > 0) p.intoT -= dt;
     if (p.seek && nowSec > (p.seekUntil ?? 1e12)) p.seek = null;
     // a resident settles to their size, and keeps doing the thing they did at the aura screen
@@ -757,13 +759,15 @@ function beginDance(p){
   p.danceWant = false; p.danceT = DANCE.sec; p.pause = Math.max(p.pause, DANCE.sec); p.goto = null; p.lookT = 0;
   showNameFor(p, DANCE.sec + 1); p.sprites.bakeWave(); setEmote(p, 'note', 2); bloom(p.x, p.y + 2, wearable(p.resident.shirt || p.resident.color), 1.5);
   const stem = p.stem, pan = (p.x / W) * 1.6 - .8, beatSec = 60 / CONFIG.bpm;
-  for (let i = 0; i < DANCE.notes; i++) audio.sing(stem, [0, 2, 4, 2, 3, 5][i], i * beatSec * .5, .09, pan, 1.1);
+  if (dancersNow < LIVE.danceVoices) for (let i = 0; i < DANCE.notes; i++) audio.sing(stem, [0, 2, 4, 2, 3, 5][i], i * beatSec * .5, .09, pan, 1.1);
   reportLive();
 }
 // The phone's live view: a line for now, a short list of what just happened, and who a message would go to.
 // Only for characters whose phone is asking right now, only when something has changed.
 const liveFeed = new Map();   // code → [{ title, text }]
-const LIVE = { feed: 8, tellGapSec: 7, sayMax: 24, saySec: 6 };
+// limits so that a full room can't crowd the wall or the frame rate. The phones still get everything
+const LIVE = { feed: 8, tellGapSec: 7, sayMax: 24, saySec: 6, notes: 6, dancers: 12, danceVoices: 3, reportsPerTick: 80 };
+const countOf = test => { let n = 0; for (const p of people) if (test(p)) n++; return n; };
 const isLive = r => r && r.code && r.liveUntil > Date.now() / 1000;
 const stemOfPerson = q => q.stem || q.hidden;
 function feedAdd(r, item){ const list = liveFeed.get(r.code) || []; list.unshift(item); list.length = Math.min(list.length, LIVE.feed); liveFeed.set(r.code, list); }
@@ -785,23 +789,28 @@ function deliverSay(code, { text, to }){
   const me = people.find(x => x.id === r.pid);
   if (to === 'all'){
     // to everyone: the words over their own head, and on every phone that is watching
-    if (me){ me.sayText = clean; me.sayFrom = 'to everyone'; me.sayUntil = nowS() + LIVE.saySec; me.hopT = .3; me.tagUntil = 0; audio.sing(r.stem, 3, 0, .08, (me.x / W) * 1.6 - .8, 1.2); }
+    if (me && countOf(x => x.sayText) < LIVE.notes){ me.sayText = clean; me.sayFrom = 'to everyone'; me.sayUntil = nowS() + LIVE.saySec; me.hopT = .3; me.tagUntil = 0; audio.sing(r.stem, 3, 0, .08, (me.x / W) * 1.6 - .8, 1.2); }
     const who = r.name || nounOf(r.stem);
     for (const o of residents) if (o !== r && isLive(o) && watchedCodes.has(o.code)) feedAdd(o, { title: `${who} says to everyone: “${clean}”` });
     feedAdd(r, { title: `You told everyone: “${clean}”` }); reportLive(); return;
   }
   if (!r.sayTo || r.sayTo.pid !== to) return;
   const q = people.find(x => x.id === to); if (!q) return;
-  q.sayText = clean; q.sayFrom = r.name || nounOf(r.stem); q.sayUntil = nowS() + LIVE.saySec; q.hopT = .3;
-  if (me){ me.hopT = .3; setEmote(me, 'heart', 1.6); } audio.sing(stemOfPerson(q), 3, 0, .08, (q.x / W) * 1.6 - .8, 1.2);
+  if (countOf(x => x.sayText) < LIVE.notes){ q.sayText = clean; q.sayFrom = r.name || nounOf(r.stem); q.sayUntil = nowS() + LIVE.saySec; q.hopT = .3; }
+  if (me){ me.hopT = .3; setEmote(me, 'heart', 1.6); } if (countOf(x => x.sayText) <= LIVE.notes) audio.sing(stemOfPerson(q), 3, 0, .08, (q.x / W) * 1.6 - .8, 1.2);
   feedAdd(r, { title: `You told ${r.sayTo.who}: “${clean}”` });
   if (isLive(q.resident)) feedAdd(q.resident, { title: `${q.sayFrom} says: “${clean}”` });
   reportLive();
 }
+let reportFrom = 0;
 function reportLive(){
-  for (const code of watchedCodes){
-    const r = residents.find(x => x.code === code); if (!r) continue;
-    const p = people.find(q => q.id === r.pid), e = p && p.meet, other = e && (e.a === p ? e.b : e.a);
+  // a full room: take turns, so one tick stays small. The news is at most a few seconds old
+  const codes = [...watchedCodes], byCode = new Map(residents.filter(x => x.code).map(x => [x.code, x])), byPid = new Map(people.filter(q => q.resident).map(q => [q.id, q]));
+  const turn = codes.length <= LIVE.reportsPerTick ? codes : Array.from({ length: LIVE.reportsPerTick }, (_, i) => codes[(reportFrom + i) % codes.length]);
+  reportFrom = codes.length ? (reportFrom + LIVE.reportsPerTick) % codes.length : 0;
+  for (const code of turn){
+    const r = byCode.get(code); if (!r) continue;
+    const p = byPid.get(r.pid), e = p && p.meet, other = e && (e.a === p ? e.b : e.a);
     const now = other ? meetingStory(stemOfPerson(p), stemOfPerson(other), e.rel, { name: other.resident ? other.resident.name : '' }) : null;
     const report = { state: 'world', stem: r.stem, name: r.name || null, liveUntil: r.liveUntil || 0, now, feed: liveFeed.get(code) || [], sayTo: r.sayTo || null, dancing: !!(p && (p.danceT > 0 || p.danceWant)), arriving: !!(p && p.entryT > 0), chorus: !!grand.active };
     const text = JSON.stringify(report);

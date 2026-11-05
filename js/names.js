@@ -54,10 +54,24 @@ export function followNames(onName, on = {}, R = NAME_RULES){
   };
   tick(); return setInterval(tick, R.pollMs);
 }
-/** Screens only: tell a visitor's phone something. Fire and forget: a phone is never worth stalling a screen for. */
+/**
+ * Screens only: tell a visitor's phone something. Fire and forget: a phone is never worth stalling a screen for.
+ * News goes in batches, so a hundred phones cost one request a third of a second, not a hundred.
+ */
+const phoneNews = new Map(); let newsTimer = null, newsBusy = false;
+function sendNews(){
+  newsTimer = null; if (newsBusy || !phoneNews.size) return;
+  const items = [...phoneNews].map(([code, fields]) => ({ code, ...fields })); phoneNews.clear(); newsBusy = true;
+  fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) }).catch(() => {}).finally(() => { newsBusy = false; if (phoneNews.size && !newsTimer) newsTimer = setTimeout(sendNews, 300); });
+}
 export function tellPhone(code, fields){
   if (!code) return;
-  fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...fields }) }).catch(() => {});
+  phoneNews.set(code, { ...(phoneNews.get(code) || {}), ...fields });
+  if (!newsTimer) newsTimer = setTimeout(sendNews, 300);
+}
+/** Screens only: one line in the exhibition's record (scripts/serve.py). No birth date, ever. */
+export function recordVisit(fields){
+  fetch('/api/record', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fields), keepalive: true }).catch(() => {});
 }
 /** Screens only: where a phone can reach this computer, or null */
 export async function phoneAddress(){

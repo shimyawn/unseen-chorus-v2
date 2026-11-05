@@ -68,7 +68,7 @@
       <button id="bJson">Residents · JSON</button>
       <button id="bCsv">Residents · CSV</button>
     </div>
-    <p class="muted">Only spirit, name, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video or skin tone, no voice, no birthdays (the phone works out the spirit and sends only that). A visitor's photo stays only in the server's memory for 15 minutes, for their phone. Typed names are personal data: clear them when the exhibition ends.</p>
+    <p class="muted">Only spirit, name, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video or skin tone, no voice, no birthdays (the phone works out the spirit and sends only that). A copy of each photo goes to the record below while "Keep a copy" is on, and a visitor's delete button removes it. Typed names are personal data: clear them when the exhibition ends.</p>
   </section>
 
   <section>
@@ -82,6 +82,23 @@
     <label>Old particle layer, only with ?gl=1 <b id="vGl"></b></label><input type="range" id="sGl" min="0" max="60">
     <label>Camera film (dark overlay, ≤ 20%) <b id="vFilm"></b></label><input type="range" id="sFilm" min="0" max="20">
     <p class="muted">Saved in this browser and sent live to both screens.</p>
+  </section>
+
+  <section style="grid-column:1/-1">
+    <h2>THE RECORD</h2>
+    <div class="btns" style="align-items:center;margin-bottom:10px"><select id="vDay" style="font:inherit;background:#000;color:#fff;border:1px solid #fff;padding:6px"></select><a id="vCsv"><button>Download this day (CSV)</button></a><label style="margin:0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="sKeep" style="accent-color:#fff"> Keep a copy of every photo</label></div>
+    <div class="stat" style="max-width:420px">
+      <span>Visitors read</span><b id="vN">–</b>
+      <span>Entered the world</span><b id="vIn">–</b>
+      <span>From a birthday</span><b id="vBorn">–</b>
+      <span>Scanned the code</span><b id="vScan">–</b>
+      <span>Photos kept</span><b id="vPh">–</b>
+      <span>Dances · messages</span><b id="vAct">–</b>
+    </div>
+    <div class="bar" id="vBar" style="margin-top:12px;height:18px"></div>
+    <p class="muted" id="vEls"></p>
+    <p class="muted" id="vHours"></p>
+    <p class="muted" id="vWhere">Run through scripts/serve.py to keep a record.</p>
   </section>
 
   <section>
@@ -251,8 +268,30 @@ $('bReset').onclick = () => {
   shown.forEach(f => f()); saveSettings(S); admin.post({ type: 'config', settings: S });
 };
 
+// ── the record of the exhibition (scripts/serve.py writes it as it happens) ──
+const EL_ORDER = ['木', '火', '土', '金', '水'], elPick = { 木: 0, 火: 1, 土: 2, 金: 3, 水: 4 };
+$('sKeep').checked = S.keepPhotos !== false;
+$('sKeep').onchange = () => { S.keepPhotos = $('sKeep').checked; saveSettings(S); admin.post({ type: 'config', settings: S }); };
+let dayShown = '';
+async function refreshRecord(){
+  try {
+    const res = await fetch('/api/stats' + (dayShown ? `?day=${dayShown}` : '')); if (!res.ok) return; const d = await res.json();
+    if (!dayShown) dayShown = d.day;
+    $('vDay').innerHTML = [...new Set([...d.days, d.day])].sort().reverse().map(x => `<option${x === dayShown ? ' selected' : ''}>${x}</option>`).join('');
+    $('vCsv').href = `/api/export?day=${dayShown}`;
+    $('vN').textContent = d.visitors; $('vIn').textContent = d.entered; $('vBorn').textContent = d.fromBirthday; $('vScan').textContent = d.scanned; $('vPh').textContent = d.photos; $('vAct').textContent = `${d.dances} · ${d.messages}`;
+    const total = Math.max(1, d.visitors);
+    $('vBar').innerHTML = EL_ORDER.map(e => { const n = d.elements[e] || 0, c = EL_HUE[elPick[e]]; return `<b title="${n}" style="width:${n / total * 100}%;background:hsl(${c[0]},${c[1]}%,${c[2]}%)"></b>`; }).join('');
+    $('vEls').textContent = EL_ORDER.map(e => `${ELEMENTS[e].en} ${d.elements[e] || 0}`).join(' · ') + '   |   ' + Object.entries(d.stems).map(([k, n]) => `${k} ${n}`).join('  ');
+    $('vHours').textContent = Object.keys(d.hours).length ? 'By the hour: ' + Object.entries(d.hours).map(([h, n]) => `${h}h ${n}`).join(' · ') : '';
+    $('vWhere').textContent = `Kept in ${d.folder}/${dayShown}/: visitors.csv, summary.json, photos/.` + (d.mirror ? ` A second copy goes to ${d.mirror}.` : ' For a second copy, start the server with UC_BACKUP_DIR set to a USB drive or synced folder.') + (d.dropped ? ` ${d.dropped} lines could not be written.` : '');
+  } catch (_){}
+}
+$('vDay').onchange = () => { dayShown = $('vDay').value; refreshRecord(); };
+
 // ── what the camera is reading right now ──
 const EL_HUE = [[130, 45, 45], [6, 75, 52], [42, 75, 50], [210, 8, 72], [224, 55, 34]];
+refreshRecord(); setInterval(refreshRecord, 5000);
 let liveAt = 0;
 createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
   if (m.type !== 'cv-live') return;

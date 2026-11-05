@@ -50,6 +50,16 @@ The reveal card shows a QR code. A phone on the **same Wi-Fi** opens `name.html`
 - If the wrong address appears in the QR: `UC_PHONE_IP=192.168.x.x python3 scripts/serve.py 8080`.
 - Typed names are personal data: they appear on the wall and in admin exports. "Clear all residents" in admin removes them. Reset a bad name with "Reset name".
 
+## The record
+
+The server writes the exhibition's record as it happens to `data/<day>/`: `visitors.csv`, `summary.json`, `photos/`, `visitors.jsonl`. admin.html shows the numbers. `data/` is not in git.
+
+For a second copy, start the server with a USB drive or synced folder:
+
+`UC_BACKUP_DIR=/Volumes/USB/unseen-chorus python3 scripts/serve.py 8080`
+
+`UC_DATA=/some/folder` moves the main copy. Photos stop being kept when under 2 GB of disk is free. Tell visitors photos are kept: in the exhibition text and on the phone page. Delete the folder when the agreed period ends.
+
 ## Speech model
 
 Only for `?voice=1`. The speech model is not in git. Once, while online: `sh scripts/get-speech-model.sh`. Allow the microphone once on the aura screen, as with the camera; a Mac or PC with a GPU reads a sentence in about 1.3 s, and without one the piece may be too slow to wait for. It fills `vendor/`, and copying the folder carries it to the exhibition PC. Without it the piece runs on colour alone.
@@ -136,11 +146,11 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `alt+1`–`alt+9`,`al
 | `js/settings.js` | operator settings |
 | `vendor/` | local MediaPipe, pose model and fonts (offline) |
 | `scripts/` | kiosk launch and admin launchers |
-| `tests/*.test.mjs` | `for f in tests/*.test.mjs; do node $f; done` |
+| `tests/*.test.mjs` · `tests/serve_test.py` | `for f in tests/*.test.mjs; do node $f; done; python3 tests/serve_test.py` |
 
 ## Privacy
 
-No video, skin tone or voice is written to disk or leaves this computer. A birthday is never kept: it is gone once the spirit is worked out. Messages between visitors stay in the server's memory with its last 500 events, are never written to disk, and are gone when the server stops. One exception, for the visitor's own phone: the photo at the click stays in the server's memory for 15 minutes under an unguessable code, with a delete button. With `?voice=1`, speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
+No video, skin tone or voice is written to disk or leaves this computer. A birthday is never kept: it is gone once the spirit is worked out. Messages between visitors stay in the server's memory with its last 500 events, are never written to disk, and are gone when the server stops. The photo at the click stays in memory for 15 minutes for the visitor's phone under an unguessable code, and a copy goes to the record unless turned off in admin.html. The phone page says so, and its delete button removes both. With `?voice=1`, speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
 
 ## Measured (this Mac, Chrome, 120 Hz)
 

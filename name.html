@@ -51,6 +51,7 @@
     <img id="photo" alt="Your photo with your aura">
     <a class="btn" id="save" download="unseen-chorus.jpg">Save photo</a>
     <p class="note" id="left"></p>
+    <p class="note"><b>This photo is also kept for the exhibition's record.</b> Your name, spirit and how you moved are kept too. <a href="#" id="forget" style="color:inherit">Delete my photo</a> removes the kept copy as well.</p>
   </section>
 
   <section id="story" hidden>
@@ -87,17 +88,17 @@
   </section>
 
   <p id="msg" role="status"></p>
-  <p class="small">Your photo is kept only in this computer's memory, is never written to disk, and disappears after 15 minutes. A name or message you send appears in the gallery where everyone can see it. <a href="#" id="forget" style="color:inherit">Delete my photo now</a></p>
+  <p class="small">Your photo stays available here for 15 minutes. A name or message you send appears in the gallery where everyone can see it.</p>
 </main>
 <script type="module">
 import { cleanName, NAME_RULES } from './js/names.js';
 import { STEM } from './js/elements.js';
 import { storyFor, doingOf } from './js/stories.js';
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
-const POLL_MS = 2500, say = (text, err) => { $('msg').textContent = text; $('msg').classList.toggle('err', !!err); };
+const POLL_MS = 2500, QUIET_MS = 10000, MAX_WAIT_MS = 15000, say = (text, err) => { $('msg').textContent = text; $('msg').classList.toggle('err', !!err); };
 const send = async body => (await fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...body }) })).status;
 const OFFLINE = 'Can\'t reach the screen. Check that your phone is on the gallery Wi-Fi.';
-let timer = null, stopped = false, photoAt = 0, misses = 0, typing = false, storyKey = '', sayTarget = null;
+let timer = null, stopped = false, photoAt = 0, misses = 0, typing = false, storyKey = '', sayTarget = null, waitMs = POLL_MS, failures = 0;
 
 function renderStory(m){
   const stem = m.stem; if (!STEM[stem]) return;
@@ -135,20 +136,23 @@ function render(m){
     for (const x of m.feed || []){ const li = document.createElement('li'), a = document.createElement('b'); a.textContent = x.title; li.append(a); if (x.text){ const b = document.createElement('span'); b.textContent = x.text; li.append(b); } ul.append(li); }
     $('liveLeft').textContent = live ? `Live for ${m.liveLeft >= 60 ? Math.ceil(m.liveLeft / 60) + ' more min' : m.liveLeft + ' more sec'}.` : '';
     if (!live && !m.photo) stopped = true;   // nothing more is going to change: stop asking
+    waitMs = live ? POLL_MS : QUIET_MS;
   }
 }
 async function poll(){
   if (stopped || document.hidden) return schedule();
   try {
     const res = await fetch(`/api/me?c=${code}`);
+    failures = 0;
     if (res.status === 404){ misses++; say(misses > 2 ? 'This code has ended. Scan the code on the screen again.' : '', misses > 2); if (misses > 20) stopped = true; return schedule(); }
     if (!res.ok) return schedule();
     misses = 0; if ($('msg').textContent === OFFLINE) say('');
     render(await res.json());
-  } catch (_){ say(OFFLINE, true); }
+  } catch (_){ failures++; if (failures > 3) say(OFFLINE, true); }
   schedule();
 }
-function schedule(){ clearTimeout(timer); if (!stopped) timer = setTimeout(poll, POLL_MS); }
+// everyone slightly out of step, and further apart after a failure, so a full room never asks all at once
+function schedule(){ clearTimeout(timer); if (stopped) return; const wait = Math.min(MAX_WAIT_MS, waitMs * 2 ** Math.min(failures, 3)); timer = setTimeout(poll, wait * (.8 + Math.random() * .4)); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) poll(); });
 
 if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = 'Your spirit'; say('Please scan the code on the screen again.', true); }
