@@ -48,14 +48,6 @@ export function createSpirits(env){
     for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++){ const g = grid.get((cx + i) * 4096 + cy + j); if (!g) continue; for (const q of g){ const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < r) fn(q, d); } }
   }
   function wake(q, level, sec){ q.target = Math.max(q.target || 0, level); q.tintT = Math.max(q.tintT || 0, sec); }
-  // a line on the slowly fading walking layer, each time the walker has moved on a little
-  function trail(p, gap, paint){
-    if (p.wkX == null || Math.hypot(p.x - p.wkX, p.y - p.wkY) > P() * 4){ p.wkX = p.x; p.wkY = p.y; return; }
-    if (Math.hypot(p.x - p.wkX, p.y - p.wkY) < gap) return;
-    const g = env.trail(); if (g){ g.save(); g.lineCap = 'round'; paint(g, p.wkX, p.wkY, p.x, p.y); g.restore(); }
-    p.wkX = p.x; p.wkY = p.y;
-  }
-
   // ───────── what each spirit does, every frame it is free ─────────
   const ACT = {
     // plants a sapling, which takes root as a small green mark
@@ -66,7 +58,6 @@ export function createSpirits(env){
     },
     // vines along the road, a flower now and then
     乙(p, t, k){
-      if (k === 1) trail(p, P() * .28, (g, x0, y0, x1, y1) => { const s = Math.sin(t * 3) * P() * .22; g.strokeStyle = hslStr(col(p).c1, .3, -8); g.lineWidth = Math.max(.8, D() * .08); g.beginPath(); g.moveTo(x0, y0 + 2); g.quadraticCurveTo((x0 + x1) / 2 + s, (y0 + y1) / 2 + 2 - s, x1, y1 + 2); g.stroke(); });
       if (t > (p.fxAt ??= t + 3 + Math.random() * 4)){ p.fxAt = t + (4 + Math.random() * 4) / k; if (mark(p.x, p.y + 3, 'flower', col(p).c2, 1)) tell(p, 'A flower opened where you walked.'); }
     },
     // whoever it passes takes colour
@@ -114,16 +105,12 @@ export function createSpirits(env){
     },
     // a broad blue wash, and the street takes colour as the tide reaches it
     壬(p, t, k){
-      if (k === 1) trail(p, P() * .5, (g, x0, y0, x1, y1) => { g.strokeStyle = hslStr(col(p).c1, .028, 0); g.lineWidth = D() * 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); });
       if (t > (p.fxAt ??= t + 2 + Math.random() * 3)){ p.fxAt = t + 3.4 / k; env.bloom(p.x, p.y + 2, col(p).c1, .55); sing(p, 0, .04); near(p, P() * 2.8, q => wake(q, .8, 2)); tell(p, 'Your tide washed over the street.'); }
     },
     // surfs: a wake behind, and the crowd ahead steps out of the way
     癸(p, t, k){
-      trail(p, P() * .26, (g, x0, y0, x1, y1) => {
-        const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L * D() * .42, ny = dx / L * D() * .42, c = col(p).c1;
-        g.strokeStyle = hslStr(c, k === 1 ? .08 : .03, -6); g.lineWidth = D() * .7; g.beginPath(); g.moveTo(x0, y0 + 2); g.lineTo(x1, y1 + 2); g.stroke();
-        if (k === 1){ g.strokeStyle = hslStr(c, .22, -14); g.lineWidth = Math.max(.8, D() * .07); for (const d of [-1, 1]){ g.beginPath(); g.moveTo(x0 + nx * d, y0 + 2 + ny * d); g.lineTo(x1 + nx * d, y1 + 2 + ny * d); g.stroke(); } }
-      });
+      // its own way: a wake that follows it for a moment and closes again, leaving nothing on the street
+      if (k === 1){ const W = p.wakePts = p.wakePts || [], last = W[W.length - 1]; if (!last || Math.hypot(p.x - last[0], p.y - last[1]) > P() * .3){ W.push([p.x, p.y]); if (W.length > 18) W.shift(); } else if (!p.walking && W.length) W.shift(); }
       if (k === 1 && p.walking && Math.random() < .28) part({ x: p.x - p.dir * P() * .7, y: p.y, vx: -p.dir * (14 + Math.random() * 22), vy: -18 - Math.random() * 18, g: 70, c: col(p).c2, s: .09, fade: 1.8 });
       if (t < (p.scanAt ?? 0)) return; p.scanAt = t + C.scanSec / 2 / k;
       const ahead = { x: p.x + p.dir * P() * 1.4, y: p.y };
@@ -138,7 +125,7 @@ export function createSpirits(env){
       wline(ctx, x, y, x + D() * .05, y - h, rr, .3, Math.max(1, D() * .12), hslStr(c, .95, -22));
       const leaf = Math.max(0, u - .35) / .65; if (leaf > 0) fillBlob(ctx, blobPts(x, y - h, D() * .62 * leaf, D() * .54 * leaf, 7, .22, rr), hslStr(c, .85, -2));
     },
-    丙(ctx, p, t){ const c = col(p), mid = p.y - P() * .55 * size(p), R0 = D() * 3 * size(p) * (1 + Math.sin(t * 1.8) * .07); ctx.save(); ctx.globalAlpha = .5; ctx.drawImage(env.glow(c.c1), p.x - R0, mid - R0 * .85, R0 * 2, R0 * 1.7); ctx.globalAlpha = .4; const r = R0 * .55; ctx.drawImage(env.glow(c.c2), p.x - r, mid - r, r * 2, r * 2); ctx.restore(); },
+    丙(ctx, p, t){ const c = col(p), mid = p.y - P() * .55 * size(p), R0 = D() * 3 * size(p) * (1 + Math.sin(t * 1.8) * .07); ctx.save(); ctx.globalAlpha = .34; ctx.drawImage(env.glow(c.c1), p.x - R0, mid - R0 * .85, R0 * 2, R0 * 1.7); ctx.globalAlpha = .28; const r = R0 * .55; ctx.drawImage(env.glow(c.c2), p.x - r, mid - r, r * 2, r * 2); ctx.restore(); },
     丁(ctx, p, t){ const c = col(p), R0 = D() * 1.5 * (1 + Math.sin(t * 11 + p.id) * .05), y = p.y - P() * 1.02 * size(p); ctx.save(); ctx.globalAlpha = .45; ctx.drawImage(env.glow(c.c1), p.x + (p.dir || 1) * P() * .42 * size(p) - R0, y - R0, R0 * 2, R0 * 2); ctx.restore(); },
     戊(ctx, p, t){
       const k = p.standK || 0; if (k < .02) return; const s = D() * size(p), rr = mulberry(p.id * 5 + 2), c = col(p).c1, pts = [[-3, 0], [-1.9, -.8], [-1.2, -.45], [-.2, -1.35], [.8, -.5], [1.6, -.95], [3, 0]];
@@ -154,6 +141,7 @@ export function createSpirits(env){
     癸(ctx, p, t){
       const s = D() * 1.25 * size(p), d = p.dir || 1, c = col(p), f = p.walking ? 1 : .55, x = p.x + pose(p, t).dx, y = p.y + 2, rr = mulberry(Math.floor(t * 7) + p.id);
       ctx.save(); ctx.lineCap = 'round';
+      const W = p.wakePts; if (W && W.length > 1){ for (let i = 1; i < W.length; i++){ const u = i / W.length; ctx.strokeStyle = hslStr(c.c1, u * .55, -8); ctx.lineWidth = Math.max(.8, s * .16 * u); ctx.beginPath(); ctx.moveTo(W[i - 1][0], W[i - 1][1] + 2); ctx.lineTo(W[i][0], W[i][1] + 2); ctx.stroke(); } }
       fillBlob(ctx, blobPts(x - d * s * .1, y, s * .95 * f, s * .2, 8, .14, rr), hslStr(c.c1, .78, -6));
       ctx.strokeStyle = hslStr(c.c1, .95, -18); ctx.lineWidth = Math.max(1, s * .13); ctx.beginPath(); ctx.moveTo(x + d * s * .8 * f, y); ctx.quadraticCurveTo(x - d * s * .7, y + s * .08, x - d * s * 1.15 * f, y - s * .62 * f); ctx.quadraticCurveTo(x - d * s * 1.15 * f, y - s * .98 * f, x - d * s * .78 * f, y - s * .8 * f); ctx.stroke();
       ctx.strokeStyle = hslStr(c.c2, .9, 10); ctx.lineWidth = Math.max(.8, s * .07); ctx.beginPath(); ctx.moveTo(x - d * s * 1.7 * f, y + s * .06); ctx.quadraticCurveTo(x - d * s * 1.2, y - s * .14, x - d * s * .6, y + s * .04); ctx.stroke();
@@ -176,7 +164,7 @@ export function createSpirits(env){
       ctx.restore();
     },
     丙(ctx, p, t){
-      const b = P() * size(p), s = D() * size(p), c = col(p).c1, y = p.y - b * .8; ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = hslStr(c, .85, -14); ctx.lineWidth = Math.max(.9, s * .1);
+      const b = P() * size(p), s = D() * size(p), c = col(p).c1, y = p.y - b * .8; ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = hslStr(c, .5, -10); ctx.lineWidth = Math.max(.8, s * .07);
       for (let i = 0; i < 10; i++){ const a = i / 10 * TAU + t * .35, w = .82 + .18 * Math.sin(t * 2.4 + i * 1.7), r0 = b * .95, r1 = r0 + s * .62 * w; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * r0, y + Math.sin(a) * r0 * .9); ctx.lineTo(p.x + Math.cos(a) * r1, y + Math.sin(a) * r1 * .9); ctx.stroke(); }
       ctx.restore();
     },

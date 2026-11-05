@@ -20,6 +20,10 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, fifteenth pass: one painting
+
+The world was busy. The city now recedes into bone-coloured planes and a thin ink line: no lane dashes, crosswalks, metro signs, windows, signboards, market awnings or benches by day, and fewer trees. Under everything are four large blurred fields in earth pigments (indigo, vermilion, ochre, celadon), always there and deeper as the city wakes. The grey crowd went from up to 600 to up to 340 figures and its colours are quieter, so each figure reads as a mark. The lit lines along the streets are gone: residents leave a touch of pigment off the path now and then, which soaks in, and 癸's wake closes behind it. Relation pictures lost their white disc. Critic's frame for this direction: the crowd painting (清明上河圖, 太平城市圖, Bruegel) and 氣韻生動.
+
 ## Version B, fourteenth pass: a full room, and a record for the artist
 
 **Stability.** Every phone poll made a new connection, and in a crowd some connections stalled for up to 8 s or failed. Phones now keep one connection open (HTTP/1.1). Screens send phones' news as one batch every 0.3 s. Phones poll out of step, back off after a failure and slow down when nothing is live. Reports from the world take turns (80 a second) and the wall is limited to 6 message notes and 12 dancers at once, while phones still get everything. The server turns away connections past 500 instead of slowing everyone, and on a Mac the launcher restarts it if it stops.

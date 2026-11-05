@@ -6,7 +6,7 @@
 <title>Unseen Chorus — World</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
-  :root { --ink:#3b3530; --paper:#efece6; --hand:'Gaegu','Gamja Flower','Apple SD Gothic Neo',sans-serif; }
+  :root { --ink:#3b3530; --paper:#e8e1d2; --hand:'Gaegu','Gamja Flower','Apple SD Gothic Neo',sans-serif; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; overflow:hidden; background:var(--paper); color:var(--ink); font-family:var(--hand); user-select:none; -webkit-user-select:none; touch-action:none; }
   canvas#c { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
@@ -205,17 +205,12 @@ function layout(){
 }
 const nodeAt = (i, j) => nodes[j * streetsX.length + i];
 
+// Hayeon: one painting, not a busy map. The city recedes into bone-coloured planes and a thin ink line, and colour is what people bring.
+const GROUND = '#e8e1d2', PLANE = t => `rgb(${t + 9},${t + 3},${t - 8})`;
 function drawCity(){
   const g = bgx; const rr = mulberry(77);
-  g.fillStyle = '#efece6'; g.fillRect(0, 0, W, H);
-  // 도로 바탕
-  for (const sx of streetsX){ g.fillStyle = '#e4e1db'; g.fillRect(sx - 18, 0, 36, H); }
-  for (const sy of streetsY){ g.fillStyle = '#e4e1db'; g.fillRect(0, sy - 15, W, 30); }
-  brushFill(g, 0, 0, W, H, '#d9d5ce', rr, .25, .10);
-  // 차선 점선
-  for (const sy of streetsY) for (let x = 6; x < W; x += 26) wline(g, x, sy, x + 11, sy + (rr() - .5), rr, .6, .9, INK_SOFT, .35);
-  for (const sx of streetsX) for (let y = 6; y < H; y += 26) wline(g, sx, y, sx + (rr() - .5), y + 11, rr, .6, .9, INK_SOFT, .35);
-  // 블록
+  g.fillStyle = GROUND; g.fillRect(0, 0, W, H);
+  brushFill(g, 0, 0, W, H, '#d8cfbc', rr, .25, .09);
   for (const b of blocks){
     if (b.w < 20 || b.h < 16) continue;
     if (b.kind === 'park') drawPark(g, b, rr);
@@ -223,13 +218,9 @@ function drawCity(){
     else if (b.kind === 'plaza') drawPlaza(g, b, rr);
     else drawBuildings(g, b, rr);
   }
-  // 횡단보도
-  for (const n of nodes){
-    if (rr() < .55) for (let k = -2; k <= 2; k++) wline(g, n.x + k * 5, n.y + 15, n.x + k * 5 + (rr() - .5), n.y + 24, rr, .7, 2.2, 'rgba(255,255,255,.85)', 1);
-    if (rr() < .4) for (let k = -2; k <= 2; k++) wline(g, n.x + 17, n.y + k * 4, n.x + 27, n.y + k * 4 + (rr() - .5), rr, .7, 2, 'rgba(255,255,255,.85)', 1);
-  }
-  // 지하철 출구
-  for (const e of exits){ const x = e.x + 18, y = e.y - 20; const pts = blobPts(x, y, 9, 6, 7, .2, rr); fillBlob(g, pts, '#d3cfc8'); sketchBlob(g, pts, rr, 1); g.fillStyle = INK; g.font = '700 9px ' + getComputedStyle(document.body).fontFamily; g.fillText('M', x - 3.5, y + 3); }
+  // the edges of the canvas settle, as in a painting
+  const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.max(W, H) * .78);
+  v.addColorStop(0, 'rgba(70,58,44,0)'); v.addColorStop(1, 'rgba(70,58,44,.16)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
   // 종이 그레인
   const grain = g.createImageData(Math.min(bg.width, 2048), Math.min(bg.height, 2048));
   const d = grain.data; for (let i = 0; i < d.length; i += 4){ const v = 128 + (Math.random() - .5) * 60; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 14; }
@@ -237,78 +228,47 @@ function drawCity(){
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; for (let x = 0; x < bg.width; x += gc.width) for (let y = 0; y < bg.height; y += gc.height) g.drawImage(gc, x, y); g.restore();
 }
 function drawBuildings(g, b, rr){
-  let x = b.x; const n = Math.max(1, Math.round(b.w / rnd(40, 70)));
-  const bw = b.w / n;
+  let x = b.x; const n = Math.max(1, Math.round(b.w / rnd(60, 110))), bw = b.w / n;
   for (let k = 0; k < n; k++){
-    const w = bw - 4, hFront = b.h * rnd(.32, .42), hRoof = b.h - hFront;
-    const tone = 214 + Math.floor(rr() * 18);
-    g.fillStyle = `rgb(${tone + 6},${tone + 3},${tone - 2})`; g.fillRect(x, b.y, w, hRoof);
-    g.fillStyle = `rgb(${tone - 14},${tone - 16},${tone - 20})`; g.fillRect(x, b.y + hRoof, w, hFront);
-    brushFill(g, x, b.y, w, b.h, `rgb(${tone - 30},${tone - 32},${tone - 36})`, rr, .9, .08);
-    wrect(g, x, b.y, w, b.h, rr, 1.1, 1.05, INK, .62);
-    wline(g, x, b.y + hRoof, x + w, b.y + hRoof, rr, .9, .9, INK, .5);
-    // 옥상 디테일
-    if (rr() < .5){ const ux = x + rr() * (w - 14) + 3, uy = b.y + rr() * (hRoof - 12) + 3; wrect(g, ux, uy, 9, 7, rr, .6, .8, INK, .4); }
-    if (rr() < .35){ const pts = blobPts(x + w * .7, b.y + hRoof * .4, 4, 3, 6, .3, rr); fillBlob(g, pts, '#c9c5bd'); sketchBlob(g, pts, rr, .7, .6); }
-    // 창문
+    const w = bw - 3, hFront = b.h * rnd(.26, .36), hRoof = b.h - hFront, tone = 204 + Math.floor(rr() * 15);
+    g.fillStyle = PLANE(tone + 6); g.fillRect(x, b.y, w, hRoof);
+    g.fillStyle = PLANE(tone - 7); g.fillRect(x, b.y + hRoof, w, hFront);
+    brushFill(g, x, b.y, w, b.h, PLANE(tone - 22), rr, .9, .05);
+    wrect(g, x, b.y, w, b.h, rr, 1.1, .8, INK, .3);
+    // windows aren't drawn by day, only remembered for the night of the chorus
     const cols = Math.max(1, Math.floor(w / 9)), rows = Math.max(1, Math.floor(hFront / 9));
-    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++){
-      if (rr() < .2) continue;
-      const wx = x + 3 + c * (w - 6) / cols, wy = b.y + hRoof + 3 + r * (hFront - 5) / rows;
-      cityWindows.push([wx + 2, wy + 2.3]);
-      g.globalAlpha = .55 + rr() * .3; fillBlob(g, blobPts(wx + 2, wy + 2.3, 2.1, 2.4, 5, .25, rr), rr() < .15 ? '#f7f1e3' : '#bfb9b0'); g.globalAlpha = 1;
-    }
-    // 간판
-    if (rr() < .4){ const sx = x + 2 + rr() * (w - 18); const sy = b.y + hRoof - 5; g.fillStyle = '#ddd8cf'; g.fillRect(sx, sy, 14, 5); wrect(g, sx, sy, 14, 5, rr, .4, .6, INK, .5); }
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++){ if (rr() < .2) continue; cityWindows.push([x + 5 + c * (w - 6) / cols, b.y + hRoof + 5.3 + r * (hFront - 5) / rows]); }
     x += bw;
   }
 }
 function drawPark(g, b, rr){
-  g.fillStyle = '#e1e0d6'; g.fillRect(b.x, b.y, b.w, b.h);
-  brushFill(g, b.x, b.y, b.w, b.h, '#c9c8bb', rr, 1.4, .15);
-  wrect(g, b.x, b.y, b.w, b.h, rr, 1.2, .9, INK, .45);
-  // 산책로
-  wline(g, b.x, b.y + b.h * .6, b.x + b.w, b.y + b.h * .35, rr, 3, 4, '#efece6', 1);
-  const n = Math.floor(b.w * b.h / 500);
-  const trees = []; for (let i = 0; i < n; i++) trees.push([b.x + 6 + rr() * (b.w - 12), b.y + 6 + rr() * (b.h - 12)]);
+  g.fillStyle = '#d6d8c6'; g.fillRect(b.x, b.y, b.w, b.h);
+  brushFill(g, b.x, b.y, b.w, b.h, '#bcc0aa', rr, 1.4, .1);
+  const n = Math.floor(b.w * b.h / 1500), trees = []; for (let i = 0; i < n; i++) trees.push([b.x + 8 + rr() * (b.w - 16), b.y + 8 + rr() * (b.h - 16)]);
   trees.sort((a, c) => a[1] - c[1]);
-  for (const [tx, ty] of trees){
-    wline(g, tx, ty, tx + (rr() - .5), ty + 6, rr, .4, 1.3, INK, .6);
-    const s = rnd(5, 8); const pts = blobPts(tx, ty - s * .4, s, s * .85, 8, .45, rr);
-    fillBlob(g, pts, `rgb(${196 + rr() * 14},${198 + rr() * 12},${186 + rr() * 10})`); brushFill(g, tx - s, ty - s * 1.4, s * 2, s * 2, '#a9a99c', rr, 2, .12); sketchBlob(g, pts, rr, .9, .7);
-  }
-  // 벤치
-  const bx = b.x + b.w * .3, by = b.y + b.h * .75; wline(g, bx, by, bx + 12, by, rr, .5, 2, INK, .55);
+  for (const [tx, ty] of trees){ const s = rnd(6, 10), pts = blobPts(tx, ty - s * .4, s, s * .85, 8, .4, rr); fillBlob(g, pts, 'rgba(150,158,132,.42)'); sketchBlob(g, pts, rr, .7, .3); }
 }
 function drawMarket(g, b, rr){
-  g.fillStyle = '#e7e3dc'; g.fillRect(b.x, b.y, b.w, b.h);
-  wrect(g, b.x, b.y, b.w, b.h, rr, 1, .8, INK, .35);
-  const n = Math.max(2, Math.floor(b.w / 22));
-  for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++){
-    const x = b.x + 3 + i * (b.w - 6) / n, y = b.y + 4 + r * b.h * .5, w = (b.w - 6) / n - 3, h = b.h * .26;
-    // 줄무늬 차양
-    for (let s = 0; s < 4; s++){ g.fillStyle = s % 2 ? '#d6d1c8' : '#ebe7e0'; g.fillRect(x + s * w / 4, y, w / 4, h * .45); }
-    wrect(g, x, y, w, h * .45, rr, .6, .8, INK, .55);
-    g.fillStyle = '#d0cbc2'; g.fillRect(x + 1, y + h * .5, w - 2, h * .45);
-    for (let k = 0; k < 4; k++){ const pts = blobPts(x + 3 + rr() * (w - 6), y + h * .7, 1.6, 1.3, 5, .4, rr); fillBlob(g, pts, '#bdb8ae'); }
-  }
+  g.fillStyle = PLANE(216); g.fillRect(b.x, b.y, b.w, b.h);
+  brushFill(g, b.x, b.y, b.w, b.h, PLANE(196), rr, 1, .05);
+  wrect(g, b.x, b.y, b.w, b.h, rr, 1, .7, INK, .22);
 }
 function drawPlaza(g, b, rr){
-  g.fillStyle = '#ebe8e2'; g.fillRect(b.x, b.y, b.w, b.h);
-  for (let x = b.x + 8; x < b.x + b.w; x += 14) wline(g, x, b.y + 2, x + (rr() - .5) * 3, b.y + b.h - 2, rr, 1, .5, INK_SOFT, .1);
-  for (let y = b.y + 8; y < b.y + b.h; y += 12) wline(g, b.x + 2, y, b.x + b.w - 2, y + (rr() - .5) * 3, rr, 1, .5, INK_SOFT, .1);
-  wrect(g, b.x, b.y, b.w, b.h, rr, 1, .8, INK, .4);
-  // 분수
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2; const pts = blobPts(cx, cy, Math.min(b.w, b.h) * .22, Math.min(b.w, b.h) * .15, 9, .12, rr);
-  fillBlob(g, pts, '#dcdcd8'); sketchBlob(g, pts, rr, 1, .7);
-  for (let k = 0; k < 5; k++){ const a = -Math.PI / 2 + (k - 2) * .35; wline(g, cx + Math.cos(a) * 3, cy + Math.sin(a) * 2, cx + Math.cos(a) * 7, cy + Math.sin(a) * 5 - 2, rr, .4, .6, 'rgba(150,170,185,.8)', .7); }
+  g.fillStyle = PLANE(222); g.fillRect(b.x, b.y, b.w, b.h);
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, pts = blobPts(cx, cy, Math.min(b.w, b.h) * .22, Math.min(b.w, b.h) * .15, 9, .12, rr);
+  fillBlob(g, pts, 'rgba(160,172,172,.32)'); sketchBlob(g, pts, rr, .8, .3);
 }
+// A few large fields of colour under everything, in earth pigments: 쪽 indigo, 황토 ochre, 주사 vermilion, 녹청 celadon. They are the painting; the crowd is the brushwork.
 function drawTint(){
-  const g = tnx; g.clearRect(0, 0, W, H); const rr = mulberry(9);
-  for (let i = 0; i < 70; i++){
-    const c = PASTEL(i); const x = rr() * W, y = rr() * H, r = rnd(60, 180);
-    for (let k = 0; k < 4; k++){ const pts = blobPts(x + (rr() - .5) * 20, y + (rr() - .5) * 20, r * (1 - k * .18), r * .8 * (1 - k * .18), 10, .5, rr); fillBlob(g, pts, hsl(c.h, c.s + 10, c.l - 4, .07)); }
+  const g = tnx; g.clearRect(0, 0, W, H); const rr = mulberry(9), R0 = Math.max(W, H);
+  const fields = [[.2, .14, .62, { h: 222, s: 42, l: 58 }], [.86, .28, .4, { h: 12, s: 56, l: 64 }], [.72, .86, .66, { h: 40, s: 56, l: 62 }], [.1, .84, .44, { h: 150, s: 26, l: 62 }]];
+  // baked once, so a wide blur costs nothing later: the fields breathe into each other with no edges
+  g.save(); g.filter = `blur(${Math.round(R0 * .035)}px)`;
+  for (const [fx, fy, size, c] of fields){
+    const x = fx * W, y = fy * H, r = size * R0;
+    for (let k = 0; k < 10; k++){ const q = 1 - k * .075, pts = blobPts(x + (rr() - .5) * r * .24, y + (rr() - .5) * r * .24, r * q, r * .78 * q, 14, .36, rr); fillBlob(g, pts, hsl(c.h, c.s, c.l, .05)); }
   }
+  g.restore();
 }
 // the same windows, lit, for the night of the chorus (same blobs as the day, so the drawing does not change)
 function drawNightWindows(){
@@ -462,11 +422,11 @@ class Person {
 }
 // Version B: everyone in the crowd has a hidden spirit, shown when they take colour. The city can sing and
 // relate from the first visitor on, and a visitor arrives by turning one of these people into themselves.
-function crowdColor(stem, i){ const c = STEMS[stem].c1; return { h: (c.h + ((i * 37) % 21) - 10 + 360) % 360, s: clamp(c.s, 34, 62), l: clamp(c.l + 12, 72, 85) }; }
+function crowdColor(stem, i){ const c = STEMS[stem].c1; return { h: (c.h + ((i * 37) % 21) - 10 + 360) % 360, s: clamp(c.s, 22, 46), l: clamp(c.l + 10, 66, 80) }; }
 function spawnGrey(node){ const i = idSeq * 7 + 1000, st = STEM_KEYS[i % 10], p = new Person(makePerson(i, { color: crowdColor(st, i) }), node || pick(exits.length ? exits : nodes)); p.hidden = st; people.push(p); return p; }
 function spawnCrowd(){
   people = [];
-  const N = Math.round(clamp(W * H / 1500, 220, 600));
+  const N = Math.round(clamp(W * H / 2700, 130, 340));   // fewer, so each figure reads as a mark on the picture
   const squares = blocks.filter(b => b.kind !== 'bld' && b.w > 30 && b.h > 24);
   for (let i = 0; i < N; i++){ const st = STEM_KEYS[i % 10], t = makePerson(1000 + i, { color: crowdColor(st, i) }); const p = new Person(t, pick(nodes)); p.hidden = st; if (squares.length && R() < .22){ p.block = pick(squares); p.x = p.block.x + R() * p.block.w; p.y = p.block.y + R() * p.block.h; p.wt = null; } people.push(p); }
 }
@@ -478,6 +438,7 @@ const archive = [];
 function logEvent(type, data){ const e = Object.assign({ t: new Date().toISOString(), type }, data); archive.push(e); renderLog(); }
 
 let dancersNow = 0;
+const PAINT = { gap: 70, alpha: .09 };
 function update(dt, now){
   dancersNow = countOf(x => x.danceT > 0);
   const idle = (now - lastInput) / 1000 > CONFIG.idleSec, nowSec = nowS(), gone = [];
@@ -543,8 +504,8 @@ function update(dt, now){
       else { const s = Math.min(1, speed * dt / d); p.x += dx * s; p.y += dy * s; if (Math.abs(dx) > .5) p.dir = dx >= 0 ? 1 : -1; }
       p.frame += dt * (6 + speed * .12);
     } else p.frame += dt * 2.2; // 멈춰 있어도 선이 살짝 boil
-    // 흐름 레이어
-    if (p.mix > .3){ if (p.lastTrail && Math.hypot(p.x - p.lastTrail[0], p.y - p.lastTrail[1]) < 7) {} else if (p.lastTrail){ flx.strokeStyle = hsl(p.t.color.h, p.t.color.s + 10, p.t.color.l - 8, .035 * p.mix); flx.lineWidth = 5; flx.lineCap = 'round'; flx.beginPath(); flx.moveTo(p.lastTrail[0], p.lastTrail[1]); flx.lineTo(p.x, p.y); flx.stroke(); p.lastTrail = [p.x, p.y]; } else p.lastTrail = [p.x, p.y]; } else p.lastTrail = null;
+    // Where someone has been: not a lit line along the street, but a touch of pigment now and then, off the path, that soaks in
+    if (p.resident && p.fxOn){ const L = p.lastTrail; if (!L || Math.hypot(p.x - L[0], p.y - L[1]) > PAINT.gap){ p.lastTrail = [p.x, p.y]; if (L && Math.hypot(p.x - L[0], p.y - L[1]) < PAINT.gap * 3){ const c = wearable(p.t.color), rr = mulberry(Math.floor(p.x * 7 + p.y * 3)), rx = PERSON * (.5 + rr() * .9); fillBlob(flx, blobPts(p.x + (rr() - .5) * PERSON * 2.4, p.y + (rr() - .5) * PERSON * 1.6, rx, rx * .72, 8, .4, rr), hsl(c.h, clamp(c.s, 12, 58), clamp(c.l, 40, 76), PAINT.alpha)); } } }
   }
   for (const p of gone) replaceWithGrey(p);
   harmony = clamp(sum / Math.max(6, people.length * .12), 0, 1);
@@ -574,10 +535,9 @@ const NIGHT = 'rgb(52,50,92)';   // also in worldEnv
 function render(now){
   const night = grand.night, beat = now / 1000 * CONFIG.bpm / 60;
   ctx.drawImage(bg, 0, 0, W, H);
-  if (harmony > .01 || night > .01){ ctx.save(); ctx.globalAlpha = clamp((Math.max(harmony, night * .9) - .15) * 1.1, 0, .85); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(tint, 0, 0, W, H); ctx.restore(); }
+  // always there, and deeper as the city wakes
+  { ctx.save(); ctx.globalAlpha = clamp(.62 + Math.max(harmony, night) * .38, 0, 1); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(tint, 0, 0, W, H); ctx.restore(); }
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(stain, 0, 0, W, H); ctx.drawImage(flow, 0, 0, W, H); ctx.restore();
-  // 회색 상태일수록 살짝 바랜 막
-  ctx.fillStyle = `rgba(239,236,230,${.12 * (1 - harmony)})`; ctx.fillRect(0, 0, W, H);
   if (night > .005){ ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = night; ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.save(); ctx.globalAlpha = night; ctx.drawImage(nightWindows, 0, 0, W, H); ctx.restore(); }
   drawStars(now);
   people.sort((a, b) => a.y - b.y);

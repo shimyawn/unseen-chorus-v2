@@ -164,7 +164,7 @@ export function drawRelationArt(ctx, id, k, x, y, size, { flip = false, theme = 
   // a soft backing so the drawing reads on anything
   const back = ctx.createRadialGradient(0, 0, size * .1, 0, 0, size * .62);
   if (theme === 'camera'){ back.addColorStop(0, 'rgba(8,6,12,.82)'); back.addColorStop(.72, 'rgba(8,6,12,.55)'); back.addColorStop(1, 'rgba(8,6,12,0)'); }
-  else { back.addColorStop(0, 'rgba(255,251,242,.92)'); back.addColorStop(.72, 'rgba(255,251,242,.68)'); back.addColorStop(1, 'rgba(255,251,242,0)'); }
+  else { back.addColorStop(0, 'rgba(250,244,230,.46)'); back.addColorStop(.6, 'rgba(250,244,230,.24)'); back.addColorStop(1, 'rgba(250,244,230,0)'); }   // a breath of paper, not a white disc on the painting
   ctx.fillStyle = back; ctx.fillRect(-size * .62, -size * .62, size * 1.24, size * 1.24);
   ctx.scale(flip ? -u : u, u); ctx.translate(0, -.08);
   const S = { ink: theme === 'camera' ? 'rgba(8,6,10,.95)' : 'rgba(59,53,48,.92)', lw: theme === 'camera' ? .024 : .021 };
