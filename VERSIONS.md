@@ -26,6 +26,8 @@ Residents are saved per address (port). Keep A and B on different ports: A would
 
 Measured through localhost, with phones opening the page, fetching a photo, polling, dancing, naming and messaging: 150 phones 0.6 ms median, 3 ms worst. 450 phones 0.5 ms median, 174 ms worst, no failures. World 60 fps with 150 live residents under load, measured before the connection change. A real gallery is limited first by its Wi-Fi access point, which this doesn't test.
 
+Phones or browsers closing a connection used to print long error traces in the server window, which looked like a failure and wasn't. They are silent now, and the log only speaks up for real faults or when connections are turned away. admin.html shows connections in use and how many were turned away.
+
 **The record.** `data/<day>/`: `visitors.csv` (one row a visitor), `summary.json`, `photos/`, `visitors.jsonl` (written as it happens, so a crash loses nothing). `UC_BACKUP_DIR` writes a second copy. admin.html shows today's numbers and elements, per day, with a CSV download. Hayeon chose to keep all photos, told in the exhibition text and on the phone page, where delete removes the kept copy too.
 
 ## Version B, thirteenth pass: smooth, clear faces, five ways of moving

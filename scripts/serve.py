@@ -369,7 +369,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if url.path == "/api/stats":
             days = archive.days()
             day = query.get("day", [time.strftime("%Y-%m-%d")])[0]
-            return self.reply(200, {"days": days, "folder": archive.root, "mirror": archive.mirror, "dropped": archive.dropped, **archive.stats(day)})
+            return self.reply(200, {"days": days, "folder": archive.root, "mirror": archive.mirror, "dropped": archive.dropped, "connections": Server.active, "maxConnections": MAX_ACTIVE, "turnedAway": Server.turned_away, "phonesWatching": len(watching), **archive.stats(day)})
         if url.path == "/api/export":
             day = query.get("day", [time.strftime("%Y-%m-%d")])[0]
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
@@ -554,18 +554,33 @@ class Server(http.server.ThreadingHTTPServer):
     request_queue_size = 256   # the standard 5 refuses connections when many phones ask at the same moment
     daemon_threads = True
     slots = threading.BoundedSemaphore(MAX_ACTIVE)
+    active = 0
+    turned_away = 0
+    told_at = 0
 
     def process_request(self, request, client_address):
         if not self.slots.acquire(blocking=False):      # too many at once: this one tries again shortly
+            Server.turned_away += 1
+            if time.time() - Server.told_at > 30:
+                Server.told_at = time.time()
+                print(f"Too many connections at once: {Server.turned_away} turned away so far. They will try again by themselves.", flush=True)
             self.shutdown_request(request)
             return
+        Server.active += 1
         super().process_request(request, client_address)
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
+            Server.active -= 1
             self.slots.release()
+
+    def handle_error(self, request, client_address):
+        # a phone leaving, or a browser closing a connection it kept open, is ordinary. Only real faults belong in the log
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
 
 
 def vpn_on():

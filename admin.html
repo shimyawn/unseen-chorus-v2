@@ -99,6 +99,7 @@
     <p class="muted" id="vEls"></p>
     <p class="muted" id="vHours"></p>
     <p class="muted" id="vWhere">Run through scripts/serve.py to keep a record.</p>
+    <p class="muted" id="vServer"></p>
   </section>
 
   <section>
@@ -284,6 +285,7 @@ async function refreshRecord(){
     $('vBar').innerHTML = EL_ORDER.map(e => { const n = d.elements[e] || 0, c = EL_HUE[elPick[e]]; return `<b title="${n}" style="width:${n / total * 100}%;background:hsl(${c[0]},${c[1]}%,${c[2]}%)"></b>`; }).join('');
     $('vEls').textContent = EL_ORDER.map(e => `${ELEMENTS[e].en} ${d.elements[e] || 0}`).join(' · ') + '   |   ' + Object.entries(d.stems).map(([k, n]) => `${k} ${n}`).join('  ');
     $('vHours').textContent = Object.keys(d.hours).length ? 'By the hour: ' + Object.entries(d.hours).map(([h, n]) => `${h}h ${n}`).join(' · ') : '';
+    $('vServer').textContent = `Server now: ${d.connections} of ${d.maxConnections} connections in use, ${d.phonesWatching} phones following live, ${d.turnedAway} turned away since it started.`;
     $('vWhere').textContent = `Kept in ${d.folder}/${dayShown}/: visitors.csv, summary.json, photos/.` + (d.mirror ? ` A second copy goes to ${d.mirror}.` : ' For a second copy, start the server with UC_BACKUP_DIR set to a USB drive or synced folder.') + (d.dropped ? ` ${d.dropped} lines could not be written.` : '');
   } catch (_){}
 }
