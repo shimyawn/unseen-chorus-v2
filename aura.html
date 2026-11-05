@@ -467,9 +467,11 @@ function updateFlow(people, t, dt){
         if (override || t - p.diffSince > CONFIG.flow.rereadSec) reveal(p, want, t);
       } else p.diffSince = null;
       if (!p.sent && p.present && p.shotAt != null && t - p.shotAt > CONFIG.flow.autoSendSec) sendToWorld(p);
-      // tracking waits up to 2.5 s to call someone gone, but the goodbye shouldn't: it comes first, then Come closer
+      // tracking waits up to 2.5 s to call someone gone, but the goodbye shouldn't: it comes first, then Come closer.
+      // With someone else still here they may only be hidden behind them, so tracking keeps its longer patience
       p.absentFrom = p.present ? null : (p.absentFrom ?? t);
-      if (leavingNow({ present: p.present, absentFor: p.absentFrom == null ? 0 : t - p.absentFrom, shot: p.shotAt != null, sent: p.sent }, LEAVE_SEC) === 'gone') sendToWorld(p);
+      const alone = !people.some(q => q !== p && q.present && !q.ghost);
+      if (alone && leavingNow({ present: p.present, absentFor: p.absentFrom == null ? 0 : t - p.absentFrom, shot: p.shotAt != null, sent: p.sent }, LEAVE_SEC) === 'gone') sendToWorld(p);
       // hands up: aura grows, a higher bell rings (v0.4)
       const up = (p.handsUp || 0) > .5;
       if (p.state === 'linger'){ if (up && !p.raised) chorus.raise(p.locked.stem); p.raised = up; }

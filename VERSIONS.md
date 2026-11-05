@@ -36,7 +36,9 @@ Hayeon loved the drawing style and asked to keep it, with today's Seoul as its s
 
 `planTown` decides the zones, and only parks, plazas and the front of markets can be wandered in (`block.open`). Baked in about 0.1 s at 1080p, with about 2,300 lit windows for the chorus night.
 
-**Camera, walking away.** "Come closer" came before "Your aura is joining the world". The person was out of sight at once, but tracking waits up to 2.5 s to call someone gone, and only then did they enter. Now, after the click, "Walk this way" stays while they're out of sight and they enter after 1 s (`leavingNow`, `LEAVE_SEC`), or sooner at the frame's edge. The goodbye shows first, and Come closer rises through it. Measured in the simulation with a mid-frame exit: joining at 1.02 s, Come closer starting at 1.20 s and only reaching full strength about 4 s later. Someone hidden behind a friend for over a second now enters early.
+**Camera, walking away.** "Come closer" came before "Your aura is joining the world". The person was out of sight at once, but tracking waits up to 2.5 s to call someone gone, and only then did they enter. Now, after the click, "Walk this way" stays while they're out of sight and they enter after 1 s (`leavingNow`, `LEAVE_SEC`), or sooner at the frame's edge. The goodbye shows first, and Come closer rises through it. Measured in the simulation with a mid-frame exit: joining at 1.02 s, Come closer starting at 1.20 s and only reaching full strength about 4 s later. With someone else still in front of the camera, tracking keeps its longer patience, so a person hidden behind a friend for a moment doesn't enter early.
+
+**Checked with several people, in the simulation.** All 55 pairs of spirits link with the right relation and no errors. Three and four people, a pair leaving together (one shared pair id and relation in both arrival messages), one leaving while the other stays, and a pair walking on together in the world. Not checked with real people on a real camera.
 
 ## Version B, sixteenth pass: a town in ink
 
