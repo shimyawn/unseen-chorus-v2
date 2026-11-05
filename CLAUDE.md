@@ -14,10 +14,11 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
 - `aura.html`  Step 1 — portrait monitor + webcam. Built on CLOSER (the professor preferred it):
   clear mirror camera (dark overlay ≤ 20%). The aura (js/aura-soft.js): a swaying blur that follows the body and
   one Korean motif per spirit floating up and fading; Hayeon found the particle streaks too fire-like, so aura-gl.js
-  is off (?gl=1 to compare). Reveal card, tags, relation box and caption: hanji paper, ink, one red seal, a stripe of 오방색.
+  is off (?gl=1 to compare). Everything on this screen is words on the picture, large, with no boxes, and stays clear of faces:
+  Come closer (breathing, nobody here) → Stand still or enter your birthday → Hold still → the reveal → Walk this way. Only the QR keeps a paper tile, to scan.
   The goal is a refined experience; Hayeon directs and trims it step by step.
 - `world.html` Step 2 — projector. The hand-drawn grey city from reference/v03-world-index.html.
-  Each of the ten spirits has its own way of being there (js/world-spirits.js): 癸 surfs and the crowd parts, 丙 shines, 丁 hands out flames…
+  Each of the ten spirits has its own way of being there (js/world-spirits.js): 癸 surfs and the crowd parts, 丙 shines, 丁 hands out flames… Effects stay small (SPIRIT_FX.drawScale, SOCIAL.artK): many small marks make the city sweet and colourful.
   Keep that art style (no ctx.arc / geometric shapes for people). Version B: a visitor turns one grey person
   into themselves (real clothing colour, their movement, an automatic name), starts at 1.5× size with a small
   particle aura, settles to 1.2× and then to crowd size while keeping colour and voice. See VERSIONS.md.

@@ -24,6 +24,7 @@ export const SOCIAL = {
   wakeK: 2.3, wakeEvery: { arrival: 1, settled: 1.6, citizen: 5 }, wakeNotesPerSec: 1.5,
   ring: { radius: 280, max: 5, comeAt: 3, singAt: 5.4, answerGap: .5, endAt: 11.5, wavePxPerSec: 170, waveMax: 380, waveNotes: 5, maxRings: 2 },
   maxMotes: 140, maxEdges: 500,
+  artMin: 104, artK: 5.4,  // the relation picture: small enough that the city stays busy and sweet (Hayeon)
 };
 const ACT = { 合: 'union', sig: 'bond', 沖: 'spark', 生: 'nourish', 剋: 'balance', 比和: 'kin' };
 /** which act a relation plays */
@@ -251,19 +252,19 @@ export function createSocial(env){
         const rr = mulberry(Math.floor(now / 110) + seed), mx = (A.x + B.x) / 2 + (rr() - .5) * wob, my = Math.min(A.y, B.y) - Math.hypot(A.x - B.x, A.y - B.y) * .18 + (rr() - .5) * wob;
         ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = a;
         const g = ctx.createLinearGradient(A.x, A.y, B.x, B.y); g.addColorStop(0, hslStr(ca, .95, -4)); g.addColorStop(1, hslStr(cb, .95, -4));
-        ctx.strokeStyle = g; ctx.lineWidth = Math.max(3, P * .18); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(mx, my, B.x, B.y); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = Math.max(1.2, P * .07); ctx.stroke(); ctx.restore();
+        ctx.strokeStyle = g; ctx.lineWidth = Math.max(1.8, P * .1); ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.quadraticCurveTo(mx, my, B.x, B.y); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = Math.max(.8, P * .04); ctx.stroke(); ctx.restore();
       };
       for (const e of active){
         const k = clamp(e.t / .5, 0, 1) * clamp((e.dur - e.t) / .6, 0, 1); if (k <= 0) continue;
-        const artK = e.t / ART_SEC, size = Math.max(190, P * 10), headY = Math.min(e.a.y - P * 1.3 * (e.a.big || 1), e.b.y - P * 1.3 * (e.b.big || 1)), artY = Math.max(size * .46, headY - size * .36);
+        const artK = e.t / ART_SEC, size = Math.max(C.artMin, P * C.artK), headY = Math.min(e.a.y - P * 1.3 * (e.a.big || 1), e.b.y - P * 1.3 * (e.b.big || 1)), artY = Math.max(size * .46, headY - size * .36);
         lightLine(chest(e.a), chest(e.b), col(e.a), col(e.b), k * .95, e.act === 'spark' ? 10 : 3, e.a.id);
         if (artK > 0 && artK < 1) drawRelationArt(ctx, e.art.id, artK, clamp(e.m.x, size * .4, env.W() - size * .4), artY, size, { flip: e.artFrom.x > e.artTo.x, theme: 'paper', t: now / 1000 });
         // what is happening between them, in the same words as the aura screen
-        { const U = clamp(env.H() / 720, 1, 2.2), fs = 8 * U, head = RELATION_LABEL[e.rel.type], txt = e.rel.text.en, x = e.m.x, y = Math.max(fs * 3, (artK < 1 ? artY - size * .46 : headY) - fs * .8);
+        { const U = clamp(env.H() / 720, 1, 2.2), fs = 6.6 * U, head = RELATION_LABEL[e.rel.type], txt = e.rel.text.en, x = e.m.x, y = Math.max(fs * 3, (artK < 1 ? artY - size * .46 : headY) - fs * .8);
           ctx.save(); ctx.font = `600 ${fs}px Inter, sans-serif`; const w = ctx.measureText(head + '  ' + txt).width + fs * 1.6, h = fs * 1.75, bx = clamp(x - w / 2, 4, env.W() - w - 4);
           ctx.globalAlpha = k * .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, y - h, w, h); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = hslStr(col(e.giver), 1, 8); ctx.fillText(head, bx + fs * .8, y - h / 2 + .5); const hw = ctx.measureText(head + '  ').width; ctx.fillStyle = '#fff'; ctx.font = `400 ${fs}px Inter, sans-serif`; ctx.fillText(txt, bx + fs * .8 + hw, y - h / 2 + .5); ctx.restore(); }
-        if (e.act === 'union' && e.t > .6){ const c = env.elementColor(e.rel.into), R0 = P * (.7 + Math.min(1, e.t / 2.4) * 1.1); ctx.save(); ctx.globalAlpha = k * .9; ctx.drawImage(env.glow(c), e.m.x - R0, e.m.y - P * .5 - R0, R0 * 2, R0 * 2); ctx.restore(); }
+        if (e.act === 'union' && e.t > .6){ const c = env.elementColor(e.rel.into), R0 = P * (.45 + Math.min(1, e.t / 2.4) * .65); ctx.save(); ctx.globalAlpha = k * .9; ctx.drawImage(env.glow(c), e.m.x - R0, e.m.y - P * .5 - R0, R0 * 2, R0 * 2); ctx.restore(); }
       }
       for (const r of rings){
         if (!r.sang) continue; const n = chest(r.n), fade = clamp((C.ring.endAt - r.t) / 1, 0, 1);
@@ -271,7 +272,7 @@ export function createSocial(env){
         if (r.wave < C.ring.waveMax){ ctx.save(); ctx.globalAlpha = (1 - r.wave / C.ring.waveMax) * .5; ctx.strokeStyle = hslStr(col(r.n), 1, -6); ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= 28; i++){ const a = i / 28 * 6.283, rr = r.wave * (1 + Math.sin(a * 5 + r.id) * .03), x = r.n.x + Math.cos(a) * rr, y = r.n.y + Math.sin(a) * rr / 1.3; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.closePath(); ctx.stroke(); ctx.restore(); }
       }
       ctx.save();
-      for (const o of motes){ const s = P * o.s * (o.to ? 1 : 1.2); ctx.globalAlpha = clamp(o.life * 1.4, 0, 1) * .95; ctx.drawImage(env.glow(o.c), o.x - s, o.y - s, s * 2, s * 2); }
+      for (const o of motes){ const s = P * o.s * (o.to ? .65 : .8); ctx.globalAlpha = clamp(o.life * 1.4, 0, 1) * .95; ctx.drawImage(env.glow(o.c), o.x - s, o.y - s, s * 2, s * 2); }
       ctx.restore();
     },
   };

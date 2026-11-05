@@ -20,6 +20,14 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, eighth pass: words on the picture, small things in the city
+
+**Camera screen.** No boxes. Nobody here: "Come closer, alone or with a friend", large in the middle, breathing slowly. Someone detected: "Stand still, or enter your birthday", large at the bottom. Then Hold still with a count, the reveal, and "Walk this way → to enter the world". Once they have walked off it goes back to Come closer. A keypad date appears in the same place at the same size. A soft shade at the bottom keeps words readable. The top status bar now shows only with the debug panel.
+
+**Reveal.** The paper card covered faces. Now it is words low on the screen: hanja, You are, spirit, walking name, one line, the reason, and the QR on a small paper tile, since it needs that to scan. If a face comes down to the words, only the essentials stay (`compact`). The 오방색 stripe and element percentages are gone from it. Tags above heads appear only to say whose turn it is. The relation text lost its box too.
+
+**World.** The figures' own effects are about 60% of their size (`SPIRIT_FX.drawScale`), with marks, ground halos and motes reduced to match. The relation picture went from about 240 px to 130 px at 1080p (`SOCIAL.artK`), with thinner light lines and smaller labels. How far a spirit reaches other people changed less, so more people carry colour. Name labels are about a fifth smaller. The arrival aura stays strong on purpose.
+
 ## Version B, seventh pass: straight to the walk, and a way of being for each spirit
 
 **After the click.** The prompt to enter a birthday kept showing after the click, which was confusing, and the wave stage wasn't needed. Now the captions run one at a time: ENTER YOUR BIRTHDAY OR JUST WAIT → the spirit → Hold still → Walk away to enter the world. The click ends everything before it. The arrow is open from the click, and leaving the frame sends them at once, with no 5-second rule. Their card and QR go with them. Pressing the keypad later still corrects a birthday, but nothing asks for it. Raising hands still rings and grows the aura.

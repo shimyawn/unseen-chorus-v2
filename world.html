@@ -980,20 +980,20 @@ function drawShow(now){
 }
 
 // resident visuals: halo, small particle aura, tag
-function drawHalo(p, x, y, w, h, now){ const c = residentColor(p.stem); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .5; fillBlob(ctx, blobPts(p.x, p.y + 1, w * .75, h * .14, 9, .2, mulberry(p.id)), hslStr(c, .55, -6)); ctx.restore(); }
+function drawHalo(p, x, y, w, h, now){ const c = residentColor(p.stem); ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .45; fillBlob(ctx, blobPts(p.x, p.y + 1, w * .46, h * .09, 9, .2, mulberry(p.id)), hslStr(c, .55, -6)); ctx.restore(); }
 function drawResidentFx(p, x, y, w, h, now){
   const S = STEMS[p.stem], el = S.el; p.ap = p.ap || [];
-  if (p.ap.length < 9 && Math.random() < .35){ const o = { x: p.x + (Math.random() - .5) * w * .9, y: y + h * (.25 + Math.random() * .6), life: 1, vx: 0, vy: 0, c: Math.random() < .6 ? S.c1 : S.c2 };
+  if (p.ap.length < 7 && Math.random() < .3){ const o = { x: p.x + (Math.random() - .5) * w * .9, y: y + h * (.25 + Math.random() * .6), life: 1, vx: 0, vy: 0, c: Math.random() < .6 ? S.c1 : S.c2 };
     if (el === '火' || el === '木'){ o.vy = -(.25 + Math.random() * .35); } else if (el === '水'){ o.y = y + Math.random() * h * .3; o.vy = .3 + Math.random() * .3; } else if (el === '土'){ o.y = p.y - Math.random() * 4; o.vx = (Math.random() < .5 ? -1 : 1) * (.2 + Math.random() * .3); } else { o.tw = Math.random() * 6; }
     p.ap.push(o); }
   ctx.save(); ctx.globalCompositeOperation = 'source-over';
   for (let i = p.ap.length - 1; i >= 0; i--){ const o = p.ap[i]; o.life -= .012; o.x += o.vx; o.y += o.vy; if (o.life <= 0){ p.ap.splice(i, 1); continue; }
-    const s = (el === '金' ? 2.4 + Math.sin(now / 160 + o.tw) * 1.6 : 3.2) * (PERSON / 16); ctx.globalAlpha = Math.sin(o.life * Math.PI) * .85; ctx.drawImage(glowSprite(o.c), o.x - s, o.y - s, s * 2, s * 2); }
+    const s = (el === '金' ? 1.4 + Math.sin(now / 160 + o.tw) * .9 : 1.8) * (PERSON / 16); ctx.globalAlpha = Math.sin(o.life * Math.PI) * .85; ctx.drawImage(glowSprite(o.c), o.x - s, o.y - s, s * 2, s * 2); }
   ctx.restore();
   // the name, large enough to read from where the visitor is standing
   const age = nowS() - (p.arrT || 0);
   if (p.resident && p.resident.tag && (age < (LIFECYCLE.tagSec[p.stage] ?? 0) || nowS() < (p.tagUntil || 0))){
-    const txt = p.resident.tag, U = clamp(H / 720, 1, 2.2), big = p.stage === 'arrival', fs = (big ? 10.5 : 8) * U, th = fs * 1.65, sw = fs * .42;
+    const txt = p.resident.tag, U = clamp(H / 720, 1, 2.2), big = p.stage === 'arrival', fs = (big ? 8.5 : 6.5) * U, th = fs * 1.65, sw = fs * .42;
     ctx.save(); ctx.font = `600 ${fs}px Inter, "Noto Serif KR", sans-serif`; const tw = ctx.measureText(txt).width + fs * 1.7; const bx = clamp(p.x - tw / 2, 4, W - tw - 4), by = Math.max(4, y + h * .08 - th - 2);
     ctx.globalAlpha = .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, by, tw, th); ctx.fillStyle = hslStr(S.c1, 1); ctx.fillRect(bx + fs * .4, by + (th - sw) / 2, sw, sw); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + fs * 1.15, by + th / 2 + .5); ctx.restore();
   }
@@ -1031,7 +1031,7 @@ const CYCLE = ['木', '火', '土', '金', '水'];
 function walkingResidents(){ return people.filter(p => p.resident && p.stem && !p.resident.star); }
 function presentElements(){ const t = nowS(); return new Set(walkingResidents().filter(p => t - p.arrT < 1800).map(p => STEMS[p.stem].el)); }
 const flowerMark = (g, x, y, kind, c, rr) => {
-  const s = PERSON * .2, ink = hsl(c.h, Math.min(90, c.s + 10), Math.max(20, c.l - 14), .85);
+  const s = PERSON * .13, ink = hsl(c.h, Math.min(90, c.s + 10), Math.max(20, c.l - 14), .85);
   if (kind === 'flower'){ for (let i = 0; i < 5; i++){ const a = i / 5 * TAU; const pts = blobPts(x + Math.cos(a) * s * .8, y + Math.sin(a) * s * .55, s * .55, s * .42, 6, .2, rr); fillBlob(g, pts, hsl(c.h, c.s, c.l, .8)); sketchBlob(g, pts, rr, .5, .6); } fillBlob(g, blobPts(x, y, s * .3, s * .25, 5, .2, rr), 'rgba(246,206,120,.95)'); }
   else if (kind === 'sprout'){ wline(g, x, y + s * .9, x + (rr() - .5), y - s * .3, rr, .4, .9, ink, 1); for (const d of [-1, 1]){ const pts = blobPts(x + d * s * .55, y - s * .4, s * .55, s * .28, 6, .2, rr); fillBlob(g, pts, hsl(c.h, c.s, c.l, .85)); sketchBlob(g, pts, rr, .5, .6); } }
   else if (kind === 'gem'){ for (const [dx, dy] of [[0, 0], [s * .9, s * .3], [-s * .8, s * .35]]){ const pts = blobPts(x + dx, y + dy, s * .42, s * .5, 4, .1, rr); fillBlob(g, pts, hsl(c.h, c.s, Math.min(90, c.l + 8), .9)); sketchBlob(g, pts, rr, .5, .7); } }

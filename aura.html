@@ -16,13 +16,33 @@
   .hz { font-family:'Noto Serif KR', serif; }
   /* CLOSER: solid black boxes, white type */
   .box { background:#000; color:#fff; border:1px solid #262626; }
-  #top { position:fixed; top:20px; left:20px; display:flex; align-items:center; gap:14px; padding:10px 16px; font-size:clamp(11px,1.3vmin,15px); letter-spacing:.14em; text-transform:uppercase; pointer-events:none; }
+  #top { position:fixed; top:20px; left:20px; display:none; align-items:center; gap:14px; padding:10px 16px; font-size:clamp(11px,1.3vmin,15px); letter-spacing:.14em; text-transform:uppercase; pointer-events:none; }
+  #top.on { display:flex; }
   #top .dot { width:8px; height:8px; border-radius:50%; background:#fff; }
   #top .sep { color:#525252; }
   #top #status { color:#d4d4d4; }
   #top #link { color:#525252; }
   #top #link.on { color:#d4d4d4; }
-  #caption { position:fixed; left:50%; bottom:3.2vh; transform:translateX(-50%); padding:14px 24px; text-align:center; pointer-events:none; max-width:min(92vw, 900px); transition:opacity .6s; font-size:clamp(15px,2.2vmin,30px); font-weight:600; letter-spacing:-.01em; white-space:nowrap; }
+  /* Guidance: words only, large, on the picture. A soft shade at the bottom keeps them readable without a box. */
+  #scrim { position:fixed; left:0; right:0; bottom:0; height:46vh; background:linear-gradient(to top, rgba(8,6,10,.72), rgba(8,6,10,.42) 45%, rgba(8,6,10,0)); opacity:0; transition:opacity .8s; pointer-events:none; }
+  #scrim.on { opacity:1; }
+  #caption { position:fixed; left:50%; bottom:3vh; width:94vw; transform:translateX(-50%); text-align:center; pointer-events:none; color:#fff; font-family:Georgia,'Times New Roman','Noto Serif KR',serif; text-shadow:0 2px 26px rgba(0,0,0,.8), 0 0 3px rgba(0,0,0,.55); transition:opacity .35s; }
+  #caption .main { font-size:clamp(34px,10vmin,132px); line-height:1.06; letter-spacing:-.012em; }
+  #caption .sub { margin-top:.28em; font-size:clamp(18px,4.2vmin,56px); line-height:1.2; font-style:italic; color:rgba(255,255,255,.88); }
+  #caption .sub:empty { display:none; }
+  #caption.fresh { animation:capin .55s ease-out; }
+  @keyframes capin { from { opacity:0; transform:translate(-50%,10px); } }
+  /* nobody here: the invitation, in the middle, breathing slowly */
+  #caption.idle { bottom:auto; top:50%; transform:translate(-50%,-50%); animation:none; }
+  #caption.idle .main { font-size:clamp(50px,15.5vmin,210px); animation:breathe 3.6s ease-in-out infinite; }
+  #caption.idle .sub { font-size:clamp(22px,5.2vmin,70px); animation:breathe 3.6s ease-in-out infinite; animation-delay:-.3s; }
+  @keyframes breathe { 0%,100% { opacity:.34; } 50% { opacity:1; } }
+  #caption.walk .main::after { content:' →'; display:inline-block; white-space:pre; animation:go 1.5s ease-in-out infinite; }
+  #caption.walk.left .main::after { content:none; }
+  #caption.walk.left .main::before { content:'← '; display:inline-block; white-space:pre; animation:goback 1.5s ease-in-out infinite; }
+  @keyframes go { 50% { transform:translateX(.28em); } }
+  @keyframes goback { 50% { transform:translateX(-.28em); } }
+  #caption.hide { opacity:0; }
   #msg { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); padding:26px 30px; max-width:min(90vw,520px); font-size:14px; line-height:1.55; display:none; }
   #msg.on { display:block; }
   #msg b { display:block; font-size:12px; letter-spacing:.14em; color:#a3a3a3; margin-bottom:8px; }
@@ -31,69 +51,55 @@
   #debug.on { display:block; }
   #soundNote { position:fixed; right:16px; bottom:12px; font-size:11px; letter-spacing:.12em; color:#525252; text-transform:uppercase; display:none; pointer-events:none; }
   #soundNote.on { display:block; }
-  /* the birthday keypad: what has been pressed, always visible, so it is clear what is happening */
-  #pad { position:fixed; left:50%; bottom:calc(3.2vh + clamp(58px,6.6vmin,86px)); transform:translateX(-50%); z-index:3; padding:clamp(12px,1.7vmin,22px) clamp(18px,2.6vmin,34px) clamp(11px,1.5vmin,20px); background:var(--paper) var(--hanji); color:var(--ink); text-align:center; opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 10px 40px rgba(0,0,0,.35); overflow:hidden; }
+  /* the birthday keypad: the digits as they are pressed, in the same place and size as the words they replace */
+  #pad { position:fixed; left:50%; bottom:3vh; transform:translateX(-50%); z-index:3; color:#fff; text-align:center; text-shadow:0 2px 26px rgba(0,0,0,.8), 0 0 3px rgba(0,0,0,.55); font-family:Georgia,'Times New Roman',serif; opacity:0; transition:opacity .2s; pointer-events:none; }
   #pad.on { opacity:1; }
   #pad.no { animation:padno .3s; }
-  @keyframes padno { 25% { transform:translateX(calc(-50% - 7px)); } 75% { transform:translateX(calc(-50% + 7px)); } }
-  #pad .lab { font-size:clamp(10px,1.25vmin,15px); font-weight:600; letter-spacing:.14em; color:var(--ink2); }
-  #pad .slots { display:flex; justify-content:center; margin-top:clamp(7px,1vmin,12px); }
-  #pad .slots span { width:clamp(24px,3.7vmin,48px); height:clamp(34px,5vmin,64px); margin:0 2px; display:grid; place-items:center; border-bottom:2px solid var(--ink3); font-family:var(--serif); font-size:clamp(22px,3.5vmin,44px); line-height:1; color:var(--ink); }
-  #pad .slots span.empty { color:rgba(39,33,27,.2); }
-  #pad .slots span.gap { margin-left:clamp(10px,1.7vmin,22px); }
-  #pad .foot { min-height:1.4em; margin-top:clamp(6px,.9vmin,11px); font-size:clamp(10px,1.2vmin,14px); color:var(--ink3); }
-  #pad .foot.err { color:var(--seal); font-weight:600; }
-  #pad .bar { position:absolute; left:0; bottom:0; height:3px; width:100%; background:var(--seal); transform-origin:left; }
+  @keyframes padno { 25% { transform:translateX(calc(-50% - 9px)); } 75% { transform:translateX(calc(-50% + 9px)); } }
+  #pad .slots { display:flex; justify-content:center; }
+  #pad .slots span { width:clamp(26px,7vmin,90px); margin:0 1px; text-align:center; font-size:clamp(32px,10vmin,132px); line-height:1.1; }
+  #pad .slots span.empty { opacity:.26; }
+  #pad .slots span.gap { margin-left:clamp(10px,2.4vmin,32px); }
+  #pad .foot { min-height:1.2em; margin-top:.25em; font-size:clamp(14px,2.4vmin,32px); font-style:italic; color:rgba(255,255,255,.85); }
+  #pad .foot.err { color:#ffc1b4; }
+  #pad .bar { height:2px; margin-top:.5em; background:rgba(255,255,255,.75); transform-origin:left; }
   #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; }
 
-  /* people overlay. Version B: a Korean card. Hanji paper, ink, one red seal, a thin stripe of the five directional colours. */
-  :root { --paper:#f2ebdd; --ink:#27211b; --ink2:#6c6252; --ink3:#9a8f7c; --seal:#b23a2e; --rule:rgba(39,33,27,.2); --serif:Georgia,'Times New Roman',serif;
-    --hanji:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8 .3' numOctaves='2' seed='4'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .24 0 0 0 .13 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>"); }
+  /* people overlay: words on the picture. The only paper left is the small tile behind the QR, which needs it to scan. */
+  :root { --paper:#f2ebdd; --seal:#c8402f; --serif:Georgia,'Times New Roman',serif; --guide:120px; --shadow:0 1px 16px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.6); }
   #people { position:fixed; inset:0; pointer-events:none; }
-  .tag { position:absolute; left:0; top:0; display:flex; align-items:center; gap:7px; padding:5px 11px 5px 9px; background:var(--paper) var(--hanji); color:var(--ink); font-size:clamp(11px,1.25vmin,15px); font-weight:600; letter-spacing:.06em; white-space:nowrap; transform:translate(-50%,-100%); transition:opacity .4s; }
-  .tag i { width:7px; height:7px; background:var(--seal); flex:none; }
-  .tag .hz { font-size:1.15em; letter-spacing:.02em; font-weight:900; }
-  .card { position:absolute; left:0; bottom:calc(3.2vh + clamp(52px,6vmin,80px)); width:var(--cw,370px); background:var(--paper) var(--hanji); color:var(--ink); opacity:0; transform:translate(-50%,16px); transition:opacity .9s, transform .9s; box-shadow:0 10px 40px rgba(0,0,0,.35); container-type:inline-size; }
+  .tag { position:absolute; left:0; top:0; color:#fff; font-size:clamp(13px,2vmin,26px); font-weight:600; letter-spacing:.08em; white-space:nowrap; text-shadow:var(--shadow); transform:translate(-50%,-100%); transition:opacity .4s; }
+  .tag i { display:inline-block; width:.5em; height:.5em; margin-right:.4em; background:var(--seal); }
+  .card { position:absolute; left:0; bottom:calc(3vh + var(--guide) + clamp(6px,1.4vmin,20px)); width:var(--cw,420px); color:#fff; text-shadow:var(--shadow); opacity:0; transform:translate(-50%,12px); transition:opacity .7s, transform .7s; container-type:inline-size; }
   .card.on { opacity:1; transform:translate(-50%,0); }
-  .card .saek { display:flex; height:clamp(4px,.55vmin,7px); }
-  .card .saek b { display:block; flex:0 0 0; transition:flex-grow 1.2s .2s; }
-  .card .in { padding:clamp(14px,2vmin,26px) clamp(16px,2.2vmin,28px) clamp(12px,1.7vmin,22px); }
-  .card .row { display:flex; gap:clamp(14px,2vmin,26px); align-items:flex-start; }
-  .card .col { flex:none; display:flex; flex-direction:column; align-items:center; gap:clamp(8px,1vmin,12px); }
-  .card .big { writing-mode:vertical-rl; text-orientation:upright; font-size:clamp(38px,5.6vmin,74px); font-weight:900; line-height:1; letter-spacing:.06em; color:var(--ink); }
-  .card .sealbox { width:clamp(20px,2.5vmin,32px); height:clamp(20px,2.5vmin,32px); display:grid; place-items:center; background:var(--seal); color:var(--paper); font-size:clamp(13px,1.7vmin,21px); font-weight:900; line-height:1; border-radius:2px; }
-  .card .tx { min-width:0; flex:1; }
-  .card .you { font-size:clamp(10px,1.15vmin,14px); letter-spacing:.04em; color:var(--ink2); margin-bottom:clamp(2px,.3vmin,4px); }
-  .card .name { font-family:var(--serif); font-size:clamp(18px,2.45vmin,31px); line-height:1.16; font-weight:400; letter-spacing:-.005em; }
-  .card .sub { margin-top:clamp(5px,.7vmin,9px); font-size:clamp(11px,1.25vmin,15px); color:var(--ink2); }
-  .card .line { margin-top:clamp(10px,1.4vmin,18px); font-family:var(--serif); font-style:italic; font-size:clamp(13px,1.6vmin,20px); line-height:1.42; color:var(--ink); }
-  .card .why { margin-top:clamp(8px,1.1vmin,14px); font-size:clamp(10px,1.1vmin,13px); color:var(--ink2); }
-  .card .bars { margin-top:clamp(3px,.4vmin,5px); font-size:clamp(10px,1.1vmin,13px); color:var(--ink3); }
-  .card .foot { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; margin-top:clamp(10px,1.4vmin,18px); padding-top:clamp(8px,1.1vmin,13px); border-top:1px solid var(--rule); }
-  .card .mark { min-width:0; }
-  .card .mark > span { display:block; font-size:clamp(9px,1vmin,12px); letter-spacing:.03em; color:var(--ink3); }
-  .card .mark b { display:block; margin-top:3px; font-size:clamp(13px,1.65vmin,21px); line-height:1.25; font-weight:600; }
-  .card .mark b .hz { font-weight:900; margin-right:.3em; }
-  /* the name code stays quiet: ink on the paper, small, and it comes in after the spirit has been read */
-  .card .qr { display:flex; align-items:center; gap:8px; flex:none; opacity:0; transition:opacity 1.4s; height:0; overflow:hidden; }
-  .card .qr.on { height:auto; overflow:visible; }
+  .card .in { display:flex; align-items:flex-end; justify-content:center; gap:clamp(10px,1.8vmin,24px); }
+  .card .big { flex:none; font-size:clamp(38px,8.4vmin,108px); line-height:.98; font-weight:900; letter-spacing:.01em; }
+  .card .tx { min-width:0; flex:0 1 auto; padding-bottom:.2em; }
+  .card .you { font-size:clamp(12px,2vmin,26px); letter-spacing:.03em; color:rgba(255,255,255,.82); }
+  .card .you i { display:inline-block; width:.62em; height:.62em; margin-right:.45em; background:var(--seal); }
+  .card .name { margin-top:.08em; font-family:var(--serif); font-size:clamp(18px,3.5vmin,46px); line-height:1.1; }
+  .card .walk { margin-top:.2em; font-size:clamp(12px,2.1vmin,27px); font-weight:600; line-height:1.2; color:rgba(255,255,255,.9); }
+  .card .line { margin-top:.3em; font-family:var(--serif); font-style:italic; font-size:clamp(12px,2vmin,26px); line-height:1.25; color:rgba(255,255,255,.88); }
+  .card .why { margin-top:.28em; font-size:clamp(10px,1.55vmin,20px); color:rgba(255,255,255,.72); }
+  .card .qr { flex:none; display:none; flex-direction:column; align-items:center; gap:3px; opacity:0; transition:opacity 1s; }
+  .card .qr.on { display:flex; }
   .card .qr.show { opacity:1; }
-  .card .qr canvas { display:block; image-rendering:pixelated; flex:none; margin:-6px -6px -6px 0; }
-  .card .qr span { display:block; width:5.4em; text-align:right; font-size:clamp(9px,1vmin,12px); line-height:1.3; color:var(--ink3); }
-  @container (max-width: 330px){
-    .card .big { font-size:clamp(32px,4.4vmin,56px); }
-    .card .name { font-size:clamp(15px,1.9vmin,22px); }
-    .card .foot { flex-direction:column; align-items:flex-start; }
-    .card .mark > span, .card .qr span { display:none; }
+  .card .qr canvas { display:block; image-rendering:pixelated; background:var(--paper); }
+  .card .qr span { font-size:clamp(9px,1.15vmin,15px); line-height:1.15; text-align:center; color:rgba(255,255,255,.82); max-width:8em; }
+  /* when a face comes down to the words, only the essentials stay */
+  .card.compact .line, .card.compact .why, .card.compact .you, .card.compact .qr span { display:none; }
+  .card.compact .big { font-size:clamp(30px,5.6vmin,72px); }
+  .card.compact .name { font-size:clamp(14px,2.2vmin,28px); }
+  @container (max-width: 340px){
+    .card .line, .card .why, .card .qr span { display:none; }
+    .card .big { font-size:clamp(30px,6.4vmin,80px); }
+    .card .name { font-size:clamp(14px,2.3vmin,30px); }
   }
-  @container (max-width: 210px){ .card .line, .card .sub, .card .why, .card .bars { display:none; } .card .sealbox { display:none; } }
-  /* the relation over the strongest pair */
-  #relbox { position:absolute; left:0; top:0; transform:translate(-50%,-100%); padding:clamp(9px,1.2vmin,15px) clamp(16px,2vmin,24px); background:var(--paper) var(--hanji); color:var(--ink); text-align:center; white-space:nowrap; opacity:0; transition:opacity .5s; box-shadow:0 8px 28px rgba(0,0,0,.3); }
-  #relbox .kind { font-size:clamp(9px,1.05vmin,12px); font-weight:600; letter-spacing:.2em; color:var(--seal); }
-  #relbox .pair { margin-top:4px; font-size:clamp(14px,1.8vmin,22px); font-weight:900; letter-spacing:.04em; }
-  #relbox .pair em { font-style:normal; color:var(--ink3); margin:0 .5em; font-family:'Inter',sans-serif; font-weight:400; }
-  #relbox .txt { margin-top:3px; font-family:var(--serif); font-size:clamp(13px,1.7vmin,21px); }
-  #caption { background:var(--paper) var(--hanji); color:var(--ink); border:none; font-family:var(--serif); font-weight:400; letter-spacing:0; }
+  #relbox { position:absolute; left:0; top:0; transform:translate(-50%,-100%); color:#fff; text-shadow:var(--shadow); text-align:center; white-space:nowrap; opacity:0; transition:opacity .5s; }
+  #relbox .kind { font-size:clamp(10px,1.4vmin,17px); font-weight:600; letter-spacing:.2em; color:#ffd9c9; }
+  #relbox .pair { margin-top:2px; font-size:clamp(16px,2.6vmin,34px); font-weight:900; letter-spacing:.04em; }
+  #relbox .pair em { font-style:normal; opacity:.6; margin:0 .4em; font-family:'Inter',sans-serif; font-weight:400; }
+  #relbox .txt { margin-top:2px; font-family:var(--serif); font-size:clamp(14px,2.2vmin,29px); }
 </style>
 </head>
 <body>
@@ -102,11 +108,12 @@
 <canvas id="gl"></canvas>
 <canvas id="art"></canvas>
 <div id="flash"></div>
-<div id="pad"><div class="lab">YOUR BIRTHDAY</div><div class="slots"></div><div class="foot"></div><div class="bar"></div></div>
+<div id="pad"><div class="slots"></div><div class="foot"></div><div class="bar"></div></div>
 <div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span><span class="sep">|</span><span id="link">WORLD ○ OFFLINE</span></div>
-<div id="caption" class="box">Step closer to see your aura</div>
+<div id="scrim"></div>
+<div id="caption" class="idle"><div class="main">Come closer</div><div class="sub">alone or with a friend</div></div>
 <div id="msg" class="box"></div>
 <div id="debug" class="box"></div>
 <div id="soundNote">click once to enable sound</div>
@@ -164,7 +171,7 @@ const CONFIG = {
     autoSendSec: 60,                   // photo taken → goes to the world even if the visitor stays (admin.html)
     revealSec: 2.2,                    // reveal → linger
     rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
-    sendCaptionSec: 4,
+    sendCaptionSec: 2.5,
     pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
   qrAfterSec: .7,                      // the QR fades in this long after the click
@@ -191,7 +198,7 @@ const artCv = $('art'), artCtx = artCv.getContext('2d'); let artShown = false;
 const video = $('cam');
 let W = 0, H = 0, DPR = 1, U = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false;
 let debugOn = CONFIG.debug;
-$('debug').classList.toggle('on', debugOn);
+$('debug').classList.toggle('on', debugOn); $('top').classList.toggle('on', debugOn);
 const aura = CONFIG.gl ? new AuraGL($('gl'), { gain: CONFIG.glGain }) : { C: {}, ok: false, error: 'off (?gl=1 turns it on)', resize(){}, frame(){} };
 const soft = new SoftAura();
 if (!CONFIG.gl && !CONFIG.soft) $('gl').style.display = 'none';
@@ -241,7 +248,7 @@ const voice = VOICE_ON ? new Voice({
   on: {
     speech: open => { if (!open && smile) smile.sentence = null; },
     heard: (dates, sentence) => onBirthdays(dates, sentence),
-    part: text => { heardCaption = { text, until: nowSec() + 8 }; },
+    part: text => { heardCaption = { main: text, sub: '', until: nowSec() + 8 }; },
   },
 }) : null;
 if (SIM_VOICE) voice.state = 'listening';
@@ -272,7 +279,7 @@ function padKey(action){
 }
 function giveBirth(p, date, t){
   p.birthStem = date.stem; p.birthAt = t;   // only the stem stays: the date is gone with the keypad's digits
-  heardCaption = { text: `${STEM[date.stem].hanja} · read from the day you were born`, until: t + CONFIG.caption.heardSec };
+  heardCaption = { main: STEM[date.stem].hanja, sub: 'from the day you were born', until: t + CONFIG.caption.heardSec };
   if (p.sent) channel.post({ type: 'pad-birth', code: p.nameCode, stem: date.stem });   // already walking in the world
 }
 function padLine(people, t){
@@ -288,8 +295,8 @@ function updatePad(people, t){
   if (!pad) return;
   const el = $('pad'), who = padWho(), target = pad.active ? people.find(p => p.id === padTargetId && p.present) : null;
   if (pad.active && (!target || t - padAt > CONFIG.flow.padIdleSec)) pad.clear();
-  const typing = pad.active, err = t < padErrorUntil, on = !!who && (typing || err || (!who.locked && who.seenFor >= .3));
-  el.classList.toggle('on', on); if (!on) return;
+  const typing = pad.active, err = t < padErrorUntil, on = !!who && (typing || err);
+  el.classList.toggle('on', on); $('caption').classList.toggle('hide', on); if (!on) return;
   const key = pad.digits + (pad.lunar ? 'L' : '') + (err ? 'E' : '');
   if (el.dataset.key !== key){
     el.dataset.key = key;
@@ -298,7 +305,7 @@ function updatePad(people, t){
     const foot = el.querySelector('.foot'); foot.classList.toggle('err', err);
     foot.textContent = err ? 'That day does not exist. Enter the day again.' : pad.lunar ? 'Lunar calendar' : 'Solar calendar';
   }
-  const left = typing ? 1 - (t - padAt) / CONFIG.flow.padIdleSec : who.turnAt != null ? 1 - (t - who.turnAt) / CONFIG.flow.listenSec : 1;
+  const left = typing ? 1 - (t - padAt) / CONFIG.flow.padIdleSec : 1;
   el.querySelector('.bar').style.transform = `scaleX(${clamp(left, 0, 1)})`;
 }
 function onBirthdays(dates, sentence){
@@ -310,7 +317,7 @@ function onBirthdays(dates, sentence){
     p.birthStem = date.stem; p.birthAt = t; p.heardLabel = birthdayLabel(date).toUpperCase(); p.heardUntil = t + CONFIG.caption.heardSec;   // the date itself goes no further than this label, and that fades
     texts.push(`${birthdayLabel(date)} · ${STEM[date.stem].hanja}`);
   }
-  if (texts.length) heardCaption = { text: texts.join('   '), until: t + CONFIG.caption.heardSec };
+  if (texts.length) heardCaption = { main: texts.map(x => x.split(' · ')[1]).join('  '), sub: texts.map(x => x.split(' · ')[0]).join('   '), until: t + CONFIG.caption.heardSec };
 }
 applySettings(loadSettings());
 
@@ -755,7 +762,7 @@ function updateRelBox(L){
   const pair = `${STEM[l.locked.stem].hanja}<em>·</em>${STEM[r.locked.stem].hanja}`;
   if (el.dataset.pair !== pair){ el.dataset.pair = pair; el.querySelector('.pair').innerHTML = pair; }
   // above the two heads, but never under the status bar or off the screen
-  const top = Math.max(Math.min(A.head.y, B.head.y) - Math.max(A.bw, B.bw) * 1.15, el.offsetHeight + 88);
+  const top = Math.max(Math.min(A.head.y, B.head.y) - Math.max(A.bw, B.bw) * 1.15, el.offsetHeight + 14);
   el.style.left = clamp((A.head.x + B.head.x) / 2, el.offsetWidth / 2 + 12, W - el.offsetWidth / 2 - 12) + 'px';
   el.style.top = top + 'px';
 }
@@ -839,26 +846,17 @@ function domFor(p){
   let d = dom.get(p.id); if (d) return d;
   const tag = document.createElement('div'); tag.className = 'tag';
   const card = document.createElement('div'); card.className = 'card';
-  card.innerHTML = `<div class="saek"></div><div class="in"><div class="row"><div class="col"><div class="big hz"></div><div class="sealbox hz"></div></div><div class="tx"><div class="you">You are</div><div class="name"></div><div class="sub"></div><div class="line"></div><div class="why"></div><div class="bars"></div></div></div><div class="foot"><div class="mark"><span>You will walk in the world as</span><b></b></div><div class="qr"><span class="wifi"></span><canvas></canvas></div></div></div>`;
+  card.innerHTML = `<div class="in"><div class="big hz"></div><div class="tx"><div class="you"><i></i>You are</div><div class="name"></div><div class="walk"></div><div class="line"></div><div class="why"></div></div><div class="qr"><canvas></canvas><span class="wifi"></span></div></div>`;
   $('people').append(tag, card); d = { tag, card, tagKey: '' }; dom.set(p.id, d); return d;
 }
 function removeDom(p){ const d = dom.get(p.id); if (!d) return; d.tag.remove(); d.card.classList.remove('on'); setTimeout(() => d.card.remove(), 700); dom.delete(p.id); }
 function fillCard(d, p){
-  const L = p.locked, st = STEM[L.stem], c = st.aura[0], el = ELEMENTS[st.element];
-  const q$ = s => d.card.querySelector(s);
-  q$('.big').textContent = st.hanja; q$('.sealbox').textContent = st.stem;
-  q$('.name').textContent = st.en;
-  q$('.sub').textContent = L.born ? `${st.yin ? 'Yin' : 'Yang'} ${el.en} · your day stem` : `${st.yin ? 'Yin' : 'Yang'} ${el.en} · ${st.yin ? 'a pale colour' : 'a deep colour'}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
-  q$('.line').textContent = L.line.en;
-  q$('.why').textContent = L.reason || '';
-  // 오방색: the five directional colours, as wide as each element's share
-  q$('.saek').innerHTML = ELEMENT_ORDER.map(e => `<b style="background:${OBANG[e]}" data-w="${Math.round((L.ratio[e] || 0) * 100)}"></b>`).join('');
-  q$('.bars').textContent = L.born ? '' : ELEMENT_ORDER.filter(e => (L.ratio[e] || 0) >= .05).sort((x, y) => L.ratio[y] - L.ratio[x]).map(e => `${ELEMENTS[e].en} ${Math.round(L.ratio[e] * 100)}%`).join(' · ');
-  requestAnimationFrame(() => d.card.querySelectorAll('.saek b').forEach(b => { b.style.flexGrow = b.dataset.w; }));
+  const L = p.locked, st = STEM[L.stem], q$ = s => d.card.querySelector(s);
+  const c = st.aura[0]; q$('.big').style.color = `hsl(${c.h},${Math.min(92, c.s + 8)}%,${clamp(c.l, 70, 90)}%)`;   // the one touch of colour: the spirit's own
+  q$('.big').textContent = st.hanja; q$('.name').textContent = st.en;
+  q$('.line').textContent = L.line.en; q$('.why').textContent = L.reason || '';
   fillName(d, p);
-  requestAnimationFrame(() => d.card.querySelectorAll('.bars b').forEach(b => b.style.width = b.dataset.w + '%'));
 }
-const OBANG = { 木: '#2f6f8f', 火: '#b23a2e', 土: '#d9a93a', 金: '#fbf8f0', 水: '#27211b' };   // 청 적 황 백 흑
 // the name grows out of what the visitor does while standing here, so it can change until they leave
 function fillName(d, p){
   const stem = p.locked.stem, name = fullName(p), typed = typedNames.has(p.nameCode), base = typed ? null : phoneBase;
@@ -866,29 +864,29 @@ function fillName(d, p){
   if (d.qrFor !== (base ? base + p.nameCode : '')){
     d.qrFor = base ? base + p.nameCode : '';
     const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base); box.classList.remove('show');
-    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Your photo and name: scan. Wi-Fi: ${q.get('wifi')}` : 'Your photo and name: scan.'; }
+    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .1), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Photo and name. Wi-Fi: ${q.get('wifi')}` : 'Photo and name'; }
   }
   // it arrives after the spirit has had its moment
   if (base && p.shotAt != null && performance.now() / 1000 - p.shotAt > CONFIG.qrAfterSec) d.card.querySelector('.qr').classList.add('show');
   if (d.nameKey === stem + name) return; d.nameKey = stem + name;
-  d.card.querySelector('.mark b').innerHTML = `<span class="hz">${STEM[stem].hanja}</span> ${escapeHtml(name)}`;
+  d.card.querySelector('.walk').textContent = name;
 }
 function updateDom(people, rel){
   const revealed = people.filter(p => p.locked && p.shotAt != null && p.shotDue == null && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
   const t = nowSec(), asking = pad ? padAsking : voice && voice.ready ? turnOf(people.filter(p => p.present && p.geo && !p.sent).map(p => ({ id: p.id, x: p.geo.cx, birthAt: p.birthAt ?? null }))) : null;
-  const n = Math.max(1, revealed.length), gap = 12, cw = Math.min(420 * Math.max(1, U * .9), (W - 40 - (n - 1) * gap) / n);
+  const n = Math.max(1, revealed.length), gap = 12, cw = Math.min(640 * Math.max(1, U * .9), (W - 32 - (n - 1) * gap) / n);
   const x0 = (W - (revealed.length * cw + (revealed.length - 1) * gap)) / 2;
   for (const p of people){
     if (!p.geo) continue;
     const d = domFor(p), B = screenBody(p);
-    // tag above the head
-    let key, html;
-    if (p.heardUntil > t){ key = 'h' + p.heardLabel; html = `<i></i><span>${escapeHtml(p.heardLabel)}</span>`; }
-    else if (p.locked && p.shotDue != null){ const n = Math.max(1, Math.ceil(p.shotDue - t)); key = 'c' + n; html = `<span>HOLD STILL · ${n}</span>`; }
-    else if (!p.locked && (pad || (voice && voice.ready))){ const here = asking && asking.id === p.id, n = people.filter(x => x.present && x.geo && !x.sent).length, speaking = voice && voice.speaking, word = pad ? 'YOUR TURN' : 'YOUR TURN · SAY YOUR BIRTHDAY'; key = here ? (speaking ? 'l' : n > 1 ? 'a' : 'o') : 'w'; html = here ? (speaking ? 'LISTENING…' : n > 1 ? word : 'READING YOUR AURA') : 'NEXT'; }
-    else if (!p.locked){ const k = clamp(p.seenFor / CONFIG.flow.readSec, 0, 1); key = 'r' + Math.round(k * 20); html = `READING YOUR AURA ${Math.round(k * 100)}%`; }
-    else { const st = STEM[p.locked.stem], c = st.aura[0]; key = 's' + p.locked.stem; html = `<i style="background:hsl(${c.h},${c.s}%,${clamp(c.l, 50, 80)}%)"></i><span class="hz">${st.hanja}</span><span>${st.tag}</span>`; }
-    if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; }
+    // above the head, only when there is something the big words can't say: whose turn it is
+    let key = '', html = '';
+    if (p.heardUntil > t){ key = 'h' + p.heardLabel; html = escapeHtml(p.heardLabel); }
+    else if (!p.locked && (pad || (voice && voice.ready))){
+      const n = people.filter(x => x.present && x.geo && !x.sent).length, here = asking && asking.id === p.id, speaking = voice && voice.speaking;
+      if (speaking && here){ key = 'l'; html = 'LISTENING…'; } else if (n > 1){ key = here ? 'a' : 'w'; html = here ? '<i></i>YOUR TURN' : 'NEXT'; }
+    }
+    if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; d.tag.style.display = html ? '' : 'none'; }
     d.tagX = B.head.x; d.tagY = B.head.y - Math.max(B.faceR * 1.6, B.r * .55) - 10 * U;
     // the relation box names both spirits, so their own tags step aside while it shows
     d.tag.style.opacity = rel && (rel.a === p || rel.b === p) ? 0 : p.present ? 1 : .3;
@@ -899,6 +897,10 @@ function updateDom(people, rel){
       if (p.cardDirty){ fillCard(d, p); p.cardDirty = false; } else fillName(d, p);
       d.card.style.setProperty('--cw', cw + 'px'); d.card.style.left = (x0 + i * (cw + gap) + cw / 2) + 'px';
       d.card.classList.add('on');
+      // keep the face clear: a face low in the frame leaves room for the essentials only
+      const top = H - d.card.offsetHeight - guideH - H * .03 - 8, faceEnd = Math.max(...revealed.map(q => { const b = screenBody(q); return b.head.y + b.faceR * 1.25; }));
+      if (faceEnd > top - (d.compact ? 0 : -30)) d.compact = true; else if (faceEnd < top - 90) d.compact = false;
+      d.card.classList.toggle('compact', !!d.compact);
     } else d.card.classList.remove('on');
   }
   updatePad(people, t);
@@ -941,7 +943,16 @@ function drawDebug(people){
   }
 }
 
-// ───────── HUD (v0.4 wording, English) ─────────
+// ───────── the big words, and the HUD (v0.4 wording, English) ─────────
+let capKey = '', guideH = 120;
+function setCaption(main, sub, mode){
+  const el = $('caption'), key = `${main}|${mode}|${sub}`; if (key === capKey) return;
+  const sameLine = capKey.split('|').slice(0, 2).join('|') === `${main}|${mode}`; capKey = key;
+  el.querySelector('.main').textContent = main; el.querySelector('.sub').textContent = sub;
+  el.className = mode; if (el.classList.contains('hide')) el.classList.remove('hide');
+  if (!sameLine && mode !== 'idle' && main){ void el.offsetWidth; el.classList.add('fresh'); }
+  guideH = mode === 'idle' ? 0 : el.offsetHeight; document.documentElement.style.setProperty('--guide', guideH + 'px');
+}
 let fps = 60, fpsN = 0, fpsT = 0, hudT = 0;
 function hud(t, people, links){
   const here = people.filter(p => p.present), revealed = here.filter(p => p.locked), st = vision.stats.state;
@@ -953,20 +964,22 @@ function hud(t, people, links){
   else if (here.some(p => !p.locked)) status = 'READING YOUR AURA';
   else if (links.length){ const b = bestLink(links) || links[0]; status = `CONNECTED · ${RELATION_LABEL[b.rel.type]} · ${here.length} PEOPLE`; }
   else status = `AURA REVEALED · ${here.length} ${here.length > 1 ? 'PEOPLE' : 'PERSON'}`;
-  // one thing to read at a time. The click ends the asking: from there on the only instruction is to walk.
-  const listening = !!(voice && voice.ready), walkWord = CONFIG.worldSide === 'right' ? 'Walk away to enter the world →' : '← Walk away to enter the world';
-  if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = CONFIG.worldSide === 'right' ? 'Your aura is joining the world →' : '← Your aura is joining the world';
-  else if (!here.length) cap = 'Step closer to see your aura';
-  else if (heardCaption && heardCaption.until > t) cap = heardCaption.text;
-  else if (listening && voice.speaking && here.some(p => !p.birthAt)) cap = 'Listening…';
-  else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
-  else if (listening && here.some(p => !p.locked)) cap = 'SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE';
-  else if (pad && here.some(p => !p.locked)) cap = pad.active ? 'Keep going, or wait to start again' : 'ENTER YOUR BIRTHDAY OR JUST WAIT';
-  else if (here.some(p => p.shotDue != null)) cap = 'Hold still';
-  else if (here.every(p => p.sent)) cap = 'Your aura is in the world';
-  else if (here.some(p => p.shotAt != null)) cap = walkWord;
+  // one thing to read at a time, large. The click ends the asking: from there on the only instruction is to walk.
+  const listening = !!(voice && voice.ready), asks = here.some(p => !p.locked), holding = here.filter(p => p.shotDue != null), right = CONFIG.worldSide === 'right';
+  let main = '', sub = '', mode = '';
+  if (!here.length && t - lastSend < CONFIG.flow.sendCaptionSec){ main = 'Your aura is joining the world'; }
+  else if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = 'idle'; }
+  else if (listening && voice.speaking && here.some(p => !p.birthAt)) main = 'Listening…';
+  else if (holding.length){ main = 'Hold still'; sub = heardCaption && heardCaption.until > t && heardCaption.main ? `${heardCaption.main} ${heardCaption.sub}` : String(Math.max(1, Math.ceil(Math.min(...holding.map(p => p.shotDue)) - t))); }
+  else if (heardCaption && heardCaption.until > t){ main = heardCaption.main; sub = heardCaption.sub; }
+  else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)){ main = 'Step back a little'; sub = 'so we can see your clothes'; }
+  else if (listening && asks){ main = 'Say your birthday'; sub = 'or just smile'; }
+  else if (asks){ main = 'Stand still'; sub = pad ? 'or enter your birthday' : ''; }
+  else if (here.every(p => p.sent)){ main = 'Your aura is in the world'; }
+  else if (here.some(p => p.shotAt != null)){ main = 'Walk this way'; sub = 'to enter the world'; mode = right ? 'walk' : 'walk left'; }
+  setCaption(main, sub, mode);
+  $('scrim').classList.toggle('on', here.length > 0);
   $('status').textContent = status;
-  if (cap){ $('caption').textContent = cap; $('caption').style.opacity = 1; } else $('caption').style.opacity = 0;
   $('soundNote').classList.toggle('on', chorus.state !== 'running');
   if (!debugOn || BENCH) return;   // the benchmark owns the debug panel
   const s = vision.stats;
@@ -1099,7 +1112,7 @@ function soakTick(t){
 const unlock = () => chorus.start();
 addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 addEventListener('keydown', e => {
-  if (e.key === 'd' || e.key === 'D'){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); }
+  if (e.key === 'd' || e.key === 'D'){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); $('top').classList.toggle('on', debugOn); }
   // the digits belong to the visitors' keypad now, so the operator's check is on alt: alt+1 = 甲木 … alt+0 = 癸水
   const opDigit = e.altKey && /^Digit([0-9])$/.exec(e.code || '');
   if (opDigit) override = STEM_ORDER[(+opDigit[1] + 9) % 10];
