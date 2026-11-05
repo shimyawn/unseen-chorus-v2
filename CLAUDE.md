@@ -15,7 +15,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   clear mirror camera (dark overlay ≤ 20%). The aura (js/aura-soft.js): a swaying blur that follows the body and
   one Korean motif per spirit floating up and fading; Hayeon found the particle streaks too fire-like, so aura-gl.js
   is off (?gl=1 to compare). Everything on this screen is words on the picture, large, with no boxes, and stays clear of faces:
-  Come closer (breathing, nobody here) → Stand still or enter your birthday → Hold still → the reveal → Walk this way. Only the QR keeps a paper tile, to scan.
+  Come closer (breathing, nobody here) → Enter your birthday, or stand still, with YYYY MM DD slots always showing → Hold still → the reveal → Walk this way. Only the QR keeps a paper tile, to scan.
   The goal is a refined experience; Hayeon directs and trims it step by step.
 - `world.html` Step 2 — projector. The hand-drawn grey city from reference/v03-world-index.html.
   Each of the ten spirits has its own way of being there (js/world-spirits.js): 癸 surfs and the crowd parts, 丙 shines, 丁 hands out flames… Effects stay small (SPIRIT_FX.drawScale, SOCIAL.artK): many small marks make the city sweet and colourful. No black labels in the city: a name is handwriting that shows for a few seconds only (arrival, named, dancing, or the phone's button).
@@ -33,7 +33,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
 
 ## Interaction rules
-- Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = a neutral shimmer on everyone, and ENTER YOUR BIRTHDAY OR JUST WAIT with 8 slots on the screen. Then a countdown, a click, the card and a QR. Two people are asked in turn, from the left.
+- Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = a neutral shimmer on everyone, and Enter your birthday, or stand still, with 8 slots on the screen. Short years work: 950312 is 1995-03-12. Then a countdown, a click, the card and a QR. Two people are asked in turn, from the left.
 - The QR opens name.html on their phone: save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance, or correct the birthday. All optional. After the click the only instruction is to walk: leaving the frame sends them, and their card and QR go with them. Waiting long enough sends them too.
 - A birthday always decides the spirit (its day stem, 日干, js/birthday.js), on the screen or in the world. Hayeon tried speaking it and it wasn't dependable, so voice is off; aura.html?voice=1 brings back the microphone, SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE and the two-speaker logic.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people

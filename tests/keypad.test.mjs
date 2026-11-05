@@ -21,8 +21,7 @@ test('a month or day that can only be one digit gets its zero', () => {
 });
 test('a key that can\'t be right is refused at once', () => {
   const p = pad();
-  assert.equal(p.press(3).ok, false, 'no year starts with 3'); assert.equal(p.digits, '');
-  type(p, '1'); assert.equal(p.press(8).ok, false, 'nothing before 1900'); assert.equal(p.digits, '1');
+  type(p, '1'); const r = p.press(8); assert.equal(r.ok, false, 'nothing before 1900'); assert.ok(r.why); assert.equal(p.digits, '1');
   const q = pad(); type(q, '2'); assert.equal(q.press(1).ok, false); assert.equal(q.digits, '2');
   const y = pad(); type(y, '202'); assert.equal(y.press(7).ok, false, 'a year to come'); assert.equal(y.press(6).ok, true);
   const m = pad(); type(m, '19951'); assert.equal(m.press(3).ok, false, 'month 13'); assert.equal(m.digits, '19951');
@@ -35,6 +34,18 @@ test('a day that doesn\'t exist asks for the day again, and keeps the rest', () 
   assert.equal(r.ok, false); assert.equal(r.wrongDate, true); assert.equal(p.digits, '199502');
   assert.equal(type(p, '28').date.d, 28);
   const f = pad(); assert.equal(type(f, '20261231').wrongDate, true, 'later this year');
+});
+test('short years are understood: the first key is never refused', () => {
+  for (const d of [3, 4, 5, 6, 7, 8, 9]){ const p = pad(); assert.equal(p.press(d).ok, true); assert.equal(p.digits, '19' + d); }
+  const a = pad(); assert.equal(type(a, '950312').date.y, 1995);
+  const b = pad(); assert.equal(type(b, '030312').date.y, 2003);
+  const c = pad(); assert.equal(type(c, '19950312').date.y, 1995);
+  const d = pad(); assert.equal(type(d, '20010312').date.y, 2001);
+});
+test('a refused key says why', () => {
+  const m = pad(); type(m, '19951'); assert.match(m.press(5).why, /month/);
+  const d = pad(); type(d, '1995033'); assert.match(d.press(9).why, /day/);
+  const y = pad(); type(y, '202'); assert.match(y.press(9).why, /year/);
 });
 test('back and clear', () => {
   const p = pad(); type(p, '1995'); p.back(); assert.equal(p.digits, '199');

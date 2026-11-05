@@ -51,18 +51,19 @@
   #debug.on { display:block; }
   #soundNote { position:fixed; right:16px; bottom:12px; font-size:11px; letter-spacing:.12em; color:#525252; text-transform:uppercase; display:none; pointer-events:none; }
   #soundNote.on { display:block; }
-  /* the birthday keypad: the digits as they are pressed, in the same place and size as the words they replace */
-  #pad { position:fixed; left:50%; bottom:3vh; transform:translateX(-50%); z-index:3; color:#fff; text-align:center; text-shadow:0 2px 26px rgba(0,0,0,.8), 0 0 3px rgba(0,0,0,.55); font-family:Georgia,'Times New Roman',serif; opacity:0; transition:opacity .2s; pointer-events:none; }
+  /* the birthday slots: words on the picture, right above the instruction, from the moment someone is asked */
+  #pad { position:fixed; left:50%; bottom:calc(3vh + var(--guide) + clamp(4px,1vmin,14px)); transform:translateX(-50%); z-index:3; color:#fff; text-align:center; text-shadow:0 2px 26px rgba(0,0,0,.8), 0 0 3px rgba(0,0,0,.55); font-family:Georgia,'Times New Roman',serif; opacity:0; transition:opacity .25s; pointer-events:none; }
   #pad.on { opacity:1; }
   #pad.no { animation:padno .3s; }
   @keyframes padno { 25% { transform:translateX(calc(-50% - 9px)); } 75% { transform:translateX(calc(-50% + 9px)); } }
-  #pad .slots { display:flex; justify-content:center; }
-  #pad .slots span { width:clamp(26px,7vmin,90px); margin:0 1px; text-align:center; font-size:clamp(32px,10vmin,132px); line-height:1.1; }
-  #pad .slots span.empty { opacity:.26; }
+  #pad .slots { display:flex; justify-content:center; align-items:baseline; }
+  #pad .slots span { width:clamp(24px,6.2vmin,80px); margin:0 1px; text-align:center; font-size:clamp(30px,8.6vmin,112px); line-height:1.08; }
+  #pad .slots span.empty { opacity:.42; font-size:clamp(22px,6vmin,78px); }
   #pad .slots span.gap { margin-left:clamp(10px,2.4vmin,32px); }
-  #pad .foot { min-height:1.2em; margin-top:.25em; font-size:clamp(14px,2.4vmin,32px); font-style:italic; color:rgba(255,255,255,.85); }
-  #pad .foot.err { color:#ffc1b4; }
-  #pad .bar { height:2px; margin-top:.5em; background:rgba(255,255,255,.75); transform-origin:left; }
+  #pad .bar { height:2px; margin-top:.25em; background:rgba(255,255,255,.8); transform-origin:left; }
+  #pad .foot { min-height:1.25em; margin-top:.3em; font-size:clamp(13px,2.1vmin,28px); font-style:italic; color:rgba(255,255,255,.82); }
+  #pad .foot.err { color:#ffc9bd; font-style:normal; font-weight:600; }
+  body.typing .card { opacity:.1 !important; }   /* correcting after the click: the digits come first for a moment */
   #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; }
 
   /* people overlay: words on the picture. The only paper left is the small tile behind the QR, which needs it to scan. */
@@ -108,7 +109,7 @@
 <canvas id="gl"></canvas>
 <canvas id="art"></canvas>
 <div id="flash"></div>
-<div id="pad"><div class="slots"></div><div class="foot"></div><div class="bar"></div></div>
+<div id="pad"><div class="slots"></div><div class="bar"></div><div class="foot"></div></div>
 <div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span><span class="sep">|</span><span id="link">WORLD ○ OFFLINE</span></div>
@@ -163,7 +164,7 @@ const CONFIG = {
   glGain: 0.22,
   flow: {                              // PLAN §4 / v0.4
     readSec: 1.6,                      // first seen → the colour reading can be final
-    listenSec: 6,                      // first seen → stop waiting for a birthday (admin.html)
+    listenSec: 8,                      // first seen → stop waiting for a birthday (admin.html)
     nextSec: 3,                        // the next person's turn, if nobody has pressed anything (admin.html)
     padIdleSec: 8,                     // a half-pressed date clears after this long (admin.html)
     holdSec: 30,                       // the longest anyone waits while someone is in the middle of giving a birthday
@@ -256,24 +257,25 @@ let heardCaption = null;
 // A birthday pressed on a keypad in the gallery (js/keypad.js): a Stream Deck sending digits, or a USB number pad.
 // On at the installation; ?pad=0 turns it off. In the simulation ?pad=1 turns it on, and the keyboard is the keypad.
 const pad = (CONFIG.model === 'sim' ? q.get('pad') === '1' : q.get('pad') !== '0') ? new BirthPad() : null;
-let padAsking = null, padTurnId = null, padTargetId = null, padUsedAt = -99, padAt = -99, padErrorUntil = 0;
+let padAsking = null, padTurnId = null, padTargetId = null, padUsedAt = -99, padAt = -99, padErrorUntil = 0, padErrorText = '';
 function padWho(){
   const here = vision.people.filter(p => p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
   return here.find(p => p.id === padTargetId && pad.active) || (padAsking && here.includes(padAsking) ? padAsking : null)
     || here.find(p => !p.locked) || here.find(p => p.birthAt == null) || here.slice().sort((a, b) => b.birthAt - a.birthAt)[0] || null;
 }
 function padTone(step, vel = .1, timbre = 'bell'){ if (chorus.AC) chorus.note(stemMidi('己', step), chorus.AC.currentTime + .005, vel, timbre, .7); }
-function padRefuse(text){ const el = $('pad'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); padTone(-6, .07, 'pluck'); if (text) padErrorUntil = nowSec() + 2.4; }
+function padRefuse(text){ const el = $('pad'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); padTone(-6, .07, 'pluck'); if (text){ padErrorText = text; padErrorUntil = nowSec() + 2.6; } }
 function padKey(action){
   if (!pad) return;
   const p = padWho(), t = nowSec(); if (!p) return;
-  if (p.id !== padTargetId){ pad.clear(); padTargetId = p.id; }
+  // the camera can lose someone for a moment and find them under a new number: the digits stay until the pad goes idle
+  padTargetId = p.id;
   padUsedAt = padAt = t;
   if (action.kind === 'clear') return pad.clear();
   if (action.kind === 'back') return pad.back();
   if (action.kind === 'lunar') return pad.toggleLunar();
   const r = pad.press(action.digit);
-  if (!r.ok) return padRefuse(r.wrongDate);
+  if (!r.ok) return padRefuse(r.why);
   padErrorUntil = 0; padTone(pad.digits.length || 8);
   if (r.date) giveBirth(p, r.date, t);
 }
@@ -293,19 +295,20 @@ function padLine(people, t){
 }
 function updatePad(people, t){
   if (!pad) return;
-  const el = $('pad'), who = padWho(), target = pad.active ? people.find(p => p.id === padTargetId && p.present) : null;
-  if (pad.active && (!target || t - padAt > CONFIG.flow.padIdleSec)) pad.clear();
-  const typing = pad.active, err = t < padErrorUntil, on = !!who && (typing || err);
-  el.classList.toggle('on', on); $('caption').classList.toggle('hide', on); if (!on) return;
-  const key = pad.digits + (pad.lunar ? 'L' : '') + (err ? 'E' : '');
+  const el = $('pad'), who = padWho();
+  if (pad.active && t - padAt > CONFIG.flow.padIdleSec) pad.clear();
+  // visible as long as someone is being asked, not only once they press something
+  const typing = pad.active, err = t < padErrorUntil, on = !!who && (typing || err || !who.locked);
+  el.classList.toggle('on', on); document.body.classList.toggle('typing', on && !!who && !!who.locked); if (!on) return;
+  const key = pad.digits + (pad.lunar ? 'L' : '') + (err ? 'E' + padErrorText : '');
   if (el.dataset.key !== key){
     el.dataset.key = key;
     const hint = 'YYYYMMDD';
     el.querySelector('.slots').innerHTML = pad.slots().map((d, i) => `<span class="${d ? '' : 'empty'}${i === 4 || i === 6 ? ' gap' : ''}">${d || hint[i]}</span>`).join('');
     const foot = el.querySelector('.foot'); foot.classList.toggle('err', err);
-    foot.textContent = err ? 'That day does not exist. Enter the day again.' : pad.lunar ? 'Lunar calendar' : 'Solar calendar';
+    foot.textContent = err ? padErrorText : pad.lunar ? 'Lunar calendar' : 'Solar calendar';
   }
-  const left = typing ? 1 - (t - padAt) / CONFIG.flow.padIdleSec : 1;
+  const left = typing ? 1 - (t - padAt) / CONFIG.flow.padIdleSec : who.turnAt != null ? 1 - (t - who.turnAt) / CONFIG.flow.listenSec : 1;
   el.querySelector('.bar').style.transform = `scaleX(${clamp(left, 0, 1)})`;
 }
 function onBirthdays(dates, sentence){
@@ -969,12 +972,14 @@ function hud(t, people, links){
   let main = '', sub = '', mode = '';
   if (!here.length && t - lastSend < CONFIG.flow.sendCaptionSec){ main = 'Your aura is joining the world'; }
   else if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = 'idle'; }
+  else if (pad && pad.active){ main = 'Enter your birthday'; }
   else if (listening && voice.speaking && here.some(p => !p.birthAt)) main = 'Listening…';
   else if (holding.length){ main = 'Hold still'; sub = heardCaption && heardCaption.until > t && heardCaption.main ? `${heardCaption.main} ${heardCaption.sub}` : String(Math.max(1, Math.ceil(Math.min(...holding.map(p => p.shotDue)) - t))); }
   else if (heardCaption && heardCaption.until > t){ main = heardCaption.main; sub = heardCaption.sub; }
   else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)){ main = 'Step back a little'; sub = 'so we can see your clothes'; }
   else if (listening && asks){ main = 'Say your birthday'; sub = 'or just smile'; }
-  else if (asks){ main = 'Stand still'; sub = pad ? 'or enter your birthday' : ''; }
+  else if (asks && pad){ main = 'Enter your birthday'; sub = 'or stand still'; }
+  else if (asks){ main = 'Stand still'; }
   else if (here.every(p => p.sent)){ main = 'Your aura is in the world'; }
   else if (here.some(p => p.shotAt != null)){ main = 'Walk this way'; sub = 'to enter the world'; mode = right ? 'walk' : 'walk left'; }
   setCaption(main, sub, mode);

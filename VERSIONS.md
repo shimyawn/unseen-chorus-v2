@@ -20,6 +20,10 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, tenth pass: the birthday prompt never hides
+
+The slots only appeared after a key was accepted, so nobody could tell a keypad was wanted. Now "Enter your birthday, or stand still" and YYYY MM DD show the whole time someone is being asked, with a thin bar for the time left. Two bugs could also make digits seem to do nothing: a first key other than 1 or 2 was silently refused, so 95… showed nothing (now 95 is 1995 and 03 is 2003, and refused keys say why), and any moment the camera lost someone erased what they had typed (now only going idle clears it). Asking time went from 6 s to 8 s, to give people time to reach the keypad.
+
 ## Version B, ninth pass: no more black labels in the city
 
 Names were black boxes on everyone. Now a name is handwriting in the spirit's colour with a paper edge and a wavy underline, and it only appears for a moment: 9 s on arrival or a birthday change, 8 s when named, during a dance, or 8 s when the phone's Show my name on the wall button is pressed. At all other times the city has no labels. Relation words use the same handwriting, and the arrival notice moved onto paper with an ink line, like the corner panels. The operator's list in admin.html still has every name.
