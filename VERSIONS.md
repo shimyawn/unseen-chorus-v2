@@ -20,6 +20,19 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, eighteenth pass: the camera with real people
+
+**The bug: no effects on a real camera.** Hayeon saw no light, card or objects, alone or in a pair. The cause was a change in the previous pass: it entered someone after 1 s out of sight, while tracking still held them for up to 2.5 s. A real camera loses people for that long all the time. Found again, the same person was "already entered", so they stood there with nothing on screen for as long as they stayed. The simulation never loses anyone, so it passed. Reproduced by feeding a photo through the real pose model as a fake camera, and fixed by:
+
+- Removing the 1 s entry. Tracking decides who has gone, as before.
+- Letting go of whoever has entered (`forgetNow`): as soon as they're out of sight, or after 15 s if they stay. Seen again, they're read as someone new.
+
+**Effects at close range.** Someone close to the camera has shoulders wider than the room for effects, and a body below the frame, so some effects left the screen (丙's suns: 0 of 3 visible, now 3 of 3). Effects now go by the visible body. On a real camera the soft glow is laid over itself once (`glowGain`), since a lit room swallows light that looks fine on the dark simulation.
+
+**Two people, one keypad.** The slots stay as they are, one row. A plain "Your turn" sits above the head of whoever is being asked, left first, and nothing above the other. Pressing a date shows their spirit above their head and blooms their aura, and the turn moves on. The click waits until everyone here is decided (`clickReady`), so two people get one 3-2-1 and one picture.
+
+**A hug** (`CONFIG.hug`). Very close, their relation's picture plays again at once. The camera often loses one person behind the other, so anyone in a hug is held for up to 8 s instead of being sent to the world. If they really have gone, they enter after that.
+
 ## Version B, seventeenth pass: Seoul, in the same ink
 
 Hayeon loved the drawing style and asked to keep it, with today's Seoul as its subject: apartments, parks, Yeouido-like buildings, cafes and shops, and no landmark such as Namsan Tower.
@@ -36,9 +49,7 @@ Hayeon loved the drawing style and asked to keep it, with today's Seoul as its s
 
 `planTown` decides the zones, and only parks, plazas and the front of markets can be wandered in (`block.open`). Baked in about 0.1 s at 1080p, with about 2,300 lit windows for the chorus night.
 
-**Camera, walking away.** "Come closer" came before "Your aura is joining the world". The person was out of sight at once, but tracking waits up to 2.5 s to call someone gone, and only then did they enter. Now, after the click, "Walk this way" stays while they're out of sight and they enter after 1 s (`leavingNow`, `LEAVE_SEC`), or sooner at the frame's edge. The goodbye shows first, and Come closer rises through it. Measured in the simulation with a mid-frame exit: joining at 1.02 s, Come closer starting at 1.20 s and only reaching full strength about 4 s later. With someone else still in front of the camera, tracking keeps its longer patience, so a person hidden behind a friend for a moment doesn't enter early.
-
-**Checked with several people, in the simulation.** All 55 pairs of spirits link with the right relation and no errors. Three and four people, a pair leaving together (one shared pair id and relation in both arrival messages), one leaving while the other stays, and a pair walking on together in the world. Not checked with real people on a real camera.
+**Camera, walking away.** "Come closer" came before "Your aura is joining the world", because the person was out of sight at once and tracking waits up to 2.5 s to call someone gone. Now "Walk this way" stays until they enter (`goingNow`), so the goodbye always comes first and Come closer rises through it.
 
 ## Version B, sixteenth pass: a town in ink
 

@@ -2,7 +2,7 @@
 // Version B: a birthday pressed on a keypad in the gallery.
 import assert from 'node:assert/strict';
 import { BirthPad, padAction } from '../js/keypad.js';
-import { dayStem, revealNow, leavingNow } from '../js/birthday.js';
+import { dayStem, revealNow, goingNow, clickReady, forgetNow } from '../js/birthday.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log('  ok  ' + name); };
@@ -82,10 +82,20 @@ test('whoever isn\'t being asked waits, and the next person gets their own time'
   assert.equal(revealNow({ ...base, seenFor: 1, waited: 7 }, C), false, 'the colours still need reading');
 });
 test('walking away after the click: the goodbye comes first', () => {
-  assert.equal(leavingNow({ present: true, shot: true, sent: false }), null, 'still here');
-  assert.equal(leavingNow({ present: false, absentFor: .2, shot: true, sent: false }), 'going');
-  assert.equal(leavingNow({ present: false, absentFor: 1, shot: true, sent: false }), 'gone');
-  assert.equal(leavingNow({ present: false, absentFor: 3, shot: false, sent: false }), null, 'no click, nothing to enter');
-  assert.equal(leavingNow({ present: false, absentFor: 3, shot: true, sent: true }), null, 'already in the world');
+  assert.equal(goingNow({ present: true, shot: true, sent: false }), false, 'still here');
+  assert.equal(goingNow({ present: false, shot: true, sent: false }), true, 'out of sight, not yet entered');
+  assert.equal(goingNow({ present: false, shot: false, sent: false }), false, 'no click, nothing to enter');
+  assert.equal(goingNow({ present: false, shot: true, sent: true }), false, 'already in the world');
+});
+test('two people, one click: the shutter waits for whoever is still being decided', () => {
+  assert.equal(clickReady([{ here: true, deciding: false }, { here: true, deciding: true }]), false);
+  assert.equal(clickReady([{ here: true, deciding: false }, { here: true, deciding: false }]), true);
+  assert.equal(clickReady([{ here: true, deciding: false }, { here: false, deciding: true }]), true, 'someone who left holds nobody up');
+});
+test('nobody stays stuck as already entered', () => {
+  assert.equal(forgetNow({ sent: false, present: false }), false, 'not entered: tracking decides');
+  assert.equal(forgetNow({ sent: true, present: false, sentFor: 0 }), true, 'lost for a moment after entering: dropped, so they can be found as new');
+  assert.equal(forgetNow({ sent: true, present: true, sentFor: 3 }), false, 'entered and still standing: the screen rests a while');
+  assert.equal(forgetNow({ sent: true, present: true, sentFor: 15 }), true, 'but not for ever');
 });
 console.log(`\n${passed} passed`);

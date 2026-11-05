@@ -464,7 +464,7 @@ export class Vision {
       const p = this.people[i];
       if (p.lastSeen !== now) p.present = false;
       const atEdge = !p.center || p.center.x < C.edgeX || p.center.x > 1 - C.edgeX || p.sim;
-      if (now - p.lastSeen > (atEdge ? C.lostSec : C.lostMidSec) * 1000){ this.people.splice(i, 1); if (this.onLeave) this.onLeave(p); }
+      if (now - p.lastSeen > (atEdge ? C.lostSec : C.lostMidSec) * 1000 && !(p.holdUntil > now)){ this.people.splice(i, 1); if (this.onLeave) this.onLeave(p); }
     }
     for (const p of this.people){
       const geo = bodyGeometry(p.kp, fw, fh, C); if (geo) p.geo = geo;

@@ -292,7 +292,8 @@ export class SoftAura {
     const motion = {};
     if (T.path === 'branch'){ const side = Math.random() < .5 ? -1 : 1, a = -Math.PI / 2 + side * rnd(.45, 1.5); x = torso.x + side * bw * .42; y = torso.y - bw * .4; Object.assign(motion, { x0: x, y0: y, dirA: a, dist: rnd(1.25, 2) * bw, rotBase: a + Math.PI / 2 }); }
     if (T.path === 'spiral') Object.assign(motion, { th: rnd(0, TAU), turns: rnd(.7, 1.3) * (Math.random() < .5 ? -1 : 1), climb: rnd(1.9, 2.6) * bw, rr: rnd(.85, 1.25) * bw, y0: torso.y + rnd(.5, 1) * bw });
-    if (T.path === 'radiate'){ const a = rnd(-2.7, -.45); Object.assign(motion, { x0: head.x, y0: head.y, dirA: a, dist: rnd(1.3, 2) * bw }); x = head.x; y = head.y; }
+    // rays leave the head and stay on screen: a head near the top of the picture sends them out sideways
+    if (T.path === 'radiate'){ const dist = rnd(1.3, 2) * bw, sc = item.screen; let a = rnd(-2.7, -.45); if (sc) for (let i = 0; i < 6; i++){ const ex = head.x + Math.cos(a) * dist, ey = head.y + Math.sin(a) * dist; if (ex > 0 && ex < sc.w && ey > bw * .2 && ey < sc.h) break; a = i < 3 ? rnd(-2.7, -.45) : (Math.random() < .5 ? rnd(-.45, .2) : rnd(-3.34, -2.7)); } Object.assign(motion, { x0: head.x, y0: head.y, dirA: a, dist }); x = head.x; y = head.y; }
     if (T.path === 'settle') Object.assign(motion, { y0: y + bw * .55, rise: rnd(.55, .95) * bw });
     if (T.path === 'drift'){ const d = Math.random() < .5 ? -1 : 1; Object.assign(motion, { driftDir: d }); x = torso.x - d * rnd(.7, 1.5) * bw; y = torso.y + rnd(-.2, 1.2) * bw; }
     if (T.path === 'snap') Object.assign(motion, { y0: y, step: rnd(.28, .42) * bw, hop: rnd(.9, 1.5) });
@@ -305,7 +306,7 @@ export class SoftAura {
    * items: [{ id, stem, k 0–1, boost 0–1, present, mask {w,h,data}, slot, rect {x,y,w,h}, body {bw, head, torso, hands: [] } }]
    * call with the canvas already showing the camera.
    */
-  draw(ctx, items, dt, t, glow = null, faces = null){
+  draw(ctx, items, dt, t, glow = null, faces = null, gain = 1){
     // every face in the frame stays clear of light and objects, or the photos look wrong (Hayeon)
     const clear = (faces || items.map(i => ({ x: i.body.head.x, y: i.body.head.y, r: i.body.faceR || i.body.bw * .42 }))).map(f => ({ x: f.x, y: f.y, r: f.r * 1.3 })), bodyOf = new Map(items.map(i => [i.id, i.body]));
     // the blur is drawn on its own small canvas when there is one (the browser enlarges and blends it): a glow needs no
@@ -369,6 +370,8 @@ export class SoftAura {
     }
     ctx.restore();
     // and the light is cleared off every face: it has to stay a person in the picture
+    // A lit room swallows light that looks fine on the dark simulation: laying the small glow layer over itself is nearly free
+    if (glow) for (let i = 1; i < gain; i++){ glow.save(); glow.setTransform(1, 0, 0, 1, 0, 0); glow.globalCompositeOperation = 'lighter'; glow.drawImage(glow.canvas, 0, 0); glow.restore(); }
     if (glow){ glow.save(); glow.globalCompositeOperation = 'destination-out'; for (const f of clear){ const R = f.r * 1.75; glow.drawImage(faceMask(), f.x - R, f.y - R, R * 2, R * 2); } glow.restore(); }
     for (const id of this.bodies.keys()) if (!items.some(i => i.id === id)) this.bodies.delete(id);
   }

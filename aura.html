@@ -79,7 +79,7 @@
   /* people overlay: words on the picture. The only paper left is the small tile behind the QR, which needs it to scan. */
   :root { --paper:#f2ebdd; --seal:#c8402f; --serif:Georgia,'Times New Roman',serif; --guide:120px; --shadow:0 1px 16px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.6); }
   #people { position:fixed; inset:0; pointer-events:none; }
-  .tag { position:absolute; left:0; top:0; color:#fff; font-size:clamp(13px,2vmin,26px); font-weight:600; letter-spacing:.08em; white-space:nowrap; text-shadow:var(--shadow); transform:translate(-50%,-100%); transition:opacity .4s; }
+  .tag { position:absolute; left:0; top:0; color:#fff; font-size:clamp(18px,3.2vmin,42px); font-weight:600; letter-spacing:.02em; white-space:nowrap; text-shadow:var(--shadow); transform:translate(-50%,-100%); transition:opacity .4s; }
   .tag i { display:inline-block; width:.5em; height:.5em; margin-right:.4em; background:var(--seal); }
   .card { position:absolute; left:0; bottom:calc(3vh + var(--guide) + clamp(6px,1.4vmin,20px)); width:var(--cw,420px); color:#fff; text-shadow:var(--shadow); opacity:0; transform:translate(-50%,12px); transition:opacity .7s, transform .7s; container-type:inline-size; }
   .card.on { opacity:1; transform:translate(-50%,0); }
@@ -161,7 +161,7 @@ import { artFor, drawRelationArt, ART_SEC } from './js/relation-art.js';
 import { newNameCode, followNames, phoneAddress, escapeHtml, tellPhone, recordVisit } from './js/names.js';
 import { Voice } from './js/voice.js';
 import { BirthPad, padAction } from './js/keypad.js';
-import { assignSpeakers, turnOf, revealNow, leavingNow, birthdayLabel } from './js/birthday.js';
+import { assignSpeakers, turnOf, revealNow, goingNow, clickReady, forgetNow, birthdayLabel } from './js/birthday.js';
 import { drawQR } from './js/qr.js';
 
 const q = new URLSearchParams(location.search);
@@ -208,6 +208,8 @@ const CONFIG = {
   },
   fxBudget: 1400,                      // v0.4 relation-effect particles
   shakeDecay: 0.85,
+  glowGain: 2,                         // how many times the soft glow is laid over itself on a real camera picture, which is far brighter than the simulation
+  hug: { close: .75, holdSec: 8 },     // this close (0–1) counts as a hug · how long someone hidden in it stays
   connectFactor: 2.2,                  // v0.4: connect when torso distance < mean shoulder width × this
   fadeIn: 0.5, fadeOut: 1.2, boostEase: 4, burstSec: 1.2,
 };
@@ -302,7 +304,9 @@ function padKey(action){
 }
 function giveBirth(p, date, t){
   p.birthStem = date.stem; p.birthAt = t;   // only the stem stays: the date is gone with the keypad's digits
-  heardCaption = { main: STEM[date.stem].hanja, sub: 'from the day you were born', until: t + CONFIG.caption.heardSec };
+  // with someone still waiting the big words stay on them, and the answer goes above the head of the one who just pressed
+  if (vision.people.some(q => q !== p && q.present && !q.ghost && !q.locked)){ p.heardLabel = STEM[date.stem].hanja; p.heardUntil = t + CONFIG.caption.heardSec; }
+  else heardCaption = { main: STEM[date.stem].hanja, sub: 'from the day you were born', until: t + CONFIG.caption.heardSec };
   if (p.sent) channel.post({ type: 'pad-birth', code: p.nameCode, stem: date.stem });   // already walking in the world
 }
 function padLine(people, t){
@@ -429,9 +433,8 @@ function reveal(p, stem, t){
   p.nameCode = p.nameCode || newNameCode(); p.locked.shirt = p.reading && p.reading.shirt ? { ...p.reading.shirt } : null;
   p.state = 'reveal'; p.revealAt = t; p.firstRevealAt = p.firstRevealAt ?? t; p.burst = 1; p.diffSince = null; p.cardDirty = true;
   p.stem = stem;
-  // the click comes after the aura has bloomed. Two people revealed close together share one click, and one picture.
-  const other = vision.people.find(x => x !== p && x.shotDue != null);
-  p.shotDue = other ? other.shotDue : t + CONFIG.flow.shotSec;
+  // the click comes after the aura has bloomed, and once everyone here has been decided: two people, one click, one picture (updateClick)
+  p.shotDue = null; p.shotWanted = true;
   chorus.reveal(stem);
   for (let i = 0; i < 30; i++) spawnRising(p, true);
 }
@@ -444,7 +447,13 @@ function markGhosts(people, t){
     if (p.ghost && !p.sent) p.seenBase = p.seenFor;
   }
 }
-const LEAVE_SEC = 1;
+const AGAIN_SEC = 15;
+function updateClick(people, t){
+  const waiting = people.filter(p => p.shotWanted && p.present && !p.ghost); if (!waiting.length) return;
+  if (!clickReady(people.map(p => ({ here: p.present && !p.ghost, deciding: p.state === 'detect' && !!wantedStem(p) })))) return;
+  const running = people.find(p => p.shotDue != null), due = running ? running.shotDue : t + CONFIG.flow.shotSec;
+  for (const p of waiting){ p.shotDue = due; p.shotWanted = false; }
+}
 function updateFlow(people, t, dt){
   markGhosts(people, t);
   const asking = padLine(people, t);
@@ -467,11 +476,6 @@ function updateFlow(people, t, dt){
         if (override || t - p.diffSince > CONFIG.flow.rereadSec) reveal(p, want, t);
       } else p.diffSince = null;
       if (!p.sent && p.present && p.shotAt != null && t - p.shotAt > CONFIG.flow.autoSendSec) sendToWorld(p);
-      // tracking waits up to 2.5 s to call someone gone, but the goodbye shouldn't: it comes first, then Come closer.
-      // With someone else still here they may only be hidden behind them, so tracking keeps its longer patience
-      p.absentFrom = p.present ? null : (p.absentFrom ?? t);
-      const alone = !people.some(q => q !== p && q.present && !q.ghost);
-      if (alone && leavingNow({ present: p.present, absentFor: p.absentFrom == null ? 0 : t - p.absentFrom, shot: p.shotAt != null, sent: p.sent }, LEAVE_SEC) === 'gone') sendToWorld(p);
       // hands up: aura grows, a higher bell rings (v0.4)
       const up = (p.handsUp || 0) > .5;
       if (p.state === 'linger'){ if (up && !p.raised) chorus.raise(p.locked.stem); p.raised = up; }
@@ -487,6 +491,10 @@ function updateFlow(people, t, dt){
     p.heat = (p.heat || 0) * Math.pow(.995, dt * 60);              // 丁火鍛庚: iron glows orange, then cools
     p.boost = Math.max(p.handBoost, Math.min(.9, p.fxBoost));
   }
+  updateClick(people, t);
+  // Whoever has entered is let go of. The camera can lose someone for a moment and find them again: if that person stayed
+  // "already entered" they would stand there with no light and no words for as long as they stayed. Found again, they are read as someone new.
+  for (const p of people.filter(p => forgetNow({ sent: p.sent, present: p.present, sentFor: t - (p.sentAt ?? t) }, AGAIN_SEC))){ people.splice(people.indexOf(p), 1); leave(p); }
 }
 function leave(p){
   removeDom(p);
@@ -555,7 +563,7 @@ if (q.get('names') !== '0'){
   });
 }
 function sendToWorld(p){
-  p.sent = true; p.shotDue = null;
+  p.sent = true; p.sentAt = nowSec(); p.shotDue = null; p.shotWanted = false;
   // however they entered (walking off, the phone, waiting): the words melt into Come closer, and the camera rests meanwhile
   const el = $('joined'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   const now0 = nowSec(); joinedAt = restFrom = now0; restUntil = now0 + CONFIG.flow.returnSec;
@@ -622,7 +630,7 @@ function drawArrow(p, B, t){
 const links = new Map();   // "a-b" → { a, b, rel, since, last, close, strength }
 let shake = 0;
 function updateLinks(people, t){
-  const ps = people.filter(p => p.present && p.locked && p.geo && !p.ghost), seen = new Set();
+  const ps = people.filter(p => (p.present || p.holdUntil > t * 1000) && p.locked && p.geo && !p.ghost), seen = new Set();
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++){
     const a = ps[i], b = ps[j], A = screenBody(a), B = screenBody(b);
     const d = Math.hypot(A.torso.x - B.torso.x, A.torso.y - B.torso.y), th = (A.bw + B.bw) * CONFIG.connectFactor * .5;
@@ -633,6 +641,9 @@ function updateLinks(people, t){
     if (L.sa !== a.locked.stem || L.sb !== b.locked.stem){ L.rel = relation(a.locked.stem, b.locked.stem); L.sa = a.locked.stem; L.sb = b.locked.stem; }
     const touch = (A.bw + B.bw) * .45;
     L.close = clamp(1 - (d - touch) / (th - touch), 0, 1); L.last = t; L.strength = lerp(L.strength, .35 + L.close * .65, .08);
+    // A hug: the camera often loses one of them behind the other, which mustn't count as walking away. And it plays their picture again, now
+    if (L.close > CONFIG.hug.close && a.present && b.present) a.holdUntil = b.holdUntil = t * 1000 + CONFIG.hug.holdSec * 1000;
+    if (L.close > CONFIG.hug.close){ if (!L.hugged){ L.hugged = true; L.artAt = -99; } } else if (L.close < .4) L.hugged = false;
   }
   // the pair travels on together if they leave while linked (C5): each person keeps the id of
   // their closest live link only, so an old partner's id is never handed on to someone new
@@ -951,7 +962,7 @@ function updateDom(people, rel){
     if (p.heardUntil > t){ key = 'h' + p.heardLabel; html = escapeHtml(p.heardLabel); }
     else if (!p.locked && !p.ghost && (pad || (voice && voice.ready))){
       const n = people.filter(x => x.present && x.geo && !x.ghost).length, here = asking && asking.id === p.id, speaking = voice && voice.speaking;
-      if (speaking && here){ key = 'l'; html = 'LISTENING…'; } else if (n > 1){ key = here ? 'a' : 'w'; html = here ? '<i></i>YOUR TURN' : 'NEXT'; }
+      if (speaking && here){ key = 'l'; html = 'LISTENING…'; } else if (n > 1){ key = here ? 'a' : 'w'; html = here ? '<i></i>Your turn' : ''; }
     }
     if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; d.tag.style.display = html ? '' : 'none'; }
     d.tagX = B.head.x; d.tagY = B.head.y - Math.max(B.faceR * 1.6, B.r * .55) - 10 * U;
@@ -1035,7 +1046,8 @@ function hud(t, people, links){
   // one thing to read at a time, large. The click ends the asking: from there on the only instruction is to walk.
   const listening = !!(voice && voice.ready), asks = here.some(p => !p.locked), holding = here.filter(p => p.shotDue != null), right = CONFIG.worldSide === 'right';
   let main = '', sub = '', mode = '';
-  const going = !here.length && people.some(p => leavingNow({ present: p.present, shot: p.shotAt != null, sent: p.sent }) === 'going');
+  // out of sight after the click: tracking takes up to 2.5 s to call them gone, and until it does the words stay, so the goodbye always comes before Come closer
+  const going = !here.length && people.some(p => goingNow({ present: p.present, shot: p.shotAt != null, sent: p.sent }));
   if (going){ main = 'Walk this way'; sub = 'to enter the world'; mode = right ? 'walk' : 'walk left'; }
   else if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = t - joinedAt < 6 ? 'idle arrive' : capMode === 'idle arrive' ? 'idle arrive' : 'idle'; }
   else if (pad && pad.active){ main = 'Enter your birthday'; }
@@ -1081,7 +1093,8 @@ function softItems(people){
   const out = [];
   for (const p of people){
     if (!p.geo) continue;
-    const B = screenBody(p), hands = ['lwr', 'rwr'].map(n => kpS(p, n)).filter(Boolean), base = { boost: p.boost || 0, present: !!p.present, mask: vision.labels, slot: vision.people.indexOf(p) + 1, rect: R, body: { bw: B.bw, head: B.head, torso: B.torso, hands, faceR: B.faceR } };
+    // someone standing close has shoulders wider than the room for effects, and a body below the frame: effects go by what can be seen
+    const B = screenBody(p), bw = Math.min(B.bw, Math.min(W, H) * .3), hands = ['lwr', 'rwr'].map(n => kpS(p, n)).filter(h => h && h.x > 0 && h.x < W && h.y > 0 && h.y < H), base = { boost: p.boost || 0, present: !!p.present, mask: vision.labels, slot: vision.people.indexOf(p) + 1, rect: R, screen: { w: W, h: H }, body: { bw, head: B.head, torso: { x: clamp(B.torso.x, bw * .5, W - bw * .5), y: Math.min(B.torso.y, H - bw * .8) }, hands, faceR: B.faceR } };
     // everyone the camera can see shines, in a neutral light, until their own spirit takes over
     if ((p.gather || 0) > .01) out.push({ ...base, id: 'n' + p.id, stem: 'neutral', k: p.gather, boost: 0 });
     if (p.stem && p.intensity > .01) out.push({ ...base, id: p.id, stem: p.stem, k: p.intensity });
@@ -1116,7 +1129,7 @@ function frame(now){
   if (debugOn) drawDebug(people);
   if (CONFIG.soft){
     if (glowCtx){ glowCtx.setTransform(GLOW_SCALE, 0, 0, GLOW_SCALE, 0, 0); glowCtx.clearRect(0, 0, W, H); }
-    soft.draw(ctx, softItems(people), dt, t, glowCtx, people.filter(p => p.present && p.geo).map(p => { const b = screenBody(p); return { x: b.head.x, y: b.head.y, r: b.faceR }; }));
+    soft.draw(ctx, softItems(people), dt, t, glowCtx, people.filter(p => p.present && p.geo).map(p => { const b = screenBody(p); return { x: b.head.x, y: b.head.y, r: b.faceR }; }), CONFIG.model === 'sim' ? 1 : CONFIG.glowGain);
   }
   for (const p of people){
     if (!p.geo) continue;
