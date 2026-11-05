@@ -276,11 +276,19 @@ export const CHUNG = [['甲', '庚'], ['乙', '辛'], ['丙', '壬'], ['丁', '�
 
 // 相生 lines, keyed by giver element
 export const SAENG_TEXT = {
-  木: { ko: '나무가 불을 키웁니다',     en: 'Wood feeds Fire' },
-  火: { ko: '불이 흙을 따뜻하게 합니다', en: 'Fire warms the Earth' },
-  土: { ko: '흙이 쇠를 품습니다',       en: 'Earth cradles Metal' },
-  金: { ko: '쇠가 맑은 물을 맺습니다',   en: 'Metal gathers clear Water' },
-  水: { ko: '물이 나무를 기릅니다',     en: 'Water nourishes Wood' },
+  木: { ko: '나무가 제 몸으로 불을 키웁니다', en: 'Wood gives itself to the fire' },
+  火: { ko: '타고 남은 재가 흙이 됩니다',   en: 'Ash settles into the earth' },
+  土: { ko: '흙이 쇠를 품습니다',           en: 'Earth cradles Metal' },
+  金: { ko: '차가운 쇠에 이슬이 맺힙니다',   en: 'Dew gathers on cold metal' },
+  水: { ko: '나무가 물을 마십니다',         en: 'The tree drinks the water' },
+};
+// 相剋 lines, keyed by the element that holds the other back: what actually happens, not a word for it
+export const GEUK_TEXT = {
+  木: { ko: '뿌리가 흙을 가릅니다',   en: 'Roots break open the earth' },
+  火: { ko: '불이 쇠를 녹입니다',     en: 'Fire softens the metal' },
+  土: { ko: '흙이 물길을 막아 줍니다', en: 'Earth holds back the water' },
+  金: { ko: '쇠가 나무를 다듬습니다', en: 'Metal prunes the tree' },
+  水: { ko: '물이 불을 잠재웁니다',   en: 'Water quiets the fire' },
 };
 // 比和 lines, keyed by element
 export const BIHWA_TEXT = {
@@ -336,7 +344,7 @@ export function relation(a, b){
   if (CONTROLS[ea] === eb || CONTROLS[eb] === ea){
     const [from, to] = CONTROLS[ea] === eb ? [a, b] : [b, a];
     return { ...base, type: '剋', rank: 5, id: `geuk-${ELEMENTS[STEM[from].element].key}`, from, to, fx: 'orbit',
-             text: { ko: '서로의 균형이 됩니다', en: 'You keep each other balanced' } };
+             text: GEUK_TEXT[STEM[from].element] };
   }
 
   if (ea === eb){

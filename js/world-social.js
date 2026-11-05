@@ -260,8 +260,8 @@ export function createSocial(env){
         const artK = e.t / ART_SEC, size = Math.max(C.artMin, P * C.artK), headY = Math.min(e.a.y - P * 1.3 * (e.a.big || 1), e.b.y - P * 1.3 * (e.b.big || 1)), artY = Math.max(size * .46, headY - size * .36);
         lightLine(chest(e.a), chest(e.b), col(e.a), col(e.b), k * .95, e.act === 'spark' ? 10 : 3, e.a.id);
         if (artK > 0 && artK < 1) drawRelationArt(ctx, e.art.id, artK, clamp(e.m.x, size * .4, env.W() - size * .4), artY, size, { flip: e.artFrom.x > e.artTo.x, theme: 'paper', t: now / 1000 });
-        // what is happening between them, in the same words as the aura screen
-        { const U = clamp(env.H() / 720, 1, 2.2), fs = 7.4 * U, head = RELATION_LABEL[e.rel.type], txt = e.rel.text.en, y = Math.max(fs * 2, (artK < 1 ? artY - size * .46 : headY) - fs * .5);
+        // the words for what is happening between them, only with ?words=1: on the wall the picture says it
+        if (env.words){ const U = clamp(env.H() / 720, 1, 2.2), fs = 7.4 * U, head = RELATION_LABEL[e.rel.type], txt = e.rel.text.en, y = Math.max(fs * 2, (artK < 1 ? artY - size * .46 : headY) - fs * .5);
           // handwriting with a paper edge, like the names
           ctx.save(); ctx.globalAlpha = k * .95; ctx.font = `700 ${fs}px Gaegu, 'Gamja Flower', sans-serif`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
           const gap = fs * .5, hw = ctx.measureText(head).width, tw = ctx.measureText(txt).width, x0 = clamp(e.m.x - (hw + gap + tw) / 2, 4, env.W() - hw - gap - tw - 4);
