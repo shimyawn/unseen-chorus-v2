@@ -32,6 +32,12 @@
   .stat { display:grid; grid-template-columns:1fr auto; gap:4px 12px; font-variant-numeric:tabular-nums; }
   code { background:#171717; padding:1px 5px; font-size:12px; }
   a { color:#fff; }
+  .meter { position:relative; height:10px; border:1px solid #262626; margin-top:8px; }
+  .meter i { position:absolute; left:0; top:0; bottom:0; width:0; background:#fff; }
+  .meter u { position:absolute; top:-3px; bottom:-3px; width:2px; background:#fca5a5; left:0; }
+  .who { padding:8px 0; border-bottom:1px solid #171717; font-variant-numeric:tabular-nums; }
+  .bar { display:flex; height:12px; margin-top:6px; background:#111; }
+  .bar b { display:block; height:100%; }
 </style>
 </head>
 <body>
@@ -62,7 +68,7 @@
       <button id="bJson">Residents · JSON</button>
       <button id="bCsv">Residents · CSV</button>
     </div>
-    <p class="muted">Only spirit, name, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video, faces or skin tone. Typed names are personal data: clear them when the exhibition ends.</p>
+    <p class="muted">Only spirit, name, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video or skin tone, no voice, no birthdays. A visitor's photo stays only in the server's memory for 15 minutes, for their phone. Typed names are personal data: clear them when the exhibition ends.</p>
   </section>
 
   <section>
@@ -76,6 +82,53 @@
     <label>Old particle layer, only with ?gl=1 <b id="vGl"></b></label><input type="range" id="sGl" min="0" max="60">
     <label>Camera film (dark overlay, ≤ 20%) <b id="vFilm"></b></label><input type="range" id="sFilm" min="0" max="20">
     <p class="muted">Saved in this browser and sent live to both screens.</p>
+  </section>
+
+  <section>
+    <h2>VISITOR FLOW</h2>
+    <label>Listen for a birthday or smile, up to <b id="vListen"></b> s</label><input type="range" id="sListen" min="2" max="15" step=".5">
+    <label>Spirit decided → click <b id="vShot"></b> s</label><input type="range" id="sShot" min="0.5" max="6" step=".5">
+    <label>Click → enter the world by itself <b id="vAuto"></b> s</label><input type="range" id="sAuto" min="10" max="180" step="5">
+    <label>Phone follows its avatar live for <b id="vLive"></b> min</label><input type="range" id="sLive" min="1" max="15">
+    <label>Smile needed <b id="vSmile"></b></label><input type="range" id="sSmile" min="20" max="90" step="5">
+    <h2 style="margin-top:18px">VOICE SENSITIVITY</h2>
+    <label>Quietest sound counted as speech <b id="vRms"></b></label><input type="range" id="sRms" min="2" max="80">
+    <label>How much louder than the room <b id="vRatio"></b> ×</label><input type="range" id="sRatio" min="1.3" max="6" step=".1">
+    <p class="muted">Lower the first if visitors have to shout. Raise both if the room or the speakers keep setting it off.</p>
+    <div class="meter"><i id="mLevel"></i><u id="mThresh"></u></div>
+    <p class="muted" id="voiceNow">Voice: no signal from the aura screen.</p>
+  </section>
+
+  <section>
+    <h2>CAMERA READING (CV)</h2>
+    <label>Person detection confidence <b id="vConf"></b></label><input type="range" id="sConf" min="20" max="90" step="5">
+    <label>Keypoint visibility needed <b id="vVis"></b></label><input type="range" id="sVis" min="20" max="90" step="5">
+    <label>Keypoint smoothing (1 = none) <b id="vSmooth"></b></label><input type="range" id="sSmooth" min="20" max="100" step="5">
+    <label>Colour reading speed <b id="vVote"></b></label><input type="range" id="sVote" min="3" max="40">
+    <label>Pose detection every <b id="vEvery"></b> ms (raise if fps drops)</label><input type="range" id="sEvery" min="0" max="200" step="10">
+    <h2 style="margin-top:18px">COLOUR RULES</h2>
+    <label>Darker than this is black, Water <b id="vBlack"></b></label><input type="range" id="sBlack" min="5" max="40">
+    <label>Colourless and darker than this is charcoal, Water <b id="vDark"></b></label><input type="range" id="sDark" min="10" max="55">
+    <label>Colourless below this colour strength <b id="vChroma"></b></label><input type="range" id="sChroma" min="4" max="30">
+    <label>Wood reaches up to hue <b id="vWood"></b>° (175 teal, 210 blue, 250 indigo)</label><input type="range" id="sWood" min="170" max="280" step="5">
+    <label>Dark blue is Water below lightness <b id="vNavy"></b></label><input type="range" id="sNavy" min="10" max="50">
+    <label>Yin above lightness <b id="vYin"></b></label><input type="range" id="sYin" min="40" max="80">
+    <label>Small colour names grey or white clothes above <b id="vAccent"></b>%</label><input type="range" id="sAccent" min="4" max="40">
+    <label>Skin-like share treated as clothes above <b id="vSkin"></b>%</label><input type="range" id="sSkin" min="20" max="90" step="5">
+    <h2 style="margin-top:18px">ELEMENT WEIGHT</h2>
+    <label>Wood <b id="vG0"></b></label><input type="range" id="sG0" min="50" max="200" step="5">
+    <label>Fire <b id="vG1"></b></label><input type="range" id="sG1" min="50" max="200" step="5">
+    <label>Earth <b id="vG2"></b></label><input type="range" id="sG2" min="50" max="200" step="5">
+    <label>Metal <b id="vG3"></b></label><input type="range" id="sG3" min="50" max="200" step="5">
+    <label>Water <b id="vG4"></b></label><input type="range" id="sG4" min="50" max="200" step="5">
+    <div class="btns" style="margin-top:12px"><button id="bReset">Back to defaults</button></div>
+  </section>
+
+  <section style="grid-column:1/-1">
+    <h2>LIVE READING</h2>
+    <p class="muted" id="cvStat">No signal from the aura screen.</p>
+    <div id="cvPeople"></div>
+    <p class="muted">Each bar is one person now: what their clothes share per element. Nothing here is stored.</p>
   </section>
 
   <section style="grid-column:1/-1">
@@ -156,6 +209,61 @@ bind('Night', 'chorusNight', v => v ? 'on' : 'off', v => !!v, v => v ? 1 : 0);
 bind('Chorus', 'chorusEveryMin', v => v);
 bind('Gl', 'glGain', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
 bind('Film', 'overlay', v => Math.round(v * 100) + '%', v => v / 100, v => Math.round(v * 100));
+
+// ── visitor flow, voice, camera: every slider sends itself live ──
+const nested = (id, obj, key, fmt, toVal = v => v, fromVal = v => v) => {
+  const el = $('s' + id), out = $('v' + id), get = () => obj()[key];
+  const show = () => { el.value = fromVal(get()); out.textContent = fmt(get()); };
+  show(); shown.push(show);
+  el.oninput = () => { obj()[key] = toVal(+el.value); out.textContent = fmt(get()); saveSettings(S); admin.post({ type: 'config', settings: S }); };
+};
+const shown = [], same = v => v, pct = v => v + '', percent = [v => v / 100, v => Math.round(v * 100)], flow = () => S.flow, cv = () => S.cv, gains = () => S.cv.gain, vo = () => S.voice;
+nested('Listen', flow, 'listenSec', same);
+nested('Shot', flow, 'shotSec', same);
+nested('Auto', flow, 'autoSendSec', same);
+nested('Live', () => S, 'liveSec', v => Math.round(v / 60), v => v * 60, v => Math.round(v / 60));
+nested('Smile', () => S, 'smileAt', v => Math.round(v * 100) + '%', ...percent);
+nested('Rms', vo, 'minRms', v => v.toFixed(3), v => v / 1000, v => Math.round(v * 1000));
+nested('Ratio', vo, 'ratio', v => v.toFixed(1));
+nested('Conf', cv, 'poseConf', v => Math.round(v * 100) + '%', ...percent);
+nested('Vis', cv, 'minVis', v => Math.round(v * 100) + '%', ...percent);
+nested('Smooth', cv, 'smooth', v => v.toFixed(2), ...percent);
+nested('Vote', cv, 'voteSmooth', v => v.toFixed(2), ...percent);
+nested('Every', cv, 'detectInterval', same);
+nested('Black', cv, 'black', same);
+nested('Dark', cv, 'dark', same);
+nested('Chroma', cv, 'achroma', v => v.toFixed(2), ...percent);
+nested('Wood', cv, 'woodMaxH', same);
+nested('Navy', cv, 'navyL', same);
+nested('Yin', cv, 'yinL', same);
+nested('Accent', cv, 'accentMin', v => Math.round(v * 100), ...percent);
+nested('Skin', cv, 'skinShare', v => Math.round(v * 100), ...percent);
+['木', '火', '土', '金', '水'].forEach((el, i) => nested('G' + i, gains, el, v => '×' + v.toFixed(2), ...percent));
+$('bReset').onclick = () => {
+  const D = JSON.parse(JSON.stringify(SETTINGS_DEFAULT));
+  S.flow = D.flow; S.liveSec = D.liveSec; S.smileAt = D.smileAt; S.voice = D.voice; S.cv = D.cv;
+  shown.forEach(f => f()); saveSettings(S); admin.post({ type: 'config', settings: S });
+};
+
+// ── what the camera is reading right now ──
+const EL_HUE = [[130, 45, 45], [6, 75, 52], [42, 75, 50], [210, 8, 72], [224, 55, 34]];
+let liveAt = 0;
+createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
+  if (m.type !== 'cv-live') return;
+  liveAt = Date.now();
+  $('cvStat').textContent = `Aura screen ${m.fps} fps · pose ${m.detectMs.toFixed(1)} ms · light ${m.gains ? m.gains.map(v => v.toFixed(2)).join(' ') : '-'} · smile ${m.smile}`;
+  $('cvPeople').innerHTML = m.people.map(p => {
+    const el = p.shares ? [0, 1, 2, 3, 4].map(i => p.shares[i * 2] + p.shares[i * 2 + 1]) : [];
+    const st = STEM[p.stem], rd = STEM[p.read];
+    return `<div class="who">#${p.id} · spirit <span class="hz">${st ? st.hanja : '··'}</span>${p.born ? ' · from birthday' : ''} · colours read <span class="hz">${rd ? rd.hanja : '··'}</span> · skin left out ${p.skin}% · smile ${p.smile}% · seen ${p.seen} s<div class="bar">${el.map((v, i) => `<b title="${v}%" style="width:${v}%;background:hsl(${EL_HUE[i][0]},${EL_HUE[i][1]}%,${EL_HUE[i][2]}%)"></b>`).join('')}</div></div>`;
+  }).join('') || '<div class="muted">Nobody in front of the camera.</div>';
+  const V = m.voice;
+  if (!V) { $('voiceNow').textContent = 'Voice is off on the aura screen (?voice=0).'; return; }
+  const scale = v => Math.min(100, Math.sqrt(v / .25) * 100);
+  $('mLevel').style.width = scale(V.level) + '%'; $('mThresh').style.left = scale(V.threshold) + '%';
+  $('voiceNow').textContent = `Voice: ${V.state}${V.device ? ' on ' + V.device : ''}${V.detail ? ' · ' + V.detail : ''}${V.speaking ? ' · hearing someone' : ''}${V.ms ? ` · last sentence took ${(V.ms / 1000).toFixed(1)} s to read` : ''}. The red mark is the current threshold.`;
+} });
+setInterval(() => { if (Date.now() - liveAt > 3000){ $('cvStat').textContent = 'No signal from the aura screen.'; $('cvPeople').innerHTML = ''; } }, 1500);
 </script>
 </body>
 </html>

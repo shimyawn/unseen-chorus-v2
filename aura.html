@@ -31,6 +31,7 @@
   #debug.on { display:block; }
   #soundNote { position:fixed; right:16px; bottom:12px; font-size:11px; letter-spacing:.12em; color:#525252; text-transform:uppercase; display:none; pointer-events:none; }
   #soundNote.on { display:block; }
+  #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; }
 
   /* people overlay. Version B: a Korean card. Hanji paper, ink, one red seal, a thin stripe of the five directional colours. */
   :root { --paper:#f2ebdd; --ink:#27211b; --ink2:#6c6252; --ink3:#9a8f7c; --seal:#b23a2e; --rule:rgba(39,33,27,.2); --serif:Georgia,'Times New Roman',serif;
@@ -49,6 +50,7 @@
   .card .big { writing-mode:vertical-rl; text-orientation:upright; font-size:clamp(38px,5.6vmin,74px); font-weight:900; line-height:1; letter-spacing:.06em; color:var(--ink); }
   .card .sealbox { width:clamp(20px,2.5vmin,32px); height:clamp(20px,2.5vmin,32px); display:grid; place-items:center; background:var(--seal); color:var(--paper); font-size:clamp(13px,1.7vmin,21px); font-weight:900; line-height:1; border-radius:2px; }
   .card .tx { min-width:0; flex:1; }
+  .card .you { font-size:clamp(10px,1.15vmin,14px); letter-spacing:.04em; color:var(--ink2); margin-bottom:clamp(2px,.3vmin,4px); }
   .card .name { font-family:var(--serif); font-size:clamp(18px,2.45vmin,31px); line-height:1.16; font-weight:400; letter-spacing:-.005em; }
   .card .sub { margin-top:clamp(5px,.7vmin,9px); font-size:clamp(11px,1.25vmin,15px); color:var(--ink2); }
   .card .line { margin-top:clamp(10px,1.4vmin,18px); font-family:var(--serif); font-style:italic; font-size:clamp(13px,1.6vmin,20px); line-height:1.42; color:var(--ink); }
@@ -86,6 +88,7 @@
 <canvas id="cv"></canvas>
 <canvas id="gl"></canvas>
 <canvas id="art"></canvas>
+<div id="flash"></div>
 <div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span><span class="sep">|</span><span id="link">WORLD ○ OFFLINE</span></div>
@@ -112,7 +115,9 @@ import { STEM, ELEMENTS, ELEMENT_ORDER, STEM_ORDER, nextReveal, traceLine, relat
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nameTag, nextDayNumber, readingReason } from './js/traits.js';
 import { SmileReader } from './js/smile.js';
 import { artFor, drawRelationArt, ART_SEC } from './js/relation-art.js';
-import { newNameCode, followNames, phoneAddress, escapeHtml } from './js/names.js';
+import { newNameCode, followNames, phoneAddress, escapeHtml, tellPhone } from './js/names.js';
+import { Voice } from './js/voice.js';
+import { assignSpeakers, turnOf, revealNow, birthdayLabel } from './js/birthday.js';
 import { drawQR } from './js/qr.js';
 
 const q = new URLSearchParams(location.search);
@@ -135,7 +140,11 @@ const CONFIG = {
   soft: q.get('soft') !== '0' && q.get('gl') !== '1',         // swaying blur and floating motifs (js/aura-soft.js); ?soft=0 = the first builds' warm glow
   glGain: 0.22,
   flow: {                              // PLAN §4 / v0.4
-    readSec: 1.6,                      // first seen → reveal
+    readSec: 1.6,                      // first seen → the colour reading can be final
+    listenSec: 6,                      // first seen → stop waiting for a birthday or a smile (admin.html)
+    holdSec: 10,                       // … a little longer while someone is in the middle of saying it
+    shotSec: 2,                        // spirit decided → click: time for the aura to bloom before the photo (admin.html)
+    autoSendSec: 60,                   // photo taken → goes to the world even if the visitor stays (admin.html)
     revealSec: 2.2,                    // reveal → linger
     sendAfterSec: 5,                   // seen the reveal this long before leaving = send
     rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
@@ -143,7 +152,9 @@ const CONFIG = {
     sendCaptionSec: 4,
     pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
-  qrAfterSec: 3.5,                     // the name code fades in this long after the reveal
+  qrAfterSec: .7,                      // the QR fades in this long after the click
+  smileAt: .5,                         // how big a smile counts (admin.html)
+  caption: { heardSec: 4.5 },
   artEvery: 9,                         // seconds between replays of the relation picture while two people stay together
   arrow: { chevrons: 5, reach: .42, particleRate: .45, speed: 1.1 },   // Version B: fills during the 5 s, then flows toward the world
   worldSide: q.get('side') === 'left' ? 'left' : 'right',   // which edge faces the projection (PLAN §7)
@@ -186,17 +197,47 @@ const fmt2 = n => String(n).padStart(2, '0');
 const nowSec = () => performance.now() / 1000;
 
 // operator settings from admin.html (saved in this browser, pushed live)
-function applySettings(S){ chorus.setVolume(S.auraVolume); aura.C.gain = S.glGain; CONFIG.overlay = Math.min(.2, S.overlay); }
-applySettings(loadSettings());
-createChannel({ name: 'unseen-chorus-admin', onMessage: m => { if (m.type === 'config' && m.settings) applySettings(m.settings); } });
+function applySettings(S){
+  chorus.setVolume(S.auraVolume); aura.C.gain = S.glGain; CONFIG.overlay = Math.min(.2, S.overlay);
+  Object.assign(CONFIG.flow, S.flow); CONFIG.smileAt = S.smileAt;
+  if (typeof vision !== 'undefined') vision.tune(S.cv);
+  if (typeof voice !== 'undefined' && voice) voice.tune(S.voice);
+}
+const adminCh = createChannel({ name: 'unseen-chorus-admin', onMessage: m => { if (m.type === 'config' && m.settings) applySettings(m.settings); } });
 
 const vision = new Vision({
   model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems,
   accent: q.has('accent') ? q.get('accent') !== '0' : undefined,
   onLeave: p => leave(p),
 });
-// Version B, off by default: ?smile=1 reads a smile score for a character who walks smiling. See js/smile.js.
-const smile = q.has('smile') && CONFIG.model !== 'sim' ? new SmileReader(vision) : null;
+// "Or just smile": the face model also tells who is speaking when two people stand here. ?smile=0 turns it off. See js/smile.js.
+const smile = q.get('smile') !== '0' && CONFIG.model !== 'sim' ? new SmileReader(vision) : null;
+// A spoken birthday decides the spirit. ?voice=0 turns it off. In the simulation ?voice=1 acts as if a microphone were
+// there, and window.__aura.hear('March 12 1995') stands in for speech.
+const SIM_VOICE = CONFIG.model === 'sim' && q.has('voice') && q.get('voice') !== '0';
+const voice = (CONFIG.model !== 'sim' && q.get('voice') !== '0') || SIM_VOICE ? new Voice({
+  config: q.get('voicemodel') ? { model: q.get('voicemodel') } : {},
+  begin: () => { const sentence = { mouth: new Map() }; if (smile) smile.sentence = sentence; return sentence; },
+  on: {
+    speech: open => { if (!open && smile) smile.sentence = null; },
+    heard: (dates, sentence) => onBirthdays(dates, sentence),
+    part: text => { heardCaption = { text, until: nowSec() + 8 }; },
+  },
+}) : null;
+if (SIM_VOICE) voice.state = 'listening';
+let heardCaption = null;
+function onBirthdays(dates, sentence){
+  const t = nowSec(), here = vision.people.filter(p => p.present && p.geo && !p.sent);
+  const picks = assignSpeakers(dates, here.map(p => ({ id: p.id, x: p.geo.cx, mouth: sentence && sentence.mouth ? sentence.mouth.get(p.id) || 0 : 0, birthAt: p.birthAt ?? null })));
+  const texts = [];
+  for (const { id, date } of picks){
+    const p = here.find(x => x.id === id);
+    p.birthStem = date.stem; p.birthAt = t; p.heardLabel = birthdayLabel(date).toUpperCase(); p.heardUntil = t + CONFIG.caption.heardSec;   // the date itself goes no further than this label, and that fades
+    texts.push(`${birthdayLabel(date)} · ${STEM[date.stem].hanja}`);
+  }
+  if (texts.length) heardCaption = { text: texts.join('   '), until: t + CONFIG.caption.heardSec };
+}
+applySettings(loadSettings());
 
 function resize(){
   DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; U = Math.min(W, H) / 800;
@@ -260,18 +301,22 @@ function showMsg(title, html){ $('msg').innerHTML = `<b>${title}</b>${html}`; $(
 
 // ───────── flow (v0.4: detect → reveal → linger; leaving after the reveal sends) ─────────
 let lastSend = -99;
-function wantedStem(p){ return override || (p.reading && p.reading.stem) || null; }
+function wantedStem(p){ return override || p.birthStem || (p.reading && p.reading.stem) || null; }
 function reveal(p, stem, t){
-  const d = new Date(), r = p.reading && p.reading.stem === stem ? p.reading : null;
-  const el = STEM[stem].element;
+  const d = new Date(), born = !override && p.birthStem === stem, r = !born && p.reading && p.reading.stem === stem ? p.reading : null;
+  const el = STEM[stem].element, again = p.shotAt != null;
   p.locked = {
-    stem, line: nextReveal(stem), time: `${fmt2(d.getHours())}:${fmt2(d.getMinutes())}`,
+    stem, line: nextReveal(stem), time: `${fmt2(d.getHours())}:${fmt2(d.getMinutes())}`, born,
     ratio: r ? Object.fromEntries(r.ratio) : { [el]: 1 }, trace: r ? r.trace : null,
-    reason: r ? readingReason(r) : '',
+    reason: born ? 'Read from the day you were born' : r ? readingReason(r) : '',
   };
-  p.nameCode = p.nameCode || newNameCode(); p.locked.shirt = r && r.shirt ? { ...r.shirt } : null;
+  // the figure in the world always wears their real clothes, whatever decided the spirit
+  p.nameCode = p.nameCode || newNameCode(); p.locked.shirt = p.reading && p.reading.shirt ? { ...p.reading.shirt } : null;
   p.state = 'reveal'; p.revealAt = t; p.firstRevealAt = p.firstRevealAt ?? t; p.burst = 1; p.diffSince = null; p.cardDirty = true;
   p.stem = stem;
+  // the click comes after the aura has bloomed. Two people revealed close together share one click, and one picture.
+  const other = vision.people.find(x => x !== p && x.shotDue != null);
+  p.shotDue = other ? other.shotDue : t + (again ? Math.min(1.2, CONFIG.flow.shotSec) : CONFIG.flow.shotSec);
   chorus.reveal(stem);
   for (let i = 0; i < 30; i++) spawnRising(p, true);
 }
@@ -284,14 +329,17 @@ function updateFlow(people, t, dt){
     if (p.sim) p.motion.smile = simSmile ? 1 : 0;
     const want = wantedStem(p);
     if (p.state === 'detect'){
-      if (p.present && p.seenFor >= CONFIG.flow.readSec && want) reveal(p, want, t);
+      if (p.present && want && revealNow({ birth: !!p.birthStem, pinned: !!override, seenFor: p.seenFor, hasReading: !!want, smiled: p.motion.smile >= CONFIG.smileAt, voiceReady: !!(voice && voice.ready), busy: !!(voice && voice.busy) }, CONFIG.flow)) reveal(p, want, t);
     } else {
       if (p.state === 'reveal' && t - p.revealAt > CONFIG.flow.revealSec) p.state = 'linger';
-      // jacket off → a new spirit (pinned stems switch at once)
-      if (want && want !== p.locked.stem){
+      // a birthday always wins, at once. Otherwise jacket off → a new spirit (pinned stems switch at once).
+      // Once a character is in the world, it stays what it is.
+      if (!p.sent && p.birthStem && !override && (want !== p.locked.stem || !p.locked.born)) reveal(p, want, t);
+      else if (!p.sent && want && want !== p.locked.stem){
         p.diffSince = p.diffSince ?? t;
         if (override || t - p.diffSince > CONFIG.flow.rereadSec) reveal(p, want, t);
       } else p.diffSince = null;
+      if (!p.sent && p.present && p.shotAt != null && t - p.shotAt > CONFIG.flow.autoSendSec) sendToWorld(p);
       // hands up: aura grows, a higher bell rings (v0.4)
       const up = (p.handsUp || 0) > .5;
       if (p.state === 'linger'){ if (up && !p.raised) chorus.raise(p.locked.stem); p.raised = up; }
@@ -312,7 +360,47 @@ function leave(p){
   removeDom(p);
   for (const [k, L] of links) if (L.a === p || L.b === p) links.delete(k);
   // only someone who saw their reveal for ≥ 5 s goes to the world (PLAN §4) — counted to when they were last seen
-  if (p.locked && p.lastSeen / 1000 - p.firstRevealAt >= CONFIG.flow.sendAfterSec) sendToWorld(p);
+  if (p.locked && !p.sent && p.lastSeen / 1000 - p.firstRevealAt >= CONFIG.flow.sendAfterSec) sendToWorld(p);
+}
+
+// ───────── the click: a picture of the visitor with their aura, for their phone only ─────────
+// Not the card or the QR: only the three light layers, with a strip of paper at the bottom. Held in the server's memory
+// for 15 minutes under the visitor's code (scripts/serve.py). Never saved to disk, and nothing is taken with phones off.
+const shotCv = document.createElement('canvas'), SHOT_MAX = 1280;
+function shutterSound(){
+  const AC = chorus.AC; if (!AC || AC.state !== 'running') return;
+  const when = AC.currentTime + .01, len = Math.floor(AC.sampleRate * .05), buf = AC.createBuffer(1, len, AC.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+  for (const [at, gain, f] of [[0, .32, 3200], [.075, .24, 1900]]){
+    const src = AC.createBufferSource(), g = AC.createGain(), hp = AC.createBiquadFilter();
+    src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = f; g.gain.value = gain;
+    src.connect(hp); hp.connect(g); g.connect(chorus.master); src.start(when + at);
+  }
+}
+function flash(){
+  const el = $('flash'); el.style.transition = 'none'; el.style.opacity = .85;
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'opacity .5s ease-out'; el.style.opacity = 0; }));
+}
+function takeShots(people, t){
+  const due = people.filter(p => p.shotDue != null && p.shotDue <= t && p.present && p.locked);
+  if (!due.length) return;
+  for (const p of due){ p.shotDue = null; p.shotAt = t; p.cardDirty = true; }
+  flash(); shutterSound();
+  for (const p of due) tellPhone(p.nameCode, { state: 'here', hanja: STEM[p.locked.stem].hanja, spirit: STEM[p.locked.stem].en, name: fullName(p) });
+  if (!phoneBase) return;
+  const k = Math.min(1, SHOT_MAX / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), strip = Math.round(Math.max(w, h) * .07);
+  shotCv.width = w; shotCv.height = h + strip;
+  const g = shotCv.getContext('2d'), st = STEM[due[0].locked.stem];
+  g.drawImage(cv, 0, 0, w, h);
+  if (glowCtx){ g.globalCompositeOperation = 'screen'; g.drawImage($('gl'), 0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
+  g.drawImage(artCv, 0, 0, w, h);
+  g.fillStyle = '#f2ebdd'; g.fillRect(0, h, w, strip);
+  const size = strip * .36; g.textBaseline = 'middle'; g.fillStyle = '#27211b';
+  g.textAlign = 'left'; g.font = `900 ${size * 1.25}px 'Noto Serif KR', serif`; const names = due.map(p => STEM[p.locked.stem].hanja).join('  ');
+  g.fillText(names, strip * .3, h + strip / 2);
+  g.textAlign = 'right'; g.fillStyle = '#6c6252'; g.font = `600 ${size * .62}px Inter, sans-serif`; g.fillText('UNSEEN CHORUS', w - strip * .3, h + strip / 2);
+  const codes = due.map(p => p.nameCode);
+  shotCv.toBlob(blob => { if (blob) for (const c of codes) fetch(`/api/photo?c=${c}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).catch(() => {}); }, 'image/jpeg', .84);
 }
 
 // ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
@@ -321,8 +409,14 @@ let simSmile = false;
 // the name: what the visitor typed on their phone, otherwise one made from their colours and movement
 const typedNames = new Map(); let phoneBase = null;
 const fullName = p => typedNames.get(p.nameCode) || autoName(p.locked.stem, personaOf(p.motion || newMotion()), { shirt: p.locked.shirt, key: p.nameCode, lang: NAME_LANG });
-if (q.get('names') !== '0'){ phoneAddress().then(base => { phoneBase = base; }); followNames((code, name) => typedNames.set(code, name)); }
+if (q.get('names') !== '0'){
+  phoneAddress().then(base => { phoneBase = base; });
+  followNames((code, name) => { typedNames.set(code, name); tellPhone(code, { name, typedName: name }); }, {
+    enter: code => { const p = vision.people.find(x => x.nameCode === code && x.locked && !x.sent); if (p) sendToWorld(p); },
+  });
+}
 function sendToWorld(p){
+  p.sent = true; p.shotDue = null;
   const t = nowSec(), together = p.connStem && t - p.connAt < CONFIG.flow.pairWithinSec;
   const rel = together ? relation(p.locked.stem, p.connStem) : null;
   const motion = motionSummary(p.motion || newMotion()), name = fullName(p), read = p.reading;
@@ -366,7 +460,7 @@ function drawSeeds(dt){
 const ARROW_PARTICLE = { 甲: 'streak', 乙: 'petal', 丙: 'streak', 丁: 'ember', 戊: 'dot', 己: 'dot', 庚: 'shard', 辛: 'spark', 壬: 'streak', 癸: 'drop' };
 function arrowCharge(p, t){ return p.firstRevealAt == null ? 0 : clamp((t - p.firstRevealAt) / CONFIG.flow.sendAfterSec, 0, 1); }
 function drawArrow(p, B, t){
-  const k = arrowCharge(p, t); if (k <= 0 || !p.present) return;
+  const k = arrowCharge(p, t); if (k <= 0 || !p.present || p.sent || p.shotDue != null) return;
   const A = CONFIG.arrow, dir = CONFIG.worldSide === 'right' ? 1 : -1, y = B.torso.y + B.bw * .9;
   const x0 = B.torso.x + dir * B.bw * .85, far = dir > 0 ? W - 24 * U : 24 * U, len = Math.min(Math.abs(far - x0), W * A.reach);
   if (len < 40 * U) return;
@@ -668,7 +762,7 @@ function domFor(p){
   let d = dom.get(p.id); if (d) return d;
   const tag = document.createElement('div'); tag.className = 'tag';
   const card = document.createElement('div'); card.className = 'card';
-  card.innerHTML = `<div class="saek"></div><div class="in"><div class="row"><div class="col"><div class="big hz"></div><div class="sealbox hz"></div></div><div class="tx"><div class="name"></div><div class="sub"></div><div class="line"></div><div class="why"></div><div class="bars"></div></div></div><div class="foot"><div class="mark"><span>You will walk in the world as</span><b></b></div><div class="qr"><span class="wifi"></span><canvas></canvas></div></div></div>`;
+  card.innerHTML = `<div class="saek"></div><div class="in"><div class="row"><div class="col"><div class="big hz"></div><div class="sealbox hz"></div></div><div class="tx"><div class="you">You are</div><div class="name"></div><div class="sub"></div><div class="line"></div><div class="why"></div><div class="bars"></div></div></div><div class="foot"><div class="mark"><span>You will walk in the world as</span><b></b></div><div class="qr"><span class="wifi"></span><canvas></canvas></div></div></div>`;
   $('people').append(tag, card); d = { tag, card, tagKey: '' }; dom.set(p.id, d); return d;
 }
 function removeDom(p){ const d = dom.get(p.id); if (!d) return; d.tag.remove(); d.card.classList.remove('on'); setTimeout(() => d.card.remove(), 700); dom.delete(p.id); }
@@ -677,12 +771,12 @@ function fillCard(d, p){
   const q$ = s => d.card.querySelector(s);
   q$('.big').textContent = st.hanja; q$('.sealbox').textContent = st.stem;
   q$('.name').textContent = st.en;
-  q$('.sub').textContent = `${st.yin ? 'Yin' : 'Yang'} ${el.en} · ${st.yin ? 'a pale colour' : 'a deep colour'}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
+  q$('.sub').textContent = L.born ? `${st.yin ? 'Yin' : 'Yang'} ${el.en} · your day stem` : `${st.yin ? 'Yin' : 'Yang'} ${el.en} · ${st.yin ? 'a pale colour' : 'a deep colour'}` + (L.trace ? ` · ${traceLine(L.trace).en}` : '');
   q$('.line').textContent = L.line.en;
   q$('.why').textContent = L.reason || '';
   // 오방색: the five directional colours, as wide as each element's share
   q$('.saek').innerHTML = ELEMENT_ORDER.map(e => `<b style="background:${OBANG[e]}" data-w="${Math.round((L.ratio[e] || 0) * 100)}"></b>`).join('');
-  q$('.bars').textContent = ELEMENT_ORDER.filter(e => (L.ratio[e] || 0) >= .05).sort((x, y) => L.ratio[y] - L.ratio[x]).map(e => `${ELEMENTS[e].en} ${Math.round(L.ratio[e] * 100)}%`).join(' · ');
+  q$('.bars').textContent = L.born ? '' : ELEMENT_ORDER.filter(e => (L.ratio[e] || 0) >= .05).sort((x, y) => L.ratio[y] - L.ratio[x]).map(e => `${ELEMENTS[e].en} ${Math.round(L.ratio[e] * 100)}%`).join(' · ');
   requestAnimationFrame(() => d.card.querySelectorAll('.saek b').forEach(b => { b.style.flexGrow = b.dataset.w; }));
   fillName(d, p);
   requestAnimationFrame(() => d.card.querySelectorAll('.bars b').forEach(b => b.style.width = b.dataset.w + '%'));
@@ -695,15 +789,16 @@ function fillName(d, p){
   if (d.qrFor !== (base ? base + p.nameCode : '')){
     d.qrFor = base ? base + p.nameCode : '';
     const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base); box.classList.remove('show');
-    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Your own name? Scan. Wi-Fi: ${q.get('wifi')}` : 'Your own name? Scan.'; }
+    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Your photo and name: scan. Wi-Fi: ${q.get('wifi')}` : 'Your photo and name: scan.'; }
   }
   // it arrives after the spirit has had its moment
-  if (base && p.firstRevealAt != null && performance.now() / 1000 - p.firstRevealAt > CONFIG.qrAfterSec) d.card.querySelector('.qr').classList.add('show');
+  if (base && p.shotAt != null && performance.now() / 1000 - p.shotAt > CONFIG.qrAfterSec) d.card.querySelector('.qr').classList.add('show');
   if (d.nameKey === stem + name) return; d.nameKey = stem + name;
   d.card.querySelector('.mark b').innerHTML = `<span class="hz">${STEM[stem].hanja}</span> ${escapeHtml(name)}`;
 }
 function updateDom(people, rel){
-  const revealed = people.filter(p => p.locked && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
+  const revealed = people.filter(p => p.locked && p.shotAt != null && p.shotDue == null && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
+  const t = nowSec(), asking = voice && voice.ready ? turnOf(people.filter(p => p.present && p.geo && !p.sent).map(p => ({ id: p.id, x: p.geo.cx, birthAt: p.birthAt ?? null }))) : null;
   const n = Math.max(1, revealed.length), gap = 12, cw = Math.min(420 * Math.max(1, U * .9), (W - 40 - (n - 1) * gap) / n);
   const x0 = (W - (revealed.length * cw + (revealed.length - 1) * gap)) / 2;
   for (const p of people){
@@ -711,7 +806,10 @@ function updateDom(people, rel){
     const d = domFor(p), B = screenBody(p);
     // tag above the head
     let key, html;
-    if (!p.locked){ const k = clamp(p.seenFor / CONFIG.flow.readSec, 0, 1); key = 'r' + Math.round(k * 20); html = `READING YOUR AURA ${Math.round(k * 100)}%`; }
+    if (p.heardUntil > t){ key = 'h' + p.heardLabel; html = `<i></i><span>${escapeHtml(p.heardLabel)}</span>`; }
+    else if (p.locked && p.shotDue != null){ const n = Math.max(1, Math.ceil(p.shotDue - t)); key = 'c' + n; html = `<span>HOLD STILL · ${n}</span>`; }
+    else if (!p.locked && voice && voice.ready){ const here = asking && asking.id === p.id, n = people.filter(x => x.present && x.geo && !x.sent).length; key = here ? (voice.speaking ? 'l' : 'a') : 'w'; html = here ? (voice.speaking ? 'LISTENING…' : n > 1 ? 'YOUR TURN · SAY YOUR BIRTHDAY' : 'READING YOUR AURA') : 'NEXT'; }
+    else if (!p.locked){ const k = clamp(p.seenFor / CONFIG.flow.readSec, 0, 1); key = 'r' + Math.round(k * 20); html = `READING YOUR AURA ${Math.round(k * 100)}%`; }
     else { const st = STEM[p.locked.stem], c = st.aura[0]; key = 's' + p.locked.stem; html = `<i style="background:hsl(${c.h},${c.s}%,${clamp(c.l, 50, 80)}%)"></i><span class="hz">${st.hanja}</span><span>${st.tag}</span>`; }
     if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; }
     d.tagX = B.head.x; d.tagY = B.head.y - Math.max(B.faceR * 1.6, B.r * .55) - 10 * U;
@@ -778,8 +876,13 @@ function hud(t, people, links){
   else if (links.length){ const b = bestLink(links) || links[0]; status = `CONNECTED · ${RELATION_LABEL[b.rel.type]} · ${here.length} PEOPLE`; }
   else status = `AURA REVEALED · ${here.length} ${here.length > 1 ? 'PEOPLE' : 'PERSON'}`;
   for (const p of revealed) if ((p.handsUp || 0) > .5) p.raisedOnce = true;
+  const listening = !!(voice && voice.ready);
   if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = CONFIG.worldSide === 'right' ? 'Your aura is joining the world →' : '← Your aura is joining the world';
   else if (!here.length) cap = 'Step closer to see your aura';
+  else if (heardCaption && heardCaption.until > t) cap = heardCaption.text;
+  else if (listening && voice.speaking && here.some(p => !p.birthAt)) cap = 'Listening…';
+  else if (listening && here.some(p => !p.locked)) cap = 'SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE';
+  else if (listening && revealed.some(p => !p.birthAt && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec)) cap = 'Say your birthday to read it from the day you were born';
   else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
   else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
     if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';
@@ -806,6 +909,7 @@ function hud(t, people, links){
       + (p.motion ? ` · ${personaOf(p.motion)} e${p.motion.energy.toFixed(2)} w${p.motion.waves} r${p.motion.raises}${p.reading && p.reading.accent ? ' accent' : ''} skin ${Math.round((p.skinShare || 0) * 100)}%` : '')),
     `light       ${vision.gains ? vision.gains.map(v => v.toFixed(2)).join(' ') : '-'}`,
     smile ? `smile       ${smile.state}` : '',
+    voice ? `voice       ${voice.state}${voice.device ? ' · ' + voice.device : ''}${voice.detail ? ' · ' + voice.detail : ''} · level ${voice.level.toFixed(3)} / ${voice.gate.threshold.toFixed(3)}${voice.lastMs ? ' · ' + voice.lastMs + ' ms' : ''}` : '',
     s.error ? `error       ${s.error}` : '',
     `\nkeys: 1–9, 0 = pin 甲木…癸水 · backspace = unpin · d = debug · f = fullscreen`,
     CONFIG.model === 'sim' ? `sim: mouse = #1 · drag others · space = hands up · s = smile ${simSmile ? 'on' : 'off'} · +/- people` : '',
@@ -822,7 +926,7 @@ function softItems(people){
 }
 
 // ───────── frame ─────────
-let lastNow = performance.now();
+let lastNow = performance.now(), adminT = 0;
 // 60 fps is enough for the camera (usually 30) and the particles; a 120 Hz screen would otherwise double the heat. ?fps=0 = no cap
 const FPS_CAP = q.has('bench') ? 0 : +(q.get('fps') ?? 60);
 function frame(now){
@@ -866,6 +970,7 @@ function frame(now){
   const shownRel = best && best.strength > .25 ? best : null;
   if (artShown){ artCtx.setTransform(1, 0, 0, 1, 0, 0); artCtx.clearRect(0, 0, artCv.width, artCv.height); artShown = false; }
   if (shownRel) relationArt(shownRel, t);
+  takeShots(people, t);
   updateDom(people, shownRel);
   updateRelBox(shownRel);
 
@@ -877,6 +982,7 @@ function frame(now){
   fpsN++; if (now - fpsT > 500){ fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
   if (now - hudT > 200){ hudT = now; hud(t, people, linked); }
   benchTick(dt, people); soakTick(t);
+  if (now - adminT > 500){ adminT = now; adminCh.post({ type: 'cv-live', fps, detectMs: vision.stats.detectMs, gains: vision.gains, voice: voice ? { state: voice.state, device: voice.device, detail: voice.detail, level: voice.level, threshold: voice.gate.threshold, speaking: voice.speaking, ms: voice.lastMs } : null, smile: smile ? smile.state : 'off', people: people.filter(p => p.present).map(p => ({ id: p.id, stem: p.stem, read: p.reading && p.reading.stem, born: !!p.birthStem, shares: p.bins ? Array.from(p.bins, v => Math.round(v * 100)) : null, skin: Math.round((p.skinShare || 0) * 100), smile: Math.round((p.motion ? p.motion.smile : 0) * 100), seen: +(p.seenFor || 0).toFixed(1) })) }); }
   requestAnimationFrame(frame);
 }
 
@@ -919,6 +1025,7 @@ addEventListener('keydown', e => {
   if (CONFIG.model !== 'sim') return;
   if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
   if (e.key === 's' || e.key === 'S') simSmile = !simSmile;
+  if ((e.key === 'b' || e.key === 'B') && SIM_VOICE) voice.hear(['March 12, 1995'], null);
   if (e.key === '+' || e.key === '='){ vision.simAdd(); }
   if (e.key === '-'){ vision.simRemove(); }
 });
@@ -936,7 +1043,9 @@ if (CONFIG.model === 'sim'){
 resize();
 chorus.start();      // runs at once under the kiosk autoplay flag; otherwise the first click resumes it
 if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
-else if (await startCamera()) vision.init(video).then(() => { if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
+else if (await startCamera()) vision.init(video).then(() => { vision.tune(loadSettings().cv); if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
+if (voice && !SIM_VOICE) voice.start();
+if (CONFIG.debug) window.__aura = { people: () => vision.people, voice, hear: (text, sentence) => voice && voice.hear([].concat(text), sentence || null), config: CONFIG, sentToWorld: () => sentCount };
 requestAnimationFrame(frame);
 </script>
 </body>

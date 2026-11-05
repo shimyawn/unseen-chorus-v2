@@ -32,7 +32,7 @@ export const pairKey = (a, b) => a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.
 /** which small lasting mark a signature pair leaves on the pavement */
 export const MARK_OF = { rays: 'sprout', grow: 'sprout', rain: 'flower', gem: 'gem', wash: 'puddle', sunsea: 'puddle', lake: 'puddle', fuel: 'ember', forge: 'ember', carve: 'chips' };
 /** may p take part in anything right now? */
-export const isFree = (p, t) => !p.meet && !p.pending && !p.ring && !p.hostFor && !p.ascending && !p.hugging && !p.goto && !p.follow && !p.followedBy && !p.seek && !p.wall && !((p.coolUntil || 0) > t) && !!(p.stem || p.hidden);
+export const isFree = (p, t) => !p.meet && !p.pending && !p.ring && !p.hostFor && !p.ascending && !p.hugging && !p.goto && !p.follow && !p.followedBy && !p.seek && !p.wall && !(p.danceT > 0) && !p.danceWant && !(p.entryT > 0) && !((p.coolUntil || 0) > t) && !!(p.stem || p.hidden);
 /** may this pair meet (again)? */
 export const pairMayMeet = (a, b, t, log, C = SOCIAL) => { const last = log.get(pairKey(a, b)); return last == null || t - last > C.pairCool; };
 
@@ -61,6 +61,7 @@ export function createSocial(env){
     a.dir = b.x >= a.x ? 1 : -1; b.dir = a.x >= b.x ? 1 : -1;
     for (const p of [a, b]) if (!p.resident){ p.target = 1; p.tintT = dur + 3; }
     active.push(e); pairLog.set(pairKey(a, b), t);
+    if (env.onMeet) env.onMeet(a, b, rel);
     stats.meet++; if (a.resident && b.resident) stats.residents++; stats.byAct[act] = (stats.byAct[act] || 0) + 1;
     env.audio.sing(stemOf(a), 0, 0, .075, pan(a)); env.audio.sing(stemOf(b), 2, .16, .07, pan(b));
   }
@@ -164,7 +165,7 @@ export function createSocial(env){
   }
 
   // ───────── welcome ring ─────────
-  /** n: the newcomer · returns how many came */
+  /** n: the newcomer · returns how many came. Not used on arrival since the fourth pass (Hayeon), kept for a later return. */
   function welcome(n, t){
     if (rings.length >= C.ring.maxRings) return 0;
     const P = env.PERSON(), R = C.ring, el = STEM[n.stem].element, near = env.people().filter(q => q !== n && isFree(q, t) && Math.hypot(q.x - n.x, q.y - n.y) < R.radius);

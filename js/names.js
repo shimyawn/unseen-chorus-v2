@@ -1,7 +1,8 @@
 // Unseen Chorus — Version B: a name typed on a phone. No dependencies: name.html loads this file on the visitor's phone.
 // The phone checks for a friendly message; aura.html and world.html check again, because only they decide
 // what appears on the wall.
-export const NAME_RULES = { maxChars: 12, codeLength: 6, pollMs: 2000 };
+// The code now opens a visitor's photo, so it is long and comes from the crypto generator: it must not be guessable.
+export const NAME_RULES = { maxChars: 12, codeLength: 14, pollMs: 2000 };
 
 // Common insults only, English and Korean, compared after removing spaces and symbols.
 // A list can't catch everything, so the operator can always reset a name in admin.html.
@@ -22,29 +23,41 @@ export function cleanName(raw, R = NAME_RULES){
   return s;
 }
 /** a short code that ties a phone to one visitor; carries nothing about them */
-export function newNameCode(R = NAME_RULES, random = Math.random){
+export function newNameCode(R = NAME_RULES, random = cryptoRandom){
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = '';
   for (let i = 0; i < R.codeLength; i++) s += abc[Math.floor(random() * abc.length)];
   return s;
 }
+function cryptoRandom(){ return globalThis.crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32; }
 /** text → safe inside innerHTML */
 export const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /**
- * Screens only: follow the names arriving at scripts/serve.py. onName(code, name) gets only usable names.
- * Without that server (or with phone naming off) this quietly does nothing, and the automatic name stays.
+ * Screens only: follow what phones ask for through scripts/serve.py. onName(code, name) gets only usable names;
+ * on.enter(code), on.dance(code) and on.watching(codes) are optional. Without that server (or with phones off)
+ * this quietly does nothing, and the automatic name stays. Polls one at a time, so a slow answer can't pile up.
  */
-export function followNames(onName, R = NAME_RULES){
-  let since = null;
+export function followNames(onName, on = {}, R = NAME_RULES){
+  let since = null, busy = false;
   const tick = async () => {
+    if (busy) return; busy = true;
     try {
       const res = await fetch(`/api/names?since=${since ?? 0}`); if (!res.ok) return;
       const data = await res.json();
-      if (since !== null) for (const n of data.names){ const name = cleanName(n.name); if (name) onName(n.code, name); }
+      if (since !== null) for (const n of data.names){
+        if ((n.kind || 'name') === 'name'){ const name = cleanName(n.name); if (name) onName(n.code, name); }
+        else if (on[n.kind]) on[n.kind](n.code);
+      }
       since = data.seq;
-    } catch (_){}
+      if (on.watching) on.watching(data.watching || []);
+    } catch (_){} finally { busy = false; }
   };
   tick(); return setInterval(tick, R.pollMs);
+}
+/** Screens only: tell a visitor's phone something. Fire and forget: a phone is never worth stalling a screen for. */
+export function tellPhone(code, fields){
+  if (!code) return;
+  fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...fields }) }).catch(() => {});
 }
 /** Screens only: where a phone can reach this computer, or null */
 export async function phoneAddress(){

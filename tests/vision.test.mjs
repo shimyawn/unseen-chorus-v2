@@ -19,15 +19,15 @@ test('PLAN §3 colour words land on the right spirit', () => {
     ['deep green', [130, 50, 28], '甲'], ['olive', [75, 45, 35], '甲'], ['mint', [150, 45, 75], '乙'], ['pastel green', [110, 40, 78], '乙'],
     ['vivid red', [355, 80, 48], '丙'], ['orange', [25, 90, 55], '丙'], ['burgundy', [345, 60, 25], '丙'], ['purple', [290, 45, 40], '丙'], ['pink', [340, 70, 78], '丁'], ['peach', [20, 80, 80], '丁'],
     ['mustard', [48, 75, 45], '戊'], ['brown', [25, 45, 28], '戊'], ['khaki', [55, 30, 45], '戊'], ['beige', [36, 45, 80], '己'], ['pale yellow', [52, 80, 82], '己'],
-    ['grey', [0, 0, 50], '庚'], ['charcoal', [210, 6, 26], '庚'], ['light grey', [210, 8, 70], '辛'], ['white', [0, 0, 96], '辛'], ['ivory', [45, 30, 92], '辛'],
-    ['vivid blue', [215, 85, 50], '壬'], ['navy', [228, 55, 22], '壬'], ['black', [0, 0, 6], '壬'], ['pale sky', [200, 60, 80], '癸'], ['slate', [210, 22, 45], '癸'],
+    ['grey', [0, 0, 50], '庚'], ['charcoal', [210, 6, 26], '癸'], ['light grey', [210, 8, 70], '辛'], ['white', [0, 0, 96], '辛'], ['ivory', [45, 30, 92], '辛'],
+    ['vivid blue', [215, 85, 50], '甲'], ['navy', [228, 55, 22], '壬'], ['black', [0, 0, 6], '壬'], ['pale sky', [200, 60, 80], '乙'], ['slate', [210, 22, 45], '乙'], ['teal', [175, 60, 35], '甲'], ['periwinkle', [265, 55, 75], '癸'], ['indigo', [262, 60, 40], '壬'], ['black in warm light', [30, 35, 22], '壬'], ['black in blue light', [215, 30, 18], '壬'],
   ];
   for (const [name, hsl, stem] of cases) assert.equal(stemOf(hsl), stem, name);
 });
 
 test('one yin/yang rule for every element: deep is Yang, pale is Yin', () => {
   // the same step in lightness flips every element at the same place
-  for (const h of [130, 5, 45, 215]){ const dark = stemOf([h, 60, 40]), pale = stemOf([h, 60, 75]); assert.equal(STEM_ORDER.indexOf(pale), STEM_ORDER.indexOf(dark) + 1, `hue ${h}: ${dark} ${pale}`); assert.equal(STEM_ORDER.indexOf(dark) % 2, 0); }
+  for (const h of [130, 5, 45, 215, 265]){ const dark = stemOf([h, 60, 40]), pale = stemOf([h, 60, 75]); assert.equal(STEM_ORDER.indexOf(pale), STEM_ORDER.indexOf(dark) + 1, `hue ${h}: ${dark} ${pale}`); assert.equal(STEM_ORDER.indexOf(dark) % 2, 0); }
   assert.equal(stemOf([0, 0, 50]), '庚'); assert.equal(stemOf([0, 0, 75]), '辛'); assert.equal(stemOf([0, 0, 6]), '壬');
   assert.ok(isYin(60, 80)); assert.ok(!isYin(59, 80)); assert.ok(isYin(50, 20), 'dusty'); assert.ok(!isYin(30, 20), 'dark stays Yang');
 });
@@ -57,16 +57,31 @@ test('warm room light does not turn a white shirt into Earth', () => {
 
 test('Version B: a strong colour on colourless clothes names the spirit', () => {
   //              甲 乙 丙 丁 戊 己 庚 辛 壬 癸
-  const coat =  [ 0, 0,.2, 0, 0, 0, 0, 0, 0,.8], red = [0, 0,.2, 0, 0, 0, 0, 0, 0, 0];
+  const coat =  [ 0, 0,.2, 0, 0, 0,.8, 0, 0, 0], red = [0, 0,.2, 0, 0, 0, 0, 0, 0, 0];
   const r = readWithAccent(coat, red, .8);
-  assert.equal(r.stem, '丙'); assert.equal(r.accent, true); assert.equal(r.trace, '水');
-  assert.equal(r.ratio[0][0], '水', 'the ratio still tells the truth');
+  assert.equal(r.stem, '丙'); assert.equal(r.accent, true); assert.equal(r.trace, '金');
+  assert.equal(r.ratio[0][0], '金', 'the ratio still tells the truth');
   const plain = readWithAccent(coat, new Array(10).fill(0), .8);
-  assert.equal(plain.stem, '癸', 'bins given as 癸'); assert.equal(plain.accent, undefined);
+  assert.equal(plain.stem, '庚', 'bins given as 庚'); assert.equal(plain.accent, undefined);
   const faint = readWithAccent(coat, [0, 0, .03, 0, 0, 0, 0, 0, 0, 0], .8);
-  assert.equal(faint.stem, '癸', 'noise does not rename anyone');
-  const blueShirt = readWithAccent([0, 0, .2, 0, 0, 0, 0, 0, .8, 0], [0, 0, .2, 0, 0, 0, 0, 0, .8, 0], 0);
-  assert.equal(blueShirt.stem, '壬', 'colourful clothes read as before');
+  assert.equal(faint.stem, '庚', 'noise does not rename anyone');
+  const greenShirt = readWithAccent([.8, 0, .2, 0, 0, 0, 0, 0, 0, 0], [.8, 0, .2, 0, 0, 0, 0, 0, 0, 0], 0);
+  assert.equal(greenShirt.stem, '甲', 'colourful clothes read as before');
+});
+
+test('Hayeon: mostly black is Water, even with colour on it', () => {
+  //                 甲 乙 丙 丁 戊 己 庚 辛 壬 癸
+  const black =    [ 0, 0,.2, 0, 0, 0, 0, 0,.8, 0];
+  assert.equal(readWithAccent(black, [0, 0, .2, 0, 0, 0, 0, 0, 0, 0], .8).stem, '壬', 'a red logo on a black hoodie');
+  assert.equal(readWithAccent([.1, 0, .1, 0, 0, 0, 0, 0, .3, .5], new Array(10).fill(0), .8).stem, '癸', 'charcoal more than black');
+});
+test('Hayeon: the gains favour Wood and Water when the vote is close, and the ratio stays true', () => {
+  //                 甲 乙 丙 丁 戊 己 庚 辛 壬 癸
+  const close =    [.45,0,.55,0, 0, 0, 0, 0, 0, 0];
+  assert.equal(readStem(close).stem, '丙', 'without gains');
+  const r = readWithAccent(close, new Array(10).fill(0), 0);
+  assert.equal(r.stem, '甲'); assert.equal(r.ratio.find(x => x[0] === '火')[1], .55);
+  assert.equal(readWithAccent([0, 0, .9, 0, 0, 0, 0, 0, .1, 0], new Array(10).fill(0), 0).stem, '丙', 'a red shirt is still red');
 });
 
 test('Version B: skin-like colour is never kept as hair', () => {

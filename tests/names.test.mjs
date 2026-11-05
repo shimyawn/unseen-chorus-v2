@@ -25,7 +25,7 @@ test('insults are refused, also when spaced out or dressed up', () => {
   for (const n of ['fuck', 'F U C K', 'f.u.c.k', '씨발', '씨 발', '병-신', 'ㅅㅂ']) assert.equal(cleanName(n), null, n);
 });
 test('codes are short, readable, and fit what the server accepts', () => {
-  const seen = new Set(); for (let i = 0; i < 500; i++){ const c = newNameCode(); assert.match(c, /^[a-z0-9]{6}$/); seen.add(c); }
+  const seen = new Set(); for (let i = 0; i < 500; i++){ const c = newNameCode(); assert.match(c, /^[a-z0-9]{14}$/); seen.add(c); }
   assert.ok(seen.size > 495);
 });
 test('names are escaped wherever HTML is built', () => { assert.equal(escapeHtml(`<a href="x">'&`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;'); });

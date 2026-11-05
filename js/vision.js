@@ -24,17 +24,22 @@ export const CONFIG = {
   faceExpand: 1.4,       // face exclusion circle, × face radius
   skin: { cb: [78, 126], cr: [134, 172], minY: 45, tolerance: 10, minFacePixels: 6, maxShare: 0.45, faceInner: 0.55, ease: .1 },
   light: { strength: 0.75, min: 0.78, max: 1.28, ease: .03, stride: 3 },
-  accent: { greyMin: 0.55, min: 0.08, chroma: 0.28, lMin: 18, lMax: 86 },   // Version B: a strong colour on colourless clothes
+  accent: { greyMin: 0.55, min: 0.12, chroma: 0.28, lMin: 18, lMax: 86, blackKeep: 0.45 },   // Version B: a strong colour on colourless clothes
   second: 0.1,           // a second clothing colour needs this share to be remembered
   hair: { band: 0.45, minPixels: 3 },   // band at the top of the head, × head radius. Colour only; never skin (hairFrom)
+  // Hayeon: Wood and Water hardly ever came up. So the colours follow 오방색: 靑 (blue and green together) is Wood, 黑 is Water.
   colour: {
     achroma: 0.12,       // chroma below this = grey / white / black
-    dark: 22,            // achromatic and lighter than this… else black → 壬
-    veryDark: 9,         // anything this dark → 壬 (webcam noise)
+    black: 20,           // anything this dark → 壬, whatever tint the webcam gives it
+    dark: 34,            // colourless and darker than this = charcoal, washed black → 癸. Lighter = grey → 庚
+    dullDark: { l: 28, s: 40 },                   // dark and barely tinted is still black → 壬 (black clothes under warm or cool light)
+    navy: { h: [195, 285], l: 28 },               // dark blue counts with black → 壬
+    woodH: [70, 250],    // green through blue → 木. 250–285 (indigo, periwinkle) stays 水
     yinL: 60,            // the one yin/yang rule: lighter than this = 陰, for every element and for greys
     yinDullS: 28, yinDullL: 45,                   // … or greyed out and not dark (dusty pink, slate) = 陰
     brownH: [8, 50], brownL: 38,                  // dark orange/yellow = brown → 戊
   },
+  gain: { 木: 1.2, 火: .92, 土: .88, 金: 1, 水: 1.2 },   // how much a share of each element counts when they compete (admin.html)
   mediapipe: {                // local copies first (offline after install), CDN as a fallback
     local: './vendor/tasks-vision', localPose: './vendor/models/pose_landmarker_lite.task',
     cdn: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',
@@ -82,22 +87,24 @@ export function isYin(l, s, C = CONFIG.colour){ return l >= C.yinL || (s < C.yin
 /**
  * One pixel → stem index 0–9 (STEM_ORDER). Stems are ordered element × (陽, 陰), so
  * index = element * 2 + yin with elements 木火土金水.
- * Colourless: black is the deep end of Water (壬), grey Yang Metal (庚), white and light grey Yin Metal (辛).
+ * Colourless: black is the deep end of Water (壬), charcoal its faded end (癸), grey Yang Metal (庚), white and light grey Yin Metal (辛).
  */
 export function classifyPixel(r, g, b, C = CONFIG.colour){
   const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255;
   const chroma = mx - mn, l = (mx + mn) * 50;
-  if (l < C.veryDark || (chroma < C.achroma && l < C.dark)) return 8;       // 壬 black
-  if (chroma < C.achroma) return l >= C.yinL ? 7 : 6;                       // 辛 white, light grey / 庚 grey, charcoal
+  if (l < C.black) return 8;                                                // 壬 black
+  if (chroma < C.achroma) return l < C.dark ? 9 : l >= C.yinL ? 7 : 6;      // 癸 charcoal / 辛 white, light grey / 庚 grey
   const [h, s] = rgbToHsl(r, g, b), yin = isYin(l, s, C) ? 1 : 0;
-  if (h >= C.brownH[0] && h < C.brownH[1] && l < C.brownL) return 4;       // 戊 brown
+  if (l < C.dullDark.l && s < C.dullDark.s) return 8;                       // 壬 black in tinted light
+  if (l < C.navy.l && h >= C.navy.h[0] && h < C.navy.h[1]) return 8;        // 壬 navy
+  if (h >= C.brownH[0] && h < C.brownH[1] && l < C.brownL) return 4;        // 戊 brown
   if (inRanges(h, ELEMENT_HUES.火)) return 2 + yin;
   if (inRanges(h, ELEMENT_HUES.土)) return 4 + yin;
-  if (inRanges(h, ELEMENT_HUES.木)) return 0 + yin;
-  return 8 + yin;                                                          // 水
+  if (h >= C.woodH[0] && h < C.woodH[1]) return 0 + yin;                    // 木 green, teal, blue
+  return 8 + yin;                                                           // 水 indigo, periwinkle
 }
 /** colourless pixel? (black, grey, white) */
-export function isAchromatic(r, g, b, C = CONFIG.colour){ const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255; return mx - mn < C.achroma || (mx + mn) * 50 < C.veryDark; }
+export function isAchromatic(r, g, b, C = CONFIG.colour){ const mx = Math.max(r, g, b) / 255, mn = Math.min(r, g, b) / 255; return mx - mn < C.achroma || (mx + mn) * 50 < C.black; }
 
 // ───────────────────────── skin and light (pure) ─────────────────────────
 // A warm skin tone in the sampled area pulled most readings to Fire and Earth. Skin is dropped from the vote:
@@ -131,11 +138,12 @@ export function whiteBalanceGains(r, g, b, C = CONFIG.light){
  * Ten stem bins (counts or shares) → reading. The element with the most votes wins;
  * 陰 if its 陰 bin outweighs its 陽 bin. The runner-up is the trace (PLAN §3 rules 2–3).
  */
-export function readStem(bins, traceMin = CONFIG.traceMin){
+export function readStem(bins, traceMin = CONFIG.traceMin, gain = null){
   const el = ELEMENT_ORDER.map((_, i) => bins[i * 2] + bins[i * 2 + 1]);
   const total = el.reduce((a, b) => a + b, 0);
   if (!(total > 0)) return null;
-  const order = el.map((v, i) => i).sort((a, b) => el[b] - el[a]);
+  const weigh = i => el[i] * (gain ? gain[ELEMENT_ORDER[i]] ?? 1 : 1);   // the gains decide who wins; the ratio on the card stays true
+  const order = el.map((v, i) => i).sort((a, b) => weigh(b) - weigh(a));
   const top = order[0], yin = bins[top * 2 + 1] > bins[top * 2];
   const ratio = order.filter(i => el[i] > 0).map(i => [ELEMENT_ORDER[i], el[i] / total]);
   return {
@@ -149,10 +157,13 @@ export function readStem(bins, traceMin = CONFIG.traceMin){
 // that colour names the spirit, and the colourless part stays in the ratio.
 /** bins: all pixels · vivid: only strongly coloured pixels · grey: share of colourless pixels (all shares of the body) */
 export function readWithAccent(bins, vivid, grey, C = CONFIG){
-  const r = readStem(bins, C.traceMin); if (!r) return null;
+  const r = readStem(bins, C.traceMin, C.gain); if (!r) return null;
   const el = ELEMENT_ORDER.map((_, i) => vivid[i * 2] + vivid[i * 2 + 1]);
   let top = 0; for (let i = 1; i < el.length; i++) if (el[i] > el[top]) top = i;
   if (grey < C.accent.greyMin || el[top] < C.accent.min) return r;
+  // mostly black is Water, whatever small colour is on it. An accent only names grey and white clothes.
+  const total = bins.reduce((a, b) => a + b, 0);
+  if (total > 0 && (bins[8] + bins[9]) / total >= C.accent.blackKeep) return r;
   const yin = vivid[top * 2 + 1] > vivid[top * 2], element = ELEMENT_ORDER[top];
   return { ...r, element, yin, stem: STEM_ORDER[top * 2 + (yin ? 1 : 0)], accent: true, trace: r.element !== element ? r.element : r.trace };
 }
@@ -235,7 +246,7 @@ function inQuad(x, y, q){
 // with a band of a second colour (the trace). They go through the same colour vote.
 export const SIM_SHIRTS = {
   甲: [125, 55, 30], 乙: [95, 60, 72], 丙: [8, 85, 50], 丁: [335, 60, 74], 戊: [42, 70, 42],
-  己: [44, 55, 80], 庚: [210, 5, 40], 辛: [40, 20, 92], 壬: [218, 80, 38], 癸: [205, 60, 78],
+  己: [44, 55, 80], 庚: [210, 5, 42], 辛: [40, 20, 92], 壬: [226, 45, 14], 癸: [268, 55, 76],
 };
 const css = ([h, s, l]) => `hsl(${h},${s}%,${l}%)`;
 
@@ -344,7 +355,7 @@ export class Vision {
     this.tasks = { vision, fileset };   // js/smile.js shares the loaded runtime
     const opts = delegate => ({
       baseOptions: { modelAssetPath: pose, delegate }, runningMode: 'VIDEO', numPoses: this.C.maxPeople,
-      minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5, outputSegmentationMasks: true,
+      minPoseDetectionConfidence: this._wantConf ?? .5, minPosePresenceConfidence: this._wantConf ?? .5, minTrackingConfidence: this._wantConf ?? .5, outputSegmentationMasks: true,
     });
     try { this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); this.stats.delegate = 'GPU'; }
     catch (e){ console.warn('GPU delegate failed, using CPU', e); this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); this.stats.delegate = 'CPU'; }
@@ -534,7 +545,7 @@ export class Vision {
         if (bins[k]) for (let j = 0; j < 4; j++) p.col[k][j] = lerp(p.col[k][j], acc[k][j] / bins[k], p.col[k][3] ? t : 1);
       }
       // sim shirts carry a printed band of a second colour, which must not rename a pinned test figure
-      const r = this.accentOn ? readWithAccent(p.bins, p.vivid, p.grey, C) : readStem(p.bins, C.traceMin);
+      const r = this.accentOn ? readWithAccent(p.bins, p.vivid, p.grey, C) : readStem(p.bins, C.traceMin, C.gain);
       if (r){
         const byShare = Array.from(p.bins).map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
         r.color = colourOf(p.col[STEM_ORDER.indexOf(r.stem)]);
@@ -568,6 +579,29 @@ export class Vision {
       }
     if (n < C.minPixels) return;
     p.hair = hairFrom((Math.atan2(b, a) * 180 / Math.PI + 360) % 360, ss / n, ll / n);
+  }
+
+  /** admin.html: everything here can change while the camera runs, nothing needs a reload */
+  tune(cv = {}){
+    const C = this.C, K = C.colour, num = v => typeof v === 'number' && isFinite(v);
+    if (num(cv.black)) K.black = cv.black;
+    if (num(cv.dark)) K.dark = Math.max(cv.dark, K.black);
+    if (num(cv.achroma)) K.achroma = cv.achroma;
+    if (num(cv.woodMaxH)) K.woodH = [K.woodH[0], cv.woodMaxH];
+    if (num(cv.navyL)) K.navy = { ...K.navy, l: cv.navyL };
+    if (num(cv.yinL)) K.yinL = cv.yinL;
+    if (cv.gain) C.gain = { ...C.gain, ...cv.gain };
+    if (num(cv.accentMin)) C.accent = { ...C.accent, min: cv.accentMin };
+    if (num(cv.skinShare)) C.skin = { ...C.skin, maxShare: cv.skinShare };
+    if (num(cv.voteSmooth)) C.voteSmooth = cv.voteSmooth;
+    if (num(cv.minVis)) C.minVis = cv.minVis;
+    if (num(cv.smooth)) C.smooth = cv.smooth;
+    if (num(cv.detectInterval)) C.detectInterval = cv.detectInterval;
+    if (num(cv.poseConf) && this.pose && cv.poseConf !== this._poseConf){
+      this._poseConf = cv.poseConf;
+      this.pose.setOptions({ minPoseDetectionConfidence: cv.poseConf, minPosePresenceConfidence: cv.poseConf, minTrackingConfidence: cv.poseConf }).catch(e => console.warn('pose options', e));
+    }
+    if (num(cv.poseConf) && !this.pose) this._wantConf = cv.poseConf;
   }
 
   // ── sim controls ──

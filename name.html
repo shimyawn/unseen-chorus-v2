@@ -3,53 +3,164 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unseen Chorus — Your Name</title>
+<title>Unseen Chorus — Your Spirit</title>
 <style>
   * { box-sizing:border-box; }
-  html, body { margin:0; min-height:100%; background:#000; color:#fff; font:17px/1.45 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }
-  main { max-width:440px; margin:0 auto; padding:40px 16px 32px; }
-  .mark { font-size:12px; font-weight:600; letter-spacing:.16em; color:#8a8a8a; margin:0; }
-  h1 { font-size:27px; line-height:1.2; letter-spacing:-.01em; margin:14px 0 8px; }
-  p { margin:0 0 22px; color:#bdbdbd; }
-  label { display:block; font-size:13px; font-weight:600; margin-bottom:8px; }
-  input { width:100%; font:inherit; font-size:20px; color:#fff; background:#000; border:1px solid #fff; border-radius:0; padding:14px; appearance:none; }
-  input:focus { outline:2px solid #fff; outline-offset:2px; }
-  button { width:100%; margin-top:14px; font:inherit; font-weight:700; color:#000; background:#fff; border:1px solid #fff; border-radius:0; padding:14px; cursor:pointer; }
-  button:disabled { opacity:.5; }
-  #msg { min-height:48px; margin:14px 0 0; color:#fff; }
-  #msg.err { color:#fca5a5; }
-  .small { margin:18px 0 0; font-size:13px; color:#8a8a8a; }
+  :root { --paper:#f2ebdd; --ink:#27211b; --ink2:#6c6252; --ink3:#9a8f7c; --seal:#b23a2e; --rule:rgba(39,33,27,.2); --serif:Georgia,'Times New Roman','Noto Serif KR',serif; }
+  html, body { margin:0; min-height:100%; background:var(--paper); color:var(--ink); font:16px/1.45 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }
+  main { max-width:440px; margin:0 auto; padding:20px 16px 36px; }
+  .mark { font-size:11px; font-weight:600; letter-spacing:.18em; color:var(--ink3); margin:0; }
+  h1 { font-family:var(--serif); font-weight:400; font-size:30px; line-height:1.15; margin:8px 0 2px; overflow-wrap:anywhere; }
+  .hz { font-family:'Noto Serif KR',serif; font-weight:900; }
+  .sub { color:var(--ink2); margin:0 0 16px; font-size:14px; }
+  section { border-top:1px solid var(--rule); padding:16px 0; }
+  h2 { font-size:12px; letter-spacing:.14em; font-weight:600; color:var(--ink2); margin:0 0 10px; }
+  #photo { display:block; width:100%; height:auto; background:#16130f; min-height:120px; }
+  .note { font-size:13px; color:var(--ink2); margin:8px 0 0; }
+  label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
+  input { width:100%; font:inherit; font-size:18px; color:var(--ink); background:#fbf7ee; border:1px solid var(--ink); border-radius:0; padding:12px; appearance:none; }
+  input:focus { outline:2px solid var(--ink); outline-offset:1px; }
+  button, .btn { display:block; width:100%; margin-top:10px; font:inherit; font-weight:700; text-align:center; text-decoration:none; color:var(--paper); background:var(--ink); border:1px solid var(--ink); border-radius:0; padding:13px; cursor:pointer; min-height:48px; }
+  button.quiet, .btn.quiet { background:transparent; color:var(--ink); }
+  button.red { background:var(--seal); border-color:var(--seal); }
+  button:disabled { opacity:.45; }
+  [hidden] { display:none !important; }
+  #msg { min-height:22px; margin:10px 0 0; font-size:14px; }
+  #msg.err { color:var(--seal); }
+  .now { padding:12px; background:#fbf7ee; border-left:4px solid var(--seal); }
+  .now .kind { font-size:11px; letter-spacing:.16em; font-weight:700; color:var(--seal); }
+  .now .who { font-family:var(--serif); font-size:20px; line-height:1.25; margin:2px 0; overflow-wrap:anywhere; }
+  .now .txt { font-size:14px; color:var(--ink2); }
+  ul { list-style:none; margin:10px 0 0; padding:0; }
+  li { display:flex; gap:10px; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--rule); font-size:14px; }
+  li span:first-child { min-width:0; overflow-wrap:anywhere; }
+  li b { font-size:11px; letter-spacing:.1em; color:var(--seal); flex:none; align-self:center; }
+  .small { font-size:12px; color:var(--ink3); margin:14px 0 0; }
 </style>
 </head>
 <body>
 <main>
   <p class="mark">UNSEEN CHORUS</p>
-  <h1>Put your name on your spirit</h1>
-  <p>It will walk through the city on the wall with this name. A nickname is fine.</p>
-  <form id="f" autocomplete="off">
-    <label for="name">Your name, up to 12 characters</label>
-    <input id="name" name="name" type="text" maxlength="24" autocapitalize="words" enterkeyhint="send" required>
-    <button id="send" type="submit">Show it on the wall</button>
-  </form>
+  <h1 id="title">One moment…</h1>
+  <p class="sub" id="sub"></p>
+
+  <section id="sPhoto" hidden>
+    <img id="photo" alt="Your photo with your aura">
+    <a class="btn" id="save" download="unseen-chorus.jpg">Save photo</a>
+    <button class="quiet" id="forget" type="button">Delete my photo now</button>
+    <p class="note" id="left"></p>
+  </section>
+
+  <section id="sEnter" hidden>
+    <button class="red" id="enter" type="button">Enter the world now</button>
+    <p class="note">Or just walk away from the camera. Your spirit will go by itself.</p>
+  </section>
+
+  <section id="sLive" hidden>
+    <h2>IN THE WORLD, LIVE</h2>
+    <div class="now" id="now"></div>
+    <button class="red" id="dance" type="button">Make my avatar dance</button>
+    <ul id="met"></ul>
+    <p class="note" id="liveLeft"></p>
+  </section>
+
+  <section id="sName" hidden>
+    <form id="f" autocomplete="off">
+      <label for="name">Change your name, up to 12 characters</label>
+      <input id="name" name="name" type="text" maxlength="24" autocapitalize="words" enterkeyhint="send" required>
+      <button id="send" type="submit">Show it on the wall</button>
+    </form>
+  </section>
+
   <p id="msg" role="status"></p>
-  <p class="small">Your name appears in the gallery where everyone can see it, and is kept with the work until the exhibition team clears it. Nothing else about you or your phone is kept.</p>
+  <p class="small">A name you type appears in the gallery and stays with the work until the exhibition team clears it. Your photo is kept only in this computer's memory, is never written to disk, and disappears after 15 minutes. Your birthday and voice are not kept.</p>
 </main>
 <script type="module">
 import { cleanName, NAME_RULES } from './js/names.js';
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
-const say = (text, err) => { $('msg').textContent = text; $('msg').classList.toggle('err', !!err); };
-if (!code || !/^[a-z0-9]{4,10}$/.test(code)){ $('send').disabled = $('name').disabled = true; say('Please scan the code on the screen again.', true); }
+const POLL_MS = 2500, say = (text, err) => { $('msg').textContent = text; $('msg').classList.toggle('err', !!err); };
+const send = async body => {
+  const res = await fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...body }) });
+  return res.status;
+};
+const OFFLINE = 'Can\'t reach the screen. Check that your phone is on the gallery Wi-Fi.';
+let timer = null, stopped = false, photoAt = 0, misses = 0, typing = false;
+
+function render(m){
+  $('title').textContent = m.name || m.spirit || 'Your spirit';
+  $('sub').innerHTML = '';
+  if (m.hanja){ const h = document.createElement('span'); h.className = 'hz'; h.textContent = m.hanja + ' '; $('sub').append(h); }
+  $('sub').append(document.createTextNode(m.spirit || ''));
+  $('sName').hidden = false;
+  if (!typing && !$('name').value && m.typedName) $('name').value = m.typedName;
+  // the photo
+  $('sPhoto').hidden = !m.photo;
+  if (m.photo){
+    if (photoAt !== m.photoAt){ photoAt = m.photoAt; const url = `/api/photo?c=${code}&v=${photoAt}`; $('photo').src = url; $('save').href = url + '&dl=1'; }
+    $('left').textContent = `Save it soon. It disappears in ${Math.ceil(m.photoLeft / 60)} min.`;
+  }
+  // still at the camera / already in the world
+  const inWorld = m.state === 'world', live = inWorld && m.liveLeft > 0;
+  $('sEnter').hidden = inWorld;
+  $('sLive').hidden = !inWorld;
+  if (inWorld){
+    const n = m.now, box = $('now'); box.innerHTML = '';
+    const line = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.append(d); };
+    if (!live){ line('who', 'Your avatar keeps walking.'); line('txt', 'Live view has ended. Find it on the wall.'); }
+    else if (m.dancing){ line('kind', 'DANCING'); line('who', 'Look at the wall!'); line('txt', 'Everyone can see you now.'); }
+    else if (m.arriving){ line('kind', 'ARRIVED'); line('who', 'Look at the wall!'); line('txt', 'The city is watching your aura.'); }
+    else if (n){ line('kind', n.label); line('who', `With ${n.who}`); line('txt', n.text); }
+    else { line('who', 'Walking through the city'); line('txt', 'Looking for someone to meet.'); }
+    $('dance').hidden = !live; $('dance').disabled = !!m.dancing || m.chorus;
+    if (m.chorus && live) line('txt', 'The chorus is singing. Dancing comes back after it.');
+    const ul = $('met'); ul.innerHTML = '';
+    for (const x of m.met || []){ const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = `${x.who} · ${x.text}`; b.textContent = x.label; li.append(a, b); ul.append(li); }
+    $('liveLeft').textContent = live ? `Live for ${m.liveLeft >= 60 ? Math.ceil(m.liveLeft / 60) + ' more min' : m.liveLeft + ' more sec'}.` : '';
+    // nothing more is going to change: stop asking
+    if (!live && !m.photo){ stopped = true; }
+  }
+}
+async function poll(){
+  if (stopped || document.hidden) return schedule();
+  try {
+    const res = await fetch(`/api/me?c=${code}`);
+    if (res.status === 404){ misses++; say(misses > 2 ? 'This code has ended. Scan the code on the screen again.' : '', misses > 2); if (misses > 20) stopped = true; if (misses > 2) $('title').textContent = 'Your spirit'; return schedule(); }
+    if (!res.ok) return schedule();
+    misses = 0; if ($('msg').textContent === OFFLINE) say('');
+    render(await res.json());
+  } catch (_){ say(OFFLINE, true); }
+  schedule();
+}
+function schedule(){ clearTimeout(timer); if (!stopped) timer = setTimeout(poll, POLL_MS); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) poll(); });
+
+if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = 'Your spirit'; say('Please scan the code on the screen again.', true); }
+else poll();
+
+$('name').addEventListener('focus', () => { typing = true; });
 $('f').onsubmit = async e => {
   e.preventDefault();
   const name = cleanName($('name').value);
   if (!name) return say(`Please try a different name, up to ${NAME_RULES.maxChars} characters.`, true);
   $('send').disabled = true; say('Sending…');
   try {
-    const res = await fetch('/api/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, name }) });
-    if (res.ok){ say(`“${name}” is on its way. Look for it on the wall.`); $('send').textContent = 'Change it'; }
-    else say(res.status === 429 ? 'One moment, then try again.' : 'That did not work. Please scan the code again.', true);
-  } catch (_){ say('Can\'t reach the screen. Check that your phone is on the gallery Wi-Fi.', true); }
+    const status = await send({ kind: 'name', name });
+    if (status === 200){ say(`“${name}” is on its way. Look for it on the wall.`); $('send').textContent = 'Change it'; $('title').textContent = name; }
+    else say(status === 429 ? 'One moment, then try again.' : 'That did not work. Please scan the code again.', true);
+  } catch (_){ say(OFFLINE, true); }
   setTimeout(() => { $('send').disabled = false; }, 1600);
+};
+$('enter').onclick = async () => {
+  $('enter').disabled = true; say('Sending your spirit…');
+  try { const s = await send({ kind: 'enter' }); say(s === 200 ? 'Your spirit is on its way to the world.' : 'One moment, then try again.', s !== 200); } catch (_){ say(OFFLINE, true); }
+  setTimeout(() => { $('enter').disabled = false; }, 3000);
+};
+$('dance').onclick = async () => {
+  $('dance').disabled = true;
+  try { const s = await send({ kind: 'dance' }); say(s === 200 ? 'Look at the wall!' : s === 429 ? 'Catch your breath, then dance again.' : 'Your avatar can\'t dance right now.', s !== 200); } catch (_){ say(OFFLINE, true); }
+};
+$('forget').onclick = async () => {
+  try { await send({ kind: 'forget' }); $('sPhoto').hidden = true; photoAt = 0; say('Your photo is deleted.'); } catch (_){ say(OFFLINE, true); }
 };
 </script>
 </body>

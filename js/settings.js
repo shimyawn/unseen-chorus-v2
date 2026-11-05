@@ -9,9 +9,27 @@ export const SETTINGS_DEFAULT = {
   chorusNight: true,    // Version B: the city falls to night for the chorus (the light needs the dark)
   glGain: 0.22,         // aura.html TouchDesigner particle layer
   overlay: 0.18,        // aura.html dark film over the camera (≤ 0.2)
+  // Visitor flow, seconds
+  flow: { listenSec: 6, shotSec: 2, autoSendSec: 60 },
+  liveSec: 300,         // how long a phone follows its avatar live, from the moment it enters the world
+  smileAt: 0.5,
+  voice: { minRms: 0.012, ratio: 2.6 },
+  // Camera reading (vision.js tune). Changes apply at once.
+  cv: {
+    poseConf: 0.5, minVis: 0.5, smooth: 0.55, detectInterval: 0, voteSmooth: 0.12,
+    black: 20, dark: 34, achroma: 0.12, woodMaxH: 250, navyL: 28, yinL: 60,
+    accentMin: 0.12, skinShare: 0.45,
+    gain: { 木: 1.2, 火: 0.92, 土: 0.88, 金: 1, 水: 1.2 },
+  },
 };
 const KEY = 'uc-settings-b';   // Version A keeps its own settings
 export function loadSettings(){
-  try { return { ...SETTINGS_DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch (_){ return { ...SETTINGS_DEFAULT }; }
+  const D = SETTINGS_DEFAULT, clone = () => JSON.parse(JSON.stringify(D));
+  try {
+    const S = JSON.parse(localStorage.getItem(KEY) || '{}'), out = { ...clone(), ...S };
+    out.flow = { ...D.flow, ...S.flow }; out.voice = { ...D.voice, ...S.voice };
+    out.cv = { ...D.cv, ...S.cv, gain: { ...D.cv.gain, ...(S.cv && S.cv.gain) } };
+    return out;
+  } catch (_){ return clone(); }
 }
 export function saveSettings(s){ try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (_){} }

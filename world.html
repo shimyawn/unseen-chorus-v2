@@ -110,7 +110,8 @@ import { createSocial, isFree } from './js/world-social.js';
 import { createGrandChorus } from './js/world-chorus.js';
 import { LIFECYCLE, assignStages, dueForStars } from './js/lifecycle.js';
 import { PERSONAS, wearable, colourDistance, colourWord, randomTraits, autoName, nameTag } from './js/traits.js';
-import { followNames, escapeHtml } from './js/names.js';
+import { followNames, escapeHtml, tellPhone } from './js/names.js';
+import { RELATION_LABEL as REL_WORD } from './js/elements.js';
 import { INK, INK_SOFT, TAU, clamp, lerp, mulberry, hsl, hslStr, curveThrough, blobPts, fillBlob, sketchBlob, wline } from './js/hand.js';
 (() => {
 'use strict';
@@ -485,6 +486,9 @@ function update(dt, now){
     if (p.emoteT > 0) p.emoteT -= dt; if (p.hopT > 0) p.hopT -= dt;
     // a newcomer looks left and right to see where they are
     if (p.lookT > 0){ p.lookT -= dt; p.lookFlip = (p.lookFlip ?? 0) - dt; if (p.lookFlip <= 0){ p.lookFlip = .4; p.dir = -(p.dir || 1); } }
+    if (p.danceT > 0){ p.danceT -= dt; if (grand.active) p.danceT = 0; }
+    if (p.entryT > 0){ p.entryT -= dt; if (grand.active) p.entryT = 0; }
+    if (p.danceWant && !p.meet && !p.ring && !p.hugging && !grand.active) beginDance(p);
     if (p.singT > 0) p.singT -= dt; if (p.waveT > 0) p.waveT -= dt; if (p.boostT > 0) p.boostT -= dt; if (p.intoT > 0) p.intoT -= dt;
     if (p.seek && nowSec > (p.seekUntil ?? 1e12)) p.seek = null;
     // a resident settles to their size, and keeps doing the thing they did at the aura screen
@@ -573,14 +577,16 @@ function render(now){
     const sp = p.sprites; const f = ((Math.floor(p.frame) % 4) + 4) % 4;
     const g = sp.gray[f], c = sp.color[f]; const s = persp / (DPR * 1.2) * 1.0;
     const w = g.width / sp.scale * (PERSON / 30) * persp * (p.big || 1), h = g.height / sp.scale * (PERSON / 30) * persp * (p.big || 1);
-    const big = p.big || 1, singing = p.singT > 0, waving = !singing && p.waveT > 0;
+    const big = p.big || 1, dancing = p.danceT > 0, singing = !dancing && p.singT > 0, waving = !singing && !dancing && p.waveT > 0;
     // Version B: singers share one beat, which is what makes a crowd read as together. Walkers bounce their own way.
     const bob = singing ? Math.abs(Math.sin(beat * Math.PI)) * PERSON * .16 * Math.min(big, 1.6) : (p.bounce && p.walking ? Math.abs(Math.sin(p.frame * Math.PI / 2)) * p.bounce * PERSON * .09 * Math.min(big, 1.6) : 0);
-    const hop = p.hopT > 0 ? Math.sin(p.hopT / .3 * Math.PI) * PERSON * .4 : 0;
-    const x = p.x - w / 2, y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob - hop;
-    const posed = singing && sp.sing.length ? sp.sing[((Math.floor(beat) % 2) + 2) % 2] : waving && sp.wave.length ? sp.wave[Math.floor(now / 240) % 2] : null;
+    const hop = dancing ? Math.abs(Math.sin(beat * Math.PI * 2)) * PERSON * .3 * Math.min(big, 1.6) : p.hopT > 0 ? Math.sin(p.hopT / .3 * Math.PI) * PERSON * .4 : 0;
+    if (dancing){ const turn = Math.floor(beat / 2); p.dir = turn % 2 ? -1 : 1; }
+    const sway = dancing ? Math.sin(beat * Math.PI) * PERSON * .3 * Math.min(big, 1.6) : 0;
+    const x = p.x - w / 2 + sway, y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob - hop;
+    const posed = dancing ? (Math.floor(beat) % 2 ? sp.sing[Math.floor(beat / 2) % 2 & 1] : (sp.wave.length ? sp.wave[Math.floor(beat / 2) % 2 & 1] : sp.sing[0])) : singing && sp.sing.length ? sp.sing[((Math.floor(beat) % 2) + 2) % 2] : waving && sp.wave.length ? sp.wave[Math.floor(now / 240) % 2] : null;
     const fade = p.ascending ? 1 - clamp((p.ascending.t / p.ascending.dur - .55) / .45, 0, 1) : 1;
-    const shown = p.stem && (p.stage !== 'citizen' || nowS() < (p.tagUntil || 0));
+    const shown = p.stem && (dancing || p.stage !== 'citizen' || nowS() < (p.tagUntil || 0));
     if (shown) drawHalo(p, x, y, w, h, now);
     if (p.intoT > 0 && p.intoC){ const R0 = w * .9 * Math.min(1, p.intoT / 6); ctx.save(); ctx.globalAlpha = .55; ctx.drawImage(glowSprite(p.intoC), p.x - R0, y + h * .35 - R0, R0 * 2, R0 * 2); ctx.restore(); }
     ctx.save(); ctx.globalAlpha = fade;
@@ -590,11 +596,47 @@ function render(now){
     ctx.restore();
     if (shown) drawResidentFx(p, x, y, w, h, now);
   }
+  drawEntries(now);
   // 안기 하트
   for (const p of people){ if (p.hugging > 0 && p.hugPartner && p.id < p.hugPartner.id){ const hy = p.y - PERSON * 1.55 * (p.big || 1) - Math.sin((CONFIG.hugSec - p.hugging) * 2) * 1.5; drawHeart((p.x + p.hugPartner.x) / 2, hy, 4.2 + Math.sin(now / 180) * .4, p.t.color, q => q); } }
   // 손잡은 두 사람
   for (const p of people){ if (p.follow && people.includes(p.follow)){ const q = p.follow, hy = p.y - PERSON * .5 * (p.big || 1); wline(ctx, q.x, hy, p.x, hy, mulberry(Math.floor(now / 150) + p.id), .6, 1.1, INK, .75); } }
   drawWorldOverlays(now);
+}
+// a newcomer's moment: the city dims round them, and their aura opens wide
+const ENTRY = { sec: 9, dim: .5, hole: 6.5, glow: 7, rays: 14, rings: 3 };
+function drawEntries(now){
+  const list = people.filter(p => p.entryT > 0 && p.stem); if (!list.length) return;
+  const newest = list.reduce((a, b) => b.entryT > a.entryT ? b : a), t = now / 1000, ease = p => { const u = 1 - p.entryT / ENTRY.sec; return clamp(u * 5, 0, 1) * clamp((1 - u) * 3, 0, 1); };
+  // only one spotlight at a time: with several arriving together the city stays lit and each aura does the work
+  if (list.length === 1){
+    const k = ease(newest), cx = newest.x, cy = newest.y - PERSON * .6, R0 = PERSON * ENTRY.hole * Math.min(newest.big || 1, 1.5), R1 = Math.max(W, H) * .75, g = ctx.createRadialGradient(cx, cy, R0, cx, cy, R1);
+    g.addColorStop(0, 'rgba(24,20,36,0)'); g.addColorStop(.12, `rgba(24,20,36,${ENTRY.dim * k * .7})`); g.addColorStop(1, `rgba(24,20,36,${ENTRY.dim * k})`);
+    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  for (const p of list){
+    const k = ease(p), S = STEMS[p.stem], big = Math.min(p.big || 1, 1.5), cx = p.x, cy = p.y - PERSON * .6 * big, breath = 1 + Math.sin(t * 2.4) * .08, R0 = PERSON * ENTRY.glow * big * breath;
+    ctx.save();
+    ctx.globalAlpha = k * .9; ctx.drawImage(glowSprite(S.c1), cx - R0, cy - R0, R0 * 2, R0 * 2);
+    ctx.globalAlpha = k * .75; const R2 = R0 * .62; ctx.drawImage(glowSprite(S.c2), cx - R2, cy - R2, R2 * 2, R2 * 2);
+    // rays turning slowly
+    ctx.lineCap = 'round'; ctx.strokeStyle = hslStr(S.c1, .95, -6);
+    for (let i = 0; i < ENTRY.rays; i++){
+      const a = i / ENTRY.rays * Math.PI * 2 + t * .22, wob = .72 + .28 * Math.sin(t * 2 + i * 2.1), r0 = PERSON * 1.6 * big, r1 = r0 + PERSON * 3 * big * wob;
+      ctx.globalAlpha = k * (.35 + .4 * wob); ctx.lineWidth = Math.max(1.5, PERSON * (i % 2 ? .1 : .18));
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0 * .8); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1 * .8); ctx.stroke();
+    }
+    // rings going outwards
+    for (let i = 0; i < ENTRY.rings; i++){
+      const u = (t * .55 + i / ENTRY.rings) % 1, r = PERSON * (1.5 + u * 7) * big;
+      ctx.globalAlpha = k * (1 - u) * .85; ctx.strokeStyle = hslStr(S.c1, 1, -2); ctx.lineWidth = Math.max(1.5, PERSON * .12 * (1 - u));
+      ctx.beginPath(); ctx.ellipse(cx, cy, r, r * .8, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+    // the figure again, on top of the light
+    const sp = p.sprites, f = ((Math.floor(p.frame) % 4) + 4) % 4, im = sp.color[f], persp = .72 + .36 * clamp(p.y / H, 0, 1), w = im.width / sp.scale * (PERSON / 30) * persp * (p.big || 1), h = im.height / sp.scale * (PERSON / 30) * persp * (p.big || 1);
+    ctx.save(); if (p.dir < 0){ ctx.translate(p.x * 2, 0); ctx.scale(-1, 1); } ctx.globalAlpha = clamp(p.mix, 0, 1) * k; ctx.drawImage(im, p.x - w / 2, p.y - h * ((FOOT_Y + 8) / (UH + 8)), w, h); ctx.restore();
+  }
 }
 // small hand-drawn reactions above someone's head: no words, the same line as the city
 function setEmote(p, kind, sec){ p.emote = kind; p.emoteT = sec; p.emoteDur = sec; }
@@ -679,6 +721,45 @@ function applyName(code, name){
   r.name = name; r.tag = nameTag(r.stem, name); saveResidents(); logEvent('named', { stem: r.stem });
   const p = people.find(q => q.id === r.pid); if (!p || grand.active) return;
   p.tagUntil = nowS() + 90; p.hopT = .3; setEmote(p, 'heart', 2); p.sprites.bakeWave(); p.waveT = 2; bloom(p.x, p.y + 2, wearable(r.shirt || r.color), 1.2); audio.sing(r.stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
+}
+// ───────── a visitor's phone follows their avatar, for a few minutes ─────────
+// The world reports only about characters whose phone is asking right now, only when something has changed.
+const DANCE = { sec: 7, notes: 6 };
+let watchedCodes = new Set(), liveSec = 300;
+const liveMet = new Map(), liveSent = new Map();   // code → recent meetings · code → the last report
+function startDance(code){
+  const r = residents.find(x => x.code === code && !x.star), p = r && people.find(q => q.id === r.pid);
+  if (!p || grand.active) return;
+  p.danceWant = true;
+}
+function beginDance(p){
+  p.danceWant = false; p.danceT = DANCE.sec; p.pause = Math.max(p.pause, DANCE.sec); p.goto = null; p.lookT = 0;
+  p.tagUntil = nowS() + DANCE.sec + 15; p.sprites.bakeWave(); setEmote(p, 'note', 2); bloom(p.x, p.y + 2, wearable(p.resident.shirt || p.resident.color), 1.5);
+  const stem = p.stem, pan = (p.x / W) * 1.6 - .8, beatSec = 60 / CONFIG.bpm;
+  for (let i = 0; i < DANCE.notes; i++) audio.sing(stem, [0, 2, 4, 2, 3, 5][i], i * beatSec * .5, .09, pan, 1.1);
+  reportLive();
+}
+const whoIs = q => q.resident ? `${hanjaOf(q.stem)} ${q.resident.name || STEMS[q.stem].en || ''}`.trim() : `${hanjaOf(q.hidden)} a passer-by`;
+function noteMeet(a, b, rel){
+  const t = Date.now() / 1000;
+  for (const [x, y] of [[a, b], [b, a]]){
+    const r = x.resident; if (!r || !r.code || !(r.liveUntil > t)) continue;
+    const list = liveMet.get(r.code) || []; list.unshift({ who: whoIs(y), label: REL_WORD[rel.type], text: rel.text.en }); list.length = Math.min(list.length, 6); liveMet.set(r.code, list);
+  }
+  for (const code of liveMet.keys()){ const r = residents.find(x => x.code === code); if (!r || !(r.liveUntil > t)) liveMet.delete(code); }
+}
+function reportLive(){
+  const t = Date.now() / 1000;
+  for (const code of watchedCodes){
+    const r = residents.find(x => x.code === code); if (!r) continue;
+    const p = people.find(q => q.id === r.pid), e = p && p.meet, other = e && (e.a === p ? e.b : e.a);
+    let now = null;
+    if (other) now = { who: whoIs(other), label: REL_WORD[e.rel.type], text: e.rel.text.en };
+    const report = { state: 'world', name: r.name || null, liveUntil: r.liveUntil || 0, now, met: liveMet.get(code) || [], dancing: !!(p && (p.danceT > 0 || p.danceWant)), arriving: !!(p && p.entryT > 0), chorus: !!grand.active };
+    const text = JSON.stringify(report);
+    if (liveSent.get(code) !== text){ liveSent.set(code, text); tellPhone(code, report); }
+  }
+  for (const code of liveSent.keys()) if (!watchedCodes.has(code)) liveSent.delete(code);
 }
 function resetName(id){
   const r = residents.find(x => x.id === id); if (!r) return;
@@ -810,6 +891,8 @@ function landComet(c){
   const r = { id: m.id, source: 'aura', stem: m.stem, color: residentColor(m.stem), seed: m.seed || Math.floor(R() * 1e6), bw: m.bw || 1, pair: m.partner || null, createdAt: m.at || new Date().toISOString(), tag: m.tag || `${hanjaOf(m.stem)} ${hhmm(new Date())}`,
     name: pendingNames.get(m.code) || m.name || null, code: m.code || null, no: m.no || null, shirt: m.shirt || null, accent: m.accent || null, hair: m.hair || null, motion: m.motion || null, met: [], landAt: { x: c.tx, y: c.ty, node: c.node } };
   if (pendingNames.has(m.code)){ r.tag = nameTag(m.stem, r.name); pendingNames.delete(m.code); }
+  r.liveUntil = Date.now() / 1000 + liveSec;
+  if (r.code) tellPhone(r.code, { state: 'world', name: r.name || null, liveUntil: r.liveUntil, now: null, met: [], dancing: false, chorus: !!grand.active });
   const p = addResident(r, true, hostOk ? h : null); if (!p) return;
   c.person = p; bloom(c.tx, c.ty + 2, wearable(r.shirt || r.color), 2.2);
   const P = PERSONAS[(m.motion && m.motion.persona) || 'lively'] || PERSONAS.lively;
@@ -820,7 +903,8 @@ function landComet(c){
   if (P.gesture === 'wave') p.waveT = 1.5; else if (P.gesture === 'raise') p.singT = 1.5;
   setTimeout(() => { if (p.resident && !grand.active && !p.meet){ p.lookT = 2.4; p.lookFlip = .05; setEmote(p, 'query', 1.8); } }, 1500);
   p.gestureAt = nowS() + 18;
-  c.welcomed = c.mate ? 0 : social.welcome(p, nowS());
+  // Hayeon: no crowd gathering on arrival. The city dims for a moment and this one aura is what you look at.
+  p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); p.tagUntil = nowS() + ENTRY.sec + 10;
 }
 function updateShow(dt){
   if (!show){
@@ -930,6 +1014,7 @@ const worldEnv = {
   elementColor: el => EL_COLOR[el], pitchOf: el => [0, 2, 4, 7, 9][EL_INFO[el].degree],
   // a small lasting trace of a meeting on the pavement, on the slowly fading walking layer
   mark: (x, y, kind, c) => flowerMark(flx, x, y, kind, c, mulberry(Math.floor(x * 7 + y * 13))),
+  onMeet: noteMeet,
 };
 const social = createSocial(worldEnv);
 const grand = createGrandChorus({ ...worldEnv, social, nightColor: 'rgb(52,50,92)', nightOn: () => W2.night, ascendDue,
@@ -1038,6 +1123,7 @@ function applySettings(S){
   audio.setVolume(S.worldVolume);
   if (!QS.has('max')) W2.maxWalking = S.maxWalking;
   if (!W2.demo) W2.chorusEvery = S.chorusEveryMin * 60;
+  liveSec = S.liveSec || liveSec;
   LIFECYCLE.settledCount = S.settledCount; W2.night = S.chorusNight !== false && QS.get('night') !== '0';
 }
 applySettings(loadSettings());
@@ -1093,7 +1179,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTi
   const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage]; relinkEdges(); }, 300); });
 let booted = false;
 if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, get spots(){ return floorSpots; }, findMine, isFree, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
-if (QS.get('names') !== '0') followNames(applyName);
+if (QS.get('names') !== '0'){ followNames(applyName, { dance: startDance, watching: codes => { watchedCodes = new Set(codes); } }); setInterval(reportLive, 1000); }
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
 setTimeout(() => { if (!people.length) boot(); }, 1500);

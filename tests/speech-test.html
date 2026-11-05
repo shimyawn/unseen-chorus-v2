@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Speech check</title>
+<body style="background:#000;color:#fff;font:13px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;padding:16px"><div id="o">starting…</div>
+<script type="module">
+// Operator check: real recorded speech through the real worker and birthday reader.
+// tests/speech-test.html?model=whisper-small&device=webgpu&noise=.02  ·  make the sounds with tests/make-speech.sh
+import { readBirthday, birthdayLabel } from '../js/birthday.js';
+const q = new URLSearchParams(location.search), model = q.get('model') || 'whisper-base', device = q.get('device') || undefined, noise = +(q.get('noise') || 0);
+const out = document.getElementById('o'), log = s => { out.textContent += '\n' + s; };
+const list = await (await fetch('speech-audio/list.json')).json();
+async function pcm(url){
+  const ac = new OfflineAudioContext(1, 16000 * 12, 16000), buf = await ac.decodeAudioData(await (await fetch(url)).arrayBuffer());
+  const a = buf.getChannelData(0).slice(); if (noise) for (let i = 0; i < a.length; i++) a[i] += (Math.random() * 2 - 1) * noise;
+  return a;
+}
+const w = new Worker('../js/speech-worker.js', { type: 'module' });
+const ask = m => new Promise(ok => { w.onmessage = e => ok(e.data); w.postMessage(m, m.audio ? [m.audio.buffer] : []); });
+const r = await ask({ type: 'load', model, device, threads: +(q.get('threads') || 0) });
+log(`${model} isolated=${self.crossOriginIsolated} ${JSON.stringify(r)}`);
+const results = { model, device: r.device, loadMs: r.ms, right: 0, total: 0, ms: [], rows: [] };
+if (r.type === 'ready') for (const c of list){
+  const a = await ask({ type: 'hear', id: c.file, audio: await pcm('speech-audio/' + c.file) });
+  if (a.type !== 'heard'){ log(`${c.lang} error ${a.error}`); results.rows.push([c.lang, c.want, 'ERROR', a.error]); results.total++; continue; }
+  const found = a.texts.map(t => readBirthday(t)), hit = found.find(f => f.dates.length), got = hit ? `${hit.dates[0].y}-${hit.dates[0].m}-${hit.dates[0].d}` : '';
+  const ok = got === c.want; results.total++; if (ok) results.right++; results.ms.push(a.ms);
+  results.rows.push([c.lang, c.want, got || '-', a.texts.join(' | '), a.ms]);
+  log(`${ok ? 'ok ' : 'NO '} ${c.lang} want ${c.want} got ${got || '-'}  ${a.ms} ms  ${a.texts.join(' | ')}`);
+}
+log(`\n${results.right}/${results.total} right`);
+window.__result = results; document.title = 'done';
+</script>

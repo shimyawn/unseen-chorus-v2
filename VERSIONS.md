@@ -20,6 +20,22 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, fourth pass: birthday, the click and the phone
+
+**Spoken birthday.** A face appears, the colour reading starts, and the screen says SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE. In English, Mandarin or Cantonese, a spoken date sets the spirit to that day's stem, whatever the clothes say, even after the reveal. Half a date gets a question ("March 12 — and the year?"). Lunar birthdays (農曆) are moved to the solar day. It runs on this computer (`js/voice.js`, `js/speech-worker.js`, Whisper in `vendor/models/onnx-community/`, not in git: `sh scripts/get-speech-model.sh`). `js/birthday.js` uses the same day formula as lunar-javascript (6tail), checked against published pillars in `tests/birthday.test.mjs`. Lunar dates follow the Chinese calendar, which differs from Korea's on some days.
+
+**Two people.** Each mouth's movement is measured during a sentence (`js/smile.js`). A clear winner gets the date; otherwise it is the next person from the left, and with everyone done it corrects whoever spoke last.
+
+**The click.** Spirit decided → aura blooms with HOLD STILL · n → shutter sound and flash → photo → "You are…" card and QR. Timings are sliders. `autoSendSec` sends them even if they stay.
+
+**The phone page** (`name.html`). Photo with aura (save or delete, gone after 15 minutes), name, enter now, live view of the avatar (who it is with now and the relation, recent meetings, for `liveSec`, default 5 minutes) and a dance button. Load is bounded: a phone asks every 2.5 s only while its page is visible, the world reports only for phones that are asking and only on change, one dance per 9 s per avatar, photos at most 60 in memory.
+
+**Colours.** Wood and Water hardly appeared. Now 오방색: green through blue → Wood, black, navy, charcoal → Water, a small logo no longer renames black clothes, and Wood and Water count ×1.2 when the vote is close.
+
+**Arrival.** No crowd gathers any more. For 9 s the city dims round the newcomer and their aura opens wide with rays and rings; nobody meets them until it ends. (`social.welcome` is kept but not called.)
+
+**Admin.** Flow timings, voice sensitivity with a live meter, pose confidence, keypoint settings, every colour threshold, element weights, a live per-person reading, and Back to defaults. All apply without a reload.
+
 ## Version B, third pass: the aura and the card
 
 | Note | What changed | Where |
@@ -117,6 +133,8 @@ Speed, bounce and pauses come from how you moved. Six acts: UNION (a third colou
 - Wall camera in the room: the projection lights visitors unevenly, so pose detection may struggle
 - Two pose models at once (aura + wall) on the exhibition PC
 - How the choir and everything else actually sound. Levels were measured; nobody has listened
-- `?smile=1`: the code is in and the model is in `vendor/`, but it has never run on a real face, and its load is not measured
-- QR naming on a real phone over real Wi-Fi: the code decodes with a QR reader and the address limits were tested from this computer, but no phone has opened it. Gallery or guest Wi-Fi that isolates devices from each other will block it; a hotspot from the exhibition computer or phone is the fallback
+- The face model (smile, and whose mouth moved): on by default now, but it has never run on a real face, and its load is not measured
+- The microphone in a real room: speech was tested with system voices through the real model, never a live microphone, real accents, a crowd, or the piece's own sound coming back through the speakers
+- The phone page on a real phone: the server's limits were tested from this computer through its Wi-Fi address only
+- The longer QR on a real phone over real Wi-Fi: the address limits were tested from this computer, but no phone has opened it. Gallery or guest Wi-Fi that isolates devices from each other will block it; a hotspot from the exhibition computer or phone is the fallback
 - Skin exclusion and white balance on a real camera and real skin tones: only tested on sample colour values and simulated figures

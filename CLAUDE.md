@@ -22,7 +22,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   particle aura, settles to 1.2× and then to crowd size while keeping colour and voice. See VERSIONS.md.
 - `admin.html` operations only (settings, hide residents, export log, benchmark). Never visible to visitors.
 - Both visitor windows run fullscreen in the same Chrome on one PC → linked by BroadcastChannel
-  ('unseen-chorus'). No server, no internet needed after first load.
+  ('unseen-chorus'). scripts/serve.py is needed for phones; no internet at all once vendor/ holds the speech model.
 
 ## Language
 - All visitor-facing UI and copy is English (aura.html, world.html). Korean copy in elements.js
@@ -31,7 +31,9 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
 
 ## Interaction rules
-- No buttons for visitors at the installation; the only optional input is typing a name on their own phone (QR on the card). Come closer = read. Leave the frame (after reveal ≥ 5 s) = send to the world.
+- No buttons for visitors at the installation. Come closer = read. The screen says SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE. A spoken birthday always decides the spirit (its day stem, 日干, js/birthday.js); a smile or the short listening time settles for the colour reading. Then a countdown, a click, the card and a QR.
+- The QR opens name.html on their phone: save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance. All optional: leaving the frame (after reveal ≥ 5 s) or waiting long enough sends them anyway.
+- Two people: each can say theirs. The mouth that moved gets it, otherwise they take turns from the left, and a repeat corrects the last speaker.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people
   in front of the projection: step closer = colour wakes, stand still = your character comes, hands up = the area sings,
   two people with hands up = the chorus.
@@ -41,14 +43,15 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
 ## Ten spirits (天干 = five elements × yin/yang)
 - Data lives in `js/elements.js` (PLAN.md §3): stem, element, yin/yang, spirit name KO/EN, colours read,
   aura motion parameters, note, reveal lines (3 variants each).
-- Element from the dominant clothing colour (upper body, face and skin excluded). One rule: 진하면 陽, 연하면 陰.
+- With no birthday, the element comes from the dominant clothing colour (upper body, face and skin excluded), following 오방색: blue and green = Wood (靑), black, navy and charcoal = Water (黑). One rule: 진하면 陽, 연하면 陰. Thresholds and element weights are live sliders in admin.html.
 - Sound: C pentatonic only. 宮=C(土) 商=D(金) 角=E(木) 徵=G(火) 羽=A(水). Yang = low octave, yin = high.
 - Pair relation, first match wins: 天干合 > signature pairs (10) > 沖 > 相生 > 相剋 > 比和.
   Every one of the 55 pairs must resolve. A shared base connection line sits under every pair.
 
 ## Privacy
-Never store or send video, faces or skin tone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour values, one movement word,
-body ratio, seed, partner id and who met whom cross windows or get stored. ?smile=1 is optional and sends only smiled / not.
+Never write video, faces, skin tone, voices or birthdays to disk, and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
+body ratio, seed, partner id and who met whom cross windows or get stored; smile reaches them only as smiled / not.
+Hayeon's one deliberate exception: at the click, one photo of the frame goes to scripts/serve.py, held in memory for 15 minutes under an unguessable code for the phone that scans it, with a delete button. Speech is turned into text on this computer (js/speech-worker.js) and the sound is dropped; the date is shown for a few seconds to check it, then only the stem remains.
 
 ## Engineering
 - Vanilla JS modules. Libraries via CDN only: MediaPipe Tasks Vision 0.10.14 (or MoveNet from CLOSER —

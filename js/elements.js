@@ -1,13 +1,14 @@
 // Unseen Chorus v2 — the ten spirits (天干 = five elements × yin/yang).
 // Source: PLAN.md §3. All aura, sound, and wording data for both screens lives here.
-// The stem readings borrow symbols from 滴天髓 / 窮通寶鑑; they are not a saju reading.
+// The stem readings borrow symbols from 滴天髓 / 窮通寶鑑. A spoken birthday gives the true day stem (日干, js/birthday.js);
+// the clothes reading is the fallback when no birthday is said.
 
 // ───────────────────────── five elements ─────────────────────────
 // Five tones of the C pentatonic: 宮=C(土) 商=D(金) 角=E(木) 徵=G(火) 羽=A(水).
 export const ELEMENTS = {
   木: { key: 'wood',  ko: '나무', en: 'Wood',  ko_subj: '나무가', tone: '角', pitch: 'E', timbre: 'breath',
         // colours of clothing read as this element (vision.js uses ELEMENT_HUES below)
-        reads: { ko: '초록, 청록, 올리브', en: 'green, teal, olive' },
+        reads: { ko: '초록, 파랑, 청록, 올리브', en: 'green, blue, teal, olive' },
         aura: [{ h: 95, s: 70, l: 62 }, { h: 172, s: 68, l: 46 }] },          // 연두 → 청록
   火: { key: 'fire',  ko: '불',   en: 'Fire',  ko_subj: '불이',   tone: '徵', pitch: 'G', timbre: 'pluck',
         reads: { ko: '빨강, 분홍, 주황, 자주', en: 'red, pink, orange, burgundy' },
@@ -19,7 +20,7 @@ export const ELEMENTS = {
         reads: { ko: '흰색, 회색, 은색', en: 'white, grey, silver' },
         aura: [{ h: 40, s: 30, l: 94 }, { h: 215, s: 12, l: 72 }] },          // 진주 → 은빛
   水: { key: 'water', ko: '물',   en: 'Water', ko_subj: '물이',   tone: '羽', pitch: 'A', timbre: 'drop',
-        reads: { ko: '파랑, 남색, 검정', en: 'blue, navy, black' },
+        reads: { ko: '검정, 남색, 차콜', en: 'black, navy, charcoal' },
         aura: [{ h: 198, s: 80, l: 66 }, { h: 225, s: 75, l: 28 }] },         // 하늘 → 심해
 };
 
@@ -32,8 +33,8 @@ export const CONTROLS  = { 木: '土', 火: '金', 土: '水', 金: '木', 水: 
 export const ELEMENT_HUES = {
   火: [[0, 35], [285, 360]],   // red / orange / pink / burgundy / purple
   土: [[35, 70]],              // yellow / mustard / beige / brown (with low lightness)
-  木: [[70, 175]],             // olive / green / mint / teal
-  水: [[175, 285]],            // sky / blue / navy
+  木: [[70, 250]],             // olive / green / mint / teal / sky / blue (靑)
+  水: [[250, 285]],            // indigo, periwinkle; black and navy are read by darkness first (vision.js)
 };
 
 // ───────────────────────── ten stems ─────────────────────────
@@ -50,7 +51,7 @@ export const STEMS = [
   {
     stem: '甲', romaji: 'gap', element: '木', yin: false,
     ko: '큰 나무의 정령', en: 'Spirit of the Great Tree', tag: 'GREAT TREE',
-    reads: { ko: '진한 초록, 올리브, 짙은 청록', en: 'deep green, olive, dark teal' },
+    reads: { ko: '진한 초록, 파랑, 올리브, 짙은 청록', en: 'deep green, blue, olive, dark teal' },
     aura: [{ h: 128, s: 62, l: 42 }, { h: 168, s: 70, l: 40 }],
     motion: { size: 14, radial: 0,    swirl: 0,    grav: -10, twinkle: 0,   
               dir: [0, -1], speed: 70, spread: 1.6, shape: 'branch', origin: 'shoulders', turb: 0.25, life: 3.2, feedback: { zoom: 1.006, rot: 0 },
@@ -65,7 +66,7 @@ export const STEMS = [
   {
     stem: '乙', romaji: 'eul', element: '木', yin: true,
     ko: '꽃과 덩굴의 정령', en: 'Spirit of Vine and Blossom', tag: 'VINE',
-    reads: { ko: '연두, 민트, 연한 초록', en: 'lime, mint, pale green' },
+    reads: { ko: '연두, 민트, 하늘색, 연한 초록', en: 'lime, mint, sky blue, pale green' },
     aura: [{ h: 92, s: 72, l: 72 }, { h: 150, s: 55, l: 78 }],
     motion: { size: 11, radial: 0.2,  swirl: 0.7,  grav: 0,   twinkle: 0,   
               dir: [0.4, -0.6], speed: 38, spread: 1.0, shape: 'petal', origin: 'body', turb: 0.6, life: 2.6, feedback: { zoom: 1.002, rot: 0.004 },
@@ -140,7 +141,7 @@ export const STEMS = [
   {
     stem: '庚', romaji: 'gyeong', element: '金', yin: false,
     ko: '바위와 쇠의 정령', en: 'Spirit of Rock and Iron', tag: 'IRON',
-    reads: { ko: '회색, 차콜', en: 'grey, charcoal' },
+    reads: { ko: '회색', en: 'grey' },
     aura: [{ h: 210, s: 10, l: 72 }, { h: 220, s: 14, l: 48 }],
     motion: { size: 13, radial: 0.6,  swirl: 0,    grav: 0,   twinkle: 0.1, 
               dir: [0, -0.3], speed: 30, spread: 1.4, shape: 'shard', origin: 'body', turb: 0.1, life: 3.5, feedback: { zoom: 1.0, rot: 0 },
@@ -170,7 +171,7 @@ export const STEMS = [
   {
     stem: '壬', romaji: 'im', element: '水', yin: false,
     ko: '바다와 큰 강의 정령', en: 'Spirit of Ocean and Great River', tag: 'OCEAN',
-    reads: { ko: '파랑, 남색, 검정', en: 'blue, navy, black' },
+    reads: { ko: '검정, 남색', en: 'black, navy' },
     aura: [{ h: 205, s: 85, l: 56 }, { h: 226, s: 80, l: 30 }],
     motion: { size: 18, radial: 0.15, swirl: 1,    grav: 6,   twinkle: 0,   
               dir: [0.6, 0.4], speed: 60, spread: 1.8, shape: 'ribbon', origin: 'body', turb: 0.45, life: 3.6, feedback: { zoom: 1.004, rot: 0.006 },
@@ -185,7 +186,7 @@ export const STEMS = [
   {
     stem: '癸', romaji: 'gye', element: '水', yin: true,
     ko: '비와 이슬의 정령', en: 'Spirit of Rain and Dew', tag: 'RAIN',
-    reads: { ko: '하늘색, 연한 파랑, 회청', en: 'sky blue, pale blue, slate' },
+    reads: { ko: '차콜, 빛바랜 검정, 연한 남보라', en: 'charcoal, washed black, pale periwinkle' },
     aura: [{ h: 196, s: 55, l: 78 }, { h: 214, s: 40, l: 54 }],
     motion: { size: 8,  radial: 0.1,  swirl: 0,    grav: 50,  twinkle: 0.3, 
               dir: [0, 1], speed: 45, spread: 1.0, shape: 'drop', origin: 'body', turb: 0.3, life: 2.2, feedback: { zoom: 0.998, rot: 0 },

@@ -1,12 +1,12 @@
-// Unseen Chorus — Version B, optional (?smile=1): a smile score, so a smiling visitor's character walks smiling.
+// Unseen Chorus — Version B: a smile score ("or just smile", and a smiling visitor's character walks smiling) and how much
+// each mouth moves while someone is talking, which tells two people apart when one of them says a birthday.
 // Runs the MediaPipe face model a few times a second on each visitor's head crop. The crop stays in memory for
-// that one call. Only the score (0–1) is kept, and only "smiled or not" ever leaves this page.
-// Off by default until its cost is measured on the exhibition PC with a real camera: the pose model comes first.
+// that one call. Only the scores are kept, and only "smiled or not" ever leaves this page. ?smile=0 turns it off.
 // Local model first (offline): vendor/models/face_landmarker.task, otherwise the file from Google's model store.
 const CONFIG = {
   local: './vendor/models/face_landmarker.task',
   cdn: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-  everyMs: 280, crop: 128, ease: .25,
+  everyMs: 280, talkingMs: 90, crop: 128, ease: .25,
 };
 
 export class SmileReader {
@@ -25,7 +25,7 @@ export class SmileReader {
   step(now, people){
     if (!this.vision.tasks) return;
     if (!this.face && !this._loading){ this._loading = true; this.state = 'loading'; this._load().catch(e => { this.state = 'off · ' + (e.message || e); }); }
-    if (!this.face || now - this.last < this.C.everyMs) return;
+    if (!this.face || now - this.last < (this.sentence ? this.C.talkingMs : this.C.everyMs)) return;
     const here = people.filter(p => p.present && p.geo && p.motion); if (!here.length) return;
     this.last = now;
     const p = here[this.i++ % here.length], v = this.vision, f = p.geo.face, R = f.r, [a, b, c, d, e, g0] = v.m, k = this.C.crop / (R * 2);
@@ -38,6 +38,8 @@ export class SmileReader {
       const score = n => (cats.find(x => x.categoryName === n) || { score: 0 }).score;
       const s = (score('mouthSmileLeft') + score('mouthSmileRight')) / 2;
       p.motion.smile += (Math.min(1, s * 1.4) - p.motion.smile) * this.C.ease;
+      // this mouth's movement during the sentence someone is saying right now
+      const jaw = score('jawOpen'); if (this.sentence && p.jaw != null) this.sentence.mouth.set(p.id, (this.sentence.mouth.get(p.id) || 0) + Math.abs(jaw - p.jaw)); p.jaw = jaw;
     } catch (err){ this.state = 'off · ' + (err.message || err); this.face = null; }
   }
 }
