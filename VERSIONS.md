@@ -20,6 +20,24 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, seventeenth pass: Seoul, in the same ink
+
+Hayeon loved the drawing style and asked to keep it, with today's Seoul as its subject: apartments, parks, Yeouido-like buildings, cafes and shops, and no landmark such as Namsan Tower.
+
+**The style is saved.** Tag `ink-style-1` (commit 3e41fff, pushed) and `reference/ink-style-approved.jpg`. The line primitives, the viewpoint, the light, the paper, the pigment and the arrival did not change.
+
+**The city** (`js/world-city.js`). Every building is now a box from one high slanting view (`box`), with its rooftop ruled by hand (`ruled`).
+
+- Apartment slabs with balconies, stair cores, a block number, and cars and pines in front.
+- An office quarter by the river: glass towers on podiums, some stepped, with a helipad or machine room. They rise over the street behind, which is what makes them tall.
+- Low streets: brick villas with washing and water tanks, shop buildings with a sign on every floor, cafes with glass fronts and tables.
+- Markets are now shop rows with stalls, a food truck and plastic stools. Parks have groves, playgrounds, pergolas and benches. Plazas have a fountain or a subway entrance.
+- Streets have lane paint, boulevards with double lines and trees, zebra crossings, signals, bus stops and parked cars. Bridges are straight road decks on concrete piers. Under the hills there is a far skyline.
+
+`planTown` decides the zones, and only parks, plazas and the front of markets can be wandered in (`block.open`). Baked in about 0.1 s at 1080p, with about 2,300 lit windows for the chorus night.
+
+**Camera, walking away.** "Come closer" came before "Your aura is joining the world". The person was out of sight at once, but tracking waits up to 2.5 s to call someone gone, and only then did they enter. Now, after the click, "Walk this way" stays while they're out of sight and they enter after 1 s (`leavingNow`, `LEAVE_SEC`), or sooner at the frame's edge. The goodbye shows first, and Come closer rises through it. Measured in the simulation with a mid-frame exit: joining at 1.02 s, Come closer starting at 1.20 s and only reaching full strength about 4 s later. Someone hidden behind a friend for over a second now enters early.
+
 ## Version B, sixteenth pass: a town in ink
 
 Hayeon: the last pass lost the city, and an arrival darkened the whole room. The town should be a detailed black-and-white comic that is beautiful as a painting, and colour should only be added on top, by auras, residents' movement effects, relation effects and meeting effects.

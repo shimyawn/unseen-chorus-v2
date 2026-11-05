@@ -254,6 +254,11 @@ export function turnOf(people){ return [...people].filter(p => p.birthAt == null
  * and longer while someone is in the middle of giving it. Nothing to ask with: no wait at all.
  * waited: how long this person has been asked. Two people are asked one at a time, so the other's clock stays at 0.
  */
+/** After the click, walking away is entering. 'going' while they've just gone out of sight, 'gone' once that has lasted: the screen says one thing at a time, so Come closer can't come before the goodbye */
+export function leavingNow({ present, absentFor = 0, shot, sent }, sec = 1){
+  if (!shot || sent || present) return null;
+  return absentFor >= sec ? 'gone' : 'going';
+}
 export function revealNow({ birth, pinned, seenFor, waited = seenFor, hasReading, smiled, voiceReady, busy }, C){
   if (birth) return true;
   if (seenFor < C.readSec || !(hasReading || pinned)) return false;

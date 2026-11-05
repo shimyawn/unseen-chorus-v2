@@ -161,7 +161,7 @@ import { artFor, drawRelationArt, ART_SEC } from './js/relation-art.js';
 import { newNameCode, followNames, phoneAddress, escapeHtml, tellPhone, recordVisit } from './js/names.js';
 import { Voice } from './js/voice.js';
 import { BirthPad, padAction } from './js/keypad.js';
-import { assignSpeakers, turnOf, revealNow, birthdayLabel } from './js/birthday.js';
+import { assignSpeakers, turnOf, revealNow, leavingNow, birthdayLabel } from './js/birthday.js';
 import { drawQR } from './js/qr.js';
 
 const q = new URLSearchParams(location.search);
@@ -444,6 +444,7 @@ function markGhosts(people, t){
     if (p.ghost && !p.sent) p.seenBase = p.seenFor;
   }
 }
+const LEAVE_SEC = 1;
 function updateFlow(people, t, dt){
   markGhosts(people, t);
   const asking = padLine(people, t);
@@ -466,6 +467,9 @@ function updateFlow(people, t, dt){
         if (override || t - p.diffSince > CONFIG.flow.rereadSec) reveal(p, want, t);
       } else p.diffSince = null;
       if (!p.sent && p.present && p.shotAt != null && t - p.shotAt > CONFIG.flow.autoSendSec) sendToWorld(p);
+      // tracking waits up to 2.5 s to call someone gone, but the goodbye shouldn't: it comes first, then Come closer
+      p.absentFrom = p.present ? null : (p.absentFrom ?? t);
+      if (leavingNow({ present: p.present, absentFor: p.absentFrom == null ? 0 : t - p.absentFrom, shot: p.shotAt != null, sent: p.sent }, LEAVE_SEC) === 'gone') sendToWorld(p);
       // hands up: aura grows, a higher bell rings (v0.4)
       const up = (p.handsUp || 0) > .5;
       if (p.state === 'linger'){ if (up && !p.raised) chorus.raise(p.locked.stem); p.raised = up; }
@@ -1029,7 +1033,9 @@ function hud(t, people, links){
   // one thing to read at a time, large. The click ends the asking: from there on the only instruction is to walk.
   const listening = !!(voice && voice.ready), asks = here.some(p => !p.locked), holding = here.filter(p => p.shotDue != null), right = CONFIG.worldSide === 'right';
   let main = '', sub = '', mode = '';
-  if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = t - joinedAt < 6 ? 'idle arrive' : capMode === 'idle arrive' ? 'idle arrive' : 'idle'; }
+  const going = !here.length && people.some(p => leavingNow({ present: p.present, shot: p.shotAt != null, sent: p.sent }) === 'going');
+  if (going){ main = 'Walk this way'; sub = 'to enter the world'; mode = right ? 'walk' : 'walk left'; }
+  else if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = t - joinedAt < 6 ? 'idle arrive' : capMode === 'idle arrive' ? 'idle arrive' : 'idle'; }
   else if (pad && pad.active){ main = 'Enter your birthday'; }
   else if (listening && voice.speaking && here.some(p => !p.birthAt)) main = 'Listening…';
   else if (holding.length){ main = 'Hold still'; sub = heardCaption && heardCaption.until > t && heardCaption.main ? `${heardCaption.main} ${heardCaption.sub}` : ''; }

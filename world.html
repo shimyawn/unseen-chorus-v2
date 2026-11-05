@@ -360,7 +360,7 @@ function spawnGrey(node){ const i = idSeq * 7 + 1000, st = STEM_KEYS[i % 10], p 
 function spawnCrowd(){
   people = [];
   const N = Math.round(clamp(W * H / 1800, 200, 480));   // a crowd in ink, as in a 군상화
-  const squares = blocks.filter(b => b.kind !== 'bld' && b.kind !== 'bank' && b.w > 30 && b.h > 24);
+  const squares = blocks.filter(b => b.open && b.w > 30 && b.h > 24);
   for (let i = 0; i < N; i++){ const st = STEM_KEYS[i % 10], t = makePerson(1000 + i, { color: crowdColor(st, i) }); const p = new Person(t, pick(nodes)); p.hidden = st; if (squares.length && R() < .34){ p.block = pick(squares).open; p.x = p.block.x + R() * p.block.w; p.y = p.block.y + R() * p.block.h; p.wt = null; } people.push(p); }
 }
 

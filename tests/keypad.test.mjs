@@ -2,7 +2,7 @@
 // Version B: a birthday pressed on a keypad in the gallery.
 import assert from 'node:assert/strict';
 import { BirthPad, padAction } from '../js/keypad.js';
-import { dayStem, revealNow } from '../js/birthday.js';
+import { dayStem, revealNow, leavingNow } from '../js/birthday.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log('  ok  ' + name); };
@@ -80,5 +80,12 @@ test('whoever isn\'t being asked waits, and the next person gets their own time'
   assert.equal(revealNow({ ...base, seenFor: 20, waited: 7, busy: true }, C), false, 'pressing keys');
   assert.equal(revealNow({ ...base, seenFor: 20, waited: 31, busy: true }, C), true, 'but not for ever');
   assert.equal(revealNow({ ...base, seenFor: 1, waited: 7 }, C), false, 'the colours still need reading');
+});
+test('walking away after the click: the goodbye comes first', () => {
+  assert.equal(leavingNow({ present: true, shot: true, sent: false }), null, 'still here');
+  assert.equal(leavingNow({ present: false, absentFor: .2, shot: true, sent: false }), 'going');
+  assert.equal(leavingNow({ present: false, absentFor: 1, shot: true, sent: false }), 'gone');
+  assert.equal(leavingNow({ present: false, absentFor: 3, shot: false, sent: false }), null, 'no click, nothing to enter');
+  assert.equal(leavingNow({ present: false, absentFor: 3, shot: true, sent: true }), null, 'already in the world');
 });
 console.log(`\n${passed} passed`);

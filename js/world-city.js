@@ -1,11 +1,13 @@
-// The town, in ink. Baked once onto the background, so its detail costs nothing while the piece runs.
+// The town, in ink: today's Seoul, drawn with the hand of a 군상화. Baked once onto the background, so its detail costs nothing while the piece runs.
+// Hayeon approved this hand: keep it (git tag ink-style-1, reference/ink-style-approved.jpg). The subject may change, the line may not.
 // Rules taken from looking at 청명상하도, 태평성시도 and Bruegel's Proverbs (VERSIONS.md, sixteenth pass):
-//  · tone is made by how close the lines are, not by grey fills: roofs are ruled tile by tile
+//  · tone is made by how close the lines are, not by grey fills: rooftops and glass are ruled line by line
 //  · three values: bare paper (streets, squares, the river), ruled roofs and walls, and a few blacks (pines, doorways)
 //  · one high viewpoint and no vanishing point: every building slants the same way, and light comes from the upper left
 //  · a line has pressure: it starts thin, swells and lifts off
-//  · dense quarters and empty paper take turns, and small things reward whoever looks (washing, carts, boats, a ladder)
+//  · dense quarters and empty paper take turns, and small things reward whoever looks (washing, water tanks, cars, a slide)
 //  · no colour at all. Colour belongs to the people who arrive.
+//  · no landmark anyone could name: only the ordinary city.
 import { mulberry, clamp, lerp, blobPts, curveThrough } from './hand.js';
 
 export const PAPER = '#f4f0e6';
@@ -43,113 +45,157 @@ function hatch(g, pts, ang, gap, w, a, rr, gaps = .08){
 function wash(g, x, y, rx, ry, a, rr){ for (let k = 0; k < 3; k++){ g.fillStyle = ink(a * (.5 + k * .25)); g.beginPath(); curveThrough(g, blobPts(x + (rr() - .5) * rx * .12, y + (rr() - .5) * ry * .12, rx * (1 - k * .14), ry * (1 - k * .14), 9, .22, rr), true); g.closePath(); g.fill(); } }
 const paper = (g, pts) => { poly(g, pts); g.fillStyle = PAPER; g.fill(); };
 
-// ── roofs ──
-/** one slope, ruled tile by tile from the ridge to the eave. sun 0–1 from the left: in the sun the rows break up */
-function tileSlope(g, A, B, C, D, rr, { lift = 0, sun = .5, dark = 0, gap = 2.5 } = {}){
+// ── planes ──
+/** a flat plane ruled by hand from back to front. sun 0–1 from the left: in the sun the lines break up */
+function ruled(g, A, B, C, D, rr, { sun = .5, dark = .5, gap = 2.4, cross = true } = {}){
   const L = Math.hypot(C[0] - D[0], C[1] - D[1]), n = Math.max(3, Math.round(L / gap)), H = Math.hypot(A[0] - D[0], A[1] - D[1]);
-  g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(C[0], C[1] - lift); g.quadraticCurveTo((C[0] + D[0]) / 2, (C[1] + D[1]) / 2 + lift, D[0], D[1] - lift); g.closePath();
-  g.fillStyle = PAPER; g.fill(); g.fillStyle = ink(.1 + dark * .22); g.fill();
-  const eave = u => { const k = 2 * u - 1; return lift * k * k; };
-  lines(g, .75, .78, add => { for (let i = 0; i <= n; i++){ const u = i / n, T = P(A, B, u), Bt = P(D, C, u), lit = clamp(1 - u * 1.25 + (rr() - .5) * .5, 0, 1) * sun; Bt[1] -= eave(u);
+  poly(g, [A, B, C, D]); g.fillStyle = PAPER; g.fill(); g.fillStyle = ink(.05 + dark * .2); g.fill();
+  lines(g, .72, .76, add => { for (let i = 0; i <= n; i++){ const u = i / n, T = P(A, B, u), Bt = P(D, C, u), lit = clamp(1 - u * 1.25 + (rr() - .5) * .5, 0, 1) * sun;
     const pieces = lit > .35 ? 2 : 1; let v = rr() * lit * .25;
     for (let k = 0; k < pieces; k++){ const e = Math.min(1, v + (pieces === 2 ? .3 + rr() * .34 : 1)); if (lit < .75 || rr() < .5){ const a = P(T, Bt, v), b = P(T, Bt, e); add(a[0], a[1], b[0], b[1]); } v = e + .08 + rr() * .2; if (v >= 1) break; } } });
-  // the courses, only where the slope turns from the light
-  const rows = Math.max(2, Math.round(H / 3.3));
-  lines(g, .55, .6, add => { for (let r = 1; r < rows; r++){ const v = r / rows; for (let i = 0; i < n; i++){ if (i % 2 === r % 2 || rr() > .3 + i / n * .7) continue; const u0 = i / n, u1 = (i + 1) / n, a = P(P(A, B, u0), P(D, C, u0), v), b = P(P(A, B, u1), P(D, C, u1), v); add(a[0], a[1], b[0], b[1]); } } });
+  if (cross){ const rows = Math.max(2, Math.round(H / 3.4)); lines(g, .5, .5, add => { for (let r = 1; r < rows; r++){ const v = r / rows; for (let i = 0; i < n; i++){ if (i % 2 === r % 2 || rr() > .2 + i / n * .6) continue; const a = P(P(A, B, i / n), P(D, C, i / n), v), b = P(P(A, B, (i + 1) / n), P(D, C, (i + 1) / n), v); add(a[0], a[1], b[0], b[1]); } } }); }
 }
-/** eave or ridge: one loaded stroke that lifts at both ends */
-function swoop(g, a, b, sag, w, al, rr){
-  const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 + sag; g.fillStyle = ink(al); g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(mx, my - w * (.7 + rr() * .2), b[0], b[1]); g.quadraticCurveTo(mx, my + w * (.7 + rr() * .2), a[0], a[1]); g.fill();
+// ── buildings: boxes seen from one high slanting view ──
+const DX = .55, DY = .8;
+/** the side away from the light, the rooftop and a clean front wall. Whatever goes on the front is drawn after */
+function box(g, x, base, fw, fh, D, rr, { sun = .6, dark = .4, sideGap = 2.1, sideA = .68, cross = true } = {}){
+  const dx = D * DX, dy = D * DY, T = base - fh;
+  wash(g, x + fw * .62 + dx, base + 1.2, fw * .62, clamp(fw * .1, 3, 9), .05, rr);   // the shadow it throws, lower right
+  const side = [[x + fw, T], [x + fw + dx, T - dy], [x + fw + dx, base - dy], [x + fw, base]]; paper(g, side); hatch(g, side, -.95, sideGap, .6, sideA, rr, .05);
+  const top = [[x, T], [x + fw, T], [x + fw + dx, T - dy], [x + dx, T - dy]];
+  ruled(g, top[3], top[2], top[1], top[0], rr, { sun, dark, gap: 2.3, cross });
+  paper(g, [[x, T], [x + fw, T], [x + fw, base], [x, base]]);
+  return { T, dx, dy, top };
 }
-function endTiles(g, a, b, lift, rr){ const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.floor(L / 3); g.fillStyle = ink(.88); for (let i = 1; i < n; i++){ const t = i / n, k = 2 * t - 1, x = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t) - lift * k * k + 1.3; g.beginPath(); g.ellipse(x, y, .9, 1.15, 0, 0, 7); g.fill(); } }
-
-// ── walls ──
-function bayWindow(g, x, y, w, h, rr, win, far){   // a lattice window
-  lines(g, .5, .62, add => { const gx = Math.max(1.8, w / 4), gy = Math.max(1.8, h / 4); for (let a = x; a <= x + w + .1; a += gx) add(a, y, a, y + h); for (let b = y; b <= y + h + .1; b += gy) add(x, b, x + w, b); });
-  if (win) win.push([x + w / 2, y + h / 2]);
+function boxEdges(g, x, base, fw, fh, b, rr){
+  const { T, dx, dy } = b;
+  longBrush(g, x, T, x, base, .9, .9, rr, 0); longBrush(g, x + fw, T, x + fw, base, 1, .95, rr, 0); longBrush(g, x - .6, T, x + fw + .6, T, 1.05, .96, rr, 0); longBrush(g, x - .8, base, x + fw + .8, base, 1.1, .96, rr, 0);
+  brush(g, x + fw, T, x + fw + dx, T - dy, .9, .92, rr); brush(g, x, T, x + dx, T - dy, .8, .88, rr); longBrush(g, x + dx, T - dy, x + fw + dx, T - dy, .85, .9, rr, 0); brush(g, x + fw + dx, T - dy, x + fw + dx, base - dy, .8, .88, rr); brush(g, x + fw, base, x + fw + dx, base - dy, .8, .85, rr);
 }
-function facade(g, x, y, w, h, rr, win){
-  const bays = Math.max(1, Math.round(w / clamp(h * .62, 11, 24))), bw = w / bays;
-  paper(g, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
-  for (let i = 0; i < bays; i++){
-    const bx = x + i * bw, k = rr(), top = y + h * .16, bh = h * .68;
-    if (k < .24){ g.fillStyle = ink(.9); g.fillRect(bx + bw * .2, top, bw * .6, h * .84); lines(g, .5, .4, add => add(bx + bw * .5, top, bx + bw * .5, y + h)); }   // an open door
-    else if (k < .44){ const sh = h * .55; g.fillStyle = ink(.72); g.fillRect(bx + 1, top, bw - 2, sh); g.fillStyle = PAPER; for (let d = 0; d < 5; d++) g.fillRect(bx + 2 + rr() * (bw - 5), top + sh - 2.2 - rr() * 4, 1.4, 1.4); brush(g, bx, top + sh + .6, bx + bw, top + sh + .6, 1, .9, rr); if (win) win.push([bx + bw / 2, top + sh / 2]); }   // a shop with something on its shelves
-    else if (k < .8) bayWindow(g, bx + bw * .15, top + 1, bw * .7, bh * .72, rr, win);
-    else lines(g, .45, .38, add => { for (let d = top; d < y + h; d += 2.6) add(bx + 1, d, bx + bw * (.5 + rr() * .5), d); });   // a plain wall, half ruled
-  }
-  lines(g, .9, .85, add => { for (let i = 0; i <= bays; i++) add(x + i * bw, y, x + i * bw + (rr() - .5) * .5, y + h); });
-  // under the eave, the darkest band in the picture
-  hatch(g, [[x, y], [x + w, y], [x + w, y + h * .14], [x, y + h * .19]], .1, 1.3, .8, .85, rr, .02);
-  brush(g, x - 1, y + h, x + w + 1, y + h, 1.05, .95, rr);
-  hatch(g, [[x, y + h - 2.4], [x + w, y + h - 2.4], [x + w, y + h], [x, y + h]], 1.45, 2.6, .5, .55, rr);
-}
-function sideWall(g, a, b, drop, rr){   // the side away from the light
-  const pts = [a, b, [b[0], b[1] + drop], [a[0], a[1] + drop]]; paper(g, pts); hatch(g, pts, -.95, 2.1, .6, .68, rr, .05); brush(g, a[0], a[1] + drop, b[0], b[1] + drop, .9, .9, rr); brush(g, b[0], b[1], b[0], b[1] + drop, .8, .8, rr);
-}
-
-// ── buildings ──
-/** a tiled house, long and low, under a roof much wider than it is tall, its corners lifting */
-function tiledHouse(g, x, y, w, h, rr, o){
-  const bh = Math.min(h, w * .72), top = y + h - bh, sk = w * .1, rh = bh * (.56 + rr() * .08), over = clamp(w * .06, 2.4, 7), fy = top + rh, lift = clamp(w * .034, 1.2, 4.2), fh = bh - rh;
-  const E0 = [x - over, fy], E1 = [x + w - sk + over * .5, fy], E2 = [x + w + over * .5, fy - sk * .62], R0 = [x + w * .09, top + rh * .03], R1 = [x + w - sk * 1.2, top];
-  wash(g, x + w * .58, y + h * .96, w * .62, h * .14, .05, rr);
-  sideWall(g, [E1[0] - over * .5, fy], [E2[0] - over * .5, E2[1]], fh * .94, rr);
-  facade(g, x + over * .5, fy, E1[0] - E0[0] - over * 1.4, fh, rr, o.win);
-  // the hip, away from the light
-  tileSlope(g, R1, R1, [E2[0], E2[1] - lift], [E1[0], E1[1] - lift], rr, { sun: 0, dark: 1, gap: 2 });
-  poly(g, [R1, [E2[0], E2[1] - lift], [E1[0], E1[1] - lift]]); g.fillStyle = ink(.2); g.fill();
-  tileSlope(g, R0, R1, E1, E0, rr, { lift, sun: o.sun, dark: o.dark, gap: clamp(w * .02, 2, 2.7) });
-  const a = [E0[0], E0[1] - lift], b = [E1[0], E1[1] - lift];
-  swoop(g, a, b, lift, clamp(w * .012, 1, 1.9), .96, rr); endTiles(g, a, b, lift, rr); swoop(g, b, [E2[0], E2[1] - lift], -.4, 1, .92, rr);
-  // the ridge: the heaviest stroke on the house, turned up at both ends
-  swoop(g, [R0[0] - w * .03, R0[1] - w * .022], [R1[0] + w * .025, R1[1] - w * .02], w * .012, clamp(w * .02, 1.3, 3.2), .98, rr);
-  brush(g, R0[0], R0[1], a[0] + over * .6, a[1] + lift * .3, 1.1, .94, rr); brush(g, R1[0], R1[1], b[0], b[1], 1, .94, rr);
-}
-/** the same house, gable end to us, under ruled slate */
-function gableHouse(g, x, y, w, h, rr, o){
-  const fw = w * .6, base = y + h, wallT = y + h * .58, ax = x + fw * .5, ay = y + h * .3, sx = w - fw, sy = -h * .28;
-  const tl = [x, wallT], tr = [x + fw, wallT], apex = [ax, ay];
-  wash(g, x + w * .55, base - h * .1, w * .55, h * .2, .02, rr);
-  sideWall(g, tr, [tr[0] + sx, tr[1] + sy], base - wallT, rr);
-  const slope = [apex, [apex[0] + sx, apex[1] + sy], [tr[0] + sx + 1.5, tr[1] + sy + 1], [tr[0] + 1.5, tr[1] + 1]];
-  paper(g, slope); poly(g, slope); g.fillStyle = ink(.08 + o.dark * .16); g.fill();
-  const n = Math.max(4, Math.round(Math.hypot(tr[0] - apex[0], tr[1] - apex[1]) / 2.3));
-  lines(g, .7, .8, add => { for (let i = 0; i <= n; i++){ const t = i / n, a = P(slope[0], slope[3], t), b = P(slope[1], slope[2], t), s = rr() * .1, e = 1 - rr() * .08; if (rr() < .86){ const p = P(a, b, s), q = P(a, b, e); add(p[0], p[1], q[0], q[1]); } } });
-  const wall = [[x, base], tl, apex, tr, [x + fw, base]]; paper(g, wall);
-  lines(g, .42, .3, add => { for (let d = wallT - 6; d < base; d += 3.2) if (rr() < .4) add(x + 1 + rr() * fw * .4, d, x + fw * (.3 + rr() * .6), d); });
-  const dw = fw * .28, dh = (base - wallT) * .72; g.fillStyle = ink(.9); g.fillRect(x + fw * .14, base - dh, dw, dh);
-  bayWindow(g, x + fw * .58, wallT + 2.5, fw * .28, dh * .5, rr, o.win);
-  brush(g, tl[0] - 2, tl[1] + 1, apex[0], apex[1] - 1.2, 1.25, .95, rr); brush(g, apex[0], apex[1] - 1.2, tr[0] + 2, tr[1] + 1, 1.25, .95, rr);
-  longBrush(g, x, wallT, x, base, .9, .85, rr, 0); longBrush(g, x + fw, wallT, x + fw, base, .9, .9, rr, 0); brush(g, x - 1, base, x + fw + 1, base, 1.05, .95, rr);
-  brush(g, apex[0], apex[1], apex[0] + sx, apex[1] + sy, 1.3, .95, rr);
-  if (o.big && rr() < .5){ const cx = apex[0] + sx * .6, cy = apex[1] + sy * .6; g.fillStyle = PAPER; g.fillRect(cx, cy - 7, 3.6, 7); lines(g, .6, .85, add => { add(cx, cy - 7, cx, cy); add(cx + 3.6, cy - 7, cx + 3.6, cy); add(cx, cy - 7, cx + 3.6, cy - 7); });
-    g.strokeStyle = ink(.34); g.lineWidth = .7; g.beginPath(); let px = cx + 1.8, py = cy - 8; g.moveTo(px, py); for (let i = 0; i < 4; i++){ const nx = px + (i % 2 ? -3 : 3.4), ny = py - 3.6; g.quadraticCurveTo(px + (i % 2 ? -3.4 : 3.8), py - 1.8, nx, ny); px = nx; py = ny; } g.stroke(); }
-}
-/** a flat-roofed shop house with its life on the roof: tank, washing, a box humming */
-function shopHouse(g, x, y, w, h, rr, o){
-  const sk = w * .13, d = h * (.24 + rr() * .1), fy = y + d, fw = w - sk, fh = h - d;
-  wash(g, x + w * .55, y + h * .9, w * .6, h * .2, .02, rr);
-  const top = [[x, fy], [x + fw, fy], [x + w, y], [x + sk, y]]; paper(g, top);
-  lines(g, .42, .28, add => { for (let i = 1; i < 4; i++){ const t = i / 4; if (rr() < .65){ const a = P(top[0], top[3], t), b = P(top[1], top[2], t); add(a[0], a[1], lerp(a[0], b[0], .3 + rr() * .7), lerp(a[1], b[1], .3 + rr() * .7)); } } });
-  const n = 1 + Math.floor(rr() * 3);
-  for (let i = 0; i < n; i++){ const u = .12 + rr() * .62, v = .25 + rr() * .5, ix = lerp(lerp(top[0][0], top[1][0], u), lerp(top[3][0], top[2][0], u), v), iy = lerp(fy, y, v), kind = rr();
-    if (kind < .36){ const r = clamp(w * .05, 2.4, 5), ty = iy - r * 1.8; g.fillStyle = PAPER; g.fillRect(ix - r, ty, r * 2, r * 1.8); g.beginPath(); g.ellipse(ix, ty, r, r * .4, 0, 0, 7); g.fill(); g.strokeStyle = ink(.85); g.lineWidth = .65; g.stroke(); lines(g, .65, .85, add => { add(ix - r, ty, ix - r, ty + r * 1.8); add(ix + r, ty, ix + r, ty + r * 1.8); }); hatch(g, [[ix, ty], [ix + r, ty], [ix + r, ty + r * 1.8], [ix, ty + r * 1.8]], 1.57, 1.5, .5, .7, rr); }   // a water tank
-    else if (kind < .64){ const lw = clamp(w * .28, 12, 26); lines(g, .5, .75, add => { add(ix - lw / 2, iy - 7, ix - lw / 2, iy); add(ix + lw / 2, iy - 7, ix + lw / 2, iy); add(ix - lw / 2, iy - 6.5, ix + lw / 2, iy - 7.5); }); for (let c = 0; c < 4; c++){ const cx = ix - lw / 2 + 2 + c * (lw - 4) / 4, ch = 2.4 + rr() * 2.6; g.fillStyle = PAPER; g.fillRect(cx, iy - 6.8, 2.4, ch); g.strokeStyle = ink(.75); g.lineWidth = .5; g.strokeRect(cx, iy - 6.8, 2.4, ch); } }   // washing
+const onRoof = (top, u, v) => P(P(top[0], top[1], u), P(top[3], top[2], u), v);
+/** life on the roof: a water tank, washing, a machine humming, a rail */
+function roofLife(g, top, n, rr, big){
+  for (let i = 0; i < n; i++){ const [ix, iy] = onRoof(top, .12 + rr() * .68, .2 + rr() * .55), kind = rr();
+    if (kind < .36){ const r = big ? 4 : 2.8, ty = iy - r * 1.8; g.fillStyle = PAPER; g.fillRect(ix - r, ty, r * 2, r * 1.8); g.beginPath(); g.ellipse(ix, ty, r, r * .4, 0, 0, 7); g.fill(); g.strokeStyle = ink(.85); g.lineWidth = .65; g.stroke(); lines(g, .65, .85, add => { add(ix - r, ty, ix - r, ty + r * 1.8); add(ix + r, ty, ix + r, ty + r * 1.8); }); hatch(g, [[ix, ty], [ix + r, ty], [ix + r, ty + r * 1.8], [ix, ty + r * 1.8]], 1.57, 1.5, .5, .7, rr); }
+    else if (kind < .62){ const lw = big ? 20 : 13; lines(g, .5, .75, add => { add(ix - lw / 2, iy - 7, ix - lw / 2, iy); add(ix + lw / 2, iy - 7, ix + lw / 2, iy); add(ix - lw / 2, iy - 6.5, ix + lw / 2, iy - 7.5); }); for (let c = 0; c < 4; c++){ const cx = ix - lw / 2 + 2 + c * (lw - 4) / 4, ch = 2.4 + rr() * 2.6; g.fillStyle = PAPER; g.fillRect(cx, iy - 6.8, 2.2, ch); g.strokeStyle = ink(.75); g.lineWidth = .5; g.strokeRect(cx, iy - 6.8, 2.2, ch); } }
     else { g.fillStyle = PAPER; g.fillRect(ix - 2.6, iy - 3.6, 5.2, 3.6); g.strokeStyle = ink(.85); g.lineWidth = .6; g.strokeRect(ix - 2.6, iy - 3.6, 5.2, 3.6); lines(g, .4, .7, add => { for (let k = 0; k < 3; k++) add(ix - 1.8, iy - 2.8 + k, ix + 1.8, iy - 2.8 + k); }); }
   }
-  longBrush(g, top[3][0], top[3][1], top[2][0], top[2][1], .85, .85, rr, .05); brush(g, top[0][0], top[0][1], top[3][0], top[3][1], .85, .85, rr); brush(g, top[1][0], top[1][1], top[2][0], top[2][1], .85, .85, rr);
-  sideWall(g, [x + fw, fy], [x + w, y], fh, rr);
-  paper(g, [[x, fy], [x + fw, fy], [x + fw, fy + fh], [x, fy + fh]]);
-  // floors of windows, then the shop at the street
-  const shop = clamp(fh * .42, 9, 22), upper = fh - shop, floors = Math.max(1, Math.round(upper / 11)), cols = Math.max(2, Math.round(fw / 12)), cw = fw / cols, ch = upper / floors;
-  for (let r = 0; r < floors; r++) for (let c = 0; c < cols; c++){ const wx = x + c * cw + cw * .2, wy = fy + r * ch + ch * .18, ww = cw * .6, wh = ch * .62; if (rr() < .14) continue; g.fillStyle = ink(rr() < .3 ? .78 : .1); g.fillRect(wx, wy, ww, wh); lines(g, .5, .85, add => { add(wx, wy, wx + ww, wy); add(wx, wy + wh, wx + ww, wy + wh); add(wx, wy, wx, wy + wh); add(wx + ww, wy, wx + ww, wy + wh); add(wx + ww / 2, wy, wx + ww / 2, wy + wh); }); if (o.win) o.win.push([wx + ww / 2, wy + wh / 2]); }
-  const sy = fy + upper, kind = rr();
-  if (kind < .4){ for (let i = 0, s = Math.max(4, Math.round(fw / 5)); i < s; i++){ const ax = x + i * fw / s; poly(g, [[ax, sy], [ax + fw / s, sy], [ax + fw / s + .4, sy + shop * .36], [ax - .4, sy + shop * .36]]); g.fillStyle = i % 2 ? ink(.76) : PAPER; g.fill(); } brush(g, x - 1, sy + shop * .36, x + fw + 1, sy + shop * .36, .8, .9, rr); g.fillStyle = ink(.55); g.fillRect(x + 2, sy + shop * .4, fw - 4, shop * .6); }   // an awning
-  else if (kind < .7){ lines(g, .55, .7, add => { for (let d = sy + 1; d < sy + shop; d += 1.9) add(x + 1, d, x + fw - 1, d); }); }   // a shutter, down
-  else { g.fillStyle = ink(.82); g.fillRect(x + 2, sy + shop * .22, fw - 4, shop * .78); g.fillStyle = PAPER; for (let d = 0; d < 6; d++) g.fillRect(x + 3 + rr() * (fw - 7), sy + shop * (.6 + rr() * .3), 1.5, 1.5); }
-  const sign = shop * .3; if (kind >= .4){ g.fillStyle = PAPER; g.fillRect(x + 1, sy - 1, fw - 2, sign); g.strokeStyle = ink(.9); g.lineWidth = .65; g.strokeRect(x + 1, sy - 1, fw - 2, sign); lines(g, .6, .85, add => { for (let px = x + 4; px < x + fw - 4; px += 3 + rr() * 3) add(px, sy + 1, px + rr() * 1.4, sy + sign - 2.6); }); }   // a sign, with no words anyone can read
-  longBrush(g, x, fy, x, fy + fh, .95, .9, rr, 0); longBrush(g, x + fw, fy, x + fw, fy + fh, .95, .95, rr, 0); longBrush(g, x - 1, fy, x + fw + 1, fy, 1.05, .95, rr, 0); brush(g, x - 1, fy + fh, x + fw + 1, fy + fh, 1.1, .95, rr);
+}
+/** a sign with no words anyone can read: black with white strokes, or white with black */
+function sign(g, x, y, w, h, rr, black){
+  g.fillStyle = black ? ink(.92) : PAPER; g.fillRect(x, y, w, h); g.strokeStyle = ink(.92); g.lineWidth = .6; g.strokeRect(x, y, w, h);
+  g.strokeStyle = black ? PAPER : ink(.88); g.lineWidth = .65; g.lineCap = 'round'; g.beginPath();
+  const horiz = w >= h; for (let t = (horiz ? x : y) + 1.6, end = (horiz ? x + w : y + h) - 1.6; t < end; t += 2.6 + rr() * 2.6){ if (horiz){ g.moveTo(t, y + 1.2); g.lineTo(t + rr() * 1.4 - .3, y + h - 1.2); } else { g.moveTo(x + 1.2, t); g.lineTo(x + w - 1.2, t + rr() * 1.2 - .3); } } g.stroke();
+}
+/** an apartment slab: floor upon floor of balconies, the longest repetition in the picture */
+function apartment(g, x, y, w, h, rr, o){
+  const D = clamp(h * .22, 7, 17), dx = D * DX, dy = D * DY, fw = w - dx, fh = h - dy, base = y + h;
+  if (fw < 14 || fh < 14) return;
+  const b = box(g, x, base, fw, fh, D, rr, { sun: o.sun, dark: .2 + o.dark * .35, cross: false }), T = b.T;
+  const flH = clamp(fh / Math.max(3, Math.round(fh / 4.7)), 3.8, 5.8), fl = Math.max(2, Math.floor((fh - flH * 1.5) / flH)), bays = Math.max(3, Math.round(fw / 6.4)), bw = fw / bays, core = 3 + Math.floor(rr() * 3), y0 = T + flH * .9;
+  const isCore = c => c % core === core - 1;
+  // windows: more of them dark on the side away from the light
+  g.fillStyle = ink(.84); g.beginPath();
+  for (let r = 0; r < fl; r++) for (let c = 0; c < bays; c++){ if (isCore(c)) continue; if (rr() < .1 + c / bays * .34) g.rect(x + c * bw + .7, y0 + r * flH + .7, bw - 1.4, flH * .56); else if (o.win && rr() < .2) o.win.push([x + c * bw + bw / 2, y0 + r * flH + flH * .45]); }
+  g.fill();
+  // stair cores: a dark slit with a small light on each landing
+  for (let c = 0; c < bays; c++){ if (!isCore(c)) continue; const sx = x + c * bw + bw * .26, sw = bw * .48; g.fillStyle = ink(.8); g.fillRect(sx, y0, sw, fl * flH); g.fillStyle = PAPER; for (let r = 0; r < fl; r += 2) g.fillRect(sx + sw * .3, y0 + r * flH + 1, sw * .4, 1.2); }
+  lines(g, .62, .9, add => { for (let r = 0; r <= fl; r++){ const a = y0 + r * flH; add(x + .4, a, x + fw - .4, a + (rr() - .5) * .3); } });
+  lines(g, .42, .55, add => { for (let c = 1; c < bays; c++) add(x + c * bw, y0, x + c * bw, y0 + fl * flH); });
+  // the ground floor stands on posts, with dark under it
+  const gy = y0 + fl * flH; if (base - gy > 1.5){ g.fillStyle = ink(.8); g.fillRect(x + 1, gy + .4, fw - 2, base - gy - .4); g.fillStyle = PAPER; for (let a = x + 4; a < x + fw - 2; a += 11 + rr() * 5) g.fillRect(a, gy + .4, 1.5, base - gy - .4); }
+  // the block's number under the roofline, in a builder's hand
+  if (fw > 46 && flH * .9 > 3){ g.font = `700 ${Math.round(clamp(flH * 1.4, 6, 9))}px Georgia, serif`; g.textBaseline = 'alphabetic'; g.fillStyle = ink(.9); g.fillText(String(101 + Math.floor(rr() * 12)), x + fw * (.08 + rr() * .1), y0 - .4); }
+  // lift rooms on the roof
+  for (let i = 0, n = Math.max(1, Math.round(fw / 70)); i < n; i++){ const [ix, iy] = onRoof(b.top, .15 + (i + rr() * .4) * .7 / n, .45), rw = 7, rh = 5; g.fillStyle = PAPER; g.fillRect(ix - rw / 2, iy - rh, rw, rh); g.strokeStyle = ink(.9); g.lineWidth = .7; g.strokeRect(ix - rw / 2, iy - rh, rw, rh); hatch(g, [[ix, iy - rh], [ix + rw / 2, iy - rh], [ix + rw / 2, iy], [ix, iy]], 1.57, 1.3, .5, .8, rr, .02); }
+  boxEdges(g, x, base, fw, fh, b, rr);
+}
+/** glass: the wall is ruled up and down and across, paler where the sky is in it */
+function glass(g, x, T, fw, fh, rr, o){
+  const gr = g.createLinearGradient(x, 0, x + fw, 0); gr.addColorStop(0, ink(.08)); gr.addColorStop(1, ink(.62)); g.fillStyle = gr; g.fillRect(x, T, fw, fh);
+  const v = Math.max(2, Math.round(fw / 2.5)), f = Math.max(2, Math.round(fh / 3.5));
+  lines(g, .55, .8, add => { for (let i = 1; i < v; i++){ const u = i / v, a = T + rr() * fh * (1 - u) * .3; add(x + u * fw, a, x + u * fw, T + fh - rr() * fh * (1 - u) * .2); } });
+  lines(g, .45, .62, add => { for (let i = 1; i < f; i++){ const a = T + i * fh / f; add(x + rr() * fw * .12, a, x + fw, a); } });
+  // the sky slides down the glass
+  g.save(); g.beginPath(); g.rect(x, T, fw, fh); g.clip(); g.strokeStyle = PAPER; g.lineCap = 'butt'; for (let i = 0, n = 1 + Math.floor(rr() * 2); i < n; i++){ const a = x + rr() * fw, w = 2 + rr() * fw * .14; g.lineWidth = w; g.globalAlpha = .55; g.beginPath(); g.moveTo(a, T + fh); g.lineTo(a + fh * .5, T); g.stroke(); } g.restore();
+  if (o.win) for (let i = 0, n = Math.round(fw * fh / 150); i < n; i++) o.win.push([x + rr() * fw, T + rr() * fh]);
+}
+/** an office tower on a low podium: the darkest shapes in the city after the pines */
+function tower(g, x, y, w, h, rr, o){
+  const base = y + h, D = clamp(w * .36, 8, 22), dx = D * DX, dy = D * DY, podH = clamp(h * .1, 5, 11), ins = w > 36 ? clamp(w * .08, 2, 5) : 0, fw = w - dx - ins * 2, sx = x + ins, sBase = base - podH + (ins ? dy * .3 : 0), H0 = h - podH - dy + (o.rise || 0);
+  if (fw < 12 || H0 < 16) return;
+  const tiers = H0 > 70 && rr() < .45 ? 2 : 1, h1 = tiers === 2 ? H0 * (.58 + rr() * .16) : H0;
+  const lo = box(g, sx, sBase, fw, h1, D, rr, { sun: o.sun, dark: .5, sideGap: 1.3, sideA: .9, cross: false });
+  glass(g, sx, lo.T, fw, h1, rr, o); boxEdges(g, sx, sBase, fw, h1, lo, rr);
+  let last = lo, lastW = fw, lastX = sx;
+  if (tiers === 2){ const up = H0 - h1, tw = fw * (.66 + rr() * .16), tx = sx + (fw - tw) * .4 + dx * .2, tb = lo.T - dy * .3, hi = box(g, tx, tb, tw, up, D * .8, rr, { sun: o.sun, dark: .5, sideGap: 1.3, sideA: .9, cross: false }); glass(g, tx, hi.T, tw, up, rr, o); boxEdges(g, tx, tb, tw, up, hi, rr); last = hi; lastW = tw; lastX = tx; }
+  // what is on top: a helipad, a machine room, or nothing but the plane
+  const k = rr(), [cx, cy] = onRoof(last.top, .5, .5);
+  if (k < .4){ g.fillStyle = PAPER; g.beginPath(); g.ellipse(cx, cy, lastW * .26, lastW * .1, 0, 0, 7); g.fill(); g.strokeStyle = ink(.92); g.lineWidth = .75; g.stroke(); lines(g, .8, .92, add => { const a = lastW * .07, c = lastW * .05; add(cx - a, cy - c, cx - a, cy + c); add(cx + a, cy - c, cx + a, cy + c); add(cx - a, cy, cx + a, cy); }); }
+  else if (k < .8){ const mw = lastW * .4, mh = 6; g.fillStyle = PAPER; g.fillRect(cx - mw / 2, cy - mh, mw, mh); hatch(g, [[cx - mw / 2, cy - mh], [cx + mw / 2, cy - mh], [cx + mw / 2, cy], [cx - mw / 2, cy]], 1.57, 1.5, .55, .8, rr, .03); g.strokeStyle = ink(.92); g.lineWidth = .7; g.strokeRect(cx - mw / 2, cy - mh, mw, mh); }
+  // the podium: a lobby of glass and a canopy
+  if (ins){ const pw = w - dx * .5, pb = box(g, x, base, pw, podH, D * .5, rr, { sun: o.sun, dark: .3, cross: false }); g.fillStyle = ink(.84); g.fillRect(x + 2, pb.T + podH * .34, pw - 4, podH * .66); g.strokeStyle = PAPER; g.lineWidth = .6; g.beginPath(); for (let a = x + 5; a < x + pw - 3; a += 5.5){ g.moveTo(a, pb.T + podH * .36); g.lineTo(a, base); } g.stroke(); boxEdges(g, x, base, pw, podH, pb, rr); }
+}
+/** a Seoul shop building: every floor a different business and every business a sign */
+function shopBuilding(g, x, y, w, h, rr, o){
+  const D = clamp(h * .2, 5, 12), dx = D * DX, dy = D * DY, fw = Math.min(w - dx, 78), fh = h - dy, base = y + h;
+  if (fw < 14 || fh < 14) return;
+  const b = box(g, x, base, fw, fh, D, rr, { sun: o.sun, dark: o.dark * .5 }), T = b.T;
+  roofLife(g, b.top, 1 + Math.floor(rr() * 2), rr, o.big);
+  const gf = clamp(fh * .24, 7, 15), upper = fh - gf, floors = clamp(Math.round(upper / 9), 1, 6), fH = upper / floors, cols = clamp(Math.round(fw / 12), 2, 6), cw = fw / cols;
+  for (let r = 0; r < floors; r++){ const fy = T + r * fH;
+    for (let c = 0; c < cols; c++){ const wx = x + c * cw + cw * .14, wy = fy + fH * .14, ww = cw * .72, wh = fH * .46; if (rr() < .34) g.fillStyle = ink(.82); else g.fillStyle = ink(.1); g.fillRect(wx, wy, ww, wh); lines(g, .5, .85, add => { add(wx, wy, wx + ww, wy); add(wx, wy + wh, wx + ww, wy + wh); add(wx, wy, wx, wy + wh); add(wx + ww, wy, wx + ww, wy + wh); add(wx + ww / 2, wy, wx + ww / 2, wy + wh); }); if (o.win && rr() < .6) o.win.push([wx + ww / 2, wy + wh / 2]); }
+    if (rr() < .82) sign(g, x + 1, fy + fH * .64, fw * (.45 + rr() * .55) - 2, Math.max(2.6, fH * .3), rr, rr() < .3);
+  }
+  // the ground floor is all shop
+  const sy = T + upper; g.fillStyle = ink(.14); g.fillRect(x + 1, sy, fw - 2, gf);
+  if (rr() < .4){ g.fillStyle = ink(.86); g.fillRect(x + 1.5, sy + gf * .34, fw - 3, gf * .66); g.fillStyle = PAPER; for (let d = 0; d < fw / 6; d++) g.fillRect(x + 3 + rr() * (fw - 7), sy + gf * (.55 + rr() * .34), 1.3, 1.3); }
+  lines(g, .55, .85, add => { for (let a = x + 6; a < x + fw - 2; a += 7 + rr() * 5) add(a, sy + gf * .3, a, base); });
+  const k = rr(); if (k < .45){ for (let i = 0, n = Math.max(4, Math.round(fw / 5)); i < n; i++){ const ax = x + i * fw / n; poly(g, [[ax, sy], [ax + fw / n, sy], [ax + fw / n + .4, sy + gf * .34], [ax - .4, sy + gf * .34]]); g.fillStyle = i % 2 ? ink(.8) : PAPER; g.fill(); } brush(g, x - 1, sy + gf * .34, x + fw + 1, sy + gf * .34, .8, .92, rr); }
+  else sign(g, x + 1, sy, fw - 2, Math.max(3, gf * .3), rr, k > .75);
+  boxEdges(g, x, base, fw, fh, b, rr);
+  // a tall sign standing out from the corner, as they all do
+  if (fh > 34 && rr() < .6){ sign(g, x + fw - 1.2, T + 2, 4.2, Math.min(fh * .62, 44), rr, rr() < .5); }
+}
+/** a brick villa, three or four floors, windows with bars and something drying on the roof */
+function villa(g, x, y, w, h, rr, o){
+  const D = clamp(h * .22, 5, 12), dx = D * DX, dy = D * DY, fw = Math.min(w - dx, 62), fh = Math.min(h - dy, 54), base = y + h;
+  if (fw < 14 || fh < 12) return;
+  const b = box(g, x, base, fw, fh, D, rr, { sun: o.sun, dark: o.dark * .4 }), T = b.T;
+  roofLife(g, b.top, 1 + Math.floor(rr() * 3), rr, o.big);
+  lines(g, .42, .4, add => { for (let i = 0, n = fw * fh / 18; i < n; i++){ const a = x + rr() * (fw - 4), c = T + rr() * fh; add(a, c, a + 2.2 + rr() * 1.4, c); } });   // brick, only here and there
+  // a false mansard along the top that so many of them have
+  if (rr() < .4){ const m = clamp(fh * .1, 2.6, 5); hatch(g, [[x, T], [x + fw, T], [x + fw, T + m], [x, T + m]], 1.45, 1.8, .55, .85, rr, .03); brush(g, x - 1, T + m, x + fw + 1, T + m, .8, .92, rr); }
+  const floors = clamp(Math.round(fh / 11), 2, 4), fH = fh / floors, cols = clamp(Math.round(fw / 13), 2, 4), cw = fw / cols;
+  for (let r = 0; r < floors; r++) for (let c = 0; c < cols; c++){ const wx = x + c * cw + cw * .2, wy = T + r * fH + fH * .28, ww = cw * .6, wh = fH * .46; if (r === floors - 1 && c === 0){ g.fillStyle = ink(.92); g.fillRect(wx, T + r * fH + fH * .2, ww, fH * .8); continue; } g.fillStyle = ink(rr() < .3 ? .78 : .08); g.fillRect(wx, wy, ww, wh); lines(g, .45, .85, add => { add(wx, wy, wx + ww, wy); add(wx, wy + wh, wx + ww, wy + wh); add(wx, wy, wx, wy + wh); add(wx + ww, wy, wx + ww, wy + wh); for (let a = wx + 1.5; a < wx + ww; a += 1.8) add(a, wy, a, wy + wh); }); if (o.win && rr() < .6) o.win.push([wx + ww / 2, wy + wh / 2]); }
+  boxEdges(g, x, base, fw, fh, b, rr);
+}
+/** a small cafe: a wall of glass, lamps hanging inside, tables out front */
+function cafe(g, x, y, w, h, rr, o){
+  const terrace = 7, base = y + h - terrace, D = clamp(h * .2, 5, 10), dx = D * DX, dy = D * DY, fw = Math.min(w - dx, 66), fh = Math.min(h - dy - terrace, clamp(fw * .55, 15, 30));
+  if (fw < 14 || fh < 10) return;
+  const b = box(g, x, base, fw, fh, D, rr, { sun: o.sun, dark: o.dark * .35, cross: false }), T = b.T, top = fh * .26;
+  sign(g, x + .8, T + .8, fw - 1.6, top - 1, rr, rr() < .55);
+  g.fillStyle = ink(.1); g.fillRect(x + 1, T + top, fw - 2, fh - top);
+  lines(g, .55, .88, add => { for (let a = x + 1; a <= x + fw; a += fw / Math.max(3, Math.round(fw / 9))) add(a, T + top, a, base); });
+  lines(g, .4, .62, add => { for (let a = x + 4; a < x + fw - 2; a += 6 + rr() * 4){ const L = 2 + rr() * (fh - top) * .3; add(a, T + top, a, T + top + L); } }); g.fillStyle = ink(.9); for (let a = x + 4; a < x + fw - 2; a += 8 + rr() * 4){ g.beginPath(); g.ellipse(a, T + top + 2 + rr() * 3, 1, .8, 0, 0, 7); g.fill(); }
+  if (o.win) o.win.push([x + fw * .3, T + top + 3], [x + fw * .7, T + top + 3]);
+  boxEdges(g, x, base, fw, fh, b, rr);
+  if (rr() < .45){ const [ix, iy] = onRoof(b.top, .5, .4); parasol(g, ix, iy - 5, 4.6, rr); }
+  for (let a = x + 5; a < x + fw - 3; a += 13 + rr() * 6){ const c = y + h - 2; lines(g, .75, .95, add => { add(a - 2.6, c - 3, a + 2.6, c - 3); add(a, c - 3, a, c); add(a - 4.4, c - 2, a - 4.4, c); add(a + 4.4, c - 2, a + 4.4, c); }); }
+  const px = x + fw + 1, c = y + h - 3; g.fillStyle = PAPER; g.fillRect(px - 2, c - 3, 4, 3.6); g.strokeStyle = ink(.9); g.lineWidth = .6; g.strokeRect(px - 2, c - 3, 4, 3.6); wash(g, px, c - 6, 3.2, 3, .3, rr);
+}
+/** parked cars and the like: a few more blacks along the kerb */
+function car(g, x, y, rr, black){
+  const L = 13 + rr() * 3, H0 = 3.4; wash(g, x + L * .55, y + .8, L * .55, 1.5, .1, rr);
+  poly(g, [[x, y - .8], [x + .4, y - H0], [x + L * .22, y - H0 - .3], [x + L * .34, y - H0 - 3], [x + L * .72, y - H0 - 3], [x + L * .88, y - H0 - .2], [x + L, y - H0 + .6], [x + L, y - .8]]); g.fillStyle = PAPER; g.fill(); if (black){ g.fillStyle = ink(.92); g.fill(); } g.strokeStyle = ink(.95); g.lineWidth = .7; g.stroke();
+  poly(g, [[x + L * .37, y - H0 - .4], [x + L * .42, y - H0 - 2.3], [x + L * .68, y - H0 - 2.3], [x + L * .76, y - H0 - .4]]); g.fillStyle = black ? PAPER : ink(.8); g.fill();
+  g.fillStyle = ink(.98); for (const t of [.22, .78]){ g.beginPath(); g.ellipse(x + L * t, y - .7, 1.5, 1.5, 0, 0, 7); g.fill(); }
+}
+/** the same car, seen from behind, going up a street that runs into the picture */
+function carBack(g, x, y, rr, black){
+  const w = 8, h = 7; wash(g, x + 1, y + .6, 5, 1.2, .1, rr); poly(g, [[x - w / 2, y - .8], [x - w / 2, y - h * .55], [x - w * .36, y - h], [x + w * .36, y - h], [x + w / 2, y - h * .55], [x + w / 2, y - .8]]); g.fillStyle = PAPER; g.fill(); if (black){ g.fillStyle = ink(.92); g.fill(); } g.strokeStyle = ink(.95); g.lineWidth = .7; g.stroke();
+  g.fillStyle = black ? PAPER : ink(.8); g.fillRect(x - w * .3, y - h * .88, w * .6, h * .28); g.fillStyle = ink(.98); g.fillRect(x - w / 2, y - .9, 1.6, 1.4); g.fillRect(x + w / 2 - 1.6, y - .9, 1.6, 1.4);
 }
 
 // ── trees, rocks, water ──
@@ -197,17 +243,20 @@ function stall(g, x, y, w, h, rr){
   for (let i = 0, s = Math.max(3, Math.round(w / 5)); i < s; i++){ const ax = x - 1.5 + i * (w + 3) / s; poly(g, [[ax, y], [ax + (w + 3) / s, y], [ax + (w + 3) / s, y + h * .2], [ax, y + h * .2]]); g.fillStyle = i % 2 ? ink(.8) : PAPER; g.fill(); }
   brush(g, x - 2, y, x + w + 2, y, .8, .92, rr); brush(g, x - 2, y + h * .2, x + w + 2, y + h * .2, .7, .9, rr);
 }
-function cart(g, x, y, s, rr){   // a handcart, resting
-  const w = s * 2.2, h = s * .7; g.fillStyle = PAPER; g.fillRect(x, y - h, w, h);
-  lines(g, .75, .92, add => { add(x, y - h, x + w, y - h); add(x, y, x + w, y); add(x, y - h, x, y); add(x + w, y - h, x + w, y); add(x + w, y - h * .5, x + w + s * .95, y - h * 1.2); for (let i = 1; i < 5; i++) add(x + i * w / 5, y - h, x + i * w / 5, y); });
-  for (let i = 0; i < 5; i++){ wash(g, x + rr() * w, y - h - 1.3, 2.4, 1.6, .22, rr); } g.fillStyle = PAPER; g.beginPath(); g.arc(x + w * .5, y + s * .1, s * .42, 0, 7); g.fill(); g.strokeStyle = ink(.92); g.lineWidth = .8; g.stroke(); lines(g, .4, .85, add => { for (let i = 0; i < 6; i++){ const a = i / 6 * 3.14; add(x + w * .5 - Math.cos(a) * s * .4, y + s * .1 - Math.sin(a) * s * .4, x + w * .5 + Math.cos(a) * s * .4, y + s * .1 + Math.sin(a) * s * .4); } });
+/** a food truck with its side let down */
+function foodTruck(g, x, y, rr){
+  const L = 25, H0 = 11; wash(g, x + L * .55, y + 1, L * .55, 2, .1, rr); g.fillStyle = PAPER; g.fillRect(x, y - H0, L * .74, H0 - 1); g.strokeStyle = ink(.95); g.lineWidth = .8; g.strokeRect(x, y - H0, L * .74, H0 - 1);
+  poly(g, [[x + L * .74, y - 1], [x + L * .74, y - H0 * .78], [x + L * .9, y - H0 * .74], [x + L, y - H0 * .34], [x + L, y - 1]]); g.fillStyle = PAPER; g.fill(); g.stroke();
+  g.fillStyle = ink(.86); g.fillRect(x + 3, y - H0 * .78, L * .5, H0 * .34); lines(g, .7, .95, add => { add(x + 1.5, y - H0 * .8, x + L * .58, y - H0 * .8 - 2.4); add(x + 3, y - H0 * .44, x + L * .53, y - H0 * .44); });
+  g.fillStyle = ink(.98); for (const t of [.2, .78]){ g.beginPath(); g.ellipse(x + L * t, y - .7, 1.9, 1.9, 0, 0, 7); g.fill(); }
 }
-function boat(g, x, y, L, rr){   // a moored boat, seen from above and a little to the side
-  const pts = [[x - L / 2, y - L * .02], [x - L * .3, y + L * .16], [x + L * .3, y + L * .16], [x + L / 2, y - L * .05], [x + L * .3, y - L * .12], [x - L * .3, y - L * .1]];
+/** a small white pleasure boat at its mooring */
+function boat(g, x, y, L, rr){
+  const pts = [[x - L / 2, y - L * .02], [x - L * .3, y + L * .14], [x + L * .34, y + L * .13], [x + L / 2, y - L * .05], [x + L * .3, y - L * .1], [x - L * .3, y - L * .08]];
   g.fillStyle = PAPER; g.beginPath(); curveThrough(g, pts, true); g.closePath(); g.fill(); g.strokeStyle = ink(.95); g.lineWidth = 1; g.stroke();
-  g.save(); g.clip(); lines(g, .5, .7, add => { for (let a = x - L / 2; a < x + L / 2; a += 2.4) add(a, y - L * .14, a + .6, y + L * .18); }); g.restore();
-  if (rr() < .6){ const c = [[x - L * .16, y - L * .03], [x + L * .14, y - L * .03], [x + L * .14, y - L * .2], [x - L * .16, y - L * .2]]; paper(g, c); hatch(g, c, 1.2, 1.5, .55, .85, rr, .02); lines(g, .7, .95, add => { add(c[0][0], c[0][1], c[1][0], c[1][1]); add(c[3][0], c[3][1], c[2][0], c[2][1]); add(c[0][0], c[0][1], c[3][0], c[3][1]); add(c[1][0], c[1][1], c[2][0], c[2][1]); }); }
-  lines(g, .45, .5, add => { for (let i = 0; i < 4; i++){ const a = x - L * .4 + rr() * L * .8, b = y + L * .2 + rr() * 2.5; add(a, b, a + 3 + rr() * 5, b); } });
+  const c = [[x - L * .24, y - L * .02], [x + L * .14, y - L * .02], [x + L * .14, y - L * .2], [x - L * .24, y - L * .2]]; paper(g, c); lines(g, .7, .95, add => { add(c[0][0], c[0][1], c[1][0], c[1][1]); add(c[3][0], c[3][1], c[2][0], c[2][1]); add(c[0][0], c[0][1], c[3][0], c[3][1]); add(c[1][0], c[1][1], c[2][0], c[2][1]); });
+  g.fillStyle = ink(.86); for (let a = c[0][0] + 2, n = 0; a < c[1][0] - 2 && n < 6; a += L * .09, n++) g.fillRect(a, y - L * .16, L * .055, L * .07);
+  lines(g, .45, .5, add => { for (let i = 0; i < 4; i++){ const a = x - L * .4 + rr() * L * .8, b = y + L * .18 + rr() * 2.5; add(a, b, a + 3 + rr() * 5, b); } });
 }
 
 // ── the land ──
@@ -223,123 +272,157 @@ export const inRiver = (x, y, W, H, margin = 0) => Math.abs(x - riverX(y, W, H))
 
 /** says what each block is: the river first, then quarters by the field. Walkers only wander in park, market and plaza */
 export function planTown(blocks, W, H){
-  const rr = mulberry(4021), f = field(31);
+  const rr = mulberry(4021), f = field(31), bizX = riverX(H * .42, W, H) + W * .13, bizY = H * .42, bizR = Math.min(W, H) * .3;
   for (const b of blocks){
-    const near = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h], [b.x + b.w / 2, b.y + b.h / 2]].some(([x, y]) => inRiver(x, y, W, H, 8));
-    const n = f(b.x / W * 3.4 + 1.3, b.y / H * 2.6 + .4), k = rr();
-    b.kind = near ? 'bank' : n < .38 ? (k < .8 ? 'park' : 'plaza') : n > .68 ? (k < .9 ? 'bld' : 'market') : (k < .7 ? 'bld' : k < .9 ? 'market' : k < .95 ? 'plaza' : 'park');
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, near = [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h], [cx, cy]].some(([x, y]) => inRiver(x, y, W, H, 8));
+    const n = f(b.x / W * 3.4 + 1.3, b.y / H * 2.6 + .4), k = rr(), inBiz = Math.hypot((cx - bizX) / 1.3, cy - bizY) < bizR;
+    // an office quarter by the river, apartment estates, low streets of shops and cafes, parks where the field falls away
+    b.kind = near ? 'bank' : inBiz ? (k < .84 ? 'biz' : k < .94 ? 'plaza' : 'market') : n < .43 ? (k < .84 ? 'park' : 'plaza') : n > .63 ? (k < .72 ? 'apt' : k < .9 ? 'low' : 'biz') : (k < .68 ? 'low' : k < .9 ? 'market' : k < .96 ? 'apt' : 'plaza');
     b.dense = clamp((n - .2) * 1.6, 0, 1);
-    // where people may wander inside a block. In a market that's the ground in front of the shops
-    b.open = b.kind === 'market' ? { x: b.x, y: b.y + b.h * .42, w: b.w, h: b.h * .58 } : b;
+    // where people may wander inside a block. Elsewhere it's all building
+    b.open = b.kind === 'market' ? { x: b.x, y: b.y + b.h * .42, w: b.w, h: b.h * .58 } : (b.kind === 'park' || b.kind === 'plaza') ? b : null;
   }
 }
 
-function drawLot(g, x, y, w, h, rr, o){
-  const k = rr(), style = o.style;
-  if (w < 16 || h < 14) return;
-  if (style === 'tile' || (style === 'mix' && k < .48)) tiledHouse(g, x, y, w, h, rr, o);
-  else if (k < .72) gableHouse(g, x, y + h - Math.min(h, w * .85), w, Math.min(h, w * .85), rr, o);
-  else shopHouse(g, x, y, Math.min(w, 90), h, rr, o);
-}
-/** the wall of a compound along a street: a tile cap, stone below, and a gate now and then */
-function compoundWall(g, x, y, w, rr){
-  const hgt = 6.5, pts = [[x, y - hgt], [x + w, y - hgt], [x + w, y], [x, y]]; paper(g, pts);
-  lines(g, .45, .5, add => { for (let i = 0; i < w / 6; i++){ const a = x + rr() * (w - 6), b = y - rr() * (hgt - 3) - 1; add(a, b, a + 3 + rr() * 3, b); } });
-  lines(g, .65, .85, add => { for (let a = x; a < x + w; a += 2.2) add(a, y - hgt - 2.2, a + .3, y - hgt + .3); });
-  longBrush(g, x, y - hgt - 2.6, x + w, y - hgt - 2.6, 1.05, .96, rr, 0); longBrush(g, x, y - hgt + .4, x + w, y - hgt + .4, .7, .85, rr, .05); longBrush(g, x, y, x + w, y, 1, .95, rr, .04);
-  for (let a = x + 16 + rr() * 30; a < x + w - 16; a += 56 + rr() * 60){ const gw = 11; poly(g, [[a, y - hgt - 2], [a + gw, y - hgt - 2], [a + gw, y], [a, y]]); g.fillStyle = ink(.92); g.fill();
-    tileSlope(g, [a - 1, y - hgt - 6.4], [a + gw + 1, y - hgt - 6.4], [a + gw + 3.5, y - hgt - 2.4], [a - 3.5, y - hgt - 2.4], rr, { lift: .8, sun: .3, dark: .9, gap: 1.9 }); swoop(g, [a - 3.5, y - hgt - 3.2], [a + gw + 3.5, y - hgt - 3.2], .8, 1, .95, rr); swoop(g, [a - 2, y - hgt - 7], [a + gw + 2, y - hgt - 7], .3, 1.1, .96, rr); }
-}
-/** a block is packed: rows of houses behind one another, with roofs overlapping and a black pine showing between them */
-function drawBuildings(g, b, rr, env, ok){
-  const { W, H, win } = env, f = env.f, style = f(b.x / W * 5, b.y / H * 5) < .46 ? 'tile' : 'mix', walled = style === 'tile' && b.h > 44 && !ok, wallH = walled ? 8 : 0;
-  const usable = b.h - wallH, rows = clamp(Math.round(usable / 40), 1, 3), rowH = usable / rows;
+const lowBuilding = (g, x, y, w, h, rr, o) => { const k = rr(); (k < .4 ? villa : k < .78 ? shopBuilding : cafe)(g, x, y, w, h, rr, o); };
+/** low streets are packed: rows of buildings behind one another, with a black pine showing between them */
+function drawLowRise(g, b, rr, env, ok, make = lowBuilding, ratio = [1, 1.05]){
+  const { win } = env, usable = b.h, rows = clamp(Math.round(usable / 42), 1, 3), rowH = usable / rows;
   for (let r = 0; r < rows; r++){
-    const rh = r === rows - 1 ? rowH * 1.16 : rowH * 1.42, bottom = b.y + usable - (rows - 1 - r) * rowH, ry = bottom - rh;
-    const parts = []; let tot = 0, left = b.w; while (left > 0){ const lw = Math.min(left, (rh * (1.25 + rr() * .95))); parts.push(lw); left -= lw; tot += lw; }
+    const rh = r === rows - 1 ? rowH * 1.1 : rowH * 1.42, bottom = b.y + usable - (rows - 1 - r) * rowH, ry = bottom - rh, parts = []; let left = b.w;
+    while (left > 0){ const lw = Math.min(left, rh * (ratio[0] + rr() * ratio[1])); parts.push(lw); left -= lw; }
     let x = b.x;
     for (const lw of parts){
-      const hgt = rh * (.8 + rr() * .2), cy = ry + rh - hgt, clear = !ok || ok(x, ry + rh, lw, rh);
-      if (clear && rr() < .3) { const s = clamp(rh * .44, 8, 23), px = x + lw * (.15 + rr() * .7); (rr() < .78 ? pine : leafTree)(g, px, cy + hgt * .42, s, rr); }
-      if (clear && rr() > .05 + (1 - b.dense) * .14) drawLot(g, x + 1.2, cy, lw - 2.4, hgt, rr, { win, sun: .35 + rr() * .6, dark: .3 + b.dense * .7, style, big: rh > 40 });
+      const hgt = rh * (.78 + rr() * .22), cy = ry + rh - hgt, clear = !ok || ok(x, ry + rh, lw, rh);
+      if (clear && rr() < .22){ const s = clamp(rh * .4, 8, 20), px = x + lw * (.15 + rr() * .7); (rr() < .55 ? pine : leafTree)(g, px, cy + hgt * .4, s, rr); }
+      if (clear && rr() > .05 + (1 - b.dense) * .14) make(g, x + 1.2, cy, lw - 2.4, hgt, rr, { win, sun: .35 + rr() * .6, dark: .3 + b.dense * .7, big: rh > 40 });
       x += lw;
     }
   }
-  if (walled) compoundWall(g, b.x, b.y + b.h, b.w, rr);
+}
+/** an estate: long slabs, one behind the other, cars and pines in the gaps, a low fence along the street */
+function drawApartments(g, b, rr, env){
+  const { win } = env, rows = b.h > 78 ? 2 : 1, sun = .4 + rr() * .5;
+  for (let r = 0; r < rows; r++){
+    const rh = rows === 2 ? b.h * (r === 0 ? .62 : .66) : b.h, ry = r === 0 ? b.y : b.y + b.h - rh, two = b.w > 150 && rr() < .6;
+    for (let i = 0, n = two ? 2 : 1; i < n; i++){ const sw = b.w / n, x = b.x + i * sw;
+      if (rr() < .5) pine(g, x + sw * (.1 + rr() * .8), ry + rh * .4, clamp(rh * .34, 9, 20), rr);
+      apartment(g, x + 2, ry, sw - 4, rh * .92, rr, { win, sun, dark: .3 + b.dense * .7 });
+    }
+    // what lies in front of the slab
+    const gy = ry + rh * .985;
+    for (let a = b.x + 6 + rr() * 16; a < b.x + b.w - 18; a += 18 + rr() * 26){ const k = rr(); if (k < .5) car(g, a, gy, rr, rr() < .45); else if (k < .85) leafTree(g, a + 4, gy, clamp(rh * .13, 6, 10), rr); }
+  }
+  longBrush(g, b.x, b.y + b.h, b.x + b.w, b.y + b.h, .7, .8, rr, .08);
+  lines(g, .45, .6, add => { for (let a = b.x; a < b.x + b.w; a += 3.6) if (rr() < .9) add(a, b.y + b.h - 2.6, a, b.y + b.h); });
+}
+/** the office quarter: towers side by side, ground plazas with trees */
+function drawTowers(g, b, rr, env){
+  const { win } = env, n = Math.max(1, Math.round(b.w / (48 + rr() * 26))), tw = b.w / n, sun = .35 + rr() * .55;
+  for (let i = 0; i < n; i++){ const w = tw * (.76 + rr() * .2), x = b.x + i * tw + (tw - w) * rr(), hgt = b.h * (.84 + rr() * .16); tower(g, x, b.y + b.h - hgt, w, hgt, rr, { win, sun, rise: (.3 + rr() * .7) * Math.min(48, b.h * .55) }); }
+  for (let a = b.x + 8 + rr() * 16; a < b.x + b.w - 6; a += 24 + rr() * 24) leafTree(g, a, b.y + b.h + 1, clamp(b.h * .1, 6, 9), rr);
 }
 function drawPark(g, b, rr){
   const { x, y, w, h } = b;
-  grass(g, x, y, w, h, Math.floor(w * h / 160), rr);
-  // a path, in two loose lines
-  const py = y + h * (.35 + rr() * .3), pz = y + h * (.35 + rr() * .3);
-  lines(g, .55, .4, add => { add(x, py, x + w, pz); add(x, py + 6, x + w, pz + 7); });
+  grass(g, x, y, w, h, Math.floor(w * h / 150), rr);
+  // a path that wanders, in two loose lines
+  const py = y + h * (.3 + rr() * .4), pz = y + h * (.3 + rr() * .4), bend = (rr() - .5) * h * .5;
+  g.strokeStyle = ink(.5); g.lineWidth = .6; for (const off of [0, 6.5]){ g.beginPath(); g.moveTo(x, py + off); g.quadraticCurveTo(x + w / 2, (py + pz) / 2 + bend + off, x + w, pz + off); g.stroke(); }
   const items = [], n = Math.max(2, Math.floor(w * h / 2400));
-  if (w > 70 && h > 50 && rr() < .55){ const px = x + w * (.3 + rr() * .4), pyy = y + h * (.5 + rr() * .2), r = Math.min(w, h) * .24; items.push({ y: pyy + r * .4, draw: () => { g.fillStyle = PAPER; g.beginPath(); curveThrough(g, blobPts(px, pyy, r * 1.3, r * .62, 10, .2, rr), true); g.closePath(); g.fill(); g.strokeStyle = ink(.85); g.lineWidth = .9; g.stroke(); lines(g, .45, .5, add => { for (let i = 0; i < 12; i++){ const a = px + (rr() - .5) * r * 1.8, c = pyy + (rr() - .5) * r * .8; add(a, c, a + 3 + rr() * 5, c); } }); rock(g, px + r * 1.1, pyy + r * .4, 3.6, rr); rock(g, px - r * 1.05, pyy + r * .25, 2.6, rr); } }); }
+  if (w > 70 && h > 50 && rr() < .5){ const px = x + w * (.3 + rr() * .4), pyy = y + h * (.5 + rr() * .2), r = Math.min(w, h) * .24; items.push({ y: pyy + r * .4, draw: () => { g.fillStyle = PAPER; g.beginPath(); curveThrough(g, blobPts(px, pyy, r * 1.3, r * .62, 10, .2, rr), true); g.closePath(); g.fill(); g.strokeStyle = ink(.85); g.lineWidth = .9; g.stroke(); lines(g, .45, .5, add => { for (let i = 0; i < 12; i++){ const a = px + (rr() - .5) * r * 1.8, c = pyy + (rr() - .5) * r * .8; add(a, c, a + 3 + rr() * 5, c); } }); rock(g, px + r * 1.1, pyy + r * .4, 3.6, rr); rock(g, px - r * 1.05, pyy + r * .25, 2.6, rr); } }); }
   // pines stand in groves: the blacks of the picture come in clumps, as in 태평성시도
   for (let i = 0, groves = Math.max(1, Math.round(n / 2.4)); i < groves; i++){ const gx = x + 14 + rr() * (w - 28), gy = y + h * (.4 + rr() * .58), c = 2 + Math.floor(rr() * 4); for (let k = 0; k < c; k++){ const tx = clamp(gx + (rr() - .5) * 44, x + 6, x + w - 6), ty = clamp(gy + (rr() - .5) * 20, y + 16, y + h), s = clamp(h * (.2 + rr() * .14), 10, 26); items.push({ y: ty, draw: () => pine(g, tx, ty, s, rr) }); } }
   for (let i = 0; i < n; i++){ const tx = x + 8 + rr() * (w - 16), ty = y + 12 + rr() * (h - 14), s = clamp(h * (.14 + rr() * .12), 7, 18), r = rr(); items.push({ y: ty, draw: () => { if (r < .78) leafTree(g, tx, ty, s * .9, rr); else rock(g, tx, ty, s * .3, rr); } }); }
-  if (w > 80 && h > 56 && rr() < .5){ const px = x + w * (.2 + rr() * .5), py2 = y + h * .1, s = clamp(h * .46, 26, 54); items.push({ y: py2 + s, draw: () => pavilion(g, px, py2, s * 1.05, s, rr) }); }
+  // somewhere to sit, somewhere to play, a bit of shade
+  for (let i = 0, m = Math.max(1, Math.round(w / 70)); i < m; i++){ const bx = x + 6 + rr() * (w - 22), by = y + h * (.3 + rr() * .65); items.push({ y: by, draw: () => bench(g, bx, by, rr) }); }
+  if (w > 76 && h > 46){ const r = rr(), px = x + w * (.14 + rr() * .54), py2 = y + h * (.55 + rr() * .3); if (r < .55) items.push({ y: py2, draw: () => playground(g, px, py2, rr) }); else items.push({ y: py2, draw: () => pergola(g, px, py2, rr) }); }
   items.sort((a, c) => a.y - c.y); for (const it of items) it.draw();
 }
-/** a small open pavilion with a tiled roof and four posts */
-function pavilion(g, x, y, w, h, rr){
-  const rh = h * .55, over = 3, E0 = [x - over, y + rh], E1 = [x + w + over, y + rh], R0 = [x + w * .3, y], R1 = [x + w * .7, y];
-  lines(g, 1.05, .95, add => { for (let i = 0; i < 3; i++){ const a = x + 2 + i * (w - 4) / 2; add(a, y + rh, a, y + h); } });
-  lines(g, .7, .7, add => { add(x, y + h * .88, x + w, y + h * .88); });
-  tileSlope(g, R0, R1, E1, E0, rr, { lift: 1.8, sun: .6, dark: .8, gap: 2.2 }); swoop(g, E0, E1, 2.2, 1.4, .95, rr); endTiles(g, E0, E1, 1.6, rr); swoop(g, [R0[0] - 2, R0[1] - 1.6], [R1[0] + 2, R1[1] - 1.6], .5, 1.5, .98, rr);
-  brush(g, R0[0], R0[1], E0[0], E0[1] - 1.8, 1, .92, rr); brush(g, R1[0], R1[1], E1[0], E1[1] - 1.8, 1, .92, rr);
+function bench(g, x, y, rr){ lines(g, .9, .95, add => { add(x, y - 2.4, x + 11, y - 2.4); add(x, y - 4.4, x + 11, y - 4.4); }); lines(g, .7, .92, add => { add(x + 1.2, y - 4.4, x + 1.2, y); add(x + 9.8, y - 4.4, x + 9.8, y); }); }
+/** a slide and a swing on a patch of sand */
+function playground(g, x, y, rr){
+  g.fillStyle = PAPER; g.beginPath(); curveThrough(g, blobPts(x + 10, y - 2, 19, 7, 9, .2, rr), true); g.closePath(); g.fill(); g.strokeStyle = ink(.55); g.lineWidth = .55; g.stroke();
+  g.fillStyle = ink(.6); for (let i = 0; i < 26; i++) g.fillRect(x - 6 + rr() * 32, y - 7 + rr() * 10, .7, .7);
+  lines(g, .85, .95, add => { add(x, y, x, y - 11); add(x + 2.6, y, x + 2.6, y - 11); for (let a = y - 2; a > y - 11; a -= 2.4) add(x, a, x + 2.6, a); add(x + 2.6, y - 11, x + 12, y); add(x + 2.6, y - 9.4, x + 12, y + 1.2); });
+  lines(g, .8, .95, add => { add(x + 16, y, x + 19, y - 11); add(x + 22, y, x + 19, y - 11); add(x + 19, y - 11, x + 31, y - 11); add(x + 28, y, x + 31, y - 11); add(x + 34, y, x + 31, y - 11); });
+  lines(g, .45, .85, add => { add(x + 23, y - 11, x + 23, y - 3); add(x + 26, y - 11, x + 26, y - 3); }); g.fillStyle = ink(.92); g.fillRect(x + 22.2, y - 3.2, 4.6, 1);
+}
+/** slats on four posts, a little shade */
+function pergola(g, x, y, rr){
+  const w = 24, d = 8, h = 10;
+  lines(g, 1, .95, add => { add(x, y, x, y - h); add(x + w, y, x + w, y - h); add(x + d, y - d * .8, x + d, y - d * .8 - h); add(x + w + d, y - d * .8, x + w + d, y - d * .8 - h); });
+  const top = [[x + d, y - h - d * .8], [x + w + d, y - h - d * .8], [x + w, y - h], [x, y - h]]; lines(g, .7, .95, add => { add(top[3][0], top[3][1], top[2][0], top[2][1]); add(top[0][0], top[0][1], top[1][0], top[1][1]); for (let i = 0; i <= 8; i++){ const a = P(top[0], top[1], i / 8), b = P(top[3], top[2], i / 8); add(a[0], a[1], b[0], b[1]); } });
+  bench(g, x + 6, y - 2, rr);
 }
 function drawMarket(g, b, rr, env){
   const { x, y, w, h } = b, items = [], open = b.open, backH = open.y - y;
-  // a row of shops behind, then stalls, and the open ground in front is where people mill about
-  if (backH > 16) drawBuildings(g, { x, y, w, h: backH, dense: .8 }, rr, { ...env, f: () => .9 });
+  // a row of shops and cafes behind, stalls in front of them, and the open ground is where people mill about
+  if (backH > 16) drawLowRise(g, { x, y, w, h: backH, dense: .8 }, rr, env);
   lines(g, .5, .22, add => { for (let i = 0; i < open.w * open.h / 300; i++){ const a = x + rr() * w, c = open.y + rr() * open.h; add(a, c, a + 2 + rr() * 3, c + (rr() - .5)); } });
   const n = Math.max(2, Math.floor(w / 22)), sw = (w - 6) / n, sh = clamp(open.h * .34, 11, 20);
   for (let i = 0; i < n; i++){ if (rr() < .1) continue; const sx = x + 3 + i * sw, sy = open.y + rr() * 2; items.push({ y: sy + sh, draw: () => stall(g, sx + 1, sy, sw - 2.4, sh, rr) }); }
   for (let i = 0, m = Math.max(1, Math.floor(w / 38)); i < m; i++){ const px = x + 12 + (i + rr() * .5) * (w - 22) / m, py = y + h * (.84 + rr() * .1), r = clamp(open.h * .2, 6, 12); items.push({ y: py, draw: () => parasol(g, px, py - r, r, rr) }); }
-  if (open.h > 40){ const cy = y + h * .7, cx = x + w * .12 + rr() * w * .6; items.push({ y: cy, draw: () => cart(g, cx, cy, 5.2, rr) }); }
-  for (let i = 0; i < 9; i++){ const a = x + 4 + rr() * (w - 8), c = open.y + open.h * (.45 + rr() * .5); items.push({ y: c, draw: () => { g.fillStyle = PAPER; const r = 1.8 + rr() * 1.6; g.beginPath(); g.ellipse(a, c, r, r * .75, 0, 0, 7); g.fill(); g.strokeStyle = ink(.85); g.lineWidth = .55; g.stroke(); lines(g, .4, .7, add => { add(a - r * .7, c - r * .2, a + r * .7, c - r * .2); add(a - r * .7, c + r * .2, a + r * .7, c + r * .2); }); } }); }   // baskets and jars
+  if (open.h > 40){ const cy = y + h * .74, cx = x + w * .12 + rr() * w * .6; items.push({ y: cy, draw: () => foodTruck(g, cx, cy, rr) }); }
+  for (let i = 0; i < 6; i++){ const a = x + 4 + rr() * (w - 8), c = open.y + open.h * (.5 + rr() * .45); items.push({ y: c, draw: () => { const r = 1.8 + rr() * 1.2; lines(g, .7, .92, add => { add(a - r, c - 2.6, a + r, c - 2.6); add(a, c - 2.6, a, c); add(a - r - 1.6, c - 1.6, a - r - 1.6, c); add(a + r + 1.6, c - 1.6, a + r + 1.6, c); }); } }); }   // plastic tables and stools
   items.sort((a, c) => a.y - c.y); for (const it of items) it.draw();
 }
 function drawPlaza(g, b, rr){
   const { x, y, w, h } = b, cx = x + w / 2, cy = y + h / 2;
   // a few paving stones showing, here and there, the rest left to the paper
-  lines(g, .42, .32, add => { for (let i = 0; i < w * h / 500; i++){ const a = x + rr() * (w - 12), c = y + rr() * (h - 6), pw = 5 + rr() * 5, ph = 3 + rr() * 2; add(a, c, a + pw, c); add(a, c + ph, a + pw, c + ph); add(a, c, a, c + ph); add(a + pw, c, a + pw, c + ph); } });
-  const r = Math.min(w, h) * .13, kind = rr();
-  if (kind < .5){ // a well
-    g.fillStyle = PAPER; g.beginPath(); g.ellipse(cx, cy, r, r * .55, 0, 0, 7); g.fill(); g.strokeStyle = ink(.92); g.lineWidth = 1; g.stroke(); g.fillStyle = ink(.86); g.beginPath(); g.ellipse(cx, cy, r * .68, r * .36, 0, 0, 7); g.fill();
-    lines(g, .8, .92, add => { add(cx - r, cy, cx - r, cy - r * 1.4); add(cx + r, cy, cx + r, cy - r * 1.4); add(cx - r * 1.1, cy - r * 1.4, cx + r * 1.1, cy - r * 1.4); add(cx, cy - r * 1.4, cx, cy - r * .3); });
-  } else { // a stone lantern
-    const s = r * 1.3; hatch(g, [[cx - s * .3, cy - s], [cx + s * .3, cy - s], [cx + s * .3, cy], [cx - s * .3, cy]], 1.4, 1.5, .5, .4, rr); lines(g, .9, .92, add => { add(cx - s * .3, cy - s, cx - s * .3, cy); add(cx + s * .3, cy - s, cx + s * .3, cy); add(cx - s * .46, cy, cx + s * .46, cy); }); swoop(g, [cx - s * .6, cy - s], [cx + s * .6, cy - s], .4, 1.3, .95, rr); g.fillStyle = ink(.9); g.fillRect(cx - s * .13, cy - s * .86, s * .26, s * .3);
+  lines(g, .42, .32, add => { for (let i = 0; i < w * h / 450; i++){ const a = x + rr() * (w - 12), c = y + rr() * (h - 6), pw = 6 + rr() * 6, ph = 3.4; add(a, c, a + pw, c); add(a, c + ph, a + pw, c + ph); add(a, c, a, c + ph); add(a + pw, c, a + pw, c + ph); } });
+  const r = Math.min(w, h) * .14, kind = rr();
+  if (kind < .55){ // a fountain, low and round
+    g.fillStyle = PAPER; g.beginPath(); g.ellipse(cx, cy, r * 1.4, r * .7, 0, 0, 7); g.fill(); g.strokeStyle = ink(.92); g.lineWidth = 1; g.stroke(); g.lineWidth = .55; g.strokeStyle = ink(.6); g.beginPath(); g.ellipse(cx, cy + .6, r * 1.15, r * .54, 0, 0, 7); g.stroke();
+    g.strokeStyle = ink(.7); g.lineWidth = .55; g.beginPath(); for (const d of [-1, -.5, .5, 1]){ g.moveTo(cx, cy - r * .1); g.quadraticCurveTo(cx + d * r * .5, cy - r * 1.3, cx + d * r * .9, cy); } g.moveTo(cx, cy); g.lineTo(cx, cy - r * 1.1); g.stroke();
+  } else { // the entrance to the subway: a canopy and dark stairs going down
+    const sw = clamp(w * .2, 16, 28), sh = 12, sx = cx - sw / 2, sb = cy + sh / 2; g.fillStyle = ink(.92); g.fillRect(sx + 2, sb - sh * .7, sw - 4, sh * .7); g.fillStyle = PAPER; for (let k = 1; k < 4; k++) g.fillRect(sx + 3, sb - k * 2.4, sw - 6, .8);
+    const t = sb - sh, top = [[sx - 1.5, t], [sx + sw + 1.5, t], [sx + sw + 4, t - 3.4], [sx + 1, t - 3.4]]; paper(g, top); lines(g, .75, .95, add => { add(top[0][0], top[0][1], top[1][0], top[1][1]); add(top[1][0], top[1][1], top[2][0], top[2][1]); add(top[2][0], top[2][1], top[3][0], top[3][1]); add(top[3][0], top[3][1], top[0][0], top[0][1]); add(sx + 1, t, sx + 1, sb); add(sx + sw - 1, t, sx + sw - 1, sb); });
   }
-  for (const [tx, ty] of [[x + 8, y + 12], [x + w - 8, y + h * .45], [x + w * .25, y + h - 2]]) if (rr() < .6) (rr() < .5 ? pine : leafTree)(g, tx, ty, clamp(h * .17, 7, 15), rr);
+  for (const [tx, ty] of [[x + 8, y + 12], [x + w - 8, y + h * .45], [x + w * .25, y + h - 2]]) if (rr() < .7) (rr() < .35 ? pine : leafTree)(g, tx, ty, clamp(h * .17, 7, 15), rr);
+  for (let i = 0; i < 3; i++) bench(g, x + 6 + rr() * (w - 20), y + h * (.25 + rr() * .7), rr);
 }
 function drawBank(g, b, rr, env){
   const { W, H } = env, clear = (x, y, w, h) => [[x, y], [x + w, y], [x, y - h], [x + w, y - h], [x + w / 2, y - h / 2]].every(([a, c]) => !inRiver(a, c, W, H, 10));
-  drawBuildings(g, b, rr, env, clear);
-  // whatever the houses leave along the water: willows, grass
-  for (let i = 0, n = Math.round(b.w / 26); i < n; i++){ const tx = b.x + rr() * b.w, ty = b.y + rr() * b.h; if (inRiver(tx, ty, W, H, 12) || !inRiver(tx, ty, W, H, 34)) continue; if (rr() < .55) willow(g, tx, ty, clamp(b.h * .3, 11, 26), rr); else grass(g, tx - 10, ty - 6, 20, 12, 5, rr); }
+  // Seoul faces its river with apartments
+  if (env.f(b.x / W * 4, b.y / H * 4) > .5) drawLowRise(g, b, rr, env, clear, apartment, [1.3, 1]); else drawLowRise(g, b, rr, env, clear);
+  // whatever the buildings leave along the water is park: willows, grass, a bench, a bicycle path
+  for (let i = 0, n = Math.round(b.w / 22); i < n; i++){ const tx = b.x + rr() * b.w, ty = b.y + rr() * b.h; if (inRiver(tx, ty, W, H, 12) || !inRiver(tx, ty, W, H, 34)) continue; const k = rr(); if (k < .5) willow(g, tx, ty, clamp(b.h * .3, 11, 26), rr); else if (k < .66) bench(g, tx, ty, rr); else grass(g, tx - 10, ty - 6, 20, 12, 5, rr); }
 }
 
 // ── streets ──
 function streetLife(g, env, rr){
   const { nodes, streetsX, streetsY, W, H } = env;
-  // the kerbs lift and land, so the streets are bare paper with an edge drawn only here and there
+  // lane paint: every third street is a boulevard, with a double line
+  streetsY.forEach((sy, j) => { if (sy > H + 10) return; setDepth(sy, H); const wide = j % 3 === 1;
+    lines(g, wide ? .75 : .6, wide ? .55 : .36, add => { for (let x = (rr() * 18); x < W; x += wide ? 13 : 22){ if (inRiver(x + 5, sy, W, H, 4)) continue; if (wide){ add(x, sy - 1, x + 12, sy - 1); add(x, sy + 1, x + 12, sy + 1); } else add(x, sy, x + 9, sy); } }); });
+  streetsX.forEach((sx, i) => { const wide = i % 3 === 1; lines(g, wide ? .75 : .6, wide ? .5 : .32, add => { for (let y = streetsY[0] + rr() * 18; y < H; y += wide ? 13 : 22){ if (inRiver(sx, y + 5, W, H, 4)) continue; if (wide){ add(sx - 1, y, sx - 1, y + 12); add(sx + 1, y, sx + 1, y + 12); } else add(sx, y, sx, y + 9); } }); });
   for (const n of nodes){
     if (n.x < -30 || n.x > W + 30 || n.y > H + 30 || inRiver(n.x, n.y, W, H, 24)) continue;
     setDepth(n.y, H);
     const k = rr();
-    if (k < .34){ const dir = rr() < .5; lines(g, 1.4, .82, add => { for (let i = -2; i <= 2; i++){ if (dir) add(n.x + 19, n.y + i * 5.2, n.x + 30, n.y + i * 5.2); else add(n.x + i * 6, n.y + 16, n.x + i * 6, n.y + 27); } }); }   // a crossing, in five bars
-    else if (k < .46){ g.strokeStyle = ink(.85); g.lineWidth = .8; g.beginPath(); g.ellipse(n.x + (rr() - .5) * 18, n.y + (rr() - .5) * 8, 3.8, 2.3, 0, 0, 7); g.stroke(); }   // a manhole
-    else if (k < .55) cart(g, n.x + 20 + rr() * 30, n.y + 11 + rr() * 2, 5, rr);
-    // a puddle with the sky in it
-    if (rr() < .1){ const px = n.x + 24 + rr() * 50, py = n.y + (rr() - .5) * 12; lines(g, .5, .6, add => { for (let i = 0; i < 4; i++) add(px + rr() * 4, py + i * 1.7, px + 8 + rr() * 8, py + i * 1.7); }); }
+    if (k < .5){ const dir = rr() < .5; lines(g, 1.6, .85, add => { for (let i = -3; i <= 3; i++){ if (dir) add(n.x + 19, n.y + i * 3.8, n.x + 31, n.y + i * 3.8); else add(n.x + i * 4.6, n.y + 16, n.x + i * 4.6, n.y + 27); } }); }   // a crossing
+    if (rr() < .14){ g.strokeStyle = ink(.85); g.lineWidth = .8; g.beginPath(); g.ellipse(n.x + (rr() - .5) * 18, n.y + (rr() - .5) * 8, 3.8, 2.3, 0, 0, 7); g.stroke(); }   // a manhole
+    if (rr() < .1){ const px = n.x + 24 + rr() * 50, py = n.y + (rr() - .5) * 12; lines(g, .5, .6, add => { for (let i = 0; i < 4; i++) add(px + rr() * 4, py + i * 1.7, px + 8 + rr() * 8, py + i * 1.7); }); }   // a puddle with the sky in it
   }
+  depth = 1;
+}
+/** after the buildings, so they stand in front: traffic, street trees, signals, bus stops */
+function streetFront(g, env, rr){
+  const { nodes, streetsX, streetsY, W, H } = env, items = [];
+  streetsY.forEach((sy, j) => { const wide = j % 3 === 1; for (let x = rr() * 40; x < W; x += wide ? 40 + rr() * 34 : 90 + rr() * 90){ if (inRiver(x, sy, W, H, 20) || streetsX.some(a => Math.abs(a - x) < 24)) continue; const k = rr(), ky = sy + 14; if (wide && k < .55) items.push({ y: ky, draw: () => leafTree(g, x, ky, 8 + rr() * 2.4, rr) }); else if (k < .78) items.push({ y: ky - 1, draw: () => car(g, x - 6, ky - 1, rr, rr() < .4) }); else if (k < .86) items.push({ y: ky, draw: () => busStop(g, x - 9, ky, rr) }); } });
+  streetsX.forEach((sx, i) => { const wide = i % 3 === 1; for (let y = streetsY[0] + rr() * 40; y < H; y += wide ? 38 + rr() * 30 : 80 + rr() * 80){ if (inRiver(sx, y, W, H, 20) || streetsY.some(a => Math.abs(a - y) < 22)) continue; const k = rr(); if (wide && k < .5) items.push({ y, draw: () => leafTree(g, sx + 15, y, 7.6 + rr() * 2, rr) }); else if (k < .78) items.push({ y, draw: () => carBack(g, sx + 9, y, rr, rr() < .4) }); } });
+  for (const n of nodes){ if (n.x < 0 || n.x > W || n.y > H || inRiver(n.x, n.y, W, H, 24) || rr() > .34) continue; const x = n.x - 17, y = n.y + 14; items.push({ y, draw: () => { lines(g, .85, .95, add => { add(x, y, x, y - 13); add(x, y - 13, x + 5, y - 13); }); g.fillStyle = ink(.95); g.fillRect(x + 4.4, y - 14.6, 4.6, 3); } }); }
+  items.sort((a, b) => a.y - b.y); for (const it of items){ setDepth(it.y, H); it.draw(); }
+  depth = 1;
+}
+function busStop(g, x, y, rr){
+  const w = 18; poly(g, [[x, y - 9], [x + w, y - 9], [x + w + 2.6, y - 11.4], [x + 2.6, y - 11.4]]); g.fillStyle = PAPER; g.fill(); g.strokeStyle = ink(.92); g.lineWidth = .7; g.stroke();
+  lines(g, .75, .95, add => { add(x + 1, y - 9, x + 1, y); add(x + w - 1, y - 9, x + w - 1, y); add(x + 3, y - 3.4, x + w - 3, y - 3.4); }); g.fillStyle = ink(.86); g.fillRect(x + w + 2, y - 10, 2.2, 10);
 }
 /** poles and sagging wires: the long diagonals over the top of everything */
 function wires(g, env, rr){
   const { blocks, W, H } = env, poles = [];
-  for (const b of blocks){ if (b.x > W || b.y > H || b.y < 30 || b.kind === 'park' || rr() > .3) continue; const x = b.x + b.w + 3, y = b.y + b.h + 2; if (!inRiver(x, y, W, H, 30)) poles.push([x, y, clamp((y / H) * 46, 18, 42)]); }
+  for (const b of blocks){ if (b.x > W || b.y > H || b.y < 30 || (b.kind !== 'low' && b.kind !== 'market' && b.kind !== 'bank') || rr() > .34) continue; const x = b.x + b.w + 3, y = b.y + b.h + 2; if (!inRiver(x, y, W, H, 30)) poles.push([x, y, clamp((y / H) * 46, 18, 42)]); }
   for (const [x, y, s] of poles){ setDepth(y, H); brush(g, x, y, x, y - s, 1.05, .95, rr); lines(g, .85, .95, add => { add(x - s * .17, y - s * .92, x + s * .17, y - s * .92); add(x - s * .12, y - s * .8, x + s * .12, y - s * .8); }); }
   g.strokeStyle = ink(.62); g.lineWidth = .5;
   for (let i = 0; i < poles.length; i++){
@@ -370,23 +453,32 @@ function drawRiver(g, env, rr){
   }
   depth = 1;
 }
-/** wherever a street meets the water, a bridge: the walkers already cross here */
+/** wherever a street meets the water, a road bridge on concrete piers: the walkers already cross here */
 function drawBridges(g, env, rr){
   const { W, H, streetsX, streetsY } = env;
+  const lamp = (x, y, s) => { lines(g, .75, .95, add => { add(x, y, x, y - 12); add(x, y - 12, x + s * 4, y - 13.4); }); };
   for (const sy of streetsY){ if (sy < -10 || sy > H + 10 || !inRiver(riverX(sy, W, H), sy, W, H)) continue; setDepth(sy, H);
-    const hw = riverHW(sy, W, H) + 3, c = riverX(sy, W, H), x0 = c - hw - 3, x1 = c + hw + 3, y0 = sy - 11, y1 = sy + 11, rise = hw * .12;
-    const deck = () => { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(c, y0 - rise * 2, x1, y0); g.lineTo(x1, y1); g.quadraticCurveTo(c, y1 - rise * 2, x0, y1); g.closePath(); };
-    deck(); g.fillStyle = PAPER; g.fill(); g.save(); deck(); g.clip(); lines(g, .5, .5, add => { for (let a = x0; a < x1; a += 4.2) if (rr() < .8) add(a, y0 - rise * 2, a + .4, y1); }); g.restore();
-    for (const ey of [y0, y1]){ g.strokeStyle = ink(.95); g.lineWidth = 1.1; g.beginPath(); g.moveTo(x0, ey); g.quadraticCurveTo(c, ey - rise * 2, x1, ey); g.stroke(); lines(g, .8, .9, add => { for (let k = 0; k <= 7; k++){ const t = k / 7, a = lerp(x0, x1, t), b = ey - rise * 4 * t * (1 - t); add(a, b, a, b - 3.6); } }); g.strokeStyle = ink(.85); g.lineWidth = .7; g.beginPath(); g.moveTo(x0, ey - 3.6); g.quadraticCurveTo(c, ey - 3.6 - rise * 2, x1, ey - 3.6); g.stroke(); }
-    hatch(g, [[x0 + 4, y1], [x1 - 4, y1], [x1 - 4, y1 + 3.2], [x0 + 4, y1 + 3.2]], .15, 1.2, .55, .78, rr, .03);
+    const hw = riverHW(sy, W, H) + 3, c = riverX(sy, W, H), x0 = c - hw - 5, x1 = c + hw + 5, y0 = sy - 12, y1 = sy + 12;
+    // piers and the shadow on the water, first
+    for (let a = x0 + 12; a < x1 - 8; a += 22 + rr() * 6){ const pts = [[a, y1], [a + 4.4, y1], [a + 4.4, y1 + 8], [a, y1 + 8]]; paper(g, pts); hatch(g, pts, 1.2, 1.3, .55, .85, rr, .02); }
+    hatch(g, [[x0 + 5, y1], [x1 - 5, y1], [x1 - 5, y1 + 3.6], [x0 + 5, y1 + 3.6]], .12, 1.2, .55, .78, rr, .03);
+    paper(g, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+    lines(g, .65, .5, add => { for (let a = x0 + 2; a < x1 - 6; a += 12) add(a, sy, a + 6, sy); });
+    lines(g, .42, .4, add => { for (let a = x0; a < x1; a += 16 + rr() * 3) add(a, y0 + 1, a + .3, y1 - 1); });
+    longBrush(g, x0, y0, x1, y0, 1.1, .96, rr, 0); longBrush(g, x0, y1, x1, y1, 1.1, .96, rr, 0);
+    lines(g, .55, .85, add => { add(x0, y0 - 2.6, x1, y0 - 2.6); add(x0, y1 - 2.6, x1, y1 - 2.6); for (let a = x0 + 2; a < x1; a += 4.4){ add(a, y0, a, y0 - 2.6); add(a, y1, a, y1 - 2.6); } });
+    for (let a = x0 + 9; a < x1 - 4; a += 34){ lamp(a, y0, 1); lamp(a, y1, -1); }
   }
   for (const sx of streetsX){ // a street going down the picture crosses the slanting river further along
     for (let y = streetsY[0]; y < H; y += 6){ if (!inRiver(sx, y, W, H)) continue; let e = y; while (e < H + 10 && inRiver(sx, e, W, H)) e += 3; setDepth(y, H);
-      const y0 = y - 5, y1 = e + 5, x0 = sx - 13, x1 = sx + 13, rail = (x, bow) => { g.strokeStyle = ink(.95); g.lineWidth = 1.05; g.beginPath(); g.moveTo(x, y0); g.quadraticCurveTo(x + bow, (y0 + y1) / 2, x, y1); g.stroke(); lines(g, .8, .9, add => { for (let k = 0, m = Math.round((y1 - y0) / 11); k <= m; k++){ const t = k / m; add(x + bow * 2 * t * (1 - t), lerp(y0, y1, t), x + bow * 2 * t * (1 - t), lerp(y0, y1, t) - 3.4); } }); };
-      poly(g, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]); g.fillStyle = PAPER; g.fill();
-      lines(g, .5, .52, add => { for (let a = y0; a < y1; a += 3.8) if (rr() < .82) add(x0 + 1, a, x1 - 1, a + .3); });
-      rail(x0, -1.6); rail(x1, 1.6);
-      hatch(g, [[x1 + 1, y0 + 2], [x1 + 4, y0 + 2], [x1 + 4, y1 - 2], [x1 + 1, y1 - 2]], 1.1, 1.3, .55, .75, rr, .03);
+      const y0 = y - 6, y1 = e + 6, x0 = sx - 14, x1 = sx + 14;
+      hatch(g, [[x1 + .5, y0 + 2], [x1 + 4.6, y0 + 2], [x1 + 4.6, y1 - 2], [x1 + .5, y1 - 2]], 1.1, 1.3, .55, .78, rr, .03);
+      paper(g, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+      lines(g, .65, .5, add => { for (let a = y0 + 2; a < y1 - 5; a += 12) add(sx, a, sx, a + 6); });
+      lines(g, .42, .4, add => { for (let a = y0; a < y1; a += 15 + rr() * 3) add(x0 + 1, a, x1 - 1, a + .3); });
+      longBrush(g, x0, y0, x0, y1, 1.1, .96, rr, 0); longBrush(g, x1, y0, x1, y1, 1.1, .96, rr, 0);
+      lines(g, .55, .85, add => { for (const x of [x0, x1]){ add(x + 2.4, y0, x + 2.4, y1); for (let a = y0 + 2; a < y1; a += 4.4) add(x, a, x + 2.4, a - 1.2); } });
+      for (let a = y0 + 16; a < y1 - 4; a += 34){ lamp(x0, a, 1); lamp(x1, a, -1); }
       y = e + 12; }
   }
   depth = 1;
@@ -407,8 +499,11 @@ function hills(g, env, rr){
     // far pines come as a clump of small touches below the ridge, never as beads on a line
     for (const [x, y] of pts) if (rr() < .05 + layer * .05){ const c = 3 + Math.floor(rr() * 4), oy = 3 + rr() * amp * .3; g.fillStyle = ink(.62); for (let k = 0; k < c; k++){ g.beginPath(); g.ellipse(x + (rr() - .5) * 14, y + oy + (rr() - .5) * 4, 1 + rr() * 1.5, .8 + rr(), 0, 0, 7); g.fill(); } }
   }
+  // the far city under the hills: slabs and towers, none you could name
+  depth = .5; let fx = -6;
+  while (fx < W + 6){ const bw = 7 + rr() * 22, bh = base * (.14 + rr() * rr() * .5), pts = [[fx, base + 2], [fx, base - bh], [fx + bw, base - bh], [fx + bw, base + 2]]; paper(g, pts); lines(g, .6, .85, add => { add(fx, base - bh, fx + bw, base - bh); add(fx, base - bh, fx, base + 2); add(fx + bw, base - bh, fx + bw, base + 2); }); lines(g, .42, .55, add => { for (let a = base - bh + 2.4; a < base; a += 2.6) if (rr() < .8) add(fx + 1, a, fx + bw - 1, a); }); hatch(g, [[fx + bw * .68, base - bh], [fx + bw, base - bh], [fx + bw, base + 2], [fx + bw * .68, base + 2]], 1.57, 1.5, .5, .6, rr, .05); fx += bw + (rr() < .3 ? 6 + rr() * 22 : .5); }
   depth = 1;
-  const m = g.createLinearGradient(0, base * .7, 0, base + 3); m.addColorStop(0, 'rgba(244,240,230,0)'); m.addColorStop(1, 'rgba(244,240,230,1)'); g.fillStyle = m; g.fillRect(-1, base * .7, W + 2, base * .3 + 3);
+  const m = g.createLinearGradient(0, base * .82, 0, base + 3); m.addColorStop(0, 'rgba(244,240,230,0)'); m.addColorStop(1, 'rgba(244,240,230,1)'); g.fillStyle = m; g.fillRect(-1, base * .82, W + 2, base * .18 + 3);
 }
 
 /** bakes the whole town. win collects window positions for the night of the chorus */
@@ -427,15 +522,18 @@ export function drawTown(g, canvas, { W, H, blocks, nodes, streetsX, streetsY, w
     // the edge of the street, drawn and left off, so the blocks stand on something
     for (const [x1, y1, x2, y2] of [[b.x - 3, b.y - 2, b.x + b.w + 3, b.y - 2], [b.x - 3, b.y + b.h + 3, b.x + b.w + 3, b.y + b.h + 3], [b.x - 3, b.y - 2, b.x - 3, b.y + b.h + 3], [b.x + b.w + 3, b.y - 2, b.x + b.w + 3, b.y + b.h + 3]]) if (!inRiver((x1 + x2) / 2, (y1 + y2) / 2, W, H, 6)) longBrush(g, x1, y1, x2, y2, .62, .62, rr, .3);
     // the shadow each block throws on the street, to the right and below
-    if (b.kind === 'bld') { hatch(g, [[b.x + b.w, b.y + 4], [b.x + b.w + 6, b.y + 7], [b.x + b.w + 6, b.y + b.h + 4], [b.x + b.w, b.y + b.h]], -.9, 2.8, .5, .36, rr, .1); }
+    if (b.kind === 'apt' || b.kind === 'low' || b.kind === 'biz') { hatch(g, [[b.x + b.w, b.y + 4], [b.x + b.w + 6, b.y + 7], [b.x + b.w + 6, b.y + b.h + 4], [b.x + b.w, b.y + b.h]], -.9, 2.8, .5, .36, rr, .1); }
     if (b.kind === 'park') drawPark(g, b, rr);
     else if (b.kind === 'market') drawMarket(g, b, rr, env);
     else if (b.kind === 'plaza') drawPlaza(g, b, rr);
     else if (b.kind === 'bank') drawBank(g, b, rr, env);
-    else drawBuildings(g, b, rr, env);
+    else if (b.kind === 'apt') drawApartments(g, b, rr, env);
+    else if (b.kind === 'biz') drawTowers(g, b, rr, env);
+    else drawLowRise(g, b, rr, env);
   }
   depth = 1;
   drawBridges(g, env, rr);
+  streetFront(g, env, rr);
   wires(g, env, rr);
   depth = 1;
   // paper grain, over the ink as well
