@@ -33,8 +33,8 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
 
 ## Interaction rules
-- Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = a neutral shimmer on everyone, and Enter your birthday, or stand still, with 8 slots on the screen. Short years work: 950312 is 1995-03-12. Then a countdown, a click, the card and a QR. Two people are asked in turn, from the left.
-- The QR opens name.html on their phone: save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance, or correct the birthday. All optional. After the click the only instruction is to walk: leaving the frame sends them, and their card and QR go with them. Waiting long enough sends them too.
+- Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = a neutral shimmer on everyone, and Enter your birthday, or stand still, with 8 slots on the screen. Short years work: 950312 is 1995-03-12. Then 3-2-1 with numbers and notes, a click, the card and a QR. Two people are asked in turn, from the left.
+- The QR opens name.html on their phone: who they are told as an image (물상, js/stories.js, from their birthday or their clothes), save the photo, enter the world at once, find themselves by dancing, a live status of what their avatar is doing (for a few minutes), a short message to whoever it last met, and their name. A birthday is entered only on the keypad. All optional. After the click the only instruction is to walk: leaving the frame sends them, and their card and QR go with them. Waiting long enough or the phone's button sends them too. Once entered they get no light or words even if they stay, and nobody new is read for a few seconds while the screen returns to Come closer.
 - A birthday always decides the spirit (its day stem, 日干, js/birthday.js), on the screen or in the world. Hayeon tried speaking it and it wasn't dependable, so voice is off; aura.html?voice=1 brings back the microphone, SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE and the two-speaker logic.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people
   in front of the projection: step closer = colour wakes, stand still = your character comes, hands up = the area sings,
@@ -51,7 +51,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   Every one of the 55 pairs must resolve. A shared base connection line sits under every pair.
 
 ## Privacy
-Never write video, faces, skin tone or voices to disk, a birthday is never kept: on the keypad it is gone once the stem is worked out, and on a phone it never leaves the phone (only the stem is sent), and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
+Never write video, faces, skin tone or voices to disk, a birthday is never kept: it is gone once the stem is worked out, and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
 body ratio, seed, partner id and who met whom cross windows or get stored; smile reaches them only as smiled / not.
 Hayeon's one deliberate exception: at the click, one photo of the frame goes to scripts/serve.py, held in memory for 15 minutes under an unguessable code for the phone that scans it, with a delete button. With ?voice=1, speech is turned into text on this computer (js/speech-worker.js) and the sound is dropped; the date is shown for a few seconds to check it, then only the stem remains.
 

@@ -113,7 +113,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `alt+1`–`alt+9`,`al
 | `js/aura-soft.js` | the swaying blur and the ten floating motifs |
 | `effects.html` | all 15 relation effects, on loop |
 | `js/relation-art.js` | the 15 drawn effects, shared by both screens |
-| `name.html` | the visitor's phone page: birthday, photo, name, enter, live view, dance |
+| `name.html` · `js/stories.js` | the visitor's phone page: who they are, photo, enter, live status, find me, message, name |
 | `js/birthday.js` · `js/keypad.js` | birthday → day stem, and the keypad's rules |
 | `js/voice.js` · `js/speech-worker.js` | optional spoken birthday, on this computer |
 | `js/names.js` · `js/qr.js` | name rules and QR codes, no internet needed |
@@ -140,7 +140,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `alt+1`–`alt+9`,`al
 
 ## Privacy
 
-No video, skin tone or voice is written to disk or leaves this computer. A birthday is never kept: on the keypad it is gone once the spirit is worked out, and on a phone it never leaves the phone. One exception, for the visitor's own phone: the photo at the click stays in the server's memory for 15 minutes under an unguessable code, with a delete button. With `?voice=1`, speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
+No video, skin tone or voice is written to disk or leaves this computer. A birthday is never kept: it is gone once the spirit is worked out. Messages between visitors stay in the server's memory with its last 500 events, are never written to disk, and are gone when the server stops. One exception, for the visitor's own phone: the photo at the click stays in the server's memory for 15 minutes under an unguessable code, with a delete button. With `?voice=1`, speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
 
 ## Measured (this Mac, Chrome, 120 Hz)
 

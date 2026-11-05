@@ -20,6 +20,18 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, twelfth pass: the phone tells you who you are
+
+Hayeon tested the QR on a real phone with the VPN off, and it worked. Then:
+
+**Phone page.** No birthday field. It opens with the spirit in large hanja and a short image of who you are (`js/stories.js`), saying whether it came from a birthday or from clothes, and who feeds you and who keeps you in shape. Then Save photo and Enter the world now. In the world: a status line and a feed of what the avatar is doing (You met a great tree! You give it your energy. The tree drinks the water.), Find me, which is a dance with the name showing, and a short message to whoever it last met.
+
+**Messages.** Up to 24 characters, through the same word filter as names. Only to someone met, one per 6 s, shown as a paper note over them for 6 s and on their phone if they have one. Never written to disk.
+
+**Entering.** Enter now works at once, and however someone entered, the camera drops all light and words for them even if they stay in frame, shows the joining words into Come closer, and reads nobody new for 6 s (`returnSec`). People already being read carry on.
+
+**3-2-1.** The click now takes 3 s: big numbers, a rising bell on each, a ring closing round the face every second.
+
 ## Version B, eleventh pass: into the picture
 
 The title and the counters are gone from the wall (`H` shows them to the operator), which also removes the only words the chorus had around it. Arrivals no longer have a notice across the top: a small paper note on the same line as the speech bubbles sits above the newcomer, with the name in handwriting. Relation pictures now play without words (`?words=1` brings them back). The sentences still appear on the camera screen and the phone, and they say what happens: The tree drinks the water, Metal prunes the tree, instead of You keep each other balanced (`GEUK_TEXT`).
@@ -189,6 +201,6 @@ Speed, bounce and pauses come from how you moved. Six acts: UNION (a third colou
 - How the choir and everything else actually sound. Levels were measured; nobody has listened
 - With ?voice=1 only, the face model (smile, and whose mouth moved): it has never run on a real face, and its load is not measured
 - With ?voice=1 only, a real room: Hayeon's own try did not work dependably, and the cause was not diagnosed
-- The phone page on a real phone, including lunar dates in its browser: the server's limits were tested from this computer through its Wi-Fi address only
-- The longer QR on a real phone over real Wi-Fi: the address limits were tested from this computer, but no phone has opened it. Gallery or guest Wi-Fi that isolates devices from each other will block it; a hotspot from the exhibition computer or phone is the fallback
+- This phone page on a real phone. Hayeon tested the earlier one with the VPN off and it worked; the live view, messages and story are new since then
+- Phones on gallery Wi-Fi: it worked on Hayeon's own network with the VPN off. Gallery or guest Wi-Fi that isolates devices from each other will block it; a hotspot from the exhibition computer or phone is the fallback
 - Skin exclusion and white balance on a real camera and real skin tones: only tested on sample colour values and simulated figures

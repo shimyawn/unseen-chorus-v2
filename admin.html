@@ -89,7 +89,8 @@
     <label>Wait for a birthday on the keypad, up to <b id="vListen"></b> s</label><input type="range" id="sListen" min="2" max="20" step=".5">
     <label>The next person's turn, up to <b id="vNext"></b> s</label><input type="range" id="sNext" min="1" max="10" step=".5">
     <label>A half-pressed date clears after <b id="vIdle"></b> s</label><input type="range" id="sIdle" min="3" max="20">
-    <label>Spirit decided → click <b id="vShot"></b> s</label><input type="range" id="sShot" min="0.5" max="6" step=".5">
+    <label>Count down to the click <b id="vShot"></b> s</label><input type="range" id="sShot" min="1" max="6" step="1">
+    <label>After someone enters, the camera rests <b id="vReturn"></b> s</label><input type="range" id="sReturn" min="1" max="15">
     <label>Click → enter the world by itself <b id="vAuto"></b> s</label><input type="range" id="sAuto" min="10" max="180" step="5">
     <label>Phone follows its avatar live for <b id="vLive"></b> min</label><input type="range" id="sLive" min="1" max="15">
     <label>With ?voice=1: smile needed <b id="vSmile"></b></label><input type="range" id="sSmile" min="20" max="90" step="5">
@@ -224,6 +225,7 @@ nested('Listen', flow, 'listenSec', same);
 nested('Next', flow, 'nextSec', same);
 nested('Idle', flow, 'padIdleSec', same);
 nested('Shot', flow, 'shotSec', same);
+nested('Return', flow, 'returnSec', same);
 nested('Auto', flow, 'autoSendSec', same);
 nested('Live', () => S, 'liveSec', v => Math.round(v / 60), v => v * 60, v => Math.round(v / 60));
 nested('Smile', () => S, 'smileAt', v => Math.round(v * 100) + '%', ...percent);

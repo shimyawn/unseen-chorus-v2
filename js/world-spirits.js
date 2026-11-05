@@ -33,6 +33,8 @@ export function createSpirits(env){
   const P = () => env.PERSON(), D = () => env.PERSON() * C.drawScale, size = p => Math.min(p.big || 1, 1.6), col = p => env.stems[p.stem], pan = p => (p.x / env.W()) * 1.6 - .8;
   const busy = p => p.meet || p.ring || p.hugging > 0 || p.ascending || p.danceT > 0 || p.entryT > 0 || p.wall || p.goto;
 
+  // what the avatar just did, in words for its visitor's phone
+  function tell(p, text){ if (env.tell) env.tell(p, text); }
   function sing(p, step, vel = .05){ if (notes < 1) return; notes--; env.audio.sing(p.stem, step, 0, vel, pan(p), 1); }
   function mark(x, y, kind, c, rate){ if (marks < 1 || Math.random() > rate) return false; marks--; env.mark(x, y, kind, c); return true; }
   function part(o){ if (parts.length < C.maxParticles) parts.push({ vx: 0, vy: 0, g: 0, s: .2, life: 1, fade: 1, ...o }); }
@@ -58,19 +60,19 @@ export function createSpirits(env){
   const ACT = {
     // plants a sapling, which takes root as a small green mark
     甲(p, t, k){
-      if (p.plant){ p.plant.u += env.dt() / 2.4; p.pause = Math.max(p.pause, .1); if (p.plant.u >= 1){ mark(p.plant.x, p.plant.y, 'sprout', col(p).c1, 1); p.plant = null; } return; }
+      if (p.plant){ p.plant.u += env.dt() / 2.4; p.pause = Math.max(p.pause, .1); if (p.plant.u >= 1){ mark(p.plant.x, p.plant.y, 'sprout', col(p).c1, 1); p.plant = null; tell(p, 'You planted a sapling.'); } return; }
       if (t > (p.fxAt ??= t + 4 + Math.random() * 8)){ p.fxAt = t + (9 + Math.random() * 8) / k; if (k < 1) return void mark(p.x, p.y + 2, 'sprout', col(p).c1, 1); p.plant = { x: p.x + p.dir * P() * .7, y: p.y + 1, u: 0 }; p.pause = Math.max(p.pause, 2.5); sing(p, 1); }
       if (k === 1 && Math.random() < .012) part({ x: p.x + (Math.random() - .5) * P(), y: p.y - P() * 1.3 * size(p), vx: (Math.random() - .5) * 8, vy: 10, c: col(p).c1, s: .13, fade: .4 });
     },
     // vines along the road, a flower now and then
     乙(p, t, k){
       if (k === 1) trail(p, P() * .28, (g, x0, y0, x1, y1) => { const s = Math.sin(t * 3) * P() * .22; g.strokeStyle = hslStr(col(p).c1, .3, -8); g.lineWidth = Math.max(.8, D() * .08); g.beginPath(); g.moveTo(x0, y0 + 2); g.quadraticCurveTo((x0 + x1) / 2 + s, (y0 + y1) / 2 + 2 - s, x1, y1 + 2); g.stroke(); });
-      if (t > (p.fxAt ??= t + 3 + Math.random() * 4)){ p.fxAt = t + (4 + Math.random() * 4) / k; mark(p.x, p.y + 3, 'flower', col(p).c2, 1); }
+      if (t > (p.fxAt ??= t + 3 + Math.random() * 4)){ p.fxAt = t + (4 + Math.random() * 4) / k; if (mark(p.x, p.y + 3, 'flower', col(p).c2, 1)) tell(p, 'A flower opened where you walked.'); }
     },
     // whoever it passes takes colour
     丙(p, t, k){
       if (t < (p.scanAt ?? 0)) return; p.scanAt = t + C.scanSec / k;
-      near(p, P() * 2.6 * size(p), q => wake(q, .85, 2.2));
+      let lit = 0; near(p, P() * 2.6 * size(p), q => { wake(q, .85, 2.2); lit++; }); if (lit) tell(p, 'Your light fell on someone, and they took colour.');
     },
     // one small flame to whoever is close, which burns a while on its own
     丁(p, t, k){
@@ -78,13 +80,13 @@ export function createSpirits(env){
       if (t < (p.fxAt ?? 0) || touched.size >= C.maxTouched) return;
       let best = null, bd = P() * 1.9; near(p, bd, (q, d) => { if (!(q.flameT > 0) && d < bd){ best = q; bd = d; } });
       if (!best) return;
-      p.fxAt = t + 1.6 / k; best.flameT = 6 + Math.random() * 3; best.dir = p.x >= best.x ? 1 : -1; wake(best, .7, 3); touched.add(best); sing(p, 2 + Math.floor(Math.random() * 3), .04);
+      p.fxAt = t + 1.6 / k; best.flameT = 6 + Math.random() * 3; best.dir = p.x >= best.x ? 1 : -1; wake(best, .7, 3); touched.add(best); sing(p, 2 + Math.floor(Math.random() * 3), .04); tell(p, 'You gave a small flame to a passer-by.');
       if (k === 1) for (let i = 0; i < 4; i++) part({ x: p.x, y: p.y - P() * .9 * size(p), vx: (best.x - p.x) * 1.5 + (Math.random() - .5) * 12, vy: (best.y - p.y) * 1.5 - 8, c: { h: 32, s: 95, l: 60 }, s: .16, fade: 1.6 });
     },
     // stands, and the people nearby stop and lean in
     戊(p, t, k){
       p.standK = clamp((p.standK || 0) + env.dt() * (p.pause > 0 ? 1 : -1.6), 0, 1);
-      if (t > (p.fxAt ??= t + 3 + Math.random() * 6)){ p.fxAt = t + (10 + Math.random() * 8) / k; p.pause = Math.max(p.pause, 5); sing(p, 0, .05); }
+      if (t > (p.fxAt ??= t + 3 + Math.random() * 6)){ p.fxAt = t + (10 + Math.random() * 8) / k; p.pause = Math.max(p.pause, 5); sing(p, 0, .05); tell(p, 'You stopped, and people gathered round you.'); }
       if (p.pause <= 0 || t < (p.scanAt ?? 0)) return; p.scanAt = t + C.scanSec * 2 / k;
       near(p, P() * 2.6, q => { q.pause = Math.max(q.pause || 0, 1.4); q.dir = p.x >= q.x ? 1 : -1; wake(q, .55, 1.6); });
     },
@@ -94,18 +96,18 @@ export function createSpirits(env){
       p.fxAt = t + (2.6 + Math.random() * 2) / k;
       const c = col(p).c1, x = p.x + (Math.random() - .5) * P() * 3, y = p.y + (Math.random() - .3) * P();
       if (k === 1) for (let i = 0; i < 4; i++) part({ x: p.x, y: p.y - P() * .8, vx: (x - p.x) * .9 + (Math.random() - .5) * 18, vy: -22 - Math.random() * 14, g: 46, c, s: .12, fade: 1, until: p.y + 2 });
-      mark(x, y, Math.random() < .6 ? 'flower' : 'sprout', col(p).c2, .75);
+      if (mark(x, y, Math.random() < .6 ? 'flower' : 'sprout', col(p).c2, .75)) tell(p, 'You sowed seeds, and something came up.');
     },
     // sparks at every step
     庚(p, t, k){
       if (k < 1 || !p.walking || t < (p.fxAt ?? 0)) return; p.fxAt = t + .42 + Math.random() * .2;
       for (let i = 0; i < 3; i++) part({ x: p.x - p.dir * P() * .2, y: p.y, vx: -p.dir * (14 + Math.random() * 26), vy: -18 - Math.random() * 26, g: 90, c: { h: 40, s: 80, l: 74 }, s: .1, fade: 2.6 });
-      if (Math.random() < .02) mark(p.x, p.y + 2, 'chips', col(p).c1, 1);
+      if (Math.random() < .02 && mark(p.x, p.y + 2, 'chips', col(p).c1, 1)) tell(p, 'Sparks flew from your steps.');
     },
     // stops, flashes, and everything close glints
     辛(p, t, k){
       if (t <= (p.fxAt ??= t + 3 + Math.random() * 6)) return;
-      p.fxAt = t + (8 + Math.random() * 6) / k; p.pause = Math.max(p.pause, 1.4); p.flashAt = t; sing(p, 4, .05);
+      p.fxAt = t + (8 + Math.random() * 6) / k; p.pause = Math.max(p.pause, 1.4); p.flashAt = t; sing(p, 4, .05); tell(p, 'You flashed, and everything near you glinted.');
       near(p, P() * 2.6, q => { if (touched.size < C.maxTouched){ q.glintT = 2.4 + Math.random(); touched.add(q); } });
       if (k === 1) for (let i = 0; i < 8; i++){ const a = i / 8 * TAU; part({ x: p.x, y: p.y - P() * .8 * size(p), vx: Math.cos(a) * 44, vy: Math.sin(a) * 30, c: { h: (i * 45 + t * 40) % 360, s: 80, l: 72 }, s: .14, fade: 1.8 }); }
       mark(p.x, p.y + 3, 'gem', col(p).c1, .2);
@@ -113,7 +115,7 @@ export function createSpirits(env){
     // a broad blue wash, and the street takes colour as the tide reaches it
     壬(p, t, k){
       if (k === 1) trail(p, P() * .5, (g, x0, y0, x1, y1) => { g.strokeStyle = hslStr(col(p).c1, .028, 0); g.lineWidth = D() * 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); });
-      if (t > (p.fxAt ??= t + 2 + Math.random() * 3)){ p.fxAt = t + 3.4 / k; env.bloom(p.x, p.y + 2, col(p).c1, .55); sing(p, 0, .04); near(p, P() * 2.8, q => wake(q, .8, 2)); }
+      if (t > (p.fxAt ??= t + 2 + Math.random() * 3)){ p.fxAt = t + 3.4 / k; env.bloom(p.x, p.y + 2, col(p).c1, .55); sing(p, 0, .04); near(p, P() * 2.8, q => wake(q, .8, 2)); tell(p, 'Your tide washed over the street.'); }
     },
     // surfs: a wake behind, and the crowd ahead steps out of the way
     癸(p, t, k){
@@ -125,7 +127,7 @@ export function createSpirits(env){
       if (k === 1 && p.walking && Math.random() < .28) part({ x: p.x - p.dir * P() * .7, y: p.y, vx: -p.dir * (14 + Math.random() * 22), vy: -18 - Math.random() * 18, g: 70, c: col(p).c2, s: .09, fade: 1.8 });
       if (t < (p.scanAt ?? 0)) return; p.scanAt = t + C.scanSec / 2 / k;
       const ahead = { x: p.x + p.dir * P() * 1.4, y: p.y };
-      near(ahead, P() * 1.9, (q, d) => { const side = q.y >= p.y ? 1 : -1, push = (1 - d / (P() * 1.9)) * P() * .55; q.y += side * push; q.dir = q.x >= p.x ? -1 : 1; if (Math.random() < .08) q.hopT = .3; wake(q, .4, 1); });
+      near(ahead, P() * 1.9, (q, d) => { const side = q.y >= p.y ? 1 : -1, push = (1 - d / (P() * 1.9)) * P() * .55; q.y += side * push; q.dir = q.x >= p.x ? -1 : 1; if (Math.random() < .08) q.hopT = .3; wake(q, .4, 1); tell(p, 'You surfed through, and the crowd stepped aside.'); });
     },
   };
 

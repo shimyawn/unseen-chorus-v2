@@ -43,6 +43,10 @@
   #joined { position:fixed; left:50%; bottom:calc(3vh + var(--guide) + clamp(4px,1vmin,14px)); width:94vw; transform:translateX(-50%); text-align:center; color:#fff; font-family:Georgia,'Times New Roman','Noto Serif KR',serif; font-size:clamp(28px,7.6vmin,100px); line-height:1.08; text-shadow:0 2px 26px rgba(0,0,0,.8), 0 0 3px rgba(0,0,0,.55); opacity:0; pointer-events:none; }
   #joined.on { animation:joined 4.6s ease both; }
   @keyframes joined { 0% { opacity:0; transform:translate(-50%,10px); } 10% { opacity:1; transform:translate(-50%,0); } 55% { opacity:1; } 100% { opacity:0; } }
+  /* three, two, one: large and quick, low enough to leave the face alone */
+  #count { position:fixed; left:50%; top:62%; transform:translate(-50%,-50%); z-index:2; color:#fff; font-family:Georgia,'Times New Roman',serif; font-size:clamp(90px,30vmin,380px); line-height:1; text-shadow:0 4px 40px rgba(0,0,0,.65); opacity:0; pointer-events:none; }
+  #count.tick { animation:tick 1s ease-out both; }
+  @keyframes tick { 0% { opacity:0; transform:translate(-50%,-50%) scale(1.5); } 18% { opacity:.95; transform:translate(-50%,-50%) scale(1); } 72% { opacity:.8; } 100% { opacity:0; transform:translate(-50%,-50%) scale(.9); } }
   #caption.walk .main::after { content:' →'; display:inline-block; white-space:pre; animation:go 1.5s ease-in-out infinite; }
   #caption.walk.left .main::after { content:none; }
   #caption.walk.left .main::before { content:'← '; display:inline-block; white-space:pre; animation:goback 1.5s ease-in-out infinite; }
@@ -114,6 +118,7 @@
 <canvas id="cv"></canvas>
 <canvas id="gl"></canvas>
 <canvas id="art"></canvas>
+<div id="count"></div>
 <div id="flash"></div>
 <div id="pad"><div class="slots"></div><div class="bar"></div><div class="foot"></div></div>
 <div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
@@ -175,7 +180,8 @@ const CONFIG = {
     nextSec: 3,                        // the next person's turn, if nobody has pressed anything (admin.html)
     padIdleSec: 8,                     // a half-pressed date clears after this long (admin.html)
     holdSec: 30,                       // the longest anyone waits while someone is in the middle of giving a birthday
-    shotSec: 2,                        // spirit decided → click: time for the aura to bloom before the photo (admin.html)
+    shotSec: 3,                        // spirit decided → 3, 2, 1 → click: time for the aura to bloom before the photo (admin.html)
+    returnSec: 6,                      // after someone enters, the camera ignores newcomers while the screen goes back to Come closer (admin.html)
     autoSendSec: 60,                   // photo taken → goes to the world even if the visitor stays (admin.html)
     revealSec: 2.2,                    // reveal → linger
     rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
@@ -265,7 +271,7 @@ let heardCaption = null;
 const pad = (CONFIG.model === 'sim' ? q.get('pad') === '1' : q.get('pad') !== '0') ? new BirthPad() : null;
 let padAsking = null, padTurnId = null, padTargetId = null, padUsedAt = -99, padAt = -99, padErrorUntil = 0, padErrorText = '';
 function padWho(){
-  const here = vision.people.filter(p => p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
+  const here = vision.people.filter(p => p.present && p.geo && !p.ghost).sort((a, b) => a.geo.cx - b.geo.cx);
   return here.find(p => p.id === padTargetId && pad.active) || (padAsking && here.includes(padAsking) ? padAsking : null)
     || here.find(p => !p.locked) || here.find(p => p.birthAt == null) || here.slice().sort((a, b) => b.birthAt - a.birthAt)[0] || null;
 }
@@ -292,12 +298,21 @@ function giveBirth(p, date, t){
 }
 function padLine(people, t){
   if (!pad) return null;
-  const a = people.filter(p => p.present && p.geo && (!p.state || p.state === 'detect') && wantedStem(p)).sort((x, y) => x.geo.cx - y.geo.cx)[0] || null;
+  const a = people.filter(p => p.present && p.geo && !p.ghost && (!p.state || p.state === 'detect') && wantedStem(p)).sort((x, y) => x.geo.cx - y.geo.cx)[0] || null;
   if ((a ? a.id : null) !== padTurnId){
-    if (a) a.turnAt = padTurnId == null ? t - a.seenFor : t - padUsedAt < 15 ? t : t - (CONFIG.flow.listenSec - CONFIG.flow.nextSec);
+    if (a) a.turnAt = padTurnId == null ? t - (a.seenFor - (a.seenBase || 0)) : t - padUsedAt < 15 ? t : t - (CONFIG.flow.listenSec - CONFIG.flow.nextSec);
     padTurnId = a ? a.id : null;
   }
   return padAsking = a;
+}
+// 3, 2, 1: each with its own rising note, and the last note is the highest before the shutter
+let countShown = 0;
+function updateCount(people, t){
+  const holding = people.filter(p => p.shotDue != null && p.present && !p.ghost && p.locked), n = holding.length ? Math.max(1, Math.ceil(Math.min(...holding.map(p => p.shotDue)) - t)) : 0;
+  if (n === countShown) return; countShown = n; const el = $('count');
+  el.classList.remove('tick'); if (!n) return;
+  el.textContent = n; void el.offsetWidth; el.classList.add('tick');
+  if (chorus.AC) chorus.note(stemMidi(holding[0].locked.stem, 6 - Math.min(n, 5)), chorus.AC.currentTime + .005, .17, 'bell', .8);
 }
 function updatePad(people, t){
   if (!pad) return;
@@ -394,7 +409,7 @@ function showMsg(title, html){ $('msg').innerHTML = `<b>${title}</b>${html}`; $(
 function wantedStem(p){ return override || p.birthStem || (p.reading && p.reading.stem) || null; }
 function reveal(p, stem, t){
   const d = new Date(), born = !override && p.birthStem === stem, r = !born && p.reading && p.reading.stem === stem ? p.reading : null;
-  const el = STEM[stem].element, again = p.shotAt != null;
+  const el = STEM[stem].element;
   p.locked = {
     stem, line: nextReveal(stem), time: `${fmt2(d.getHours())}:${fmt2(d.getMinutes())}`, born,
     ratio: r ? Object.fromEntries(r.ratio) : { [el]: 1 }, trace: r ? r.trace : null,
@@ -406,11 +421,21 @@ function reveal(p, stem, t){
   p.stem = stem;
   // the click comes after the aura has bloomed. Two people revealed close together share one click, and one picture.
   const other = vision.people.find(x => x !== p && x.shotDue != null);
-  p.shotDue = other ? other.shotDue : t + (again ? Math.min(1.2, CONFIG.flow.shotSec) : CONFIG.flow.shotSec);
+  p.shotDue = other ? other.shotDue : t + CONFIG.flow.shotSec;
   chorus.reveal(stem);
   for (let i = 0; i < 30; i++) spawnRising(p, true);
 }
+// Someone who has entered the world is done here: no light, no words, even if they are still standing in the frame.
+// And while the screen goes back to Come closer, nobody new is read yet.
+function markGhosts(people, t){
+  for (const p of people){
+    p.appearedAt = p.appearedAt ?? t;
+    p.ghost = !!p.sent || (t < restUntil && p.appearedAt >= restFrom);
+    if (p.ghost && !p.sent) p.seenBase = p.seenFor;
+  }
+}
 function updateFlow(people, t, dt){
+  markGhosts(people, t);
   const asking = padLine(people, t);
   for (const p of people){
     if (!p.state){ p.state = 'detect'; p.raised = false; }
@@ -420,7 +445,7 @@ function updateFlow(people, t, dt){
     if (p.sim) p.motion.smile = simSmile ? 1 : 0;
     const want = wantedStem(p);
     if (p.state === 'detect'){
-      if (p.present && want && revealNow({ birth: !!p.birthStem, pinned: !!override, seenFor: p.seenFor, hasReading: !!want, waited: pad ? (p === asking ? t - p.turnAt : 0) : undefined, smiled: p.motion.smile >= CONFIG.smileAt, voiceReady: !!(voice && voice.ready) || !!pad, busy: !!(voice && voice.busy) || !!(pad && pad.active) }, CONFIG.flow)) reveal(p, want, t);
+      if (p.present && !p.ghost && want && revealNow({ birth: !!p.birthStem, pinned: !!override, seenFor: p.seenFor - (p.seenBase || 0), hasReading: !!want, waited: pad ? (p === asking ? t - p.turnAt : 0) : undefined, smiled: p.motion.smile >= CONFIG.smileAt, voiceReady: !!(voice && voice.ready) || !!pad, busy: !!(voice && voice.busy) || !!(pad && pad.active) }, CONFIG.flow)) reveal(p, want, t);
     } else {
       if (p.state === 'reveal' && t - p.revealAt > CONFIG.flow.revealSec) p.state = 'linger';
       // a birthday always wins, at once, even after the character has gone (the world changes it too, and the photo is retaken).
@@ -437,9 +462,9 @@ function updateFlow(people, t, dt){
       else p.raised = false;   // hands already up at the reveal ring once the reveal settles
     }
     p.stem = p.locked ? p.locked.stem : null;
-    const on = p.present && p.state !== 'detect';
+    const on = p.present && !p.ghost && p.state !== 'detect';
     p.intensity = lerp(p.intensity || 0, on ? 1 : 0, Math.min(1, dt / (on ? CONFIG.fadeIn : CONFIG.fadeOut) * 3));
-    p.gather = lerp(p.gather || 0, p.present && p.state === 'detect' ? 1 : 0, Math.min(1, dt * 3));
+    p.gather = lerp(p.gather || 0, p.present && !p.ghost && p.state === 'detect' ? 1 : 0, Math.min(1, dt * 3));
     p.burst = Math.max(0, (p.burst || 0) - dt / CONFIG.burstSec);
     p.handBoost = lerp(p.handBoost || 0, p.raised ? 1 : 0, Math.min(1, dt * CONFIG.boostEase));
     p.fxBoost = lerp(p.fxBoost || 0, 0, Math.min(1, dt * .6));    // relation effects make an aura bigger for a while
@@ -451,10 +476,7 @@ function leave(p){
   removeDom(p);
   for (const [k, L] of links) if (L.a === p || L.b === p) links.delete(k);
   // Hayeon: once the click has happened, walking away is entering. Their card and QR go with them.
-  if (p.locked && !p.sent && p.shotAt != null){
-    sendToWorld(p);
-    const el = $('joined'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); joinedAt = nowSec();
-  }
+  if (p.locked && !p.sent && p.shotAt != null) sendToWorld(p);
 }
 
 // ───────── the click: a picture of the visitor with their aura, for their phone only ─────────
@@ -476,12 +498,12 @@ function flash(){
   requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'opacity .5s ease-out'; el.style.opacity = 0; }));
 }
 function takeShots(people, t){
-  const due = people.filter(p => p.shotDue != null && p.shotDue <= t && p.present && p.locked);
+  const due = people.filter(p => p.shotDue != null && p.shotDue <= t && p.present && !p.ghost && p.locked);
   if (!due.length) return;
   for (const p of due){ p.shotDue = null; p.shotAt = t; p.cardDirty = true; }
   heardCaption = null;   // the click ends whatever was being said on the screen
   flash(); shutterSound();
-  for (const p of due) tellPhone(p.nameCode, { ...(p.sent ? {} : { state: 'here' }), hanja: STEM[p.locked.stem].hanja, spirit: STEM[p.locked.stem].en, name: fullName(p), born: !!p.locked.born });
+  for (const p of due) tellPhone(p.nameCode, { ...(p.sent ? {} : { state: 'here' }), stem: p.locked.stem, hanja: STEM[p.locked.stem].hanja, spirit: STEM[p.locked.stem].en, name: fullName(p), born: !!p.locked.born, reason: p.locked.reason });
   if (!phoneBase) return;
   const k = Math.min(1, SHOT_MAX / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), strip = Math.round(Math.max(w, h) * .07);
   shotCv.width = w; shotCv.height = h + strip;
@@ -500,7 +522,7 @@ function takeShots(people, t){
 
 // ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
 const seeds = [];
-let joinedAt = -99;
+let joinedAt = -99, restFrom = -99, restUntil = -99;
 let simSmile = false;
 // the name: what the visitor typed on their phone, otherwise one made from their colours and movement
 const typedNames = new Map(); let phoneBase = null;
@@ -509,12 +531,14 @@ if (q.get('names') !== '0'){
   phoneAddress().then(base => { phoneBase = base; });
   followNames((code, name) => { typedNames.set(code, name); tellPhone(code, { name, typedName: name }); }, {
     enter: code => { const p = vision.people.find(x => x.nameCode === code && x.locked && !x.sent); if (p) sendToWorld(p); },
-    birth: (code, { stem }) => { const p = vision.people.find(x => x.nameCode === code); if (p && STEM[stem]){ p.birthStem = stem; p.birthAt = nowSec(); } },
   });
 }
 function sendToWorld(p){
   p.sent = true; p.shotDue = null;
-  const t = nowSec(), together = p.connStem && t - p.connAt < CONFIG.flow.pairWithinSec;
+  // however they entered (walking off, the phone, waiting): the words melt into Come closer, and the camera rests meanwhile
+  const el = $('joined'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  const now0 = nowSec(); joinedAt = restFrom = now0; restUntil = now0 + CONFIG.flow.returnSec;
+  const t = now0, together = p.connStem && t - p.connAt < CONFIG.flow.pairWithinSec;
   const rel = together ? relation(p.locked.stem, p.connStem) : null;
   const motion = motionSummary(p.motion || newMotion()), name = fullName(p), read = p.reading;
   const msg = channel.post(arrivalMessage({
@@ -556,7 +580,7 @@ function drawSeeds(dt){
 const ARROW_PARTICLE = { 甲: 'streak', 乙: 'petal', 丙: 'streak', 丁: 'ember', 戊: 'dot', 己: 'dot', 庚: 'shard', 辛: 'spark', 壬: 'streak', 癸: 'drop' };
 function arrowCharge(p){ return p.shotAt == null ? 0 : 1; }   // Hayeon: right after the click, the way is open
 function drawArrow(p, B, t){
-  const k = arrowCharge(p); if (k <= 0 || !p.present || p.sent || p.shotDue != null) return;
+  const k = arrowCharge(p); if (k <= 0 || !p.present || p.ghost || p.shotDue != null) return;
   const A = CONFIG.arrow, dir = CONFIG.worldSide === 'right' ? 1 : -1, y = B.torso.y + B.bw * .9;
   const x0 = B.torso.x + dir * B.bw * .85, far = dir > 0 ? W - 24 * U : 24 * U, len = Math.min(Math.abs(far - x0), W * A.reach);
   if (len < 40 * U) return;
@@ -576,7 +600,7 @@ function drawArrow(p, B, t){
 const links = new Map();   // "a-b" → { a, b, rel, since, last, close, strength }
 let shake = 0;
 function updateLinks(people, t){
-  const ps = people.filter(p => p.present && p.locked && p.geo), seen = new Set();
+  const ps = people.filter(p => p.present && p.locked && p.geo && !p.ghost), seen = new Set();
   for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++){
     const a = ps[i], b = ps[j], A = screenBody(a), B = screenBody(b);
     const d = Math.hypot(A.torso.x - B.torso.x, A.torso.y - B.torso.y), th = (A.bw + B.bw) * CONFIG.connectFactor * .5;
@@ -831,6 +855,11 @@ function drawReadingHalo(p, B, t){
   ctx.beginPath(); ctx.arc(B.head.x, B.head.y, R + 8 * U, -Math.PI / 2, -Math.PI / 2 + TAU * k); ctx.stroke();
   ctx.restore();
 }
+// the ring round the face closes once a second, in time with the numbers
+function drawCountRing(p, B, t){
+  const left = p.shotDue - t; if (left <= 0) return; const u = left - Math.floor(left), R = Math.max(B.faceR * 1.3, B.r * .44), r = R * (1 + u * .55);
+  ctx.save(); ctx.strokeStyle = `rgba(255,255,255,${.35 + (1 - u) * .6})`; ctx.lineWidth = (1.5 + (1 - u) * 2.5) * U; ctx.beginPath(); ctx.arc(B.head.x, B.head.y, r, 0, TAU); ctx.stroke(); ctx.restore();
+}
 function drawRisingAndRipples(){
   ctx.save(); ctx.globalCompositeOperation = 'screen';
   for (let i = ripples.length - 1; i >= 0; i--){
@@ -884,7 +913,7 @@ function fillName(d, p){
   d.card.querySelector('.walk').textContent = name;
 }
 function updateDom(people, rel){
-  const revealed = people.filter(p => p.locked && p.shotAt != null && p.shotDue == null && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
+  const revealed = people.filter(p => p.locked && p.shotAt != null && p.shotDue == null && p.present && !p.ghost && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
   const t = nowSec(), asking = pad ? padAsking : voice && voice.ready ? turnOf(people.filter(p => p.present && p.geo && !p.sent).map(p => ({ id: p.id, x: p.geo.cx, birthAt: p.birthAt ?? null }))) : null;
   const n = Math.max(1, revealed.length), gap = 12, cw = Math.min(640 * Math.max(1, U * .9), (W - 32 - (n - 1) * gap) / n);
   const x0 = (W - (revealed.length * cw + (revealed.length - 1) * gap)) / 2;
@@ -894,8 +923,8 @@ function updateDom(people, rel){
     // above the head, only when there is something the big words can't say: whose turn it is
     let key = '', html = '';
     if (p.heardUntil > t){ key = 'h' + p.heardLabel; html = escapeHtml(p.heardLabel); }
-    else if (!p.locked && (pad || (voice && voice.ready))){
-      const n = people.filter(x => x.present && x.geo && !x.sent).length, here = asking && asking.id === p.id, speaking = voice && voice.speaking;
+    else if (!p.locked && !p.ghost && (pad || (voice && voice.ready))){
+      const n = people.filter(x => x.present && x.geo && !x.ghost).length, here = asking && asking.id === p.id, speaking = voice && voice.speaking;
       if (speaking && here){ key = 'l'; html = 'LISTENING…'; } else if (n > 1){ key = here ? 'a' : 'w'; html = here ? '<i></i>YOUR TURN' : 'NEXT'; }
     }
     if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; d.tag.style.display = html ? '' : 'none'; }
@@ -916,6 +945,7 @@ function updateDom(people, rel){
     } else d.card.classList.remove('on');
   }
   updatePad(people, t);
+  updateCount(people, t);
   // two heads close together: lift the right-hand tag so the tags never overlap
   const tags = people.filter(p => p.geo && dom.has(p.id)).map(p => dom.get(p.id)).sort((a, b) => a.tagX - b.tagX);
   let prev = null;
@@ -967,7 +997,7 @@ function setCaption(main, sub, mode){
 }
 let fps = 60, fpsN = 0, fpsT = 0, hudT = 0;
 function hud(t, people, links){
-  const here = people.filter(p => p.present), revealed = here.filter(p => p.locked), st = vision.stats.state;
+  const here = people.filter(p => p.present && !p.ghost), revealed = here.filter(p => p.locked), st = vision.stats.state;
   let status, cap = '';
   if (noCamera) status = 'NO CAMERA';
   else if (st === 'loading') status = 'WAKING UP THE CAMERA';
@@ -982,13 +1012,12 @@ function hud(t, people, links){
   if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = t - joinedAt < 6 ? 'idle arrive' : capMode === 'idle arrive' ? 'idle arrive' : 'idle'; }
   else if (pad && pad.active){ main = 'Enter your birthday'; }
   else if (listening && voice.speaking && here.some(p => !p.birthAt)) main = 'Listening…';
-  else if (holding.length){ main = 'Hold still'; sub = heardCaption && heardCaption.until > t && heardCaption.main ? `${heardCaption.main} ${heardCaption.sub}` : String(Math.max(1, Math.ceil(Math.min(...holding.map(p => p.shotDue)) - t))); }
+  else if (holding.length){ main = 'Hold still'; sub = heardCaption && heardCaption.until > t && heardCaption.main ? `${heardCaption.main} ${heardCaption.sub}` : ''; }
   else if (heardCaption && heardCaption.until > t){ main = heardCaption.main; sub = heardCaption.sub; }
   else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)){ main = 'Step back a little'; sub = 'so we can see your clothes'; }
   else if (listening && asks){ main = 'Say your birthday'; sub = 'or just smile'; }
   else if (asks && pad){ main = 'Enter your birthday'; sub = 'or stand still'; }
   else if (asks){ main = 'Stand still'; }
-  else if (here.every(p => p.sent)){ main = 'Your aura is in the world'; }
   else if (here.some(p => p.shotAt != null)){ main = 'Walk this way'; sub = 'to enter the world'; mode = right ? 'walk' : 'walk left'; }
   setCaption(main, sub, mode);
   $('scrim').classList.toggle('on', here.length > 0);
@@ -1063,7 +1092,8 @@ function frame(now){
     if (!p.geo) continue;
     p.phase = (p.phase || rnd(TAU)) + .02;
     const B = screenBody(p);
-    if (p.present && !p.locked) drawReadingHalo(p, B, t);
+    if (p.present && !p.locked && !p.ghost) drawReadingHalo(p, B, t);
+    if (p.shotDue != null && p.present && !p.ghost) drawCountRing(p, B, t);
     if (!CONFIG.soft && p.stem && p.intensity > .01){ drawWarmAura(p, B); if (p.present && Math.random() < CONFIG.closer.spawn * p.intensity) spawnRising(p); }
     if (p.locked) drawArrow(p, B, t);
   }
@@ -1082,7 +1112,7 @@ function frame(now){
   updateRelBox(shownRel);
 
   // sound: everyone revealed plays; the closest pair sets the pad
-  chorus.setVoices(people.filter(p => p.present && p.locked).map(p => ({ id: p.id, stem: p.locked.stem, boost: 1 + (p.boost || 0) * .8, raised: p.raised })));
+  chorus.setVoices(people.filter(p => p.present && p.locked && !p.ghost).map(p => ({ id: p.id, stem: p.locked.stem, boost: 1 + (p.boost || 0) * .8, raised: p.raised })));
   chorus.setLink(best ? { a: best.a.locked.stem, b: best.b.locked.stem, strength: best.strength, into: best.rel.into || null } : null);
   chorus.tick();
 

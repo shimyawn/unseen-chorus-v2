@@ -10,7 +10,7 @@ export const SETTINGS_DEFAULT = {
   glGain: 0.22,         // aura.html TouchDesigner particle layer
   overlay: 0.18,        // aura.html dark film over the camera (≤ 0.2)
   // Visitor flow, seconds
-  flow: { listenSec: 8, nextSec: 3, padIdleSec: 8, shotSec: 2, autoSendSec: 60 },
+  flow: { listenSec: 8, nextSec: 3, padIdleSec: 8, shotSec: 3, autoSendSec: 60, returnSec: 6 },
   liveSec: 300,         // how long a phone follows its avatar live, from the moment it enters the world
   smileAt: 0.5,
   voice: { minRms: 0.012, ratio: 2.6 },
@@ -22,7 +22,7 @@ export const SETTINGS_DEFAULT = {
     gain: { 木: 1.2, 火: 0.92, 土: 0.88, 金: 1, 水: 1.2 },
   },
 };
-const KEY = 'uc-settings-b';   // Version A keeps its own settings
+const KEY = 'uc-settings-b2';   // Version A keeps its own settings. New key when a default must reach everyone (3-2-1 needs 3 s)
 export function loadSettings(){
   const D = SETTINGS_DEFAULT, clone = () => JSON.parse(JSON.stringify(D));
   try {
