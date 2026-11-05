@@ -31,8 +31,8 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
 
 ## Interaction rules
-- No buttons for visitors at the installation. Come closer = the colour reading, a countdown, a click, the card and a QR.
-- The QR opens name.html on their phone: enter a birthday, save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance. All optional: leaving the frame (after reveal ≥ 5 s) or waiting long enough sends them anyway.
+- Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = ENTER YOUR BIRTHDAY OR JUST WAIT with 8 slots on the screen. Then a countdown, a click, the card and a QR. Two people are asked in turn, from the left.
+- The QR opens name.html on their phone: save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance, or correct the birthday. All optional: leaving the frame (after reveal ≥ 5 s) or waiting long enough sends them anyway.
 - A birthday always decides the spirit (its day stem, 日干, js/birthday.js), on the screen or in the world. Hayeon tried speaking it and it wasn't dependable, so voice is off; aura.html?voice=1 brings back the microphone, SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE and the two-speaker logic.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people
   in front of the projection: step closer = colour wakes, stand still = your character comes, hands up = the area sings,
@@ -49,7 +49,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   Every one of the 55 pairs must resolve. A shared base connection line sits under every pair.
 
 ## Privacy
-Never write video, faces, skin tone or voices to disk, a birthday never leaves the visitor's phone (only its stem is sent), and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
+Never write video, faces, skin tone or voices to disk, a birthday is never kept: on the keypad it is gone once the stem is worked out, and on a phone it never leaves the phone (only the stem is sent), and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
 body ratio, seed, partner id and who met whom cross windows or get stored; smile reaches them only as smiled / not.
 Hayeon's one deliberate exception: at the click, one photo of the frame goes to scripts/serve.py, held in memory for 15 minutes under an unguessable code for the phone that scans it, with a delete button. With ?voice=1, speech is turned into text on this computer (js/speech-worker.js) and the sound is dropped; the date is shown for a few seconds to check it, then only the stem remains.
 
@@ -57,7 +57,8 @@ Hayeon's one deliberate exception: at the click, one photo of the frame goes to 
 - Vanilla JS modules. Libraries via CDN only: MediaPipe Tasks Vision 0.10.14 (or MoveNet from CLOSER —
   benchmark both), Tone.js 14.8, three.js (or raw WebGL2) for the aura renderer.
 - All numbers in a `CONFIG` object. `D` key = debug panel (fps, people, state).
-- Test hooks: `?sim=N` (N virtual people, mouse-driven), `?stem=壬`, `?sim=2&a=丙&b=甲`, `?bench=1`.
+- Operator keys on aura.html: alt+1…alt+0 pin a spirit, alt+backspace unpins. Plain digits are the visitors' keypad.
+- Test hooks: `?sim=N` (N virtual people, mouse-driven; `&pad=1` makes the keyboard the keypad), `?stem=壬`, `?sim=2&a=丙&b=甲`, `?bench=1`.
 - Limits to respect: Step 1 = 1–4 people (best 2); world = ~600 people in all (residents are converted crowd),
   ≤ 300 walking residents, older residents become stars as the chorus ends. Store residents in IndexedDB.
 - Both pages cap at 60 fps (?fps=0 removes it): on a 120 Hz screen this halves the load.

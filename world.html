@@ -112,6 +112,7 @@ import { LIFECYCLE, assignStages, dueForStars } from './js/lifecycle.js';
 import { PERSONAS, wearable, colourDistance, colourWord, randomTraits, autoName, nameTag } from './js/traits.js';
 import { followNames, escapeHtml, tellPhone } from './js/names.js';
 import { RELATION_LABEL as REL_WORD, STEM as STEM_DATA } from './js/elements.js';
+import { padAction } from './js/keypad.js';
 import { INK, INK_SOFT, TAU, clamp, lerp, mulberry, hsl, hslStr, curveThrough, blobPts, fillBlob, sketchBlob, wline } from './js/hand.js';
 (() => {
 'use strict';
@@ -671,6 +672,8 @@ addEventListener('keydown', e => {
   if (e.key === 'a' || e.key === 'A') document.getElementById('panel').classList.toggle('open');
   if (e.key === 'f') document.documentElement.requestFullscreen?.().catch(() => {});
   if (e.key === 'c' || e.key === 'C') startGrandChorus('operator');
+  // the birthday keypad types into whichever window has focus: pass it on to the aura screen
+  const action = padAction(e); if (action) channel.post({ type: 'pad-key', action, id: `${Date.now()}-${Math.random()}` });
 });
 
 // ───────────────────────── 관객 주민 ─────────────────────────
@@ -768,6 +771,7 @@ function applyBirth(code, stem){
   if (!STEMS[stem]) return;
   const r = residents.find(x => x.code === code && !x.star);
   if (!r){ pendingBirths.set(code, stem); if (pendingBirths.size > 300) pendingBirths.delete(pendingBirths.keys().next().value); return; }
+  if (r.born && r.stem === stem) return;   // the same birthday again, or the channel delivering twice
   const lang = QS.get('namelang') === 'ko' ? 'ko' : 'en', persona = (r.motion && r.motion.persona) || 'quiet', auto = st => autoName(st, persona, { shirt: r.shirt, key: r.code || r.id, lang });
   const wasAuto = !r.name || r.name === auto(r.stem);
   r.stem = stem; r.color = residentColor(stem); r.born = true; if (wasAuto) r.name = auto(stem); r.tag = nameTag(stem, r.name); saveResidents(); logEvent('birthday', { stem });
@@ -824,6 +828,7 @@ const seenMsgs = new Set(); let joinAlive = 0;
 const channel = createChannel({ onMessage: m => {
   if (m.type === 'join-ping'){ joinAlive = Date.now(); return; }
   if (m.type === 'arrival') queueArrival(m);
+  if (m.type === 'pad-birth') applyBirth(m.code, m.stem);
 } });
 // answer the aura screen so it shows WORLD ● CONNECTED
 setInterval(() => { const hello = { type: 'city-hello', at: Date.now() }; channel.post(hello); try { localStorage.setItem('unseen-chorus-city', JSON.stringify(hello)); } catch(e){} }, 1500);

@@ -20,6 +20,10 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, sixth pass: a keypad in the gallery
+
+Hayeon: better than taking out a phone. Any device that types digits (a Stream Deck with keys set to send 0–9, or a USB number pad) enters the birthday, in whichever window has focus. The screen shows 8 slots, the time left as a thin bar and Solar or Lunar. A key that can't be right is refused with a shake and a low note, and a month or day that can only be one digit gets its zero. Backspace steps back, Esc clears, L is lunar. At 8 digits the spirit is decided, the digits vanish and only the spirit is named. No press for 6 s: the colour reading. Two people are asked in turn, the next with 3 s unless someone just used the keypad. Pressing later corrects the last person, and reaches the world if they have already gone. The phone keeps its birthday field for corrections. The operator's pin keys moved to alt+digit. `?pad=0` turns the keypad off.
+
 ## Version B, fifth pass: the birthday moves to the phone
 
 Hayeon tried speaking a birthday: recognition wasn't dependable, and it wasn't clear whether it was still listening. So the phone page now has year, month, day and a lunar checkbox. The phone works out the day stem (`birthFromParts`) and sends only the stem, so the date never leaves it. The spirit changes on the camera screen with a new photo, or in the world with the arrival aura, and a birthday sent just before landing waits for the character. Typed names stay, automatic names are made again. Nothing waits for voice any more: the colour reading ends at 1.6 s, then the countdown and click. Voice and the face model are off; `aura.html?voice=1` brings back everything in the section below. The speech model is only needed for that.
@@ -132,6 +136,9 @@ Speed, bounce and pauses come from how you moved. Six acts: UNION (a third colou
 - The small particle aura on residents (A's 9 motes, 5 elements rather than 10 stems)
 
 ## Not verified yet
+
+- A real Stream Deck or number pad: only the keyboard was tested
+- Two kiosk windows on a real exhibition PC, with focus moving between them
 
 - Real webcam: colour reading under gallery light, and the movement thresholds (`TRAITS_CONFIG`), which are tuned on simulated figures only
 - Wall camera in the room: the projection lights visitors unevenly, so pose detection may struggle

@@ -31,6 +31,19 @@
   #debug.on { display:block; }
   #soundNote { position:fixed; right:16px; bottom:12px; font-size:11px; letter-spacing:.12em; color:#525252; text-transform:uppercase; display:none; pointer-events:none; }
   #soundNote.on { display:block; }
+  /* the birthday keypad: what has been pressed, always visible, so it is clear what is happening */
+  #pad { position:fixed; left:50%; bottom:calc(3.2vh + clamp(58px,6.6vmin,86px)); transform:translateX(-50%); z-index:3; padding:clamp(12px,1.7vmin,22px) clamp(18px,2.6vmin,34px) clamp(11px,1.5vmin,20px); background:var(--paper) var(--hanji); color:var(--ink); text-align:center; opacity:0; transition:opacity .25s; pointer-events:none; box-shadow:0 10px 40px rgba(0,0,0,.35); overflow:hidden; }
+  #pad.on { opacity:1; }
+  #pad.no { animation:padno .3s; }
+  @keyframes padno { 25% { transform:translateX(calc(-50% - 7px)); } 75% { transform:translateX(calc(-50% + 7px)); } }
+  #pad .lab { font-size:clamp(10px,1.25vmin,15px); font-weight:600; letter-spacing:.14em; color:var(--ink2); }
+  #pad .slots { display:flex; justify-content:center; margin-top:clamp(7px,1vmin,12px); }
+  #pad .slots span { width:clamp(24px,3.7vmin,48px); height:clamp(34px,5vmin,64px); margin:0 2px; display:grid; place-items:center; border-bottom:2px solid var(--ink3); font-family:var(--serif); font-size:clamp(22px,3.5vmin,44px); line-height:1; color:var(--ink); }
+  #pad .slots span.empty { color:rgba(39,33,27,.2); }
+  #pad .slots span.gap { margin-left:clamp(10px,1.7vmin,22px); }
+  #pad .foot { min-height:1.4em; margin-top:clamp(6px,.9vmin,11px); font-size:clamp(10px,1.2vmin,14px); color:var(--ink3); }
+  #pad .foot.err { color:var(--seal); font-weight:600; }
+  #pad .bar { position:absolute; left:0; bottom:0; height:3px; width:100%; background:var(--seal); transform-origin:left; }
   #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; }
 
   /* people overlay. Version B: a Korean card. Hanji paper, ink, one red seal, a thin stripe of the five directional colours. */
@@ -89,6 +102,7 @@
 <canvas id="gl"></canvas>
 <canvas id="art"></canvas>
 <div id="flash"></div>
+<div id="pad"><div class="lab">YOUR BIRTHDAY</div><div class="slots"></div><div class="foot"></div><div class="bar"></div></div>
 <div id="people"><div id="relbox"><div class="kind"></div><div class="pair hz"></div><div class="txt"></div></div></div>
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span><span class="sep">|</span><span id="link">WORLD ○ OFFLINE</span></div>
@@ -117,6 +131,7 @@ import { SmileReader } from './js/smile.js';
 import { artFor, drawRelationArt, ART_SEC } from './js/relation-art.js';
 import { newNameCode, followNames, phoneAddress, escapeHtml, tellPhone } from './js/names.js';
 import { Voice } from './js/voice.js';
+import { BirthPad, padAction } from './js/keypad.js';
 import { assignSpeakers, turnOf, revealNow, birthdayLabel } from './js/birthday.js';
 import { drawQR } from './js/qr.js';
 
@@ -141,8 +156,10 @@ const CONFIG = {
   glGain: 0.22,
   flow: {                              // PLAN §4 / v0.4
     readSec: 1.6,                      // first seen → the colour reading can be final
-    listenSec: 6,                      // first seen → stop waiting for a birthday or a smile (admin.html)
-    holdSec: 10,                       // … a little longer while someone is in the middle of saying it
+    listenSec: 6,                      // first seen → stop waiting for a birthday (admin.html)
+    nextSec: 3,                        // the next person's turn, if nobody has pressed anything (admin.html)
+    padIdleSec: 8,                     // a half-pressed date clears after this long (admin.html)
+    holdSec: 30,                       // the longest anyone waits while someone is in the middle of giving a birthday
     shotSec: 2,                        // spirit decided → click: time for the aura to bloom before the photo (admin.html)
     autoSendSec: 60,                   // photo taken → goes to the world even if the visitor stays (admin.html)
     revealSec: 2.2,                    // reveal → linger
@@ -187,7 +204,12 @@ const chorus = new Chorus({ sink: q.get('sink') });
 aura.onLost = () => setTimeout(() => location.reload(), 2000);
 // the world window answers our pings with 'city-hello' (v0.3 / v0.4 protocol)
 let worldAlive = 0, sentCount = 0;
-const channel = createChannel({ onMessage: m => { if (m.type === 'city-hello') worldAlive = Date.now(); } });
+const padSeen = new Set();
+const channel = createChannel({ onMessage: m => {
+  if (m.type === 'city-hello') worldAlive = Date.now();
+  // the keypad types into whichever window has focus, so the world passes its keys on (the channel can deliver twice)
+  if (m.type === 'pad-key' && !padSeen.has(m.id)){ padSeen.add(m.id); if (padSeen.size > 40) padSeen.delete(padSeen.values().next().value); padKey(m.action); }
+} });
 setInterval(() => {
   channel.post({ type: 'join-ping' });
   const on = Date.now() - worldAlive < 4000, el = $('link');
@@ -226,6 +248,61 @@ const voice = VOICE_ON ? new Voice({
 }) : null;
 if (SIM_VOICE) voice.state = 'listening';
 let heardCaption = null;
+// A birthday pressed on a keypad in the gallery (js/keypad.js): a Stream Deck sending digits, or a USB number pad.
+// On at the installation; ?pad=0 turns it off. In the simulation ?pad=1 turns it on, and the keyboard is the keypad.
+const pad = (CONFIG.model === 'sim' ? q.get('pad') === '1' : q.get('pad') !== '0') ? new BirthPad() : null;
+let padAsking = null, padTurnId = null, padTargetId = null, padUsedAt = -99, padAt = -99, padErrorUntil = 0;
+function padWho(){
+  const here = vision.people.filter(p => p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
+  return here.find(p => p.id === padTargetId && pad.active) || (padAsking && here.includes(padAsking) ? padAsking : null)
+    || here.find(p => !p.locked) || here.find(p => p.birthAt == null) || here.slice().sort((a, b) => b.birthAt - a.birthAt)[0] || null;
+}
+function padTone(step, vel = .1, timbre = 'bell'){ if (chorus.AC) chorus.note(stemMidi('己', step), chorus.AC.currentTime + .005, vel, timbre, .7); }
+function padRefuse(text){ const el = $('pad'); el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); padTone(-6, .07, 'pluck'); if (text) padErrorUntil = nowSec() + 2.4; }
+function padKey(action){
+  if (!pad) return;
+  const p = padWho(), t = nowSec(); if (!p) return;
+  if (p.id !== padTargetId){ pad.clear(); padTargetId = p.id; }
+  padUsedAt = padAt = t;
+  if (action.kind === 'clear') return pad.clear();
+  if (action.kind === 'back') return pad.back();
+  if (action.kind === 'lunar') return pad.toggleLunar();
+  const r = pad.press(action.digit);
+  if (!r.ok) return padRefuse(r.wrongDate);
+  padErrorUntil = 0; padTone(pad.digits.length || 8);
+  if (r.date) giveBirth(p, r.date, t);
+}
+function giveBirth(p, date, t){
+  p.birthStem = date.stem; p.birthAt = t;   // only the stem stays: the date is gone with the keypad's digits
+  heardCaption = { text: `${STEM[date.stem].hanja} · read from the day you were born`, until: t + CONFIG.caption.heardSec };
+  if (p.sent) channel.post({ type: 'pad-birth', code: p.nameCode, stem: date.stem });   // already walking in the world
+}
+function padLine(people, t){
+  if (!pad) return null;
+  const a = people.filter(p => p.present && p.geo && (!p.state || p.state === 'detect') && wantedStem(p)).sort((x, y) => x.geo.cx - y.geo.cx)[0] || null;
+  if ((a ? a.id : null) !== padTurnId){
+    if (a) a.turnAt = padTurnId == null ? t - a.seenFor : t - padUsedAt < 15 ? t : t - (CONFIG.flow.listenSec - CONFIG.flow.nextSec);
+    padTurnId = a ? a.id : null;
+  }
+  return padAsking = a;
+}
+function updatePad(people, t){
+  if (!pad) return;
+  const el = $('pad'), who = padWho(), target = pad.active ? people.find(p => p.id === padTargetId && p.present) : null;
+  if (pad.active && (!target || t - padAt > CONFIG.flow.padIdleSec)) pad.clear();
+  const typing = pad.active, err = t < padErrorUntil, on = !!who && (typing || err || (!who.locked && who.seenFor >= .3));
+  el.classList.toggle('on', on); if (!on) return;
+  const key = pad.digits + (pad.lunar ? 'L' : '') + (err ? 'E' : '');
+  if (el.dataset.key !== key){
+    el.dataset.key = key;
+    const hint = 'YYYYMMDD';
+    el.querySelector('.slots').innerHTML = pad.slots().map((d, i) => `<span class="${d ? '' : 'empty'}${i === 4 || i === 6 ? ' gap' : ''}">${d || hint[i]}</span>`).join('');
+    const foot = el.querySelector('.foot'); foot.classList.toggle('err', err);
+    foot.textContent = err ? 'That day does not exist. Enter the day again.' : pad.lunar ? 'Lunar calendar' : 'Solar calendar';
+  }
+  const left = typing ? 1 - (t - padAt) / CONFIG.flow.padIdleSec : who.turnAt != null ? 1 - (t - who.turnAt) / CONFIG.flow.listenSec : 1;
+  el.querySelector('.bar').style.transform = `scaleX(${clamp(left, 0, 1)})`;
+}
 function onBirthdays(dates, sentence){
   const t = nowSec(), here = vision.people.filter(p => p.present && p.geo && !p.sent);
   const picks = assignSpeakers(dates, here.map(p => ({ id: p.id, x: p.geo.cx, mouth: sentence && sentence.mouth ? sentence.mouth.get(p.id) || 0 : 0, birthAt: p.birthAt ?? null })));
@@ -321,6 +398,7 @@ function reveal(p, stem, t){
   for (let i = 0; i < 30; i++) spawnRising(p, true);
 }
 function updateFlow(people, t, dt){
+  const asking = padLine(people, t);
   for (const p of people){
     if (!p.state){ p.state = 'detect'; p.raised = false; }
     // how this person moves: what their character will do in the world (numbers only)
@@ -329,7 +407,7 @@ function updateFlow(people, t, dt){
     if (p.sim) p.motion.smile = simSmile ? 1 : 0;
     const want = wantedStem(p);
     if (p.state === 'detect'){
-      if (p.present && want && revealNow({ birth: !!p.birthStem, pinned: !!override, seenFor: p.seenFor, hasReading: !!want, smiled: p.motion.smile >= CONFIG.smileAt, voiceReady: !!(voice && voice.ready), busy: !!(voice && voice.busy) }, CONFIG.flow)) reveal(p, want, t);
+      if (p.present && want && revealNow({ birth: !!p.birthStem, pinned: !!override, seenFor: p.seenFor, hasReading: !!want, waited: pad ? (p === asking ? t - p.turnAt : 0) : undefined, smiled: p.motion.smile >= CONFIG.smileAt, voiceReady: !!(voice && voice.ready) || !!pad, busy: !!(voice && voice.busy) || !!(pad && pad.active) }, CONFIG.flow)) reveal(p, want, t);
     } else {
       if (p.state === 'reveal' && t - p.revealAt > CONFIG.flow.revealSec) p.state = 'linger';
       // a birthday always wins, at once, even after the character has gone (the world changes it too, and the photo is retaken).
@@ -790,7 +868,7 @@ function fillName(d, p){
   if (d.qrFor !== (base ? base + p.nameCode : '')){
     d.qrFor = base ? base + p.nameCode : '';
     const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base); box.classList.remove('show');
-    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Birthday, photo, name: scan. Wi-Fi: ${q.get('wifi')}` : 'Birthday, photo, name: scan.'; }
+    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Your photo and name: scan. Wi-Fi: ${q.get('wifi')}` : 'Your photo and name: scan.'; }
   }
   // it arrives after the spirit has had its moment
   if (base && p.shotAt != null && performance.now() / 1000 - p.shotAt > CONFIG.qrAfterSec) d.card.querySelector('.qr').classList.add('show');
@@ -799,7 +877,7 @@ function fillName(d, p){
 }
 function updateDom(people, rel){
   const revealed = people.filter(p => p.locked && p.shotAt != null && p.shotDue == null && p.present && p.geo).sort((a, b) => a.geo.cx - b.geo.cx);
-  const t = nowSec(), asking = voice && voice.ready ? turnOf(people.filter(p => p.present && p.geo && !p.sent).map(p => ({ id: p.id, x: p.geo.cx, birthAt: p.birthAt ?? null }))) : null;
+  const t = nowSec(), asking = pad ? padAsking : voice && voice.ready ? turnOf(people.filter(p => p.present && p.geo && !p.sent).map(p => ({ id: p.id, x: p.geo.cx, birthAt: p.birthAt ?? null }))) : null;
   const n = Math.max(1, revealed.length), gap = 12, cw = Math.min(420 * Math.max(1, U * .9), (W - 40 - (n - 1) * gap) / n);
   const x0 = (W - (revealed.length * cw + (revealed.length - 1) * gap)) / 2;
   for (const p of people){
@@ -809,7 +887,7 @@ function updateDom(people, rel){
     let key, html;
     if (p.heardUntil > t){ key = 'h' + p.heardLabel; html = `<i></i><span>${escapeHtml(p.heardLabel)}</span>`; }
     else if (p.locked && p.shotDue != null){ const n = Math.max(1, Math.ceil(p.shotDue - t)); key = 'c' + n; html = `<span>HOLD STILL · ${n}</span>`; }
-    else if (!p.locked && voice && voice.ready){ const here = asking && asking.id === p.id, n = people.filter(x => x.present && x.geo && !x.sent).length; key = here ? (voice.speaking ? 'l' : 'a') : 'w'; html = here ? (voice.speaking ? 'LISTENING…' : n > 1 ? 'YOUR TURN · SAY YOUR BIRTHDAY' : 'READING YOUR AURA') : 'NEXT'; }
+    else if (!p.locked && (pad || (voice && voice.ready))){ const here = asking && asking.id === p.id, n = people.filter(x => x.present && x.geo && !x.sent).length, speaking = voice && voice.speaking, word = pad ? 'YOUR TURN' : 'YOUR TURN · SAY YOUR BIRTHDAY'; key = here ? (speaking ? 'l' : n > 1 ? 'a' : 'o') : 'w'; html = here ? (speaking ? 'LISTENING…' : n > 1 ? word : 'READING YOUR AURA') : 'NEXT'; }
     else if (!p.locked){ const k = clamp(p.seenFor / CONFIG.flow.readSec, 0, 1); key = 'r' + Math.round(k * 20); html = `READING YOUR AURA ${Math.round(k * 100)}%`; }
     else { const st = STEM[p.locked.stem], c = st.aura[0]; key = 's' + p.locked.stem; html = `<i style="background:hsl(${c.h},${c.s}%,${clamp(c.l, 50, 80)}%)"></i><span class="hz">${st.hanja}</span><span>${st.tag}</span>`; }
     if (key !== d.tagKey){ d.tag.innerHTML = html; d.tagKey = key; }
@@ -825,6 +903,7 @@ function updateDom(people, rel){
       d.card.classList.add('on');
     } else d.card.classList.remove('on');
   }
+  updatePad(people, t);
   // two heads close together: lift the right-hand tag so the tags never overlap
   const tags = people.filter(p => p.geo && dom.has(p.id)).map(p => dom.get(p.id)).sort((a, b) => a.tagX - b.tagX);
   let prev = null;
@@ -883,8 +962,9 @@ function hud(t, people, links){
   else if (heardCaption && heardCaption.until > t) cap = heardCaption.text;
   else if (listening && voice.speaking && here.some(p => !p.birthAt)) cap = 'Listening…';
   else if (listening && here.some(p => !p.locked)) cap = 'SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE';
+  else if (pad && here.some(p => !p.locked)) cap = pad.active ? 'Keep going, or wait to start again' : 'ENTER YOUR BIRTHDAY OR JUST WAIT';
   else if (listening && revealed.some(p => !p.birthAt && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec)) cap = 'Say your birthday to read it from the day you were born';
-  else if (phoneBase && revealed.some(p => p.shotAt != null && p.shotDue == null && !p.birthStem && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec + CONFIG.flow.shotSec)) cap = 'Scan the code: your birthday, photo and name';
+  else if ((phoneBase || pad) && revealed.some(p => p.shotAt != null && p.shotDue == null && !p.birthStem && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec + CONFIG.flow.shotSec)) cap = !pad ? 'Scan the code: your birthday, photo and name' : phoneBase ? 'Enter your birthday, or scan for your photo' : 'Enter your birthday to read the day you were born';
   else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
   else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
     if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';
@@ -913,7 +993,7 @@ function hud(t, people, links){
     smile ? `smile       ${smile.state}` : '',
     voice ? `voice       ${voice.state}${voice.device ? ' · ' + voice.device : ''}${voice.detail ? ' · ' + voice.detail : ''} · level ${voice.level.toFixed(3)} / ${voice.gate.threshold.toFixed(3)}${voice.lastMs ? ' · ' + voice.lastMs + ' ms' : ''}` : '',
     s.error ? `error       ${s.error}` : '',
-    `\nkeys: 1–9, 0 = pin 甲木…癸水 · backspace = unpin · d = debug · f = fullscreen`,
+    `\nkeys: alt+1–9, alt+0 = pin 甲木…癸水 · alt+backspace = unpin · d = debug · f = fullscreen${pad ? ' · digits, backspace, esc, l = birthday keypad' : ''}`,
     CONFIG.model === 'sim' ? `sim: mouse = #1 · drag others · space = hands up · s = smile ${simSmile ? 'on' : 'off'} · +/- people` : '',
   ].filter(Boolean).join('\n');
 }
@@ -1021,8 +1101,11 @@ const unlock = () => chorus.start();
 addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
 addEventListener('keydown', e => {
   if (e.key === 'd' || e.key === 'D'){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); }
-  if (/^[0-9]$/.test(e.key)) override = STEM_ORDER[(+e.key + 9) % 10];   // operator check: 1 = 甲木 … 0 = 癸水
-  if (e.key === 'Backspace') override = null;
+  // the digits belong to the visitors' keypad now, so the operator's check is on alt: alt+1 = 甲木 … alt+0 = 癸水
+  const opDigit = e.altKey && /^Digit([0-9])$/.exec(e.code || '');
+  if (opDigit) override = STEM_ORDER[(+opDigit[1] + 9) % 10];
+  if (e.altKey && e.code === 'Backspace') override = null;
+  const action = pad && padAction(e); if (action){ e.preventDefault(); padKey(action); }
   if (e.key === 'f') document.documentElement.requestFullscreen?.().catch(() => {});
   if (CONFIG.model !== 'sim') return;
   if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
@@ -1047,7 +1130,7 @@ chorus.start();      // runs at once under the kiosk autoplay flag; otherwise th
 if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
 else if (await startCamera()) vision.init(video).then(() => { vision.tune(loadSettings().cv); if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
 if (voice && !SIM_VOICE) voice.start();
-if (CONFIG.debug) window.__aura = { people: () => vision.people, voice, hear: (text, sentence) => voice && voice.hear([].concat(text), sentence || null), config: CONFIG, sentToWorld: () => sentCount };
+if (CONFIG.debug) window.__aura = { people: () => vision.people, voice, pad, hear: (text, sentence) => voice && voice.hear([].concat(text), sentence || null), config: CONFIG, sentToWorld: () => sentCount };
 requestAnimationFrame(frame);
 </script>
 </body>

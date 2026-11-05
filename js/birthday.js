@@ -250,13 +250,14 @@ export function turnOf(people){ return [...people].filter(p => p.birthAt == null
 
 // ───────── when does the spirit appear ─────────
 /**
- * Birthday heard: at once. Otherwise the colour reading waits for a smile, or for the short listening time to pass,
- * and a little longer while someone is in the middle of saying it. No microphone or model: no wait at all.
+ * Birthday given: at once. Otherwise the colour reading waits for a smile, or for the short asking time to pass,
+ * and longer while someone is in the middle of giving it. Nothing to ask with: no wait at all.
+ * waited: how long this person has been asked. Two people are asked one at a time, so the other's clock stays at 0.
  */
-export function revealNow({ birth, pinned, seenFor, hasReading, smiled, voiceReady, busy }, C){
+export function revealNow({ birth, pinned, seenFor, waited = seenFor, hasReading, smiled, voiceReady, busy }, C){
   if (birth) return true;
   if (seenFor < C.readSec || !(hasReading || pinned)) return false;
   if (pinned || !voiceReady || smiled) return true;
-  if (seenFor < C.listenSec) return false;
-  return !(busy && seenFor < C.holdSec);
+  if (waited < C.listenSec) return false;
+  return !(busy && waited < C.holdSec);
 }

@@ -32,6 +32,15 @@ Open in the **same** Chrome window/profile:
 - Offline: MediaPipe, its wasm, the pose model and the fonts are in `vendor/` (loaded first; CDN only as a fallback), so no internet is needed. `?model=movenet` still needs tfhub.dev, which no longer serves the model — MediaPipe is the exhibition model.
 - If the camera disconnects or the GPU resets, the aura page reloads itself.
 
+## Birthday keypad
+
+Visitors press their birthday on one device beside the screen. Anything that types digits works; only the keys below are read, in whichever window has focus.
+
+- **Stream Deck:** in the Elgato app, set up keys with the System → Hotkey action: `0`–`9`, plus `Backspace`, `Esc` and `L` (lunar), and label them. Leave the app running.
+- **USB number pad:** works as it is. `.` clears, `/` or `*` is lunar.
+
+`aura.html?pad=0` turns it off. Waiting times are in admin.html. Operator keys are now `alt+1`…`alt+0` to pin a spirit and `alt+backspace` to unpin.
+
 ## Phones
 
 The reveal card shows a QR code. A phone on the **same Wi-Fi** opens `name.html`, and the typed name replaces the automatic one. If the phone can't connect, nothing breaks: the automatic name stays.
@@ -54,6 +63,7 @@ Only for `?voice=1`. The speech model is not in git. Once, while online: `sh scr
 | `aura.html?sim=4&soak=1&debug` | four visitors who come and go by themselves (8-hour test) |
 | `world.html?demo=1` | simulated arrivals every 9–15 s |
 | `world.html?wallsim=1` | mouse in the bottom strip = someone at the wall. Stand still 3 s = your character comes · `space` = hands up · `w` = a second visitor (both hands up = chorus) |
+| `aura.html?sim=2&a=丙&b=甲&pad=1&debug` | the birthday keypad: the keyboard is the keypad |
 | `aura.html?sim=2&a=丙&b=甲&voice=1&debug` | the spoken birthday option: `b` or `window.__aura.hear('March 12 1995')` stands in for speech |
 | `aura.html?sim=1&stem=庚&accent=1` | a grey shirt with a coloured band: the accent colour names the spirit |
 
@@ -77,6 +87,7 @@ Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smil
 | `?namelang=ko` | automatic names in Korean (also on world.html) |
 | `?wifi=GalleryGuest` | tell visitors which Wi-Fi to join for the name QR |
 | `?names=0` | no QR and no typed names (also on world.html) |
+| `?pad=0` | no birthday keypad: the colour reading alone, at once |
 | `?voice=1` | spoken birthdays with the microphone and face model (off by default, needs the speech model) |
 | `?smile=1` | the smile score alone, so a smiling visitor's character walks smiling |
 
@@ -89,7 +100,7 @@ Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smil
 | `?floor=1` | floor camera (`&floorcam=1` index, `&floorlabel=name`, `&floormirror`) |
 | `?bench=1` | PLAN §8-1 table: fps with 0–400 residents (nothing saved) |
 
-Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲木…癸水, `Backspace` unpin · world `A` admin panel, `C` chorus now.
+Keys (operator): `D` debug panel · `F` fullscreen · aura `alt+1`–`alt+9`,`alt+0` pin 甲木…癸水, `alt+Backspace` unpin · world `A` admin panel, `C` chorus now.
 
 ## Files
 
@@ -103,7 +114,8 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `effects.html` | all 15 relation effects, on loop |
 | `js/relation-art.js` | the 15 drawn effects, shared by both screens |
 | `name.html` | the visitor's phone page: birthday, photo, name, enter, live view, dance |
-| `js/birthday.js` · `js/voice.js` · `js/speech-worker.js` | spoken birthday → day stem, on this computer |
+| `js/birthday.js` · `js/keypad.js` | birthday → day stem, and the keypad's rules |
+| `js/voice.js` · `js/speech-worker.js` | optional spoken birthday, on this computer |
 | `js/names.js` · `js/qr.js` | name rules and QR codes, no internet needed |
 | `js/traits.js` | movement and colour → automatic name, colour words, why this spirit |
 | `js/lifecycle.js` | stages of a resident, stars, who gets a voice |
@@ -127,7 +139,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 
 ## Privacy
 
-No video, skin tone or voice is written to disk or leaves this computer. A birthday never leaves the visitor's phone: only the spirit worked out from it is sent. One exception, for the visitor's own phone: the photo at the click stays in the server's memory for 15 minutes under an unguessable code, with a delete button. With `?voice=1`, speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
+No video, skin tone or voice is written to disk or leaves this computer. A birthday is never kept: on the keypad it is gone once the spirit is worked out, and on a phone it never leaves the phone. One exception, for the visitor's own phone: the photo at the click stays in the server's memory for 15 minutes under an unguessable code, with a delete button. With `?voice=1`, speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
 
 ## Measured (this Mac, Chrome, 120 Hz)
 
