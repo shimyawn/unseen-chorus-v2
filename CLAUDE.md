@@ -22,7 +22,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   particle aura, settles to 1.2× and then to crowd size while keeping colour and voice. See VERSIONS.md.
 - `admin.html` operations only (settings, hide residents, export log, benchmark). Never visible to visitors.
 - Both visitor windows run fullscreen in the same Chrome on one PC → linked by BroadcastChannel
-  ('unseen-chorus'). scripts/serve.py is needed for phones; no internet at all once vendor/ holds the speech model.
+  ('unseen-chorus'). scripts/serve.py is needed for phones. No internet needed.
 
 ## Language
 - All visitor-facing UI and copy is English (aura.html, world.html). Korean copy in elements.js
@@ -31,9 +31,9 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
 
 ## Interaction rules
-- No buttons for visitors at the installation. Come closer = read. The screen says SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE. A spoken birthday always decides the spirit (its day stem, 日干, js/birthday.js); a smile or the short listening time settles for the colour reading. Then a countdown, a click, the card and a QR.
-- The QR opens name.html on their phone: save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance. All optional: leaving the frame (after reveal ≥ 5 s) or waiting long enough sends them anyway.
-- Two people: each can say theirs. The mouth that moved gets it, otherwise they take turns from the left, and a repeat corrects the last speaker.
+- No buttons for visitors at the installation. Come closer = the colour reading, a countdown, a click, the card and a QR.
+- The QR opens name.html on their phone: enter a birthday, save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance. All optional: leaving the frame (after reveal ≥ 5 s) or waiting long enough sends them anyway.
+- A birthday always decides the spirit (its day stem, 日干, js/birthday.js), on the screen or in the world. Hayeon tried speaking it and it wasn't dependable, so voice is off; aura.html?voice=1 brings back the microphone, SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE and the two-speaker logic.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people
   in front of the projection: step closer = colour wakes, stand still = your character comes, hands up = the area sings,
   two people with hands up = the chorus.
@@ -49,9 +49,9 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   Every one of the 55 pairs must resolve. A shared base connection line sits under every pair.
 
 ## Privacy
-Never write video, faces, skin tone, voices or birthdays to disk, and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
+Never write video, faces, skin tone or voices to disk, a birthday never leaves the visitor's phone (only its stem is sent), and nothing leaves this computer except to the visitor's own phone (the face colour is used in memory only, to leave skin out of the vote). Only stem, clothing and hair colour, one movement word,
 body ratio, seed, partner id and who met whom cross windows or get stored; smile reaches them only as smiled / not.
-Hayeon's one deliberate exception: at the click, one photo of the frame goes to scripts/serve.py, held in memory for 15 minutes under an unguessable code for the phone that scans it, with a delete button. Speech is turned into text on this computer (js/speech-worker.js) and the sound is dropped; the date is shown for a few seconds to check it, then only the stem remains.
+Hayeon's one deliberate exception: at the click, one photo of the frame goes to scripts/serve.py, held in memory for 15 minutes under an unguessable code for the phone that scans it, with a delete button. With ?voice=1, speech is turned into text on this computer (js/speech-worker.js) and the sound is dropped; the date is shown for a few seconds to check it, then only the stem remains.
 
 ## Engineering
 - Vanilla JS modules. Libraries via CDN only: MediaPipe Tasks Vision 0.10.14 (or MoveNet from CLOSER —

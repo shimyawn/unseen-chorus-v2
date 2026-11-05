@@ -36,6 +36,11 @@ function finish(parts, lunar, now){
   if (y < BIRTHDAY.minYear || !realDate(sy, m, d) || Date.UTC(sy, m - 1, d) > now.getTime()) return null;
   return { y: sy, m, d, stem: dayStem(sy, m, d), lunar: !!lunar, said: lunar ? { y, m: parts.m, d: parts.d } : null };
 }
+/** A date typed on the phone → the same result as a spoken one, or null if it isn't a real day in the past. */
+export function birthFromParts(y, m, d, { lunar = false, now = new Date() } = {}){
+  if (![y, m, d].every(Number.isInteger) || y < 100) return null;
+  try { return finish({ y, m, d }, lunar, now); } catch (_){ return null; }
+}
 /** For the screen, so visitors can check what was heard. */
 export function birthdayLabel(b){ const s = b.said || b; return `${MONTH_NAMES[s.m - 1]} ${s.d}, ${s.y}${b.lunar ? ' (lunar)' : ''}`; }
 

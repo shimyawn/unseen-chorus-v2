@@ -36,6 +36,12 @@
   li span:first-child { min-width:0; overflow-wrap:anywhere; }
   li b { font-size:11px; letter-spacing:.1em; color:var(--seal); flex:none; align-self:center; }
   .small { font-size:12px; color:var(--ink3); margin:14px 0 0; }
+  .ymd { display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:8px; }
+  .ymd label { margin:0; }
+  .ymd input { margin-top:6px; text-align:center; padding:12px 6px; }
+  .check { display:flex; align-items:center; gap:10px; margin:12px 0 0; font-weight:400; font-size:15px; min-height:44px; }
+  .check input { width:22px; height:22px; appearance:auto; padding:0; flex:none; accent-color:var(--ink); }
+  .spirit { margin:10px 0 0; padding:12px; background:#fbf7ee; border-left:4px solid var(--seal); }
 </style>
 </head>
 <body>
@@ -43,6 +49,22 @@
   <p class="mark">UNSEEN CHORUS</p>
   <h1 id="title">One moment…</h1>
   <p class="sub" id="sub"></p>
+
+  <section id="sBirth" hidden>
+    <h2>YOUR BIRTHDAY</h2>
+    <p class="note" id="birthWhy">Your spirit was read from your clothes. Enter your birthday to meet the spirit of the day you were born.</p>
+    <form id="fb" autocomplete="off" novalidate>
+      <div class="ymd" style="margin-top:12px">
+        <label for="by">Year<input id="by" type="text" inputmode="numeric" maxlength="4" placeholder="1995" autocomplete="off"></label>
+        <label for="bm">Month<input id="bm" type="text" inputmode="numeric" maxlength="2" placeholder="3" autocomplete="off"></label>
+        <label for="bd">Day<input id="bd" type="text" inputmode="numeric" maxlength="2" placeholder="12" autocomplete="off"></label>
+      </div>
+      <label class="check" for="blunar"><input id="blunar" type="checkbox">This is a lunar calendar date</label>
+      <button id="bsend" type="submit">Find my spirit</button>
+    </form>
+    <div class="spirit" id="bres" hidden></div>
+    <p class="note">Your birthday stays on this phone. Only your spirit is sent.</p>
+  </section>
 
   <section id="sPhoto" hidden>
     <img id="photo" alt="Your photo with your aura">
@@ -73,10 +95,12 @@
   </section>
 
   <p id="msg" role="status"></p>
-  <p class="small">A name you type appears in the gallery and stays with the work until the exhibition team clears it. Your photo is kept only in this computer's memory, is never written to disk, and disappears after 15 minutes. Your birthday and voice are not kept.</p>
+  <p class="small">A name you type appears in the gallery and stays with the work until the exhibition team clears it. Your photo is kept only in this computer's memory, is never written to disk, and disappears after 15 minutes. Your birthday never leaves this phone.</p>
 </main>
 <script type="module">
 import { cleanName, NAME_RULES } from './js/names.js';
+import { birthFromParts } from './js/birthday.js';
+import { STEM } from './js/elements.js';
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
 const POLL_MS = 2500, say = (text, err) => { $('msg').textContent = text; $('msg').classList.toggle('err', !!err); };
 const send = async body => {
@@ -91,7 +115,9 @@ function render(m){
   $('sub').innerHTML = '';
   if (m.hanja){ const h = document.createElement('span'); h.className = 'hz'; h.textContent = m.hanja + ' '; $('sub').append(h); }
   $('sub').append(document.createTextNode(m.spirit || ''));
-  $('sName').hidden = false;
+  $('sName').hidden = false; $('sBirth').hidden = false;
+  $('birthWhy').textContent = m.born ? 'Your spirit comes from the day you were born. You can correct the date here.' : 'Your spirit was read from your clothes. Enter your birthday to meet the spirit of the day you were born.';
+  $('bsend').textContent = m.born ? 'Change it' : 'Find my spirit';
   if (!typing && !$('name').value && m.typedName) $('name').value = m.typedName;
   // the photo
   $('sPhoto').hidden = !m.photo;
@@ -138,6 +164,25 @@ if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = 'Your spi
 else poll();
 
 $('name').addEventListener('focus', () => { typing = true; });
+// the date is worked out here, on the phone. Only the stem goes to the screen, and nothing is saved
+$('by').addEventListener('input', () => { if ($('by').value.length === 4) $('bm').focus(); });
+$('bm').addEventListener('input', () => { if ($('bm').value.length === 2) $('bd').focus(); });
+const whole = id => { const v = $(id).value.normalize('NFKC').trim(); return /^[0-9]+$/.test(v) ? +v : NaN; };
+$('fb').onsubmit = async e => {
+  e.preventDefault();
+  const lunar = $('blunar').checked, birth = birthFromParts(whole('by'), whole('bm'), whole('bd'), { lunar });
+  if (!birth) return say('Please check the date. Use a four-digit year, and a real day in the past.', true);
+  $('bsend').disabled = true; say('Sending your spirit…');
+  try {
+    const status = await send({ kind: 'birth', stem: birth.stem });
+    if (status === 200){
+      const st = STEM[birth.stem], box = $('bres'), h = document.createElement('div'), t = document.createElement('div');
+      h.className = 'hz'; h.style.fontSize = '24px'; h.textContent = st.hanja; t.textContent = `${st.en}. Look at the screen!`;
+      box.replaceChildren(h, t); box.hidden = false; say('');
+    } else say(status === 429 ? 'One moment, then try again.' : 'That did not work. Please scan the code again.', true);
+  } catch (_){ say(OFFLINE, true); }
+  setTimeout(() => { $('bsend').disabled = false; }, 1600);
+};
 $('f').onsubmit = async e => {
   e.preventDefault();
   const name = cleanName($('name').value);

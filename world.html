@@ -111,7 +111,7 @@ import { createGrandChorus } from './js/world-chorus.js';
 import { LIFECYCLE, assignStages, dueForStars } from './js/lifecycle.js';
 import { PERSONAS, wearable, colourDistance, colourWord, randomTraits, autoName, nameTag } from './js/traits.js';
 import { followNames, escapeHtml, tellPhone } from './js/names.js';
-import { RELATION_LABEL as REL_WORD } from './js/elements.js';
+import { RELATION_LABEL as REL_WORD, STEM as STEM_DATA } from './js/elements.js';
 import { INK, INK_SOFT, TAU, clamp, lerp, mulberry, hsl, hslStr, curveThrough, blobPts, fillBlob, sketchBlob, wline } from './js/hand.js';
 (() => {
 'use strict';
@@ -761,6 +761,21 @@ function reportLive(){
   }
   for (const code of liveSent.keys()) if (!watchedCodes.has(code)) liveSent.delete(code);
 }
+// A birthday entered on a phone: the true day stem replaces what the clothes said. It may come before the character lands, or minutes later.
+// A name the visitor typed stays. An automatic name is made again, since it comes from the spirit.
+const pendingBirths = new Map();
+function applyBirth(code, stem){
+  if (!STEMS[stem]) return;
+  const r = residents.find(x => x.code === code && !x.star);
+  if (!r){ pendingBirths.set(code, stem); if (pendingBirths.size > 300) pendingBirths.delete(pendingBirths.keys().next().value); return; }
+  const lang = QS.get('namelang') === 'ko' ? 'ko' : 'en', persona = (r.motion && r.motion.persona) || 'quiet', auto = st => autoName(st, persona, { shirt: r.shirt, key: r.code || r.id, lang });
+  const wasAuto = !r.name || r.name === auto(r.stem);
+  r.stem = stem; r.color = residentColor(stem); r.born = true; if (wasAuto) r.name = auto(stem); r.tag = nameTag(stem, r.name); saveResidents(); logEvent('birthday', { stem });
+  tellPhone(code, { hanja: hanjaOf(stem), spirit: STEM_DATA[stem].en, name: r.name, born: true });
+  const p = people.find(q => q.id === r.pid); if (!p) return;
+  p.stem = stem; p.ap = []; p.tagUntil = nowS() + ENTRY.sec + 10; bloom(p.x, p.y + 2, residentColor(stem), 1.6); audio.sing(stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
+  if (!grand.active){ p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); }   // the same moment as arriving: the city dims and this aura opens
+}
 function resetName(id){
   const r = residents.find(x => x.id === id); if (!r) return;
   r.name = autoName(r.stem, (r.motion && r.motion.persona) || 'quiet', { shirt: r.shirt, key: r.code || r.id, lang: QS.get('namelang') === 'ko' ? 'ko' : 'en' }); r.tag = nameTag(r.stem, r.name); saveResidents();
@@ -894,6 +909,7 @@ function landComet(c){
   r.liveUntil = Date.now() / 1000 + liveSec;
   if (r.code) tellPhone(r.code, { state: 'world', name: r.name || null, liveUntil: r.liveUntil, now: null, met: [], dancing: false, chorus: !!grand.active });
   const p = addResident(r, true, hostOk ? h : null); if (!p) return;
+  if (pendingBirths.has(m.code)){ const st = pendingBirths.get(m.code); pendingBirths.delete(m.code); applyBirth(m.code, st); }
   c.person = p; bloom(c.tx, c.ty + 2, wearable(r.shirt || r.color), 2.2);
   const P = PERSONAS[(m.motion && m.motion.persona) || 'lively'] || PERSONAS.lively;
   // the first thing they do is what the visitor did a moment ago
@@ -1179,7 +1195,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTi
   const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage]; relinkEdges(); }, 300); });
 let booted = false;
 if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, get spots(){ return floorSpots; }, findMine, isFree, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
-if (QS.get('names') !== '0'){ followNames(applyName, { dance: startDance, watching: codes => { watchedCodes = new Set(codes); } }); setInterval(reportLive, 1000); }
+if (QS.get('names') !== '0'){ followNames(applyName, { dance: startDance, birth: (code, { stem }) => applyBirth(code, stem), watching: codes => { watchedCodes = new Set(codes); } }); setInterval(reportLive, 1000); }
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
 setTimeout(() => { if (!people.length) boot(); }, 1500);

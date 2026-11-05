@@ -24,7 +24,8 @@ import threading
 import time
 import urllib.parse
 
-PHONE_FILES = {"/name.html", "/js/names.js"}
+PHONE_FILES = {"/name.html", "/js/names.js", "/js/birthday.js", "/js/elements.js"}
+STEMS = "甲乙丙丁戊己庚辛壬癸"
 MAX_BODY = 2048
 MAX_PHOTO = 4 * 1024 * 1024
 MAX_NAME = 40          # rough limit here; js/names.js applies the real rules
@@ -264,13 +265,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self.reply(200, {"ok": True})
 
     def post_phone(self):
-        """A phone: { code, kind: name | enter | dance | forget, name? }. Only for a code a screen has issued."""
+        """A phone: { code, kind: name | birth | enter | dance | forget, name?, stem? }. Only for a code a screen has
+        issued. A birthday is worked out on the phone, and only its stem comes here: the date never leaves the phone."""
         global seq
         data = self.read_json()
         if data is None:
             return None
-        code, kind, name = data.get("code"), data.get("kind"), data.get("name")
-        if not valid_code(code) or kind not in ("name", "enter", "dance", "forget"):
+        code, kind, name, stem = data.get("code"), data.get("kind"), data.get("name"), data.get("stem")
+        if not valid_code(code) or kind not in ("name", "birth", "enter", "dance", "forget"):
+            return self.reply(400, {"error": "bad request"})
+        if kind == "birth" and (not isinstance(stem, str) or len(stem) != 1 or stem not in STEMS):
             return self.reply(400, {"error": "bad request"})
         if kind == "name" and (not isinstance(name, str) or not name.strip() or len(name) > MAX_NAME):
             return self.reply(400, {"error": "bad request"})
@@ -290,15 +294,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             else:
                 if now - last_from.get(who, 0) < MIN_GAP_SEC:
                     return self.reply(429, {"error": "too fast"})
-                if kind == "name":
-                    if per_code.get(code, 0) >= MAX_PER_CODE:
+                if kind in ("name", "birth"):
+                    key = code + kind
+                    if per_code.get(key, 0) >= MAX_PER_CODE:
                         return self.reply(429, {"error": "too many"})
-                    per_code[code] = per_code.get(code, 0) + 1
+                    per_code[key] = per_code.get(key, 0) + 1
                 last_from[who] = now
             seq += 1
             item = {"seq": seq, "kind": kind, "code": code}
             if kind == "name":
                 item["name"] = name
+            if kind == "birth":
+                item["stem"] = stem
             names.append(item)
             del names[:-MAX_KEPT]
             while len(per_code) > MAX_STATES:

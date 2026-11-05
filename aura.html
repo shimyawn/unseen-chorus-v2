@@ -210,12 +210,12 @@ const vision = new Vision({
   accent: q.has('accent') ? q.get('accent') !== '0' : undefined,
   onLeave: p => leave(p),
 });
-// "Or just smile": the face model also tells who is speaking when two people stand here. ?smile=0 turns it off. See js/smile.js.
-const smile = q.get('smile') !== '0' && CONFIG.model !== 'sim' ? new SmileReader(vision) : null;
-// A spoken birthday decides the spirit. ?voice=0 turns it off. In the simulation ?voice=1 acts as if a microphone were
-// there, and window.__aura.hear('March 12 1995') stands in for speech.
-const SIM_VOICE = CONFIG.model === 'sim' && q.has('voice') && q.get('voice') !== '0';
-const voice = (CONFIG.model !== 'sim' && q.get('voice') !== '0') || SIM_VOICE ? new Voice({
+// Hayeon tried speaking a birthday and it wasn't dependable, so visitors enter it on their phone. Voice stays as an option:
+// ?voice=1 listens for a spoken birthday, and turns on the face model for "or just smile" and for telling two speakers apart.
+// In the simulation ?voice=1 needs no microphone, and window.__aura.hear('March 12 1995') stands in for speech.
+const VOICE_ON = q.get('voice') === '1', SIM_VOICE = CONFIG.model === 'sim' && VOICE_ON;
+const smile = (q.has('smile') ? q.get('smile') !== '0' : VOICE_ON) && CONFIG.model !== 'sim' ? new SmileReader(vision) : null;
+const voice = VOICE_ON ? new Voice({
   config: q.get('voicemodel') ? { model: q.get('voicemodel') } : {},
   begin: () => { const sentence = { mouth: new Map() }; if (smile) smile.sentence = sentence; return sentence; },
   on: {
@@ -332,9 +332,9 @@ function updateFlow(people, t, dt){
       if (p.present && want && revealNow({ birth: !!p.birthStem, pinned: !!override, seenFor: p.seenFor, hasReading: !!want, smiled: p.motion.smile >= CONFIG.smileAt, voiceReady: !!(voice && voice.ready), busy: !!(voice && voice.busy) }, CONFIG.flow)) reveal(p, want, t);
     } else {
       if (p.state === 'reveal' && t - p.revealAt > CONFIG.flow.revealSec) p.state = 'linger';
-      // a birthday always wins, at once. Otherwise jacket off → a new spirit (pinned stems switch at once).
-      // Once a character is in the world, it stays what it is.
-      if (!p.sent && p.birthStem && !override && (want !== p.locked.stem || !p.locked.born)) reveal(p, want, t);
+      // a birthday always wins, at once, even after the character has gone (the world changes it too, and the photo is retaken).
+      // Otherwise jacket off → a new spirit (pinned stems switch at once), but only until the character is in the world.
+      if (p.birthStem && !override && (want !== p.locked.stem || !p.locked.born)) reveal(p, want, t);
       else if (!p.sent && want && want !== p.locked.stem){
         p.diffSince = p.diffSince ?? t;
         if (override || t - p.diffSince > CONFIG.flow.rereadSec) reveal(p, want, t);
@@ -386,7 +386,7 @@ function takeShots(people, t){
   if (!due.length) return;
   for (const p of due){ p.shotDue = null; p.shotAt = t; p.cardDirty = true; }
   flash(); shutterSound();
-  for (const p of due) tellPhone(p.nameCode, { state: 'here', hanja: STEM[p.locked.stem].hanja, spirit: STEM[p.locked.stem].en, name: fullName(p) });
+  for (const p of due) tellPhone(p.nameCode, { ...(p.sent ? {} : { state: 'here' }), hanja: STEM[p.locked.stem].hanja, spirit: STEM[p.locked.stem].en, name: fullName(p), born: !!p.locked.born });
   if (!phoneBase) return;
   const k = Math.min(1, SHOT_MAX / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), strip = Math.round(Math.max(w, h) * .07);
   shotCv.width = w; shotCv.height = h + strip;
@@ -413,6 +413,7 @@ if (q.get('names') !== '0'){
   phoneAddress().then(base => { phoneBase = base; });
   followNames((code, name) => { typedNames.set(code, name); tellPhone(code, { name, typedName: name }); }, {
     enter: code => { const p = vision.people.find(x => x.nameCode === code && x.locked && !x.sent); if (p) sendToWorld(p); },
+    birth: (code, { stem }) => { const p = vision.people.find(x => x.nameCode === code); if (p && STEM[stem]){ p.birthStem = stem; p.birthAt = nowSec(); } },
   });
 }
 function sendToWorld(p){
@@ -789,7 +790,7 @@ function fillName(d, p){
   if (d.qrFor !== (base ? base + p.nameCode : '')){
     d.qrFor = base ? base + p.nameCode : '';
     const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base); box.classList.remove('show');
-    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Your photo and name: scan. Wi-Fi: ${q.get('wifi')}` : 'Your photo and name: scan.'; }
+    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .085), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Birthday, photo, name: scan. Wi-Fi: ${q.get('wifi')}` : 'Birthday, photo, name: scan.'; }
   }
   // it arrives after the spirit has had its moment
   if (base && p.shotAt != null && performance.now() / 1000 - p.shotAt > CONFIG.qrAfterSec) d.card.querySelector('.qr').classList.add('show');
@@ -883,6 +884,7 @@ function hud(t, people, links){
   else if (listening && voice.speaking && here.some(p => !p.birthAt)) cap = 'Listening…';
   else if (listening && here.some(p => !p.locked)) cap = 'SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE';
   else if (listening && revealed.some(p => !p.birthAt && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec)) cap = 'Say your birthday to read it from the day you were born';
+  else if (phoneBase && revealed.some(p => p.shotAt != null && p.shotDue == null && !p.birthStem && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec + CONFIG.flow.shotSec)) cap = 'Scan the code: your birthday, photo and name';
   else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
   else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
     if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';

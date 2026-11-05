@@ -68,7 +68,7 @@
       <button id="bJson">Residents · JSON</button>
       <button id="bCsv">Residents · CSV</button>
     </div>
-    <p class="muted">Only spirit, name, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video or skin tone, no voice, no birthdays. A visitor's photo stays only in the server's memory for 15 minutes, for their phone. Typed names are personal data: clear them when the exhibition ends.</p>
+    <p class="muted">Only spirit, name, clothing and hair colour, one movement word, time, body ratio, pair id and who met whom are kept. No video or skin tone, no voice, no birthdays (the phone works out the spirit and sends only that). A visitor's photo stays only in the server's memory for 15 minutes, for their phone. Typed names are personal data: clear them when the exhibition ends.</p>
   </section>
 
   <section>
@@ -86,12 +86,12 @@
 
   <section>
     <h2>VISITOR FLOW</h2>
-    <label>Listen for a birthday or smile, up to <b id="vListen"></b> s</label><input type="range" id="sListen" min="2" max="15" step=".5">
+    <label>With ?voice=1: listen for a birthday or smile, up to <b id="vListen"></b> s</label><input type="range" id="sListen" min="2" max="15" step=".5">
     <label>Spirit decided → click <b id="vShot"></b> s</label><input type="range" id="sShot" min="0.5" max="6" step=".5">
     <label>Click → enter the world by itself <b id="vAuto"></b> s</label><input type="range" id="sAuto" min="10" max="180" step="5">
     <label>Phone follows its avatar live for <b id="vLive"></b> min</label><input type="range" id="sLive" min="1" max="15">
-    <label>Smile needed <b id="vSmile"></b></label><input type="range" id="sSmile" min="20" max="90" step="5">
-    <h2 style="margin-top:18px">VOICE SENSITIVITY</h2>
+    <label>With ?voice=1: smile needed <b id="vSmile"></b></label><input type="range" id="sSmile" min="20" max="90" step="5">
+    <h2 style="margin-top:18px">VOICE SENSITIVITY (ONLY WITH ?voice=1)</h2>
     <label>Quietest sound counted as speech <b id="vRms"></b></label><input type="range" id="sRms" min="2" max="80">
     <label>How much louder than the room <b id="vRatio"></b> ×</label><input type="range" id="sRatio" min="1.3" max="6" step=".1">
     <p class="muted">Lower the first if visitors have to shout. Raise both if the room or the speakers keep setting it off.</p>
@@ -258,7 +258,7 @@ createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
     return `<div class="who">#${p.id} · spirit <span class="hz">${st ? st.hanja : '··'}</span>${p.born ? ' · from birthday' : ''} · colours read <span class="hz">${rd ? rd.hanja : '··'}</span> · skin left out ${p.skin}% · smile ${p.smile}% · seen ${p.seen} s<div class="bar">${el.map((v, i) => `<b title="${v}%" style="width:${v}%;background:hsl(${EL_HUE[i][0]},${EL_HUE[i][1]}%,${EL_HUE[i][2]}%)"></b>`).join('')}</div></div>`;
   }).join('') || '<div class="muted">Nobody in front of the camera.</div>';
   const V = m.voice;
-  if (!V) { $('voiceNow').textContent = 'Voice is off on the aura screen (?voice=0).'; return; }
+  if (!V) { $('voiceNow').textContent = 'Voice is off. Visitors enter their birthday on their phone. aura.html?voice=1 turns the microphone on.'; return; }
   const scale = v => Math.min(100, Math.sqrt(v / .25) * 100);
   $('mLevel').style.width = scale(V.level) + '%'; $('mThresh').style.left = scale(V.threshold) + '%';
   $('voiceNow').textContent = `Voice: ${V.state}${V.device ? ' on ' + V.device : ''}${V.detail ? ' · ' + V.detail : ''}${V.speaking ? ' · hearing someone' : ''}${V.ms ? ` · last sentence took ${(V.ms / 1000).toFixed(1)} s to read` : ''}. The red mark is the current threshold.`;

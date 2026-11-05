@@ -34,7 +34,7 @@ export const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;
 
 /**
  * Screens only: follow what phones ask for through scripts/serve.py. onName(code, name) gets only usable names;
- * on.enter(code), on.dance(code) and on.watching(codes) are optional. Without that server (or with phones off)
+ * on.enter(code), on.dance(code), on.birth(code, { stem }) and on.watching(codes) are optional. Without that server (or with phones off)
  * this quietly does nothing, and the automatic name stays. Polls one at a time, so a slow answer can't pile up.
  */
 export function followNames(onName, on = {}, R = NAME_RULES){
@@ -46,7 +46,7 @@ export function followNames(onName, on = {}, R = NAME_RULES){
       const data = await res.json();
       if (since !== null) for (const n of data.names){
         if ((n.kind || 'name') === 'name'){ const name = cleanName(n.name); if (name) onName(n.code, name); }
-        else if (on[n.kind]) on[n.kind](n.code);
+        else if (on[n.kind]) on[n.kind](n.code, n);
       }
       since = data.seq;
       if (on.watching) on.watching(data.watching || []);

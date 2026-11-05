@@ -20,6 +20,10 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, fifth pass: the birthday moves to the phone
+
+Hayeon tried speaking a birthday: recognition wasn't dependable, and it wasn't clear whether it was still listening. So the phone page now has year, month, day and a lunar checkbox. The phone works out the day stem (`birthFromParts`) and sends only the stem, so the date never leaves it. The spirit changes on the camera screen with a new photo, or in the world with the arrival aura, and a birthday sent just before landing waits for the character. Typed names stay, automatic names are made again. Nothing waits for voice any more: the colour reading ends at 1.6 s, then the countdown and click. Voice and the face model are off; `aura.html?voice=1` brings back everything in the section below. The speech model is only needed for that.
+
 ## Version B, fourth pass: birthday, the click and the phone
 
 **Spoken birthday.** A face appears, the colour reading starts, and the screen says SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE. In English, Mandarin or Cantonese, a spoken date sets the spirit to that day's stem, whatever the clothes say, even after the reveal. Half a date gets a question ("March 12 — and the year?"). Lunar birthdays (農曆) are moved to the solar day. It runs on this computer (`js/voice.js`, `js/speech-worker.js`, Whisper in `vendor/models/onnx-community/`, not in git: `sh scripts/get-speech-model.sh`). `js/birthday.js` uses the same day formula as lunar-javascript (6tail), checked against published pillars in `tests/birthday.test.mjs`. Lunar dates follow the Chinese calendar, which differs from Korea's on some days.
@@ -133,8 +137,8 @@ Speed, bounce and pauses come from how you moved. Six acts: UNION (a third colou
 - Wall camera in the room: the projection lights visitors unevenly, so pose detection may struggle
 - Two pose models at once (aura + wall) on the exhibition PC
 - How the choir and everything else actually sound. Levels were measured; nobody has listened
-- The face model (smile, and whose mouth moved): on by default now, but it has never run on a real face, and its load is not measured
-- The microphone in a real room: speech was tested with system voices through the real model, never a live microphone, real accents, a crowd, or the piece's own sound coming back through the speakers
-- The phone page on a real phone: the server's limits were tested from this computer through its Wi-Fi address only
+- With ?voice=1 only, the face model (smile, and whose mouth moved): it has never run on a real face, and its load is not measured
+- With ?voice=1 only, a real room: Hayeon's own try did not work dependably, and the cause was not diagnosed
+- The phone page on a real phone, including lunar dates in its browser: the server's limits were tested from this computer through its Wi-Fi address only
 - The longer QR on a real phone over real Wi-Fi: the address limits were tested from this computer, but no phone has opened it. Gallery or guest Wi-Fi that isolates devices from each other will block it; a hotspot from the exhibition computer or phone is the fallback
 - Skin exclusion and white balance on a real camera and real skin tones: only tested on sample colour values and simulated figures

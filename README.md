@@ -43,7 +43,7 @@ The reveal card shows a QR code. A phone on the **same Wi-Fi** opens `name.html`
 
 ## Speech model
 
-The speech model is not in git. Once, while online: `sh scripts/get-speech-model.sh`. Allow the microphone once on the aura screen, as with the camera; a Mac or PC with a GPU reads a sentence in about 1.3 s, and without one the piece may be too slow to wait for. It fills `vendor/`, and copying the folder carries it to the exhibition PC. Without it the piece runs on colour alone.
+Only for `?voice=1`. The speech model is not in git. Once, while online: `sh scripts/get-speech-model.sh`. Allow the microphone once on the aura screen, as with the camera; a Mac or PC with a GPU reads a sentence in about 1.3 s, and without one the piece may be too slow to wait for. It fills `vendor/`, and copying the folder carries it to the exhibition PC. Without it the piece runs on colour alone.
 
 ## Without a camera
 
@@ -54,7 +54,7 @@ The speech model is not in git. Once, while online: `sh scripts/get-speech-model
 | `aura.html?sim=4&soak=1&debug` | four visitors who come and go by themselves (8-hour test) |
 | `world.html?demo=1` | simulated arrivals every 9–15 s |
 | `world.html?wallsim=1` | mouse in the bottom strip = someone at the wall. Stand still 3 s = your character comes · `space` = hands up · `w` = a second visitor (both hands up = chorus) |
-| `aura.html?sim=2&a=丙&b=甲&voice=1&debug` | the birthday flow: `b` or `window.__aura.hear('March 12 1995')` stands in for speech |
+| `aura.html?sim=2&a=丙&b=甲&voice=1&debug` | the spoken birthday option: `b` or `window.__aura.hear('March 12 1995')` stands in for speech |
 | `aura.html?sim=1&stem=庚&accent=1` | a grey shirt with a coloured band: the accent colour names the spirit |
 
 Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smile, `+` / `-` = people, mouse leaving the window = visitor 1 leaves.
@@ -77,9 +77,8 @@ Sim controls: mouse = visitor 1, drag the others, `space` = hands up, `s` = smil
 | `?namelang=ko` | automatic names in Korean (also on world.html) |
 | `?wifi=GalleryGuest` | tell visitors which Wi-Fi to join for the name QR |
 | `?names=0` | no QR and no typed names (also on world.html) |
-| `?smile=0` | no face model: no "just smile", and two speakers are told apart by turns only |
-| `?voice=0` | no microphone: the colour reading alone, at the old quick pace |
-| `?voicemodel=whisper-base` | a smaller speech model |
+| `?voice=1` | spoken birthdays with the microphone and face model (off by default, needs the speech model) |
+| `?smile=1` | the smile score alone, so a smiling visitor's character walks smiling |
 
 | world.html | |
 | --- | --- |
@@ -103,7 +102,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 | `js/aura-soft.js` | the swaying blur and the ten floating motifs |
 | `effects.html` | all 15 relation effects, on loop |
 | `js/relation-art.js` | the 15 drawn effects, shared by both screens |
-| `name.html` | the visitor's phone page: photo, name, enter, live view, dance |
+| `name.html` | the visitor's phone page: birthday, photo, name, enter, live view, dance |
 | `js/birthday.js` · `js/voice.js` · `js/speech-worker.js` | spoken birthday → day stem, on this computer |
 | `js/names.js` · `js/qr.js` | name rules and QR codes, no internet needed |
 | `js/traits.js` | movement and colour → automatic name, colour words, why this spirit |
@@ -128,7 +127,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `1`–`9`,`0` pin 甲
 
 ## Privacy
 
-No video, skin tone, voice or birthday is written to disk or leaves this computer. One exception, for the visitor's own phone: the photo at the click stays in the server's memory for 15 minutes under an unguessable code, with a delete button. Speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
+No video, skin tone or voice is written to disk or leaves this computer. A birthday never leaves the visitor's phone: only the spirit worked out from it is sent. One exception, for the visitor's own phone: the photo at the click stays in the server's memory for 15 minutes under an unguessable code, with a delete button. With `?voice=1`, speech becomes text on this computer and the sound is dropped. A name is kept only if the visitor types one. To leave skin out of the colour vote, each frame compares clothing pixels with the visitor's own face colour in memory; that value is thrown away straight after. Only the spirit, clothing and hair colour values, one movement word (waving, quiet…), body ratio, a random seed, the time, a pair id and who met whom cross between the windows and into storage. With the optional `?smile=1`, a face crop stays in memory for one model call and only "smiled or not" is kept.
 
 ## Measured (this Mac, Chrome, 120 Hz)
 

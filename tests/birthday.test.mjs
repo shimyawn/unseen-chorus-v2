@@ -1,7 +1,7 @@
 // Run: node tests/birthday.test.mjs
 // Version B: a spoken birthday in English, Mandarin or Cantonese becomes the stem of that day.
 import assert from 'node:assert/strict';
-import { dayStem, readBirthday, joinParts, askNext, birthdayLabel, assignSpeakers, turnOf, revealNow, lunarToSolar } from '../js/birthday.js';
+import { birthFromParts, dayStem, readBirthday, joinParts, askNext, birthdayLabel, assignSpeakers, turnOf, revealNow, lunarToSolar } from '../js/birthday.js';
 
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log('  ok  ' + name); };
@@ -93,6 +93,13 @@ test('half a date waits for the rest', () => {
   assert.deepEqual(readBirthday('三月十二號', { now }).part, { m: 3, d: 12 });
   assert.deepEqual(readBirthday('一九九五年', { now }).part, { y: 1995 });
   assert.equal(joinParts({ m: 2, d: 30 }, { y: 1995 }, { now }).date, undefined);
+});
+
+test('a date typed on the phone', () => {
+  assert.equal(birthFromParts(1995, 3, 12, { now }).stem, dayStem(1995, 3, 12));
+  assert.equal(birthFromParts(1995, 8, 15, { lunar: true, now }).stem, dayStem(1995, 9, 9));
+  for (const [y, m, d] of [[1995, 2, 30], [1995, 13, 1], [2031, 1, 1], [1850, 1, 1], [95, 3, 12], [NaN, 1, 1], [1995.5, 1, 1]]) assert.equal(birthFromParts(y, m, d, { now }), null, `${y}-${m}-${d}`);
+  assert.equal(birthFromParts(2000, 2, 29, { now }).d, 29);
 });
 
 const date = n => ({ n });
