@@ -163,9 +163,7 @@ const CONFIG = {
     shotSec: 2,                        // spirit decided → click: time for the aura to bloom before the photo (admin.html)
     autoSendSec: 60,                   // photo taken → goes to the world even if the visitor stays (admin.html)
     revealSec: 2.2,                    // reveal → linger
-    sendAfterSec: 5,                   // seen the reveal this long before leaving = send
     rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
-    hintAfterSec: 6,
     sendCaptionSec: 4,
     pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
@@ -437,8 +435,8 @@ function updateFlow(people, t, dt){
 function leave(p){
   removeDom(p);
   for (const [k, L] of links) if (L.a === p || L.b === p) links.delete(k);
-  // only someone who saw their reveal for ≥ 5 s goes to the world (PLAN §4) — counted to when they were last seen
-  if (p.locked && !p.sent && p.lastSeen / 1000 - p.firstRevealAt >= CONFIG.flow.sendAfterSec) sendToWorld(p);
+  // Hayeon: once the click has happened, walking away is entering. Their card and QR go with them.
+  if (p.locked && !p.sent && p.shotAt != null) sendToWorld(p);
 }
 
 // ───────── the click: a picture of the visitor with their aura, for their phone only ─────────
@@ -463,6 +461,7 @@ function takeShots(people, t){
   const due = people.filter(p => p.shotDue != null && p.shotDue <= t && p.present && p.locked);
   if (!due.length) return;
   for (const p of due){ p.shotDue = null; p.shotAt = t; p.cardDirty = true; }
+  heardCaption = null;   // the click ends whatever was being said on the screen
   flash(); shutterSound();
   for (const p of due) tellPhone(p.nameCode, { ...(p.sent ? {} : { state: 'here' }), hanja: STEM[p.locked.stem].hanja, spirit: STEM[p.locked.stem].en, name: fullName(p), born: !!p.locked.born });
   if (!phoneBase) return;
@@ -534,12 +533,11 @@ function drawSeeds(dt){
 }
 
 // ───────── Version B: the way to the world ─────────
-// A leaving visitor only goes to the world after 5 s with their reveal, so the arrow cannot appear when
-// they are first detected: it fills up during those seconds, and once full it flows and carries their own aura.
+// After the click, leaving the frame sends them. The arrow appears at the click, flows, and carries their own aura.
 const ARROW_PARTICLE = { 甲: 'streak', 乙: 'petal', 丙: 'streak', 丁: 'ember', 戊: 'dot', 己: 'dot', 庚: 'shard', 辛: 'spark', 壬: 'streak', 癸: 'drop' };
-function arrowCharge(p, t){ return p.firstRevealAt == null ? 0 : clamp((t - p.firstRevealAt) / CONFIG.flow.sendAfterSec, 0, 1); }
+function arrowCharge(p){ return p.shotAt == null ? 0 : 1; }   // Hayeon: right after the click, the way is open
 function drawArrow(p, B, t){
-  const k = arrowCharge(p, t); if (k <= 0 || !p.present || p.sent || p.shotDue != null) return;
+  const k = arrowCharge(p); if (k <= 0 || !p.present || p.sent || p.shotDue != null) return;
   const A = CONFIG.arrow, dir = CONFIG.worldSide === 'right' ? 1 : -1, y = B.torso.y + B.bw * .9;
   const x0 = B.torso.x + dir * B.bw * .85, far = dir > 0 ? W - 24 * U : 24 * U, len = Math.min(Math.abs(far - x0), W * A.reach);
   if (len < 40 * U) return;
@@ -955,22 +953,18 @@ function hud(t, people, links){
   else if (here.some(p => !p.locked)) status = 'READING YOUR AURA';
   else if (links.length){ const b = bestLink(links) || links[0]; status = `CONNECTED · ${RELATION_LABEL[b.rel.type]} · ${here.length} PEOPLE`; }
   else status = `AURA REVEALED · ${here.length} ${here.length > 1 ? 'PEOPLE' : 'PERSON'}`;
-  for (const p of revealed) if ((p.handsUp || 0) > .5) p.raisedOnce = true;
-  const listening = !!(voice && voice.ready);
+  // one thing to read at a time. The click ends the asking: from there on the only instruction is to walk.
+  const listening = !!(voice && voice.ready), walkWord = CONFIG.worldSide === 'right' ? 'Walk away to enter the world →' : '← Walk away to enter the world';
   if (t - lastSend < CONFIG.flow.sendCaptionSec) cap = CONFIG.worldSide === 'right' ? 'Your aura is joining the world →' : '← Your aura is joining the world';
   else if (!here.length) cap = 'Step closer to see your aura';
   else if (heardCaption && heardCaption.until > t) cap = heardCaption.text;
   else if (listening && voice.speaking && here.some(p => !p.birthAt)) cap = 'Listening…';
+  else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
   else if (listening && here.some(p => !p.locked)) cap = 'SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE';
   else if (pad && here.some(p => !p.locked)) cap = pad.active ? 'Keep going, or wait to start again' : 'ENTER YOUR BIRTHDAY OR JUST WAIT';
-  else if (listening && revealed.some(p => !p.birthAt && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec)) cap = 'Say your birthday to read it from the day you were born';
-  else if ((phoneBase || pad) && revealed.some(p => p.shotAt != null && p.shotDue == null && !p.birthStem && !p.sent) && revealed.every(p => t - p.revealAt < CONFIG.flow.hintAfterSec + CONFIG.flow.shotSec)) cap = !pad ? 'Scan the code: your birthday, photo and name' : phoneBase ? 'Enter your birthday, or scan for your photo' : 'Enter your birthday to read the day you were born';
-  else if (here.some(p => !p.locked && !p.reading && p.seenFor > CONFIG.flow.readSec + 3)) cap = 'Step back a little so we can see your clothes';
-  else if (revealed.length && revealed.length === here.length && revealed.every(p => t - p.revealAt > CONFIG.flow.hintAfterSec)){
-    if (revealed.length > 1 && !links.length) cap = 'Stand closer to each other';
-    else if (revealed.some(p => !p.raisedOnce)) cap = 'Wave or raise your hands — your spirit will remember';
-    else cap = CONFIG.worldSide === 'right' ? 'Walk away to send your aura to the world →' : '← Walk away to send your aura to the world';
-  }
+  else if (here.some(p => p.shotDue != null)) cap = 'Hold still';
+  else if (here.every(p => p.sent)) cap = 'Your aura is in the world';
+  else if (here.some(p => p.shotAt != null)) cap = walkWord;
   $('status').textContent = status;
   if (cap){ $('caption').textContent = cap; $('caption').style.opacity = 1; } else $('caption').style.opacity = 0;
   $('soundNote').classList.toggle('on', chorus.state !== 'running');
@@ -1001,10 +995,15 @@ function hud(t, people, links){
 // what the soft aura needs to know about each person
 function softItems(people){
   const R = { x: view.ox, y: view.oy, w: vision.fw * view.S, h: vision.fh * view.S };
-  return people.filter(p => p.geo && p.stem && p.intensity > .01).map(p => {
-    const B = screenBody(p), hands = ['lwr', 'rwr'].map(n => kpS(p, n)).filter(Boolean);
-    return { id: p.id, stem: p.stem, k: p.intensity, boost: p.boost || 0, present: !!p.present, mask: vision.labels, slot: vision.people.indexOf(p) + 1, rect: R, body: { bw: B.bw, head: B.head, torso: B.torso, hands } };
-  });
+  const out = [];
+  for (const p of people){
+    if (!p.geo) continue;
+    const B = screenBody(p), hands = ['lwr', 'rwr'].map(n => kpS(p, n)).filter(Boolean), base = { boost: p.boost || 0, present: !!p.present, mask: vision.labels, slot: vision.people.indexOf(p) + 1, rect: R, body: { bw: B.bw, head: B.head, torso: B.torso, hands } };
+    // everyone the camera can see shines, in a neutral light, until their own spirit takes over
+    if ((p.gather || 0) > .01) out.push({ ...base, id: 'n' + p.id, stem: 'neutral', k: p.gather, boost: 0 });
+    if (p.stem && p.intensity > .01) out.push({ ...base, id: p.id, stem: p.stem, k: p.intensity });
+  }
+  return out;
 }
 
 // ───────── frame ─────────

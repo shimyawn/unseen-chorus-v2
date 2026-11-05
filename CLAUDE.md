@@ -17,6 +17,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   is off (?gl=1 to compare). Reveal card, tags, relation box and caption: hanji paper, ink, one red seal, a stripe of 오방색.
   The goal is a refined experience; Hayeon directs and trims it step by step.
 - `world.html` Step 2 — projector. The hand-drawn grey city from reference/v03-world-index.html.
+  Each of the ten spirits has its own way of being there (js/world-spirits.js): 癸 surfs and the crowd parts, 丙 shines, 丁 hands out flames…
   Keep that art style (no ctx.arc / geometric shapes for people). Version B: a visitor turns one grey person
   into themselves (real clothing colour, their movement, an automatic name), starts at 1.5× size with a small
   particle aura, settles to 1.2× and then to crowd size while keeping colour and voice. See VERSIONS.md.
@@ -31,8 +32,8 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   (`STEM[s].hanja`). Element names elsewhere (ratio bars, relations) are English: Fire, Water.
 
 ## Interaction rules
-- Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = ENTER YOUR BIRTHDAY OR JUST WAIT with 8 slots on the screen. Then a countdown, a click, the card and a QR. Two people are asked in turn, from the left.
-- The QR opens name.html on their phone: save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance, or correct the birthday. All optional: leaving the frame (after reveal ≥ 5 s) or waiting long enough sends them anyway.
+- Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = a neutral shimmer on everyone, and ENTER YOUR BIRTHDAY OR JUST WAIT with 8 slots on the screen. Then a countdown, a click, the card and a QR. Two people are asked in turn, from the left.
+- The QR opens name.html on their phone: save the photo, change the name, enter the world, follow who their avatar meets (live for a few minutes), make it dance, or correct the birthday. All optional. After the click the only instruction is to walk: leaving the frame sends them, and their card and QR go with them. Waiting long enough sends them too.
 - A birthday always decides the spirit (its day stem, 日干, js/birthday.js), on the screen or in the world. Hayeon tried speaking it and it wasn't dependable, so voice is off; aura.html?voice=1 brings back the microphone, SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE and the two-speaker logic.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people
   in front of the projection: step closer = colour wakes, stand still = your character comes, hands up = the area sings,

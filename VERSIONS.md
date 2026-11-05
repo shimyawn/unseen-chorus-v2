@@ -20,6 +20,29 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, seventh pass: straight to the walk, and a way of being for each spirit
+
+**After the click.** The prompt to enter a birthday kept showing after the click, which was confusing, and the wave stage wasn't needed. Now the captions run one at a time: ENTER YOUR BIRTHDAY OR JUST WAIT → the spirit → Hold still → Walk away to enter the world. The click ends everything before it. The arrow is open from the click, and leaving the frame sends them at once, with no 5-second rule. Their card and QR go with them. Pressing the keypad later still corrects a birthday, but nothing asks for it. Raising hands still rings and grows the aura.
+
+**Neutral shimmer.** Everyone the camera can see shines in pearl light with small stars until their own spirit takes over (`SPIRITS.neutral`).
+
+**Ten ways of being in the world** (`js/world-spirits.js`, `SPIRIT_WALK`):
+
+| | |
+| --- | --- |
+| 甲 | walks straight, stops to plant saplings that stay as marks |
+| 乙 | winds along with vines round the body, leaving vines and flowers |
+| 丙 | a pool of warm light and turning rays; whoever it passes takes colour |
+| 丁 | carries a flame and hands small flames to passers-by, which burn on for a while |
+| 戊 | slow; stands with a ridge behind it, and people nearby stop and lean in |
+| 己 | throws seeds that land as flowers and sprouts |
+| 庚 | marches fast and straight, striking sparks; a glint crosses the shoulders |
+| 辛 | stars turn round it; it stops to flash, and things close by glint |
+| 壬 | rolls slowly with rings of water and a broad wash; the street takes colour |
+| 癸 | surfs on a wave, weaving and leaning, leaving its own wake; the crowd ahead steps aside |
+
+Only the 40 newest residents draw effects. Older ones keep the walk and act a quarter as often. Budgets: 160 particles, 50 touched passers-by, 1.6 marks and 0.9 notes a second. Everyone rests during the chorus, a meeting, a dance and their arrival.
+
 ## Version B, sixth pass: a keypad in the gallery
 
 Hayeon: better than taking out a phone. Any device that types digits (a Stream Deck with keys set to send 0–9, or a USB number pad) enters the birthday, in whichever window has focus. The screen shows 8 slots, the time left as a thin bar and Solar or Lunar. A key that can't be right is refused with a shake and a low note, and a month or day that can only be one digit gets its zero. Backspace steps back, Esc clears, L is lunar. At 8 digits the spirit is decided, the digits vanish and only the spirit is named. No press for 6 s: the colour reading. Two people are asked in turn, the next with 3 s unless someone just used the keypad. Pressing later corrects the last person, and reaches the world if they have already gone. The phone keeps its birthday field for corrections. The operator's pin keys moved to alt+digit. `?pad=0` turns the keypad off.

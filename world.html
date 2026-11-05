@@ -113,6 +113,7 @@ import { PERSONAS, wearable, colourDistance, colourWord, randomTraits, autoName,
 import { followNames, escapeHtml, tellPhone } from './js/names.js';
 import { RELATION_LABEL as REL_WORD, STEM as STEM_DATA } from './js/elements.js';
 import { padAction } from './js/keypad.js';
+import { createSpirits, SPIRIT_WALK } from './js/world-spirits.js';
 import { INK, INK_SOFT, TAU, clamp, lerp, mulberry, hsl, hslStr, curveThrough, blobPts, fillBlob, sketchBlob, wline } from './js/hand.js';
 (() => {
 'use strict';
@@ -449,6 +450,8 @@ class Person {
     // residents stay where they can be seen (the street grid runs past the screen edge)
     if (this.resident){ const seen = opts.filter(o => o.x > 16 && o.x < W - 16 && o.y > 70 && o.y < H - 30); if (seen.length) opts.splice(0, opts.length, ...seen); }
     let nx = pick(opts.filter(o => o !== this.prev)) || pick(opts);
+    // 甲 and 庚 keep going straight at a crossing
+    if (this.straight && this.prev && R() < .85){ const on = opts.find(o => o.i === n.i + (n.i - this.prev.i) && o.j === n.j + (n.j - this.prev.j)); if (on && on !== n) nx = on; }
     if (this.frontUntil && performance.now() / 1000 < this.frontUntil){ const row = frontRow(); const f = opts.filter(o => o.j === row); if (f.length) nx = pick(f.filter(o => o !== this.prev)) || pick(f); else { const dn = opts.filter(o => o.j > n.j); if (dn.length) nx = pick(dn); } }
     this.prev = n; this.next = nx;
     if (R() < (this.pauseRate ?? .12)) this.pause = Math.max(this.pause, rnd(.6, 2.5));
@@ -584,19 +587,24 @@ function render(now){
     const hop = dancing ? Math.abs(Math.sin(beat * Math.PI * 2)) * PERSON * .3 * Math.min(big, 1.6) : p.hopT > 0 ? Math.sin(p.hopT / .3 * Math.PI) * PERSON * .4 : 0;
     if (dancing){ const turn = Math.floor(beat / 2); p.dir = turn % 2 ? -1 : 1; }
     const sway = dancing ? Math.sin(beat * Math.PI) * PERSON * .3 * Math.min(big, 1.6) : 0;
-    const x = p.x - w / 2 + sway, y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob - hop;
+    const way = p.resident && p.stem && !dancing ? spirits.pose(p, now / 1000) : null;
+    const x = p.x - w / 2 + sway + (way ? way.dx : 0), y = p.y - h * ((FOOT_Y + 8) / (UH + 8)) - bob - hop + (way ? way.dy : 0);
     const posed = dancing ? (Math.floor(beat) % 2 ? sp.sing[Math.floor(beat / 2) % 2 & 1] : (sp.wave.length ? sp.wave[Math.floor(beat / 2) % 2 & 1] : sp.sing[0])) : singing && sp.sing.length ? sp.sing[((Math.floor(beat) % 2) + 2) % 2] : waving && sp.wave.length ? sp.wave[Math.floor(now / 240) % 2] : null;
     const fade = p.ascending ? 1 - clamp((p.ascending.t / p.ascending.dur - .55) / .45, 0, 1) : 1;
     const shown = p.stem && (dancing || p.stage !== 'citizen' || nowS() < (p.tagUntil || 0));
     if (shown) drawHalo(p, x, y, w, h, now);
+    if (p.resident && p.stem) spirits.under(ctx, p, now / 1000);
     if (p.intoT > 0 && p.intoC){ const R0 = w * .9 * Math.min(1, p.intoT / 6); ctx.save(); ctx.globalAlpha = .55; ctx.drawImage(glowSprite(p.intoC), p.x - R0, y + h * .35 - R0, R0 * 2, R0 * 2); ctx.restore(); }
     ctx.save(); ctx.globalAlpha = fade;
+    if (way && way.tilt){ const fx = p.x + way.dx; ctx.translate(fx, p.y); ctx.rotate(way.tilt); ctx.translate(-fx, -p.y); }
     if (p.dir < 0){ ctx.translate(p.x * 2, 0); ctx.scale(-1, 1); }
     if (p.mix < .999) ctx.drawImage(g, x, y, w, h);
     if (p.mix > .001){ ctx.globalAlpha = p.mix * fade; ctx.drawImage(posed || c, x, y, w, h); }
     ctx.restore();
     if (shown) drawResidentFx(p, x, y, w, h, now);
+    if (p.resident && p.stem) spirits.over(ctx, p, now / 1000);
   }
+  spirits.overlay(ctx, now / 1000);
   drawEntries(now);
   // 안기 하트
   for (const p of people){ if (p.hugging > 0 && p.hugPartner && p.id < p.hugPartner.id){ const hy = p.y - PERSON * 1.55 * (p.big || 1) - Math.sin((CONFIG.hugSec - p.hugging) * 2) * 1.5; drawHeart((p.x + p.hugPartner.x) / 2, hy, 4.2 + Math.sin(now / 180) * .4, p.t.color, q => q); } }
@@ -712,7 +720,9 @@ function residentLook(r){
 }
 function applyMotion(p, r){
   const m = r.motion || { persona: 'lively', energy: .3 }, P = PERSONAS[m.persona] || PERSONAS.lively;
-  p.speedK = P.speed * (.9 + (m.energy || 0) * .35) * .85; p.bounce = P.bounce; p.pauseRate = P.pause; p.gesture = P.gesture;
+  // the visitor's own movement, shaped by what their spirit is like (js/world-spirits.js)
+  const S = SPIRIT_WALK[r.stem] || { speed: 1, pause: 1 };
+  p.speedK = P.speed * (.9 + (m.energy || 0) * .35) * .85 * S.speed; p.bounce = P.bounce; p.pauseRate = P.pause * S.pause; p.gesture = P.gesture; p.straight = !!S.straight;
 }
 // a name typed on a phone: the character reacts when it arrives, so the visitor sees it take effect.
 // It may come before the character lands (still at the aura screen), or minutes later.
@@ -777,7 +787,7 @@ function applyBirth(code, stem){
   r.stem = stem; r.color = residentColor(stem); r.born = true; if (wasAuto) r.name = auto(stem); r.tag = nameTag(stem, r.name); saveResidents(); logEvent('birthday', { stem });
   tellPhone(code, { hanja: hanjaOf(stem), spirit: STEM_DATA[stem].en, name: r.name, born: true });
   const p = people.find(q => q.id === r.pid); if (!p) return;
-  p.stem = stem; p.ap = []; p.tagUntil = nowS() + ENTRY.sec + 10; bloom(p.x, p.y + 2, residentColor(stem), 1.6); audio.sing(stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
+  p.stem = stem; applyMotion(p, r); p.plant = null; p.ap = []; p.tagUntil = nowS() + ENTRY.sec + 10; bloom(p.x, p.y + 2, residentColor(stem), 1.6); audio.sing(stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
   if (!grand.active){ p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); }   // the same moment as arriving: the city dims and this aura opens
 }
 function resetName(id){
@@ -1038,6 +1048,8 @@ const worldEnv = {
   onMeet: noteMeet,
 };
 const social = createSocial(worldEnv);
+const spirits = createSpirits({ people: () => people, W: () => W, H: () => H, PERSON: () => PERSON, stems: STEMS, audio, bloom, glow: c => glowSprite(c), mark: worldEnv.mark, trail: () => flx, dt: () => frameDt });
+let frameDt = 1 / 60;
 const grand = createGrandChorus({ ...worldEnv, social, nightColor: 'rgb(52,50,92)', nightOn: () => W2.night, ascendDue,
   logChorus: stems => logEvent('chorus', { elements: stems }),
   onChorusEnd: () => { lastChorus = nowS(); document.body.classList.remove('singing'); } });
@@ -1134,7 +1146,7 @@ function demoTick(t){
 }
 let stageT = 0;
 function w2Update(dt, t){
-  updateShow(dt); grand.update(dt); maybeChorus(t); social.update(dt, nowS(), !grand.active); demoTick(t);
+  updateShow(dt); grand.update(dt); maybeChorus(t); social.update(dt, nowS(), !grand.active); frameDt = dt; spirits.update(dt, nowS(), !grand.active); demoTick(t);
   stageT -= dt; if (stageT <= 0){ stageT = .5; assignStages(walkingResidents(), nowS(), LIFECYCLE); promoteStars(); }
   resizeSprites();
 }
@@ -1199,7 +1211,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTi
   grand.cancel(); document.body.classList.remove('singing'); social.cancelAll(); floorSpots = [];
   const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage]; relinkEdges(); }, 300); });
 let booted = false;
-if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, get spots(){ return floorSpots; }, findMine, isFree, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
+if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { spirits, get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, get spots(){ return floorSpots; }, findMine, isFree, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
 if (QS.get('names') !== '0'){ followNames(applyName, { dance: startDance, birth: (code, { stem }) => applyBirth(code, stem), watching: codes => { watchedCodes = new Set(codes); } }); setInterval(reportLive, 1000); }
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();

@@ -113,6 +113,8 @@ const SHAPES = {
     glass(() => { g.beginPath(); g.moveTo(0, -.9); g.bezierCurveTo(.13, -.5, .56, -.14, .56, .24); g.bezierCurveTo(.56, .62, .28, .78, 0, .78); g.bezierCurveTo(-.28, .78, -.56, .62, -.56, .24); g.bezierCurveTo(-.56, -.14, -.13, -.5, 0, -.9); g.closePath(); }, 0, .24, .56); },
 };
 
+SHAPES.shine = (g, v) => { const h = g.createRadialGradient(0, 0, 0, 0, 0, .62); h.addColorStop(0, 'rgba(255,252,240,.95)'); h.addColorStop(.3, 'rgba(255,246,222,.4)'); h.addColorStop(1, 'rgba(255,246,222,0)'); g.fillStyle = h; g.beginPath(); g.arc(0, 0, .62, 0, TAU); g.fill(); spark(g, 0, 0, v === 1 ? .78 : .98, '#fffdf4'); if (v === 2) spark(g, .46, -.42, .3, '#fff'); };
+
 // ───────────────────────── the ten spirits ─────────────────────────
 // glow: inner, outer. wave: how far (× width), how many curves along the body, cycles per second. reach: how far the outer light spreads.
 // lift: outer light shifts up (−) or sinks (+). thing: motif, how many at once, how often per second, seconds alive, size and speed in shoulder-widths, where they begin.
@@ -135,6 +137,9 @@ export const SPIRITS = {
         thing: { shape: 'gem', max: 10, rate: 1.4, life: [4, 6.5], size: [.1, .2], vy: [-.13, -.06], sway: .08, spin: .35, twinkle: 1, from: 'around' } },
   壬: { motif: 'Scallop waves (물결문)', feel: 'big and rolling, slow water round the body', glow: [{ h: 200, s: 92, l: 62 }, { h: 226, s: 84, l: 54 }], wave: [.036, 1.6, .11], reach: 1.52, lift: .02, breathe: .022,
         thing: { shape: 'wave', max: 7, rate: .75, life: [6, 9], size: [.28, .46], vy: [-.13, -.07], sway: .2, spin: .06, from: 'around', tilt: .2 } },
+  // before any spirit is known: pearl light and small stars, the same for every person
+  neutral: { motif: 'Shimmer', feel: 'pale light, not yet anyone in particular', glow: [{ h: 44, s: 40, l: 92 }, { h: 214, s: 44, l: 84 }], wave: [.014, 1.8, .13], reach: 1.26, lift: -.02, breathe: .018,
+        thing: { shape: 'shine', max: 12, rate: 3.2, life: [1.4, 3], size: [.08, .19], vy: [-.1, -.03], sway: .05, spin: .25, twinkle: 1, from: 'around' } },
   癸: { motif: 'Dewdrops (이슬)', feel: 'quiet mist, drops gathering and falling slowly', glow: [{ h: 196, s: 76, l: 80 }, { h: 214, s: 60, l: 66 }], wave: [.014, 2, .1], reach: 1.32, lift: .05, breathe: .012,
         thing: { shape: 'drop', max: 11, rate: 1.5, life: [4, 7], size: [.09, .17], vy: [.09, .19], sway: .05, spin: 0, from: 'above' } },
 };
