@@ -606,6 +606,7 @@ function render(now){
   }
   spirits.overlay(ctx, now / 1000);
   drawEntries(now);
+  drawNames();
   // 안기 하트
   for (const p of people){ if (p.hugging > 0 && p.hugPartner && p.id < p.hugPartner.id){ const hy = p.y - PERSON * 1.55 * (p.big || 1) - Math.sin((CONFIG.hugSec - p.hugging) * 2) * 1.5; drawHeart((p.x + p.hugPartner.x) / 2, hy, 4.2 + Math.sin(now / 180) * .4, p.t.color, q => q); } }
   // 손잡은 두 사람
@@ -647,6 +648,9 @@ function drawEntries(now){
     ctx.save(); if (p.dir < 0){ ctx.translate(p.x * 2, 0); ctx.scale(-1, 1); } ctx.globalAlpha = clamp(p.mix, 0, 1) * k; ctx.drawImage(im, p.x - w / 2, p.y - h * ((FOOT_Y + 8) / (UH + 8)), w, h); ctx.restore();
   }
 }
+/** a name shows only now and then: when they arrive, are named or dance, or when their phone asks */
+const NAME_SEC = 8;
+function showNameFor(p, sec = NAME_SEC){ p.tagFor = sec; p.tagUntil = nowS() + sec; }
 // small hand-drawn reactions above someone's head: no words, the same line as the city
 function setEmote(p, kind, sec){ p.emote = kind; p.emoteT = sec; p.emoteDur = sec; }
 function drawEmotes(now){
@@ -733,7 +737,7 @@ function applyName(code, name){
   if (r.name === name) return;
   r.name = name; r.tag = nameTag(r.stem, name); saveResidents(); logEvent('named', { stem: r.stem });
   const p = people.find(q => q.id === r.pid); if (!p || grand.active) return;
-  p.tagUntil = nowS() + 90; p.hopT = .3; setEmote(p, 'heart', 2); p.sprites.bakeWave(); p.waveT = 2; bloom(p.x, p.y + 2, wearable(r.shirt || r.color), 1.2); audio.sing(r.stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
+  showNameFor(p); p.hopT = .3; setEmote(p, 'heart', 2); p.sprites.bakeWave(); p.waveT = 2; bloom(p.x, p.y + 2, wearable(r.shirt || r.color), 1.2); audio.sing(r.stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
 }
 // ───────── a visitor's phone follows their avatar, for a few minutes ─────────
 // The world reports only about characters whose phone is asking right now, only when something has changed.
@@ -745,9 +749,14 @@ function startDance(code){
   if (!p || grand.active) return;
   p.danceWant = true;
 }
+// "Find me": the phone asks, and for a few seconds the name is there, with a small hop and a ripple
+function showMyName(code){
+  const r = residents.find(x => x.code === code && !x.star), p = r && people.find(q => q.id === r.pid); if (!p) return;
+  showNameFor(p); p.hopT = .3; setEmote(p, 'heart', 1.8); bloom(p.x, p.y + 2, wearable(r.shirt || r.color), 1);
+}
 function beginDance(p){
   p.danceWant = false; p.danceT = DANCE.sec; p.pause = Math.max(p.pause, DANCE.sec); p.goto = null; p.lookT = 0;
-  p.tagUntil = nowS() + DANCE.sec + 15; p.sprites.bakeWave(); setEmote(p, 'note', 2); bloom(p.x, p.y + 2, wearable(p.resident.shirt || p.resident.color), 1.5);
+  showNameFor(p, DANCE.sec + 1); p.sprites.bakeWave(); setEmote(p, 'note', 2); bloom(p.x, p.y + 2, wearable(p.resident.shirt || p.resident.color), 1.5);
   const stem = p.stem, pan = (p.x / W) * 1.6 - .8, beatSec = 60 / CONFIG.bpm;
   for (let i = 0; i < DANCE.notes; i++) audio.sing(stem, [0, 2, 4, 2, 3, 5][i], i * beatSec * .5, .09, pan, 1.1);
   reportLive();
@@ -787,7 +796,7 @@ function applyBirth(code, stem){
   r.stem = stem; r.color = residentColor(stem); r.born = true; if (wasAuto) r.name = auto(stem); r.tag = nameTag(stem, r.name); saveResidents(); logEvent('birthday', { stem });
   tellPhone(code, { hanja: hanjaOf(stem), spirit: STEM_DATA[stem].en, name: r.name, born: true });
   const p = people.find(q => q.id === r.pid); if (!p) return;
-  p.stem = stem; applyMotion(p, r); p.plant = null; p.ap = []; p.tagUntil = nowS() + ENTRY.sec + 10; bloom(p.x, p.y + 2, residentColor(stem), 1.6); audio.sing(stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
+  p.stem = stem; applyMotion(p, r); p.plant = null; p.ap = []; showNameFor(p, ENTRY.sec); bloom(p.x, p.y + 2, residentColor(stem), 1.6); audio.sing(stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
   if (!grand.active){ p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); }   // the same moment as arriving: the city dims and this aura opens
 }
 function resetName(id){
@@ -935,7 +944,7 @@ function landComet(c){
   setTimeout(() => { if (p.resident && !grand.active && !p.meet){ p.lookT = 2.4; p.lookFlip = .05; setEmote(p, 'query', 1.8); } }, 1500);
   p.gestureAt = nowS() + 18;
   // Hayeon: no crowd gathering on arrival. The city dims for a moment and this one aura is what you look at.
-  p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); p.tagUntil = nowS() + ENTRY.sec + 10;
+  p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); showNameFor(p, ENTRY.sec);
 }
 function updateShow(dt){
   if (!show){
@@ -972,10 +981,11 @@ function drawShow(now){
   ctx.font = fA; const w1 = ctx.measureText(k1).width; ctx.font = fB; const w2 = Math.max(ctx.measureText(k2).width, ctx.measureText(k3).width);
   ctx.font = fG; const gw = ctx.measureText(glyph).width;
   const bw = gw + Math.max(w1, w2) + 64 * U, bh = 76 * U, bx = W / 2 - bw / 2, by = 64;
-  ctx.fillStyle = '#000'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.strokeRect(bx + .5, by + .5, bw - 1, bh - 1);
-  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = hslStr(col, 1, 4); ctx.font = fG; ctx.fillText(glyph, bx + 18 * U, by + bh / 2 + 1);
-  const tx = bx + 18 * U + gw + 22 * U; ctx.fillStyle = '#fff'; ctx.font = fA; ctx.fillText(k1, tx, by + 22 * U);
-  ctx.fillStyle = '#bdbdbd'; ctx.font = fB; ctx.fillText(k2, tx, by + 44 * U); ctx.fillStyle = '#8a8a8a'; ctx.fillText(k3, tx, by + 62 * U);
+  // on paper with an ink line, like the panels in the corners: no more black in the city
+  ctx.fillStyle = 'rgba(250,247,240,.96)'; ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 14 * U); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col.s ? hslStr(col, 1, -18) : INK; ctx.font = fG; ctx.fillText(glyph, bx + 18 * U, by + bh / 2 + 1);
+  const tx = bx + 18 * U + gw + 22 * U; ctx.fillStyle = INK; ctx.font = fA; ctx.fillText(k1, tx, by + 22 * U);
+  ctx.fillStyle = 'rgba(59,53,48,.72)'; ctx.font = fB; ctx.fillText(k2, tx, by + 44 * U); ctx.fillStyle = 'rgba(59,53,48,.5)'; ctx.fillText(k3, tx, by + 62 * U);
   ctx.restore();
 }
 
@@ -990,12 +1000,21 @@ function drawResidentFx(p, x, y, w, h, now){
   for (let i = p.ap.length - 1; i >= 0; i--){ const o = p.ap[i]; o.life -= .012; o.x += o.vx; o.y += o.vy; if (o.life <= 0){ p.ap.splice(i, 1); continue; }
     const s = (el === '金' ? 1.4 + Math.sin(now / 160 + o.tw) * .9 : 1.8) * (PERSON / 16); ctx.globalAlpha = Math.sin(o.life * Math.PI) * .85; ctx.drawImage(glowSprite(o.c), o.x - s, o.y - s, s * 2, s * 2); }
   ctx.restore();
-  // the name, large enough to read from where the visitor is standing
-  const age = nowS() - (p.arrT || 0);
-  if (p.resident && p.resident.tag && (age < (LIFECYCLE.tagSec[p.stage] ?? 0) || nowS() < (p.tagUntil || 0))){
-    const txt = p.resident.tag, U = clamp(H / 720, 1, 2.2), big = p.stage === 'arrival', fs = (big ? 8.5 : 6.5) * U, th = fs * 1.65, sw = fs * .42;
-    ctx.save(); ctx.font = `600 ${fs}px Inter, "Noto Serif KR", sans-serif`; const tw = ctx.measureText(txt).width + fs * 1.7; const bx = clamp(p.x - tw / 2, 4, W - tw - 4), by = Math.max(4, y + h * .08 - th - 2);
-    ctx.globalAlpha = .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, by, tw, th); ctx.fillStyle = hslStr(S.c1, 1); ctx.fillRect(bx + fs * .4, by + (th - sw) / 2, sw, sw); ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(txt, bx + fs * 1.15, by + th / 2 + .5); ctx.restore();
+  p.nameY = y + h * .04;   // drawNames: after everything else, so the arrival light can't cover the name
+}
+// the name: handwriting on the city, not a label on top of it. Only for a few seconds at a time (showNameFor)
+function drawNames(){
+  const U = clamp(H / 720, 1, 2.2), fs = 8.6 * U, t = nowS();
+  for (const p of people){
+    const left = (p.tagUntil || 0) - t; if (!(left > 0) || !p.resident || !p.resident.tag || p.nameY == null) continue;
+    const S = STEMS[p.stem], txt = p.resident.tag, ty = Math.max(fs, p.nameY - fs * .7 - (p.emoteT > 0 ? PERSON * 1.05 * (p.big || 1) : 0));   // above a speech bubble, if there is one
+    ctx.save(); ctx.globalAlpha = clamp(left / .7, 0, 1) * clamp(((p.tagFor || 8) - left) / .35, 0, 1);
+    ctx.font = `700 ${fs}px Gaegu, 'Gamja Flower', 'Noto Serif KR', sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+    const tw = ctx.measureText(txt).width, tx = clamp(p.x, tw / 2 + 6, W - tw / 2 - 6);
+    ctx.strokeStyle = 'rgba(250,247,240,.95)'; ctx.lineWidth = fs * .42; ctx.strokeText(txt, tx, ty);
+    ctx.fillStyle = hslStr(S.c1, 1, -34); ctx.fillText(txt, tx, ty);
+    wline(ctx, tx - tw / 2, ty + fs * .22, tx + tw / 2, ty + fs * .24, mulberry(p.id), .6, Math.max(1, fs * .1), hslStr(S.c1, .9, -6));
+    ctx.restore();
   }
 }
 
@@ -1212,7 +1231,7 @@ window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTi
   const keep = residents.slice(); residents = []; stars.length = 0; layout(); spawnCrowd(); for (const r of keep){ delete r.pid; if (r.star && r.stem){ residents.push(r); stars.push(starFrom(r)); } else addResident(r, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); for (const p of walkingResidents()) p.big = LIFECYCLE.scale[p.stage]; relinkEdges(); }, 300); });
 let booted = false;
 if (QS.has('debug')){ document.getElementById('debug').classList.add('on'); window.__uc = { spirits, get people(){ return people; }, get residents(){ return residents; }, get stars(){ return stars; }, grand, social, audio, LIFECYCLE, W2, get show(){ return show; }, get spots(){ return floorSpots; }, findMine, isFree, queue: m => queueArrival(m), nowS, seed(n, ageSec = 600){ for (let i = 0; i < n; i++){ const st = STEM_KEYS[Math.floor(Math.random() * 10)], tr = randomTraits(st); addResident({ id: 'demo' + Math.random().toString(36).slice(2), stem: st, color: residentColor(st), seed: Math.floor(Math.random() * 1e6), bw: 1, createdAt: new Date(Date.now() - (ageSec + i * 20) * 1000).toISOString(), tag: `${hanjaOf(st)} ${tr.name}`, ...tr }, false); } assignStages(walkingResidents(), nowS(), LIFECYCLE); } };  }
-if (QS.get('names') !== '0'){ followNames(applyName, { dance: startDance, birth: (code, { stem }) => applyBirth(code, stem), watching: codes => { watchedCodes = new Set(codes); } }); setInterval(reportLive, 1000); }
+if (QS.get('names') !== '0'){ followNames(applyName, { dance: startDance, birth: (code, { stem }) => applyBirth(code, stem), find: showMyName, watching: codes => { watchedCodes = new Set(codes); } }); setInterval(reportLive, 1000); }
 const boot = () => { if (booted) return; booted = true; layout(); spawnCrowd(); loadResidents(); renderLog(); ensureStart(); requestAnimationFrame(loop); };
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot, boot); else boot();
 setTimeout(() => { if (!people.length) boot(); }, 1500);

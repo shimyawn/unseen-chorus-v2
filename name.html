@@ -82,6 +82,7 @@
     <h2>IN THE WORLD, LIVE</h2>
     <div class="now" id="now"></div>
     <button class="red" id="dance" type="button">Make my avatar dance</button>
+    <button class="quiet" id="find" type="button">Show my name on the wall</button>
     <ul id="met"></ul>
     <p class="note" id="liveLeft"></p>
   </section>
@@ -137,7 +138,7 @@ function render(m){
     else if (m.arriving){ line('kind', 'ARRIVED'); line('who', 'Look at the wall!'); line('txt', 'The city is watching your aura.'); }
     else if (n){ line('kind', n.label); line('who', `With ${n.who}`); line('txt', n.text); }
     else { line('who', 'Walking through the city'); line('txt', 'Looking for someone to meet.'); }
-    $('dance').hidden = !live; $('dance').disabled = !!m.dancing || m.chorus;
+    $('dance').hidden = $('find').hidden = !live; $('dance').disabled = !!m.dancing || m.chorus;
     if (m.chorus && live) line('txt', 'The chorus is singing. Dancing comes back after it.');
     const ul = $('met'); ul.innerHTML = '';
     for (const x of m.met || []){ const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b'); a.textContent = `${x.who} · ${x.text}`; b.textContent = x.label; li.append(a, b); ul.append(li); }
@@ -203,6 +204,11 @@ $('enter').onclick = async () => {
 $('dance').onclick = async () => {
   $('dance').disabled = true;
   try { const s = await send({ kind: 'dance' }); say(s === 200 ? 'Look at the wall!' : s === 429 ? 'Catch your breath, then dance again.' : 'Your avatar can\'t dance right now.', s !== 200); } catch (_){ say(OFFLINE, true); }
+};
+$('find').onclick = async () => {
+  $('find').disabled = true;
+  try { const s = await send({ kind: 'find' }); say(s === 200 ? 'Look for your name on the wall.' : s === 429 ? 'One moment, then try again.' : 'It can\'t be shown right now.', s !== 200); } catch (_){ say(OFFLINE, true); }
+  setTimeout(() => { $('find').disabled = false; }, 5000);
 };
 $('forget').onclick = async () => {
   try { await send({ kind: 'forget' }); $('sPhoto').hidden = true; photoAt = 0; say('Your photo is deleted.'); } catch (_){ say(OFFLINE, true); }

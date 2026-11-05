@@ -33,6 +33,7 @@ MAX_KEPT = 500
 MAX_PER_CODE = 5       # a visitor can change their mind, not flood the wall
 MIN_GAP_SEC = 1.5      # between two sends from one phone
 DANCE_GAP_SEC = 9      # one dance at a time for each character
+FIND_GAP_SEC = 5       # asking the world to show your name
 PHOTO_SEC = 900        # a photo lives 15 minutes in memory
 MAX_PHOTOS = 60
 STATE_SEC = 3600       # what a phone is told about a visitor, for one hour
@@ -265,14 +266,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self.reply(200, {"ok": True})
 
     def post_phone(self):
-        """A phone: { code, kind: name | birth | enter | dance | forget, name?, stem? }. Only for a code a screen has
+        """A phone: { code, kind: name | birth | enter | dance | find | forget, name?, stem? }. Only for a code a screen has
         issued. A birthday is worked out on the phone, and only its stem comes here: the date never leaves the phone."""
         global seq
         data = self.read_json()
         if data is None:
             return None
         code, kind, name, stem = data.get("code"), data.get("kind"), data.get("name"), data.get("stem")
-        if not valid_code(code) or kind not in ("name", "birth", "enter", "dance", "forget"):
+        if not valid_code(code) or kind not in ("name", "birth", "enter", "dance", "find", "forget"):
             return self.reply(400, {"error": "bad request"})
         if kind == "birth" and (not isinstance(stem, str) or len(stem) != 1 or stem not in STEMS):
             return self.reply(400, {"error": "bad request"})
@@ -285,12 +286,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if kind == "forget":
                 photos.pop(code, None)
                 return self.reply(200, {"ok": True})
-            if kind == "dance":
-                if now - last_dance.get(code, 0) < DANCE_GAP_SEC:
+            if kind in ("dance", "find"):
+                key, gap = (code, DANCE_GAP_SEC) if kind == "dance" else (code + "find", FIND_GAP_SEC)
+                if now - last_dance.get(key, 0) < gap:
                     return self.reply(429, {"error": "too fast"})
                 if states[code]["data"].get("state") != "world" or now > states[code]["data"].get("liveUntil", 0):
                     return self.reply(409, {"error": "not in the world"})
-                last_dance[code] = now
+                last_dance[key] = now
             else:
                 if now - last_from.get(who, 0) < MIN_GAP_SEC:
                     return self.reply(429, {"error": "too fast"})

@@ -20,6 +20,10 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, ninth pass: no more black labels in the city
+
+Names were black boxes on everyone. Now a name is handwriting in the spirit's colour with a paper edge and a wavy underline, and it only appears for a moment: 9 s on arrival or a birthday change, 8 s when named, during a dance, or 8 s when the phone's Show my name on the wall button is pressed. At all other times the city has no labels. Relation words use the same handwriting, and the arrival notice moved onto paper with an ink line, like the corner panels. The operator's list in admin.html still has every name.
+
 ## Version B, eighth pass: words on the picture, small things in the city
 
 **Camera screen.** No boxes. Nobody here: "Come closer, alone or with a friend", large in the middle, breathing slowly. Someone detected: "Stand still, or enter your birthday", large at the bottom. Then Hold still with a count, the reveal, and "Walk this way → to enter the world". Once they have walked off it goes back to Come closer. A keypad date appears in the same place at the same size. A soft shade at the bottom keeps words readable. The top status bar now shows only with the debug panel.

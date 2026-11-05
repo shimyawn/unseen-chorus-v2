@@ -261,9 +261,12 @@ export function createSocial(env){
         lightLine(chest(e.a), chest(e.b), col(e.a), col(e.b), k * .95, e.act === 'spark' ? 10 : 3, e.a.id);
         if (artK > 0 && artK < 1) drawRelationArt(ctx, e.art.id, artK, clamp(e.m.x, size * .4, env.W() - size * .4), artY, size, { flip: e.artFrom.x > e.artTo.x, theme: 'paper', t: now / 1000 });
         // what is happening between them, in the same words as the aura screen
-        { const U = clamp(env.H() / 720, 1, 2.2), fs = 6.6 * U, head = RELATION_LABEL[e.rel.type], txt = e.rel.text.en, x = e.m.x, y = Math.max(fs * 3, (artK < 1 ? artY - size * .46 : headY) - fs * .8);
-          ctx.save(); ctx.font = `600 ${fs}px Inter, sans-serif`; const w = ctx.measureText(head + '  ' + txt).width + fs * 1.6, h = fs * 1.75, bx = clamp(x - w / 2, 4, env.W() - w - 4);
-          ctx.globalAlpha = k * .92; ctx.fillStyle = '#000'; ctx.fillRect(bx, y - h, w, h); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = hslStr(col(e.giver), 1, 8); ctx.fillText(head, bx + fs * .8, y - h / 2 + .5); const hw = ctx.measureText(head + '  ').width; ctx.fillStyle = '#fff'; ctx.font = `400 ${fs}px Inter, sans-serif`; ctx.fillText(txt, bx + fs * .8 + hw, y - h / 2 + .5); ctx.restore(); }
+        { const U = clamp(env.H() / 720, 1, 2.2), fs = 7.4 * U, head = RELATION_LABEL[e.rel.type], txt = e.rel.text.en, y = Math.max(fs * 2, (artK < 1 ? artY - size * .46 : headY) - fs * .5);
+          // handwriting with a paper edge, like the names
+          ctx.save(); ctx.globalAlpha = k * .95; ctx.font = `700 ${fs}px Gaegu, 'Gamja Flower', sans-serif`; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+          const gap = fs * .5, hw = ctx.measureText(head).width, tw = ctx.measureText(txt).width, x0 = clamp(e.m.x - (hw + gap + tw) / 2, 4, env.W() - hw - gap - tw - 4);
+          ctx.strokeStyle = 'rgba(250,247,240,.95)'; ctx.lineWidth = fs * .4; ctx.strokeText(head, x0, y); ctx.strokeText(txt, x0 + hw + gap, y);
+          ctx.fillStyle = hslStr(col(e.giver), 1, -30); ctx.fillText(head, x0, y); ctx.fillStyle = 'rgba(59,53,48,.9)'; ctx.fillText(txt, x0 + hw + gap, y); ctx.restore(); }
         if (e.act === 'union' && e.t > .6){ const c = env.elementColor(e.rel.into), R0 = P * (.45 + Math.min(1, e.t / 2.4) * .65); ctx.save(); ctx.globalAlpha = k * .9; ctx.drawImage(env.glow(c), e.m.x - R0, e.m.y - P * .5 - R0, R0 * 2, R0 * 2); ctx.restore(); }
       }
       for (const r of rings){
