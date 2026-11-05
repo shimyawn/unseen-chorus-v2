@@ -781,8 +781,17 @@ function noteMeet(a, b, rel){
 }
 // a message: only to someone this visitor has met, in a note above that person, and on their phone if they have one
 function deliverSay(code, { text, to }){
-  const r = residents.find(x => x.code === code), clean = cleanName(text, { ...NAME_RULES, maxChars: LIVE.sayMax }); if (!isLive(r) || !clean || !r.sayTo || r.sayTo.pid !== to) return;
-  const q = people.find(x => x.id === to), me = people.find(x => x.id === r.pid); if (!q) return;
+  const r = residents.find(x => x.code === code), clean = cleanName(text, { ...NAME_RULES, maxChars: LIVE.sayMax }); if (!isLive(r) || !clean) return;
+  const me = people.find(x => x.id === r.pid);
+  if (to === 'all'){
+    // to everyone: the words over their own head, and on every phone that is watching
+    if (me){ me.sayText = clean; me.sayFrom = 'to everyone'; me.sayUntil = nowS() + LIVE.saySec; me.hopT = .3; me.tagUntil = 0; audio.sing(r.stem, 3, 0, .08, (me.x / W) * 1.6 - .8, 1.2); }
+    const who = r.name || nounOf(r.stem);
+    for (const o of residents) if (o !== r && isLive(o) && watchedCodes.has(o.code)) feedAdd(o, { title: `${who} says to everyone: “${clean}”` });
+    feedAdd(r, { title: `You told everyone: “${clean}”` }); reportLive(); return;
+  }
+  if (!r.sayTo || r.sayTo.pid !== to) return;
+  const q = people.find(x => x.id === to); if (!q) return;
   q.sayText = clean; q.sayFrom = r.name || nounOf(r.stem); q.sayUntil = nowS() + LIVE.saySec; q.hopT = .3;
   if (me){ me.hopT = .3; setEmote(me, 'heart', 1.6); } audio.sing(stemOfPerson(q), 3, 0, .08, (q.x / W) * 1.6 - .8, 1.2);
   feedAdd(r, { title: `You told ${r.sayTo.who}: “${clean}”` });
@@ -1006,7 +1015,7 @@ function drawNames(){
     const rr = mulberry(p.id * 13 + 5), rx = ctx.measureText(line).width * .58 + big * 1.5, ry = big * 1.7, head = p.y - PERSON * 1.6 * (p.big || 1), cx = clamp(p.x, rx + 8, W - rx - 8), cy = Math.max(ry + 8, head - ry - PERSON * .4), pts = blobPts(cx, cy, rx, ry, 14, .05, rr);
     wline(ctx, clamp(p.x, cx - rx * .6, cx + rx * .6), cy + ry * .9, p.x, head, rr, .4, Math.max(1.1, U), INK, .85);
     fillBlob(ctx, pts, 'rgba(255,252,244,.97)'); sketchBlob(ctx, pts, rr, Math.max(1.1, U * .9));
-    ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(line, cx, cy - big * .42); ctx.font = hand(400, small); ctx.fillStyle = 'rgba(59,53,48,.75)'; ctx.fillText(`from ${p.sayFrom}`, cx, cy + big * .62); ctx.restore();
+    ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(line, cx, cy - big * .42); ctx.font = hand(400, small); ctx.fillStyle = 'rgba(59,53,48,.75)'; ctx.fillText(p.sayFrom === 'to everyone' ? 'to everyone' : `from ${p.sayFrom}`, cx, cy + big * .62); ctx.restore();
   }
   for (const p of people){
     const left = (p.tagUntil || 0) - t; if (!(left > 0) || !p.resident || !p.resident.tag || p.nameY == null) continue;

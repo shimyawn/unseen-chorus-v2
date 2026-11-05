@@ -117,31 +117,105 @@ SHAPES.shine = (g, v) => { const h = g.createRadialGradient(0, 0, 0, 0, 0, .62);
 
 // ───────────────────────── the ten spirits ─────────────────────────
 // glow: inner, outer. wave: how far (× width), how many curves along the body, cycles per second. reach: how far the outer light spreads.
-// lift: outer light shifts up (−) or sinks (+). thing: motif, how many at once, how often per second, seconds alive, size and speed in shoulder-widths, where they begin.
+// lift: outer light shifts up (−) or sinks (+). flick: how much the light trembles. thing: the motif: how many at once, how often per second, seconds alive,
+// size and speed in shoulder-widths, where it begins, and path: how it moves. gesture: the light each spirit draws in its own way (GESTURE below).
+// Hayeon: the elements should move differently. Wood grows, slowly, up and out. Fire trembles and pours light. Earth sits low and barely moves.
+// Metal is still, then quick and exact. Water never stops flowing.
 export const SPIRITS = {
-  甲: { motif: 'Pine sprig (소나무)', feel: 'tall and steady, light climbing the body', glow: [{ h: 132, s: 72, l: 60 }, { h: 158, s: 70, l: 46 }], wave: [.014, 1.4, .1], reach: 1.36, lift: -.05, breathe: .012,
-        thing: { shape: 'pine', max: 9, rate: 1.1, life: [5.5, 8], size: [.26, .4], vy: [-.2, -.11], sway: .1, spin: .18, from: 'shoulders' } },
-  乙: { motif: 'Plum blossom (매화)', feel: 'light and winding, petals turning in the air', glow: [{ h: 340, s: 86, l: 80 }, { h: 110, s: 62, l: 70 }], wave: [.024, 2.6, .18], reach: 1.32, lift: -.02, breathe: .018,
-        thing: { shape: 'blossom', max: 13, rate: 2, life: [4.5, 7], size: [.13, .24], vy: [-.2, -.09], sway: .26, spin: .75, from: 'around' } },
-  丙: { motif: 'The round sun (일월오봉도의 해)', feel: 'wide and warm, slow breathing halo', glow: [{ h: 40, s: 98, l: 66 }, { h: 16, s: 92, l: 58 }], wave: [.01, 1.1, .07], reach: 1.6, lift: -.03, breathe: .03,
-        thing: { shape: 'sun', max: 3, rate: .3, life: [8, 11], size: [.2, .36], vy: [-.09, -.05], sway: .05, spin: 0, from: 'head' } },
-  丁: { motif: 'Silk lantern and stars (청사초롱)', feel: 'small and close, a soft flicker', glow: [{ h: 26, s: 96, l: 70 }, { h: 348, s: 82, l: 62 }], wave: [.016, 3.2, .3], reach: 1.2, lift: -.02, breathe: .02,
-        thing: { shape: 'lantern', max: 8, rate: 1, life: [6, 9], size: [.2, .3], vy: [-.2, -.12], sway: .09, spin: .1, from: 'hands', tilt: .16 } },
-  戊: { motif: 'Five peaks (오봉)', feel: 'heavy and still, light settling low', glow: [{ h: 40, s: 84, l: 58 }, { h: 26, s: 68, l: 42 }], wave: [.007, .9, .05], reach: 1.4, lift: .07, breathe: .01,
-        thing: { shape: 'peaks', max: 6, rate: .7, life: [7, 10], size: [.34, .52], vy: [-.09, -.04], sway: .03, spin: 0, from: 'low', tilt: 0 } },
-  己: { motif: 'Dandelion seed (민들레 홀씨)', feel: 'soft and wide, seeds drifting sideways', glow: [{ h: 50, s: 88, l: 76 }, { h: 74, s: 58, l: 62 }], wave: [.016, 1.8, .13], reach: 1.34, lift: .03, breathe: .014,
-        thing: { shape: 'seed', max: 13, rate: 1.9, life: [6, 9], size: [.16, .27], vy: [-.15, -.06], vx: [-.14, .14], sway: .16, spin: .22, from: 'around', tilt: .4 } },
-  庚: { motif: 'Shiny coin (엽전)', feel: 'firm and clean, polished metal turning in the light', glow: [{ h: 208, s: 34, l: 86 }, { h: 216, s: 26, l: 60 }], wave: [.005, 1.2, .06], reach: 1.2, lift: 0, breathe: .006,
-        thing: { shape: 'coin', max: 8, rate: .9, life: [5, 7.5], size: [.14, .23], vy: [-.17, -.09], sway: .06, spin: 0, flip: 1.1, from: 'shoulders' } },
-  辛: { motif: 'Cut jewel (노리개 구슬)', feel: 'clear and fine, colours shifting like a prism', glow: [{ h: 190, s: 80, l: 86 }, { h: 288, s: 72, l: 80 }], wave: [.01, 2.2, .15], reach: 1.26, lift: -.02, breathe: .012, shimmer: 26,
-        thing: { shape: 'gem', max: 10, rate: 1.4, life: [4, 6.5], size: [.1, .2], vy: [-.13, -.06], sway: .08, spin: .35, twinkle: 1, from: 'around' } },
-  壬: { motif: 'Scallop waves (물결문)', feel: 'big and rolling, slow water round the body', glow: [{ h: 200, s: 92, l: 62 }, { h: 226, s: 84, l: 54 }], wave: [.036, 1.6, .11], reach: 1.52, lift: .02, breathe: .022,
-        thing: { shape: 'wave', max: 7, rate: .75, life: [6, 9], size: [.28, .46], vy: [-.13, -.07], sway: .2, spin: .06, from: 'around', tilt: .2 } },
+  甲: { motif: 'Pine sprig (소나무)', feel: 'branches slowly growing up and out', glow: [{ h: 132, s: 72, l: 60 }, { h: 158, s: 70, l: 46 }], wave: [.012, 1.2, .07], reach: 1.36, lift: -.05, breathe: .012,
+        thing: { path: 'branch', shape: 'pine', max: 8, rate: .75, life: [6, 9], size: [.24, .38], vy: [-.2, -.11], sway: .03, spin: .03, from: 'shoulders' } },
+  乙: { motif: 'Plum blossom (매화)', feel: 'vines winding, petals turning round the body', glow: [{ h: 340, s: 86, l: 80 }, { h: 110, s: 62, l: 70 }], wave: [.022, 2.6, .16], reach: 1.32, lift: -.02, breathe: .018,
+        thing: { path: 'spiral', shape: 'blossom', max: 12, rate: 1.6, life: [6, 9], size: [.13, .24], vy: [-.2, -.09], sway: .05, spin: .75, from: 'around' } },
+  丙: { motif: 'The round sun (일월오봉도의 해)', feel: 'great rays pouring out, slowly breathing', glow: [{ h: 40, s: 98, l: 66 }, { h: 16, s: 92, l: 58 }], wave: [.012, 1.1, .1], reach: 1.66, lift: -.03, breathe: .04, flick: .05,
+        thing: { path: 'radiate', shape: 'sun', max: 3, rate: .28, life: [8, 11], size: [.2, .34], vy: [-.09, -.05], sway: .02, spin: 0, from: 'head' } },
+  丁: { motif: 'Silk lantern and stars (청사초롱)', feel: 'small flames licking, the light trembling', glow: [{ h: 26, s: 96, l: 70 }, { h: 348, s: 82, l: 62 }], wave: [.02, 3.4, .55], reach: 1.22, lift: -.02, breathe: .03, flick: .24,
+        thing: { path: 'hover', shape: 'lantern', max: 7, rate: .8, life: [6, 9], size: [.2, .3], vy: [-.1, -.05], sway: .06, spin: .1, from: 'hands', tilt: .16 } },
+  戊: { motif: 'Five peaks (오봉)', feel: 'heavy and low, ridges rising almost too slowly to see', glow: [{ h: 40, s: 84, l: 58 }, { h: 26, s: 68, l: 42 }], wave: [.005, .8, .03], reach: 1.4, lift: .1, breathe: .008,
+        thing: { path: 'settle', shape: 'peaks', max: 5, rate: .5, life: [8, 12], size: [.34, .52], vy: [-.09, -.04], sway: .01, spin: 0, from: 'low', tilt: 0 } },
+  己: { motif: 'Dandelion seed (민들레 홀씨)', feel: 'soft and wide, dust and seeds carried sideways', glow: [{ h: 50, s: 88, l: 76 }, { h: 74, s: 58, l: 62 }], wave: [.014, 1.6, .09], reach: 1.34, lift: .04, breathe: .012,
+        thing: { path: 'drift', shape: 'seed', max: 12, rate: 1.6, life: [6, 9], size: [.16, .27], vy: [-.05, -.015], vx: [.1, .24], sway: .1, spin: .22, from: 'around', tilt: .4 } },
+  庚: { motif: 'Shiny coin (엽전)', feel: 'still, then a clean quick stroke of light', glow: [{ h: 208, s: 34, l: 86 }, { h: 216, s: 26, l: 60 }], wave: [.003, 1, .04], reach: 1.2, lift: 0, breathe: .004,
+        thing: { path: 'snap', shape: 'coin', max: 7, rate: .8, life: [5, 7.5], size: [.14, .23], vy: [-.17, -.09], sway: 0, spin: 0, flip: 2.2, from: 'shoulders' } },
+  辛: { motif: 'Cut jewel (노리개 구슬)', feel: 'points of colour flashing and gone', glow: [{ h: 190, s: 80, l: 86 }, { h: 288, s: 72, l: 80 }], wave: [.008, 2.2, .12], reach: 1.26, lift: -.02, breathe: .01, shimmer: 26,
+        thing: { path: 'pop', shape: 'gem', max: 9, rate: 1.4, life: [2.4, 4], size: [.1, .2], vy: [0, 0], sway: 0, spin: .2, twinkle: 1, from: 'around' } },
+  壬: { motif: 'Scallop waves (물결문)', feel: 'big ribbons of water sweeping round the body', glow: [{ h: 200, s: 92, l: 62 }, { h: 226, s: 84, l: 54 }], wave: [.04, 1.6, .2], reach: 1.52, lift: .02, breathe: .022,
+        thing: { path: 'orbit', shape: 'wave', max: 6, rate: .6, life: [7, 10], size: [.28, .44], vy: [0, 0], sway: 0, spin: 0, from: 'around', tilt: .2 } },
   // before any spirit is known: pearl light and small stars, the same for every person
   neutral: { motif: 'Shimmer', feel: 'pale light, not yet anyone in particular', glow: [{ h: 44, s: 40, l: 92 }, { h: 214, s: 44, l: 84 }], wave: [.014, 1.8, .13], reach: 1.26, lift: -.02, breathe: .018,
-        thing: { shape: 'shine', max: 12, rate: 3.2, life: [1.4, 3], size: [.08, .19], vy: [-.1, -.03], sway: .05, spin: .25, twinkle: 1, from: 'around' } },
-  癸: { motif: 'Dewdrops (이슬)', feel: 'quiet mist, drops gathering and falling slowly', glow: [{ h: 196, s: 76, l: 80 }, { h: 214, s: 60, l: 66 }], wave: [.014, 2, .1], reach: 1.32, lift: .05, breathe: .012,
-        thing: { shape: 'drop', max: 11, rate: 1.5, life: [4, 7], size: [.09, .17], vy: [.09, .19], sway: .05, spin: 0, from: 'above' } },
+        thing: { path: 'pop', shape: 'shine', max: 12, rate: 3.2, life: [1.4, 3], size: [.08, .19], vy: [0, 0], sway: 0, spin: .25, twinkle: 1, from: 'around' } },
+  癸: { motif: 'Dewdrops (이슬)', feel: 'fine rain falling and rings opening on the ground', glow: [{ h: 196, s: 76, l: 80 }, { h: 214, s: 60, l: 66 }], wave: [.012, 2, .08], reach: 1.32, lift: .06, breathe: .012,
+        thing: { path: 'fall', shape: 'drop', max: 10, rate: 1.5, life: [3, 5], size: [.09, .17], vy: [.12, .22], sway: .02, spin: 0, from: 'above' } },
+};
+
+// ───────────────────────── each spirit's own light ─────────────────────────
+// Drawn with the glow, so it stays soft, and the face is cleared out of it afterwards. About 10 to 30 strokes a person.
+const ease = u => u * u * (3 - 2 * u), line = (g, c, a, w) => { g.strokeStyle = hsla(c, a); g.lineWidth = w; };
+// light, not a drawn line: a wide faint stroke with a thin bright one inside it
+function ray(g, style, styleWide, w, path){ g.strokeStyle = styleWide; g.lineWidth = w * 3.4; path(); g.stroke(); g.strokeStyle = style; g.lineWidth = w; g.stroke(); }
+// a stroke that fades out along its length
+function fadeAlong(g, x0, y0, x1, y1, c, a){ const gr = g.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, hsla(c, a)); gr.addColorStop(1, hsla(c, 0)); return gr; }
+const GESTURE = {
+  // limbs growing out of the shoulders, up and to both sides, thinning as they go, then giving way to the next
+  甲(g, B, S, t, ph, k){
+    const bw = B.bw; g.lineCap = 'round';
+    for (let i = 0; i < 6; i++){
+      const side = i % 2 ? 1 : -1, tier = i >> 1, u = (t * .12 + i * .17 + ph) % 1, grow = ease(Math.min(1, u / .6)), fade = Math.min(1, (1 - u) / .25) * k, a = -Math.PI / 2 + side * (.5 + tier * .42), x0 = B.torso.x + side * bw * .45, y0 = B.torso.y - bw * (.42 - tier * .1), L = bw * (1.55 - tier * .2) * grow;
+      if (L < 1) continue; const x1 = x0 + Math.cos(a) * L, y1 = y0 + Math.sin(a) * L, mx = x0 + Math.cos(a) * L * .5 + side * bw * .16, my = y0 + Math.sin(a) * L * .5 + bw * .1;
+      const main = () => { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(mx, my, x1, y1); };
+      ray(g, fadeAlong(g, x0, y0, x1, y1, S.glow[0], .75 * fade), fadeAlong(g, x0, y0, x1, y1, S.glow[1], .2 * fade), bw * .022, main);
+      for (const [at, d] of [[.45, .8], [.72, -.7]]){ if (grow < at + .15) continue; const f = Math.min(1, (grow - at - .15) / .3), px = x0 + (x1 - x0) * at + side * bw * .1, py = y0 + (y1 - y0) * at + bw * .06, q = a + d * side, sx = px + Math.cos(q) * L * .3 * f, sy = py + Math.sin(q) * L * .3 * f; ray(g, fadeAlong(g, px, py, sx, sy, S.glow[0], .6 * fade), fadeAlong(g, px, py, sx, sy, S.glow[1], .14 * fade), bw * .014, () => { g.beginPath(); g.moveTo(px, py); g.lineTo(sx, sy); }); }
+    }
+  },
+  // two thin vines climbing the sides of the body
+  乙(g, B, S, t, ph, k){
+    const bw = B.bw; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const side of [-1, 1]){ const grow = ease(Math.min(1, ((t * .1 + ph + (side > 0 ? .5 : 0)) % 1) / .7)), x0 = B.torso.x, y0 = B.torso.y + bw, y1 = y0 - bw * 2.7 * grow;
+      ray(g, fadeAlong(g, x0, y0, x0, y1, S.glow[1], .72 * k), fadeAlong(g, x0, y0, x0, y1, S.glow[0], .18 * k), bw * .016, () => { g.beginPath(); for (let i = 0; i <= 18; i++){ const v = i / 18 * grow, x = B.torso.x + side * bw * (.74 + Math.sin(v * 13 + t * .7 + ph * 6) * .17), y = B.torso.y + bw * .95 - v * bw * 2.7; i ? g.lineTo(x, y) : g.moveTo(x, y); } }); }
+  },
+  // long soft rays pouring out from behind the head, reaching and drawing back
+  丙(g, B, S, t, ph, k){
+    const bw = B.bw; g.lineCap = 'round';
+    for (let i = 0; i < 16; i++){ const a = i / 16 * TAU + t * .05, reach = .7 + .4 * Math.sin(t * .75 + i * 2.4 + ph * 6), r0 = bw * .7, r1 = r0 + bw * reach * (i % 2 ? 1 : 1.7), x0 = B.head.x + Math.cos(a) * r0, y0 = B.head.y + Math.sin(a) * r0, x1 = B.head.x + Math.cos(a) * r1, y1 = B.head.y + Math.sin(a) * r1, A = (.3 + reach * .3) * k;
+      ray(g, fadeAlong(g, x0, y0, x1, y1, S.glow[0], A), fadeAlong(g, x0, y0, x1, y1, S.glow[1], A * .3), bw * (i % 2 ? .012 : .024), () => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); }); }
+  },
+  // little tongues of flame at the hands and in front of the chest, quick and uneven
+  丁(g, B, S, t, ph, k){
+    const bw = B.bw, spots = (B.hands.length ? B.hands : [{ x: B.torso.x - bw * .7, y: B.torso.y + bw * .7 }, { x: B.torso.x + bw * .7, y: B.torso.y + bw * .7 }]).concat({ x: B.torso.x, y: B.torso.y + bw * .35 });
+    spots.forEach((q, n) => { for (let i = 0; i < 3; i++){ const j = n * 3 + i, lick = .5 + .5 * Math.sin(t * (9 + i * 3.1) + j * 2.3 + ph * 9), h = bw * (.16 + lick * .26), w = bw * (.05 + lick * .03), x = q.x + (i - 1) * bw * .1 + Math.sin(t * 7 + j) * bw * .02, gr = g.createLinearGradient(x, q.y, x, q.y - h); gr.addColorStop(0, hsla(S.glow[0], (.5 + lick * .4) * k)); gr.addColorStop(1, hsla(S.glow[1], 0)); g.fillStyle = gr; g.beginPath(); g.moveTo(x, q.y - h); g.quadraticCurveTo(x + w, q.y - h * .3, x, q.y); g.quadraticCurveTo(x - w, q.y - h * .3, x, q.y - h); g.fill(); } });
+  },
+  // soft ridges banked up round the feet, moving almost not at all
+  戊(g, B, S, t, ph, k){
+    const bw = B.bw; g.lineJoin = 'round'; g.lineCap = 'round';
+    for (let r = 0; r < 3; r++){ const y = B.torso.y + bw * (1.5 - r * .28) - Math.sin(t * .1 + r + ph * 6) * bw * .08, H = bw * (.34 + r * .1), x0 = B.torso.x - bw * 2, x1 = B.torso.x + bw * 2, fade = c => { const gr = g.createLinearGradient(x0, y, x1, y), A = (.55 - r * .12) * k; gr.addColorStop(0, hsla(c, 0)); gr.addColorStop(.5, hsla(c, A)); gr.addColorStop(1, hsla(c, 0)); return gr; };
+      ray(g, fade(S.glow[0]), fade(S.glow[1]), bw * .022, () => { g.beginPath(); for (let i = 0; i <= 8; i++){ const x = x0 + i * bw * .5, y1 = y - Math.abs(Math.sin(i * 1.7 + r * 2 + ph * 5)) * H; i ? g.lineTo(x, y1) : g.moveTo(x, y1); } }); }
+  },
+  // soft wisps of dust carried across the waist and knees
+  己(g, B, S, t, ph, k){
+    const bw = B.bw; g.lineCap = 'round';
+    for (let i = 0; i < 5; i++){ const u = (t * .055 + i * .23 + ph) % 1, x = B.torso.x + (u - .5) * bw * 4, y = B.torso.y + bw * (.25 + i * .3) + Math.sin(u * 9 + i) * bw * .06, a = Math.sin(u * Math.PI) * .5 * k; ray(g, hsla(S.glow[i % 2], a), hsla(S.glow[i % 2], a * .2), bw * .022, () => { g.beginPath(); g.moveTo(x - bw * .42, y); g.quadraticCurveTo(x, y - bw * .1, x + bw * .42, y + bw * .03); }); }
+  },
+  // nothing, then one clean stroke round the body, like a blade catching the light
+  庚(g, B, S, t, ph, k){
+    const bw = B.bw, u = (t / 2.6 + ph) % 1; if (u > .22) return; const v = ease(u / .22), a0 = -2.7 + v * 3.2, a = Math.sin(v * Math.PI) * k;
+    g.lineCap = 'round'; ray(g, hsla(S.glow[0], a), hsla(S.glow[1], a * .3), bw * .02, () => { g.beginPath(); g.ellipse(B.torso.x, B.torso.y - bw * .25, bw * 1.42, bw * 1.72, 0, a0, a0 + 1.05); });
+  },
+  // sharp points of colour that flash at places round the body
+  辛(g, B, S, t, ph, k){
+    const bw = B.bw; g.lineCap = 'round';
+    for (let i = 0; i < 7; i++){ const q = Math.pow(Math.max(0, Math.sin(t * (1.1 + i * .23) + i * 2.1 + ph * 9)), 8); if (q < .05) continue; const a = i / 7 * TAU + ph * 6, x = B.torso.x + Math.cos(a) * bw * 1.2, y = B.torso.y - bw * .3 + Math.sin(a) * bw * 1.5, r = bw * .32 * q; g.strokeStyle = `hsla(${(i * 51 + t * 40) % 360},90%,76%,${q * k})`; g.lineWidth = bw * .022; g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.moveTo(x, y - r); g.lineTo(x, y + r); g.stroke(); }
+  },
+  // long ribbons of water, always moving, fading at both ends
+  壬(g, B, S, t, ph, k){
+    const bw = B.bw; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let r = 0; r < 3; r++){ const base = B.torso.y + bw * (-.1 + r * .62), x0 = B.torso.x - bw * 1.9, x1 = B.torso.x + bw * 1.9, fade = (c, A) => { const gr = g.createLinearGradient(x0, base, x1, base); gr.addColorStop(0, hsla(c, 0)); gr.addColorStop(.5, hsla(c, A)); gr.addColorStop(1, hsla(c, 0)); return gr; };
+      ray(g, fade(S.glow[0], .75 * k), fade(S.glow[1], .26 * k), bw * .03, () => { g.beginPath(); for (let i = 0; i <= 18; i++){ const u = i / 18, x = x0 + u * bw * 3.8, y = base + Math.sin(u * 7 + t * (1.25 + r * .2) + r * 2 + ph * 6) * bw * .16; i ? g.lineTo(x, y) : g.moveTo(x, y); } }); }
+  },
+  // fine rain falling past the body, rings opening at the feet
+  癸(g, B, S, t, ph, k){
+    const bw = B.bw, top = B.head.y - bw * 1.1, end = B.torso.y + bw * 1.7; g.lineCap = 'round';
+    for (let i = 0; i < 12; i++){ const x = B.torso.x + ((i * .618 + ph) % 1 - .5) * bw * 3.1, u = (t * .62 + i * .37 + ph) % 1, y = top + (end - top) * u; g.strokeStyle = fadeAlong(g, x, y, x, y - bw * .34, S.glow[0], .7 * k * Math.min(1, (1 - u) * 5)); g.lineWidth = bw * .014; g.beginPath(); g.moveTo(x, y - bw * .34); g.lineTo(x, y); g.stroke(); }
+    for (let i = 0; i < 3; i++){ const u = (t * .3 + i / 3 + ph) % 1, x = B.torso.x + Math.sin(i * 2.4 + Math.floor(t * .3 + i / 3)) * bw * 1.1; line(g, S.glow[1], (1 - u) * .6 * k, bw * .016); g.beginPath(); g.ellipse(x, end, bw * (.1 + u * .5), bw * (.03 + u * .13), 0, 0, TAU); g.stroke(); }
+  },
 };
 
 const VARIANTS = 3, SPRITE = 256, LIGHT = 96, SHEEN_FRAMES = 6;
@@ -161,6 +235,8 @@ function spriteFor(shape, v){
 }
 const halos = new Map();
 function haloFor(c){ const k = `${c.h}_${c.s}_${c.l}`; if (halos.has(k)) return halos.get(k); const h = document.createElement('canvas'); h.width = h.height = 64; const g = h.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, hsla(c, .9, 8)); gr.addColorStop(.42, hsla(c, .38)); gr.addColorStop(1, hsla(c, 0)); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); halos.set(k, h); return h; }
+let maskSprite = null;
+function faceMask(){ if (maskSprite) return maskSprite; const c = document.createElement('canvas'); c.width = c.height = 96; const g = c.getContext('2d'), gr = g.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, 'rgba(0,0,0,.94)'); gr.addColorStop(.56, 'rgba(0,0,0,.86)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96); return maskSprite = c; }
 let twinkleSprite = null;
 function twinkle(){ if (twinkleSprite) return twinkleSprite; const t = document.createElement('canvas'); t.width = t.height = 48; const g = t.getContext('2d'); g.translate(24, 24); const h = g.createRadialGradient(0, 0, 0, 0, 0, 12); h.addColorStop(0, 'rgba(255,255,255,.9)'); h.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = h; g.fillRect(-12, -12, 24, 24); spark(g, 0, 0, 23, '#fff'); return twinkleSprite = t; }
 
@@ -199,7 +275,7 @@ export class SoftAura {
   _sway(ctx, b, i, src, R, cx, cy, scale, S, t, phase, alpha){
     const [cv, g] = b.wave[i], [amp, curves, speed] = S.wave, { w, h } = b, A = amp * w;
     g.clearRect(0, 0, w, h);
-    for (let y = 0; y < h; y += 3){ const u = y / h, dx = Math.sin(u * curves * TAU + t * speed * TAU + phase) * A + Math.sin(u * curves * 2.3 * TAU - t * speed * 1.7 * TAU + phase) * A * .35; g.drawImage(src, 0, y, w, 3, dx, y, w, 3); }
+    for (let y = 0; y < h; y += 4){ const u = y / h, dx = Math.sin(u * curves * TAU + t * speed * TAU + phase) * A + Math.sin(u * curves * 2.3 * TAU - t * speed * 1.7 * TAU + phase) * A * .35; g.drawImage(src, 0, y, w, 4, dx, y, w, 4); }
     ctx.globalAlpha = alpha; ctx.drawImage(cv, cx - (cx - R.x) * scale, cy - (cy - R.y) * scale, R.w * scale, R.h * scale);
   }
   _spawn(item, S, B){
@@ -213,25 +289,37 @@ export class SoftAura {
       default: { const a = rnd(0, TAU), r = rnd(.85, 1.35) * bw; x = torso.x + Math.cos(a) * r; y = torso.y - bw * .1 + Math.sin(a) * r * 1.15; }
     }
     if (Math.hypot(x - head.x, y - head.y) < bw * .5) x += (x < head.x ? -1 : 1) * bw * .6;   // never starts on the face
+    const motion = {};
+    if (T.path === 'branch'){ const side = Math.random() < .5 ? -1 : 1, a = -Math.PI / 2 + side * rnd(.45, 1.5); x = torso.x + side * bw * .42; y = torso.y - bw * .4; Object.assign(motion, { x0: x, y0: y, dirA: a, dist: rnd(1.25, 2) * bw, rotBase: a + Math.PI / 2 }); }
+    if (T.path === 'spiral') Object.assign(motion, { th: rnd(0, TAU), turns: rnd(.7, 1.3) * (Math.random() < .5 ? -1 : 1), climb: rnd(1.9, 2.6) * bw, rr: rnd(.85, 1.25) * bw, y0: torso.y + rnd(.5, 1) * bw });
+    if (T.path === 'radiate'){ const a = rnd(-2.7, -.45); Object.assign(motion, { x0: head.x, y0: head.y, dirA: a, dist: rnd(1.3, 2) * bw }); x = head.x; y = head.y; }
+    if (T.path === 'settle') Object.assign(motion, { y0: y + bw * .55, rise: rnd(.55, .95) * bw });
+    if (T.path === 'drift'){ const d = Math.random() < .5 ? -1 : 1; Object.assign(motion, { driftDir: d }); x = torso.x - d * rnd(.7, 1.5) * bw; y = torso.y + rnd(-.2, 1.2) * bw; }
+    if (T.path === 'snap') Object.assign(motion, { y0: y, step: rnd(.28, .42) * bw, hop: rnd(.9, 1.5) });
+    if (T.path === 'orbit') Object.assign(motion, { th: rnd(0, TAU), w: rnd(.28, .42) * (Math.random() < .5 ? -1 : 1), yOff: rnd(-.2, .9) * bw });
+    if (T.path === 'fall') Object.assign(motion, { acc: rnd(.5, .85) * bw });
     this.things.push({ id: item.id, S, x, y, vy: rnd(T.vy[0], T.vy[1]) * bw, vx: T.vx ? rnd(T.vx[0], T.vx[1]) * bw : 0, sway: T.sway * bw * rnd(.6, 1.2), swayF: rnd(.25, .5), ph: rnd(0, TAU), t: 0, life: rnd(T.life[0], T.life[1]), size: rnd(T.size[0], T.size[1]) * bw, rot: T.spin || T.tilt ? rnd(-1, 1) * (T.tilt ?? .5) : 0, spin: (T.spin || 0) * (Math.random() < .5 ? -1 : 1), v: Math.floor(Math.random() * VARIANTS), flip: T.flip ? rnd(0, TAU) : null,
-      sheenRate: rnd(.2, .34), glints: [0, 1, 2].map(() => ({ x: rnd(-.62, .62), y: rnd(-.62, .62), f: rnd(.5, 1.1), p: rnd(0, TAU) })) });
+      m: motion, sheenRate: rnd(.2, .34), glints: [0, 1, 2].map(() => ({ x: rnd(-.62, .62), y: rnd(-.62, .62), f: rnd(.5, 1.1), p: rnd(0, TAU) })) });
   }
   /**
    * items: [{ id, stem, k 0–1, boost 0–1, present, mask {w,h,data}, slot, rect {x,y,w,h}, body {bw, head, torso, hands: [] } }]
    * call with the canvas already showing the camera.
    */
-  draw(ctx, items, dt, t, glow = null){
+  draw(ctx, items, dt, t, glow = null, faces = null){
+    // every face in the frame stays clear of light and objects, or the photos look wrong (Hayeon)
+    const clear = (faces || items.map(i => ({ x: i.body.head.x, y: i.body.head.y, r: i.body.faceR || i.body.bw * .42 }))).map(f => ({ x: f.x, y: f.y, r: f.r * 1.3 })), bodyOf = new Map(items.map(i => [i.id, i.body]));
     // the blur is drawn on its own small canvas when there is one (the browser enlarges and blends it): a glow needs no
     // sharpness, and drawing it into the full-size picture cost 290 ms a frame
     const L = glow || ctx; L.save(); L.imageSmoothingEnabled = true; L.imageSmoothingQuality = 'low'; L.globalCompositeOperation = glow ? 'lighter' : 'screen';
     for (const it of items){
       const S = SPIRITS[it.stem]; if (!S || !it.mask.w) continue;
       const b = this._body(it.id, it.mask.w, it.mask.h), shift = S.shimmer ? Math.sin(t * .45 + b.phase) * S.shimmer : 0;
-      if (it.present && t - (b.paintedAt ?? -9) >= 1 / 20){ b.paintedAt = t; this._paint(b, it.mask, it.slot, S, shift); }   // the outline changes slowly; the sway runs every frame
-      const B = it.body, cx = B.torso.x, cy = B.torso.y, br = 1 + Math.sin(t * .55 + b.phase) * S.breathe, up = 1 + it.boost * .14, K = it.k * (.86 + .14 * Math.sin(t * .9 + b.phase * 2));   // 웅웅: the light swells and eases
+      if (it.present && t - (b.paintedAt ?? -9) >= 1 / 14){ b.paintedAt = t; this._paint(b, it.mask, it.slot, S, shift); }   // the outline changes slowly; the sway runs every frame
+      const B = it.body, cx = B.torso.x, cy = B.torso.y, br = 1 + Math.sin(t * .55 + b.phase) * S.breathe, up = 1 + it.boost * .14, K = it.k * (.86 + .14 * Math.sin(t * .9 + b.phase * 2)) * (S.flick ? 1 + S.flick * (Math.sin(t * 17 + b.phase) * .55 + Math.sin(t * 29 + b.phase * 3) * .45) : 1);   // 웅웅: the light swells and eases
       this._sway(L, b, 0, b.a, it.rect, cx, cy, 1.02 * br, S, t, b.phase, K);
       this._sway(L, b, 1, b.o, it.rect, cx, cy + S.lift * B.bw * 2, (1 + (S.reach - 1) * .45) * br * up, S, t * .8, b.phase + 1.1, K);
       this._sway(L, b, 2, b.o, it.rect, cx, cy + S.lift * B.bw * 4, S.reach * br * up, S, t * .6, b.phase + 2.3, .7 * K);
+      if (it.k > .03 && GESTURE[it.stem]){ L.save(); L.globalAlpha = 1; GESTURE[it.stem](L, B, S, t, b.phase / TAU, it.k * (it.present ? 1 : .5)); L.restore(); }
     }
     L.restore();
     ctx.save();
@@ -247,12 +335,26 @@ export class SoftAura {
     const alive = new Set(items.filter(i => i.present).map(i => i.id));
     for (let i = this.things.length - 1; i >= 0; i--){
       const o = this.things[i]; o.t += dt; if (o.t >= o.life){ this.things.splice(i, 1); continue; }
-      o.y += o.vy * dt; o.x += o.vx * dt; o.rot += o.spin * dt;
-      const u = o.t / o.life, gone = alive.has(o.id) ? 1 : Math.max(0, 1 - (o.gone = (o.gone || 0) + dt) / 1.2);
+      o.rot += o.spin * dt;
+      const u = o.t / o.life, gone = alive.has(o.id) ? 1 : Math.max(0, 1 - (o.gone = (o.gone || 0) + dt) / 1.2), P = o.S.thing.path, m = o.m, B = bodyOf.get(o.id);
+      // how each kind of thing moves
+      if (P === 'branch' || P === 'radiate'){ const go = ease(Math.min(1, u / (P === 'branch' ? .55 : .9))) * m.dist; o.x = m.x0 + Math.cos(m.dirA) * go; o.y = m.y0 + Math.sin(m.dirA) * go; if (P === 'branch') o.rot = m.rotBase + Math.sin(t * .6 + o.ph) * .06; }
+      else if (P === 'spiral' && B){ const th = m.th + u * TAU * m.turns; o.x = B.torso.x + Math.cos(th) * m.rr; o.y = m.y0 - u * m.climb + Math.sin(th) * m.rr * .16; }
+      else if (P === 'settle'){ o.y = m.y0 - (1 - Math.exp(-u * 5)) * m.rise; }
+      else if (P === 'drift'){ o.x += m.driftDir * o.vx * dt; o.y += o.vy * dt; }
+      else if (P === 'snap'){ const n = o.t * m.hop, f = n - Math.floor(n); o.y = m.y0 - (Math.floor(n) + ease(Math.min(1, f / .22))) * m.step; }
+      else if (P === 'orbit' && B){ const th = m.th + o.t * m.w * TAU; o.x = B.torso.x + Math.cos(th) * B.bw * 1.5; o.y = B.torso.y + m.yOff + Math.sin(th) * B.bw * .45; }
+      else if (P === 'fall'){ o.vy += m.acc * dt; o.y += o.vy * dt; }
+      else if (P === 'hover'){ o.y += o.vy * dt; o.x += Math.sin(t * 13 + o.ph) * o.size * .012; }
+      else if (P !== 'pop' && P !== 'spiral' && P !== 'orbit'){ o.y += o.vy * dt; o.x += o.vx * dt; }
       let a = Math.min(1, u / .24) * Math.min(1, (1 - u) / .36) * gone;
       if (o.S.thing.twinkle) a *= .62 + .38 * Math.sin(t * 2.6 + o.ph);
+      if (P === 'hover') a *= .8 + .2 * Math.sin(t * 11 + o.ph * 3);
       if (a <= .01) continue;
       const s = o.size * (.72 + .28 * Math.min(1, u / .3)), x = o.x + Math.sin(t * o.swayF * TAU + o.ph) * o.sway, art = spriteFor(o.S.thing.shape, o.v);
+      // nothing crosses a face
+      for (const f of clear){ const d = Math.hypot(x - f.x, o.y - f.y); a *= clamp((d - f.r - s * .35) / (f.r * .5 + s * .5), 0, 1); if (a <= .01) break; }
+      if (a <= .01) continue;
       // light that lives on the object: a halo that breathes, a bright copy that swells, a band that crosses, small stars
       const pulse = .5 + .5 * Math.sin(t * 1.5 + o.ph), halo = s * (1.75 + pulse * .55), HL = glow || ctx;
       HL.save(); HL.globalCompositeOperation = glow ? 'lighter' : 'screen'; HL.globalAlpha = a * (.34 + pulse * .4); HL.drawImage(haloFor(o.S.glow[0]), x - halo, o.y - halo, halo * 2, halo * 2); HL.restore();
@@ -266,6 +368,8 @@ export class SoftAura {
       ctx.restore();
     }
     ctx.restore();
+    // and the light is cleared off every face: it has to stay a person in the picture
+    if (glow){ glow.save(); glow.globalCompositeOperation = 'destination-out'; for (const f of clear){ const R = f.r * 1.75; glow.drawImage(faceMask(), f.x - R, f.y - R, R * 2, R * 2); } glow.restore(); }
     for (const id of this.bodies.keys()) if (!items.some(i => i.id === id)) this.bodies.delete(id);
   }
 }

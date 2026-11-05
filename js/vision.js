@@ -10,7 +10,8 @@ export const CONFIG = {
   sampleW: 128,          // width of the colour-sampling grid and the label map
   minVis: 0.5,           // keypoint visibility needed to trust it
   smooth: 0.55,          // keypoint EMA (1 = no smoothing)
-  detectInterval: 0,     // ms between pose detections (0 = every frame); raise if the render fps drops
+  detectInterval: 66,    // ms between pose detections. It blocks the page while it runs, and every frame was the camera screen's stutter. 15 a second follows a person well enough
+  colourEvery: 200,      // ms between readings of clothes colour, which are slow to change anyway
   lostSec: 0.6,          // missing this long near a frame edge = walked out
   lostMidSec: 2.5,       // missing mid-frame (hidden behind someone) waits longer before counting as gone
   edgeX: 0.12,
@@ -473,7 +474,7 @@ export class Vision {
     }
     valid = valid.filter(c => c.person);
     if (valid.some(c => c.mask)) this._labelsFromMasks(valid); else this._labelsFromFigures();
-    this._colour();
+    if (now - (this._colourAt ?? -1e9) >= this.C.colourEvery){ this._colourAt = now; this._colour(); }
   }
 
   _labelsFromMasks(cands){

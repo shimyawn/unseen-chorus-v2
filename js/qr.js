@@ -84,10 +84,15 @@ export function encodeQR(text){
  * cssPx: wanted size on screen · dark: module colour · light: background, or null to let what's behind show
  * (it must then be pale, and leave the 4-cell quiet zone clear).
  */
-export function drawQR(canvas, text, cssPx, { dark = '#000', light = '#fff', dpr = 1, minCell = 2 } = {}){
+export function drawQR(canvas, text, cssPx, { dark = '#000', light = '#fff', dpr = 1, minCell = 2, dots = false } = {}){
   const m = encodeQR(text), quiet = 4, cells = m.length + quiet * 2, scale = Math.max(minCell, Math.round(cssPx * dpr / cells)), side = cells * scale;
   canvas.width = canvas.height = side; canvas.style.width = canvas.style.height = side / dpr + 'px';
   const g = canvas.getContext('2d'); g.clearRect(0, 0, side, side);
   if (light){ g.fillStyle = light; g.fillRect(0, 0, side, side); }
-  g.fillStyle = dark; m.forEach((row, y) => row.forEach((on, x) => { if (on) g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale); }));
+  // dots: round data modules, softer to look at. The three corner squares stay solid: they are what a reader finds first
+  const n = m.length, corner = (x, y) => (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+  g.fillStyle = dark; m.forEach((row, y) => row.forEach((on, x) => {
+    if (!on) return; const X = (x + quiet) * scale, Y = (y + quiet) * scale;
+    if (dots && !corner(x, y) && scale >= 3){ g.beginPath(); g.arc(X + scale / 2, Y + scale / 2, scale * .47, 0, Math.PI * 2); g.fill(); } else g.fillRect(X, Y, scale, scale);
+  }));
 }

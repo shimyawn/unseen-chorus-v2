@@ -15,7 +15,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   clear mirror camera (dark overlay ≤ 20%). The aura (js/aura-soft.js): a swaying blur that follows the body and
   one Korean motif per spirit floating up and fading; Hayeon found the particle streaks too fire-like, so aura-gl.js
   is off (?gl=1 to compare). Everything on this screen is words on the picture, large, with no boxes, and stays clear of faces:
-  Come closer (breathing, nobody here) → Enter your birthday, or stand still, with YYYY MM DD slots always showing → Hold still → the reveal → Walk this way. Only the QR keeps a paper tile, to scan.
+  Come closer (breathing, nobody here) → Enter your birthday, or stand still, with YYYY MM DD slots always showing → Hold still → the reveal → Walk this way. Only the QR keeps a pale tile in the spirit's colour, to scan. No light or object ever crosses a face (SoftAura.draw). Each stem moves its own way (GESTURE, thing.path).
   The goal is a refined experience; Hayeon directs and trims it step by step.
 - `world.html` Step 2 — projector. The hand-drawn grey city from reference/v03-world-index.html.
   Each of the ten spirits has its own way of being there (js/world-spirits.js): 癸 surfs and the crowd parts, 丙 shines, 丁 hands out flames… Effects stay small (SPIRIT_FX.drawScale, SOCIAL.artK): many small marks make the city sweet and colourful. No black labels in the city: a name is handwriting that shows for a few seconds only (arrival, named, dancing, or the phone's button). Walking into the picture matters most: no title or counters on the wall (H for the operator), relation pictures carry no words (?words=1), an arrival is a hand-drawn note above the newcomer.
@@ -34,7 +34,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
 
 ## Interaction rules
 - Visitors have one physical object: a birthday keypad (js/keypad.js), a Stream Deck sending digits or a USB number pad. Come closer = a neutral shimmer on everyone, and Enter your birthday, or stand still, with 8 slots on the screen. Short years work: 950312 is 1995-03-12. Then 3-2-1 with numbers and notes, a click, the card and a QR. Two people are asked in turn, from the left.
-- The QR opens name.html on their phone: who they are told as an image (물상, js/stories.js, from their birthday or their clothes), save the photo, enter the world at once, find themselves by dancing, a live status of what their avatar is doing (for a few minutes), a short message to whoever it last met, and their name. A birthday is entered only on the keypad. All optional. After the click the only instruction is to walk: leaving the frame sends them, and their card and QR go with them. Waiting long enough or the phone's button sends them too. Once entered they get no light or words even if they stay, and nobody new is read for a few seconds while the screen returns to Come closer.
+- The QR opens name.html on their phone: who they are told as an image (물상, js/stories.js, from their birthday or their clothes), save the photo, enter the world at once, find themselves by dancing, a live status of what their avatar is doing (for a few minutes), a short message to everyone or to whoever it last met, and their name. Order: name, photo, story, then the rest. A birthday is entered only on the keypad. All optional. After the click the only instruction is to walk: leaving the frame sends them, and their card and QR go with them. Waiting long enough or the phone's button sends them too. Once entered they get no light or words even if they stay, and nobody new is read for a few seconds while the screen returns to Come closer.
 - A birthday always decides the spirit (its day stem, 日干, js/birthday.js), on the screen or in the world. Hayeon tried speaking it and it wasn't dependable, so voice is off; aura.html?voice=1 brings back the microphone, SAY YOUR BIRTHDAY LOUDLY OR JUST SMILE and the two-speaker logic.
 - The world is not clicked. Optional: a camera above the wall (?wall=1) or on the floor (?floor=1) senses people
   in front of the projection: step closer = colour wakes, stand still = your character comes, hands up = the area sings,
@@ -64,6 +64,7 @@ Hayeon's one deliberate exception: at the click, one photo of the frame goes to 
 - Limits to respect: Step 1 = 1–4 people (best 2); world = ~600 people in all (residents are converted crowd),
   ≤ 300 walking residents, older residents become stars as the chorus ends. Store residents in IndexedDB.
 - Both pages cap at 60 fps (?fps=0 removes it): on a 120 Hz screen this halves the load.
+- aura.html: the pose model blocks the page, so it runs at most 15 times a second (admin.html). The canvas stays at 1×. Keep work per frame under 13 ms, shown in the debug panel; above that it drops to 30 fps.
 - Work one step at a time (C0 → C9 in PLAN.md §8-3). Finish, verify, commit + push, then go straight on to
   the next step without waiting for approval — Hayeon reviews the finished build and directs changes after.
 - Run locally with `python3 scripts/serve.py 8080` (no browser cache; camera needs localhost or https).

@@ -16,13 +16,13 @@ export const SETTINGS_DEFAULT = {
   voice: { minRms: 0.012, ratio: 2.6 },
   // Camera reading (vision.js tune). Changes apply at once.
   cv: {
-    poseConf: 0.5, minVis: 0.5, smooth: 0.55, detectInterval: 0, voteSmooth: 0.12,
+    poseConf: 0.5, minVis: 0.5, smooth: 0.55, detectInterval: 66, voteSmooth: 0.12,
     black: 20, dark: 34, achroma: 0.12, woodMaxH: 250, navyL: 28, yinL: 60,
     accentMin: 0.12, skinShare: 0.45,
     gain: { 木: 1.2, 火: 0.92, 土: 0.88, 金: 1, 水: 1.2 },
   },
 };
-const KEY = 'uc-settings-b2';   // Version A keeps its own settings. New key when a default must reach everyone (3-2-1 needs 3 s)
+const KEY = 'uc-settings-b3';   // Version A keeps its own settings. New key when a default must reach everyone (3-2-1 needs 3 s)
 export function loadSettings(){
   const D = SETTINGS_DEFAULT, clone = () => JSON.parse(JSON.stringify(D));
   try {

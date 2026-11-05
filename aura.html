@@ -95,7 +95,8 @@
   .card .qr { flex:none; display:none; flex-direction:column; align-items:center; gap:3px; opacity:0; transition:opacity 1s; }
   .card .qr.on { display:flex; }
   .card .qr.show { opacity:1; }
-  .card .qr canvas { display:block; image-rendering:pixelated; background:var(--paper); }
+  /* the code sits on a pool of the spirit's own light that melts into the picture, in place of a white square */
+  .card .qr canvas { display:block; image-rendering:pixelated; border-radius:12%; background:var(--tile,#e9e2d6); box-shadow:0 0 clamp(14px,3vmin,40px) clamp(4px,1vmin,14px) var(--tileGlow,rgba(233,226,214,.6)); }
   .card .qr span { font-size:clamp(9px,1.15vmin,15px); line-height:1.15; text-align:center; color:rgba(255,255,255,.82); max-width:8em; }
   /* when a face comes down to the words, only the essentials stay */
   .card.compact .line, .card.compact .why, .card.compact .you, .card.compact .qr span { display:none; }
@@ -105,6 +106,14 @@
     .card .line, .card .why, .card .qr span { display:none; }
     .card .big { font-size:clamp(30px,6.4vmin,80px); }
     .card .name { font-size:clamp(14px,2.3vmin,30px); }
+  }
+  /* three or four people: a stack in each column, the code and the hanja, with the spirit under them */
+  @container (max-width: 250px){
+    .card .in { flex-wrap:wrap; }
+    .card .big { font-size:clamp(24px,4.4vmin,56px); }
+    .card .tx { order:3; flex:1 0 100%; padding:0; text-align:center; }
+    .card .you, .card .walk { display:none; }
+    .card .name { font-size:clamp(11px,1.7vmin,20px); }
   }
   #relbox { position:absolute; left:0; top:0; transform:translate(-50%,-100%); color:#fff; text-shadow:var(--shadow); text-align:center; white-space:nowrap; opacity:0; transition:opacity .5s; }
   #relbox .kind { font-size:clamp(10px,1.4vmin,17px); font-weight:600; letter-spacing:.2em; color:#ffd9c9; }
@@ -346,7 +355,8 @@ function onBirthdays(dates, sentence){
 applySettings(loadSettings());
 
 function resize(){
-  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; U = Math.min(W, H) / 800;
+  DPR = 1;   // a 720p webcam gains nothing on a retina canvas, and filling one was a large part of the stutter. Words and the QR stay sharp: they aren't on it
+  W = innerWidth; H = innerHeight; U = Math.min(W, H) / 800;
   cv.width = artCv.width = Math.round(W * DPR); cv.height = artCv.height = Math.round(H * DPR);
   if (CONFIG.model === 'sim') vision.setSimSize(W, H);
   aura.resize(W, H, DPR);
@@ -510,7 +520,6 @@ function takeShots(people, t){
   const g = shotCv.getContext('2d'), st = STEM[due[0].locked.stem];
   g.drawImage(cv, 0, 0, w, h);
   if (glowCtx){ g.globalCompositeOperation = 'screen'; g.drawImage($('gl'), 0, 0, w, h); g.globalCompositeOperation = 'source-over'; }
-  g.drawImage(artCv, 0, 0, w, h);
   g.fillStyle = '#f2ebdd'; g.fillRect(0, h, w, strip);
   const size = strip * .36; g.textBaseline = 'middle'; g.fillStyle = '#27211b';
   g.textAlign = 'left'; g.font = `900 ${size * 1.25}px 'Noto Serif KR', serif`; const names = due.map(p => STEM[p.locked.stem].hanja).join('  ');
@@ -675,8 +684,8 @@ function drawEmbraceCloud(L, t){
   const A = screenBody(L.a), B = screenBody(L.b), ca = colours(L.a.stem), cb = colours(L.b.stem), k = L.close * Math.min(1, L.strength * 1.3);
   const midX = (A.torso.x + B.torso.x) / 2, midY = (A.torso.y + B.torso.y) / 2;
   ctx.save(); ctx.globalCompositeOperation = 'screen';
-  const R = (130 + L.close * 140) * U, g = ctx.createRadialGradient(midX, midY, 10, midX, midY, R);
-  g.addColorStop(0, `rgba(255,250,240,${.7 * k})`); g.addColorStop(.35, hsla(ca.h, ca.s, ca.l, .45 * k)); g.addColorStop(.7, hsla(cb.h, cb.s, cb.l, .35 * k)); g.addColorStop(1, 'rgba(0,0,0,0)');
+  const R = (100 + L.close * 110) * U, g = ctx.createRadialGradient(midX, midY, 10, midX, midY, R);
+  g.addColorStop(0, `rgba(255,250,240,${.42 * k})`); g.addColorStop(.35, hsla(ca.h, ca.s, ca.l, .3 * k)); g.addColorStop(.7, hsla(cb.h, cb.s, cb.l, .22 * k)); g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(midX, midY, R, 0, TAU); ctx.fill(); ctx.restore();
   if (Math.random() < .35 * k){ spawnRising(L.a, true); spawnRising(L.b, true); }
   if (k > .25 && t - (L.ripple || 0) > 2.2){ L.ripple = t; ripples.push({ x: midX, y: midY, r: 30 * U, maxR: 320 * U, h: ca.h, s: ca.s, l: ca.l, life: 1 }); }
@@ -698,7 +707,7 @@ function relationFx(L, time){
         const bp = bodyPoint(giver); let c = colorOf(giver, Math.random() < .3), type = 'dot';
         if (r.fx === 'fuel'){ c = { h: 28, s: 95, l: 62 }; type = 'ember'; }
         if (r.fx === 'wash') type = 'drop';
-        if (r.fx === 'rays'){ const a = Math.atan2(R.torso.y - G.head.y, R.torso.x - G.head.x) + rnd(-.25, .25); spawn({ x: G.head.x, y: G.head.y, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, type: 'streak', len: 30, size: 2, life: 1, decay: .02, c }); }
+        if (r.fx === 'rays'){ const a = Math.atan2(R.torso.y - G.torso.y, R.torso.x - G.torso.x) + rnd(-.25, .25); spawn({ x: G.torso.x, y: G.torso.y, vx: Math.cos(a) * 4.5, vy: Math.sin(a) * 4.5, type: 'streak', len: 30, size: 2, life: 1, decay: .02, c }); }
         else spawn({ x: bp.x, y: bp.y, vx: rnd(-1, 1), vy: rnd(-1, 1), type, size: rnd(3, 6), len: 10, life: 1, decay: .01, c, sp: rnd(3, 5), flick: rnd(TAU), target: recvTorso, onHit: () => { recv.fxBoost = Math.min(.9, (recv.fxBoost || 0) + .02); } });
       }
       recv.fxBoost = Math.min(.8, (recv.fxBoost || 0) + .004 * rate);
@@ -779,8 +788,10 @@ function relationArt(L, t){
   }
   const k = (t - L.artAt) / ART_SEC; if (k >= 1) return; artShown = true;
   const giver = sa === art.from ? L.a : L.b, other = giver === L.a ? L.b : L.a, G = screenBody(giver), O = screenBody(other);
-  const size = clamp(Math.hypot(G.torso.x - O.torso.x, G.torso.y - O.torso.y) * 1.5, 340 * U, Math.min(W * .78, 760 * U));
-  const x = clamp((G.torso.x + O.torso.x) / 2, size * .42, W - size * .42), y = clamp((G.torso.y + O.torso.y) / 2 - size * .08, size * .5, H - size * .5);
+  const size = clamp(Math.hypot(G.torso.x - O.torso.x, G.torso.y - O.torso.y) * 1.1, 240 * U, Math.min(W * .6, 500 * U));
+  // below both faces
+  const faceEnd = Math.max(G.head.y + G.faceR * 1.4, O.head.y + O.faceR * 1.4);
+  const x = clamp((G.torso.x + O.torso.x) / 2, size * .42, W - size * .42), y = clamp(faceEnd + size * .46, size * .5, H - size * .5);
   artCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawRelationArt(artCtx, art.id, k, x, y, size, { flip: G.torso.x > O.torso.x, theme: 'camera', t });
 }
@@ -898,14 +909,16 @@ function fillCard(d, p){
   q$('.line').textContent = L.line.en; q$('.why').textContent = L.reason || '';
   fillName(d, p);
 }
+// pale enough to read as paper to a phone, coloured enough to belong to this spirit
+const qrTile = (stem, a = 1) => { const c = STEM[stem].aura[0]; return `hsla(${c.h},${Math.min(70, c.s)}%,86%,${a})`; };
 // the name grows out of what the visitor does while standing here, so it can change until they leave
 function fillName(d, p){
   const stem = p.locked.stem, name = fullName(p), typed = typedNames.has(p.nameCode), base = typed ? null : phoneBase;
   // a phone that has already named this spirit doesn't need the code any more
-  if (d.qrFor !== (base ? base + p.nameCode : '')){
-    d.qrFor = base ? base + p.nameCode : '';
+  if (d.qrFor !== (base ? base + p.nameCode + stem : '')){
+    d.qrFor = base ? base + p.nameCode + stem : '';
     const box = d.card.querySelector('.qr'); box.classList.toggle('on', !!base); box.classList.remove('show');
-    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(84, Math.min(W, H) * .1), { dark: '#27211b', light: null, dpr: DPR }); box.querySelector('.wifi').textContent = q.get('wifi') ? `Photo and name. Wi-Fi: ${q.get('wifi')}` : 'Photo and name'; }
+    if (base){ drawQR(box.querySelector('canvas'), `${base}/name.html?c=${p.nameCode}`, Math.max(96, Math.min(W, H) * .12), { dark: `hsl(${STEM[stem].aura[0].h},48%,13%)`, light: null, dpr: devicePixelRatio || 1, dots: true, minCell: 3 }); box.style.setProperty('--tile', qrTile(stem)); box.style.setProperty('--tileGlow', qrTile(stem, .62)); box.querySelector('.wifi').textContent = q.get('wifi') ? `Photo and name. Wi-Fi: ${q.get('wifi')}` : 'Photo and name'; }
   }
   // it arrives after the spirit has had its moment
   if (base && p.shotAt != null && performance.now() / 1000 - p.shotAt > CONFIG.qrAfterSec) d.card.querySelector('.qr').classList.add('show');
@@ -1026,7 +1039,7 @@ function hud(t, people, links){
   if (!debugOn || BENCH) return;   // the benchmark owns the debug panel
   const s = vision.stats;
   $('debug').textContent = [
-    `AURA        fps ${fps}`,
+    `AURA        fps ${fps} · work ${workMs.toFixed(1)} ms a frame`,
     `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms`,
     `model       ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}`,
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''}`,
@@ -1053,7 +1066,7 @@ function softItems(people){
   const out = [];
   for (const p of people){
     if (!p.geo) continue;
-    const B = screenBody(p), hands = ['lwr', 'rwr'].map(n => kpS(p, n)).filter(Boolean), base = { boost: p.boost || 0, present: !!p.present, mask: vision.labels, slot: vision.people.indexOf(p) + 1, rect: R, body: { bw: B.bw, head: B.head, torso: B.torso, hands } };
+    const B = screenBody(p), hands = ['lwr', 'rwr'].map(n => kpS(p, n)).filter(Boolean), base = { boost: p.boost || 0, present: !!p.present, mask: vision.labels, slot: vision.people.indexOf(p) + 1, rect: R, body: { bw: B.bw, head: B.head, torso: B.torso, hands, faceR: B.faceR } };
     // everyone the camera can see shines, in a neutral light, until their own spirit takes over
     if ((p.gather || 0) > .01) out.push({ ...base, id: 'n' + p.id, stem: 'neutral', k: p.gather, boost: 0 });
     if (p.stem && p.intensity > .01) out.push({ ...base, id: p.id, stem: p.stem, k: p.intensity });
@@ -1062,12 +1075,14 @@ function softItems(people){
 }
 
 // ───────── frame ─────────
-let lastNow = performance.now(), adminT = 0;
+let lastNow = performance.now(), adminT = 0, domT = 0, workMs = 0, frameStart = 0;
 // 60 fps is enough for the camera (usually 30) and the particles; a 120 Hz screen would otherwise double the heat. ?fps=0 = no cap
 const FPS_CAP = q.has('bench') ? 0 : +(q.get('fps') ?? 60);
 function frame(now){
-  if (FPS_CAP && now - lastNow < 1000 / FPS_CAP - 2){ requestAnimationFrame(frame); return; }
-  const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now;
+  // aim for 60. If a frame's work doesn't fit, a steady 30 looks smoother than a stuttering 45
+  const cap = FPS_CAP ? Math.min(FPS_CAP, workMs > 13 ? 30 : FPS_CAP) : 0;
+  if (cap && now - lastNow < 1000 / cap - 2){ requestAnimationFrame(frame); return; }
+  const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now, frameStart = performance.now();
   const t = now / 1000;
   const people = vision.step(now);
   fitView();
@@ -1086,7 +1101,7 @@ function frame(now){
   if (debugOn) drawDebug(people);
   if (CONFIG.soft){
     if (glowCtx){ glowCtx.setTransform(GLOW_SCALE, 0, 0, GLOW_SCALE, 0, 0); glowCtx.clearRect(0, 0, W, H); }
-    soft.draw(ctx, softItems(people), dt, t, glowCtx);
+    soft.draw(ctx, softItems(people), dt, t, glowCtx, people.filter(p => p.present && p.geo).map(p => { const b = screenBody(p); return { x: b.head.x, y: b.head.y, r: b.faceR }; }));
   }
   for (const p of people){
     if (!p.geo) continue;
@@ -1106,10 +1121,11 @@ function frame(now){
   drawSeeds(dt);
   const shownRel = best && best.strength > .25 ? best : null;
   if (artShown){ artCtx.setTransform(1, 0, 0, 1, 0, 0); artCtx.clearRect(0, 0, artCv.width, artCv.height); artShown = false; }
-  if (shownRel) relationArt(shownRel, t);
+  // no picture over the two of them while the count runs, or in the photo
+  if (shownRel && !people.some(p => p.shotDue != null)) relationArt(shownRel, t);
   takeShots(people, t);
-  updateDom(people, shownRel);
-  updateRelBox(shownRel);
+  // words and positions need no more than the camera's own detail: measuring them forces the browser to lay out the page
+  if (now - domT > 66){ domT = now; updateDom(people, shownRel); updateRelBox(shownRel); }
 
   // sound: everyone revealed plays; the closest pair sets the pad
   chorus.setVoices(people.filter(p => p.present && p.locked && !p.ghost).map(p => ({ id: p.id, stem: p.locked.stem, boost: 1 + (p.boost || 0) * .8, raised: p.raised })));
@@ -1119,6 +1135,7 @@ function frame(now){
   fpsN++; if (now - fpsT > 500){ fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
   if (now - hudT > 200){ hudT = now; hud(t, people, linked); }
   benchTick(dt, people); soakTick(t);
+  workMs += (performance.now() - frameStart - workMs) * .05;
   if (now - adminT > 500){ adminT = now; adminCh.post({ type: 'cv-live', fps, detectMs: vision.stats.detectMs, gains: vision.gains, voice: voice ? { state: voice.state, device: voice.device, detail: voice.detail, level: voice.level, threshold: voice.gate.threshold, speaking: voice.speaking, ms: voice.lastMs } : null, smile: smile ? smile.state : 'off', people: people.filter(p => p.present).map(p => ({ id: p.id, stem: p.stem, read: p.reading && p.reading.stem, born: !!p.birthStem, shares: p.bins ? Array.from(p.bins, v => Math.round(v * 100)) : null, skin: Math.round((p.skinShare || 0) * 100), smile: Math.round((p.motion ? p.motion.smile : 0) * 100), seen: +(p.seenFor || 0).toFixed(1) })) }); }
   requestAnimationFrame(frame);
 }

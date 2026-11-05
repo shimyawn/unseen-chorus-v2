@@ -20,6 +20,20 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, thirteenth pass: smooth, clear faces, five ways of moving
+
+**Stutter.** The pose model blocks the page while it runs, and it ran every frame. Now 15 times a second, with clothes read 5 times a second, the camera canvas at 1× (a 720p webcam gains nothing at retina), words and positions updated 15 times a second instead of forcing layout every frame, and the glow repainted less. If a frame's work still takes over 13 ms the page settles at a steady 30 fps. The debug panel shows work per frame.
+
+**Faces.** Light is erased from every face on the glow layer, objects fade as they near a face, and relation pictures sit below faces, wait out the count and stay out of the photo. The bright cloud between two people is smaller and dimmer.
+
+**Motion.** Each stem has its own gesture and path (`GESTURE`, `thing.path` in `js/aura-soft.js`): 甲 limbs grow up and out, 乙 vines climb and petals spiral, 丙 long rays breathe, 丁 flames lick and the light trembles, 戊 ridges bank up almost still, 己 dust and seeds cross sideways, 庚 still then one quick stroke with coins that step and flip, 辛 points of colour flash where they stand, 壬 ribbons sweep with waves orbiting, 癸 rain falls and rings open.
+
+**QR.** No white square: dark round modules on a pale tile of the spirit's own colour, with its edge melting into light. Machine-read with a QR reader.
+
+**Phone.** Name, photo, then story. A Talk section holds the name others see and messages: to everyone or to whoever you just met. Messages to everyone are limited to one every 3 s across the whole gallery.
+
+**Server.** The connection queue was the default 5, which refused connections when many phones asked at once. Now 256. Measured on this Mac through localhost, polling like the phone page: 100 phones 1.6 ms median, 300 phones 1.6 ms median with slow moments up to 0.6 s, 600 phones starts failing.
+
 ## Version B, twelfth pass: the phone tells you who you are
 
 Hayeon tested the QR on a real phone with the VPN off, and it worked. Then:

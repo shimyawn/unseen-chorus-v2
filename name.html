@@ -11,9 +11,9 @@
   main { max-width:440px; margin:0 auto; padding:20px 16px 36px; }
   .mark { font-size:11px; font-weight:600; letter-spacing:.18em; color:var(--ink3); margin:0; }
   .hz { font-family:'Noto Serif KR',serif; font-weight:900; }
-  #glyph { font-size:58px; line-height:1.05; margin:10px 0 0; }
-  #spirit { font-family:var(--serif); font-size:25px; line-height:1.15; margin:2px 0 0; overflow-wrap:anywhere; }
-  #title { font-size:14px; font-weight:600; color:var(--ink2); margin:5px 0 0; overflow-wrap:anywhere; }
+  h1#title { font-family:var(--serif); font-weight:400; font-size:30px; line-height:1.14; margin:10px 0 0; overflow-wrap:anywhere; }
+  #spirit { font-size:15px; color:var(--ink2); margin:5px 0 0; }
+  #glyph { font-size:21px; }
   section { border-top:1px solid var(--rule); padding:16px 0; margin-top:16px; }
   h2 { font-size:12px; letter-spacing:.14em; font-weight:600; color:var(--ink2); margin:0 0 10px; }
   #story p { margin:0 0 10px; }
@@ -44,20 +44,19 @@
 <body>
 <main>
   <p class="mark">UNSEEN CHORUS</p>
-  <div id="glyph" class="hz"></div>
-  <div id="spirit">One moment…</div>
-  <div id="title"></div>
+  <h1 id="title">One moment…</h1>
+  <div id="spirit"><span id="glyph" class="hz"></span> <span id="spiritName"></span></div>
+
+  <section id="sPhoto" hidden style="border:none;margin-top:6px;padding-top:6px">
+    <img id="photo" alt="Your photo with your aura">
+    <a class="btn" id="save" download="unseen-chorus.jpg">Save photo</a>
+    <p class="note" id="left"></p>
+  </section>
 
   <section id="story" hidden>
     <p id="sImage"></p>
     <p id="sHow"></p>
     <p id="sTies" style="margin-bottom:0"></p>
-  </section>
-
-  <section id="sPhoto" hidden>
-    <img id="photo" alt="Your photo with your aura">
-    <a class="btn" id="save" download="unseen-chorus.jpg">Save photo</a>
-    <p class="note" id="left"></p>
   </section>
 
   <section id="sEnter" hidden>
@@ -68,20 +67,22 @@
     <h2>IN THE WORLD, RIGHT NOW</h2>
     <div class="now" id="now"></div>
     <button class="red" id="dance" type="button">Find me: dance on the wall</button>
-    <form id="fsay" autocomplete="off" hidden style="margin-top:14px">
-      <label for="say" id="sayTo"></label>
-      <input id="say" type="text" maxlength="48" enterkeyhint="send" placeholder="A short message">
-      <button id="saySend" class="quiet" type="submit">Send it</button>
-    </form>
     <ul id="feed"></ul>
     <p class="note" id="liveLeft"></p>
   </section>
 
-  <section id="sName" hidden>
+  <section id="sTalk" hidden>
+    <h2>TALK TO THE WORLD</h2>
     <form id="f" autocomplete="off">
-      <label for="name">Your name in the world, up to 12 characters</label>
+      <label for="name">The name others see, up to 12 characters</label>
       <input id="name" name="name" type="text" maxlength="24" autocapitalize="words" enterkeyhint="send" required>
       <button id="send" class="quiet" type="submit">Change my name</button>
+    </form>
+    <form id="fsay" autocomplete="off" hidden style="margin-top:18px">
+      <label for="say">A message, up to 24 characters</label>
+      <input id="say" type="text" maxlength="48" enterkeyhint="send" placeholder="Hello!">
+      <button id="sayOne" class="quiet" type="button" hidden></button>
+      <button id="sayAll" class="quiet" type="button">Send to everyone</button>
     </form>
   </section>
 
@@ -102,13 +103,13 @@ function renderStory(m){
   const stem = m.stem; if (!STEM[stem]) return;
   const key = `${stem}|${!!m.born}|${m.reason || ''}`; if (key === storyKey) return; storyKey = key;
   const S = STEM[stem], st = storyFor(stem, { born: m.born, reason: m.reason });
-  $('glyph').textContent = S.hanja; $('glyph').style.color = `hsl(${S.aura[0].h},${S.aura[0].s}%,${Math.min(S.aura[0].l, 42)}%)`; $('spirit').textContent = S.en;
+  $('glyph').textContent = S.hanja; $('glyph').style.color = `hsl(${S.aura[0].h},${S.aura[0].s}%,${Math.min(S.aura[0].l, 42)}%)`; $('spiritName').textContent = S.en;
   $('sImage').textContent = st.image; $('sHow').textContent = st.how; $('sTies').textContent = st.ties; $('story').hidden = false;
 }
 function render(m){
   renderStory(m);
-  $('title').textContent = m.name ? `In the world you are ${m.name}` : '';
-  $('sName').hidden = false;
+  $('title').textContent = m.name || (STEM[m.stem] ? STEM[m.stem].en : 'Your spirit');
+  $('sTalk').hidden = false;
   if (!typing && !$('name').value && m.typedName) $('name').value = m.typedName;
   $('sPhoto').hidden = !m.photo;
   if (m.photo){
@@ -127,9 +128,9 @@ function render(m){
     else if (STEM[m.stem]){ line('who', doingOf(m.stem) + '.'); line('txt', 'Looking for someone to meet.'); }
     $('dance').hidden = !live; $('dance').disabled = !!m.dancing || !!m.chorus;
     if (m.chorus && live) line('txt', 'The whole city is singing. Dancing comes back after it.');
-    // a message goes to whoever you met last
-    sayTarget = live && m.sayTo ? m.sayTo : null; $('fsay').hidden = !sayTarget;
-    if (sayTarget) $('sayTo').textContent = `Send a message to ${sayTarget.who}`;
+    // a message goes to everyone, or to whoever you met last
+    sayTarget = live && m.sayTo ? m.sayTo : null; $('fsay').hidden = !live; $('sayOne').hidden = !sayTarget;
+    if (sayTarget) $('sayOne').textContent = `Send to ${sayTarget.who}`;
     const ul = $('feed'); ul.replaceChildren();
     for (const x of m.feed || []){ const li = document.createElement('li'), a = document.createElement('b'); a.textContent = x.title; li.append(a); if (x.text){ const b = document.createElement('span'); b.textContent = x.text; li.append(b); } ul.append(li); }
     $('liveLeft').textContent = live ? `Live for ${m.liveLeft >= 60 ? Math.ceil(m.liveLeft / 60) + ' more min' : m.liveLeft + ' more sec'}.` : '';
@@ -150,7 +151,7 @@ async function poll(){
 function schedule(){ clearTimeout(timer); if (!stopped) timer = setTimeout(poll, POLL_MS); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) poll(); });
 
-if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('spirit').textContent = 'Your spirit'; say('Please scan the code on the screen again.', true); }
+if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = 'Your spirit'; say('Please scan the code on the screen again.', true); }
 else poll();
 
 $('name').addEventListener('focus', () => { typing = true; });
@@ -171,17 +172,19 @@ $('dance').onclick = async () => {
   $('dance').disabled = true;
   try { const s = await send({ kind: 'dance' }); say(s === 200 ? 'Look at the wall!' : s === 429 ? 'Catch your breath, then dance again.' : 'Your avatar can\'t dance right now.', s !== 200); } catch (_){ say(OFFLINE, true); }
 };
-$('fsay').onsubmit = async e => {
-  e.preventDefault(); if (!sayTarget) return;
+async function sendMessage(to, who){
   const text = cleanName($('say').value, { ...NAME_RULES, maxChars: 24 });
   if (!text) return say('Please try a different message, up to 24 characters.', true);
-  $('saySend').disabled = true;
+  $('sayAll').disabled = $('sayOne').disabled = true;
   try {
-    const s = await send({ kind: 'say', text, to: sayTarget.pid });
-    if (s === 200){ say(`Sent to ${sayTarget.who}. Look at the wall!`); $('say').value = ''; } else say(s === 429 ? 'One moment, then try again.' : 'That did not work.', true);
+    const s = await send({ kind: 'say', text, to });
+    if (s === 200){ say(`Sent to ${who}. Look at the wall!`); $('say').value = ''; } else say(s === 429 ? 'One moment, then try again.' : 'That did not work.', true);
   } catch (_){ say(OFFLINE, true); }
-  setTimeout(() => { $('saySend').disabled = false; }, 5000);
-};
+  setTimeout(() => { $('sayAll').disabled = $('sayOne').disabled = false; }, 5000);
+}
+$('fsay').onsubmit = e => { e.preventDefault(); };
+$('sayAll').onclick = () => sendMessage('all', 'everyone');
+$('sayOne').onclick = () => { if (sayTarget) sendMessage(sayTarget.pid, sayTarget.who); };
 $('forget').onclick = async e => {
   e.preventDefault();
   try { await send({ kind: 'forget' }); $('sPhoto').hidden = true; photoAt = 0; say('Your photo is deleted.'); } catch (_){ say(OFFLINE, true); }

@@ -33,6 +33,7 @@ MAX_PER_CODE = 5       # a visitor can change their mind, not flood the wall
 MIN_GAP_SEC = 1.5      # between two sends from one phone
 DANCE_GAP_SEC = 9      # one dance at a time for each character
 SAY_GAP_SEC = 6        # one message at a time
+ALL_GAP_SEC = 3        # messages to everyone, from anyone: the wall can't take more
 PHOTO_SEC = 900        # a photo lives 15 minutes in memory
 MAX_PHOTOS = 60
 STATE_SEC = 3600       # what a phone is told about a visitor, for one hour
@@ -273,7 +274,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         code, kind, name, text, to = data.get("code"), data.get("kind"), data.get("name"), data.get("text"), data.get("to")
         if not valid_code(code) or kind not in ("name", "enter", "dance", "say", "forget"):
             return self.reply(400, {"error": "bad request"})
-        if kind == "say" and (not isinstance(text, str) or not text.strip() or len(text) > MAX_NAME or not isinstance(to, int)):
+        if kind == "say" and (not isinstance(text, str) or not text.strip() or len(text) > MAX_NAME or not (isinstance(to, int) or to == "all")):
             return self.reply(400, {"error": "bad request"})
         if kind == "name" and (not isinstance(name, str) or not name.strip() or len(name) > MAX_NAME):
             return self.reply(400, {"error": "bad request"})
@@ -286,11 +287,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.reply(200, {"ok": True})
             if kind in ("dance", "say"):
                 key, gap = (code, DANCE_GAP_SEC) if kind == "dance" else (code + "say", SAY_GAP_SEC)
+                if kind == "say" and to == "all":
+                    if now - last_dance.get("#all", 0) < ALL_GAP_SEC:
+                        return self.reply(429, {"error": "too fast"})
                 if now - last_dance.get(key, 0) < gap:
                     return self.reply(429, {"error": "too fast"})
                 if states[code]["data"].get("state") != "world" or now > states[code]["data"].get("liveUntil", 0):
                     return self.reply(409, {"error": "not in the world"})
                 last_dance[key] = now
+                if kind == "say" and to == "all":
+                    last_dance["#all"] = now
             else:
                 if now - last_from.get(who, 0) < MIN_GAP_SEC:
                     return self.reply(429, {"error": "too fast"})
@@ -314,6 +320,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self.reply(200, {"ok": True})
 
 
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 256   # the standard 5 refuses connections when many phones ask at the same moment
+    daemon_threads = True
+
+
 def vpn_on():
     """All traffic through a tunnel? Then phones usually can't reach this computer."""
     try:
@@ -333,7 +344,7 @@ def main():
     print(f"Phones on the same Wi-Fi can reach only the visitor page: http://{ip}:{port}/name.html" if ip else "The phone page is off.")
     if ip and vpn_on():
         print("A VPN is on. It will probably stop phones from connecting: turn it off, or allow local network access in it.", flush=True)
-    http.server.ThreadingHTTPServer((bind, port), handler).serve_forever()
+    Server((bind, port), handler).serve_forever()
 
 
 if __name__ == "__main__":
