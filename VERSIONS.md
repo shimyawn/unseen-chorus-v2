@@ -20,6 +20,29 @@ Earlier states of Version B are kept as tags: `git checkout version-b1` (first b
 
 Residents are saved per address (port). Keep A and B on different ports: A would drop B's extra fields if it saved over them. Settings are already separate.
 
+## Version B, sixteenth pass: a town in ink
+
+Hayeon: the last pass lost the city, and an arrival darkened the whole room. The town should be a detailed black-and-white comic that is beautiful as a painting, and colour should only be added on top, by auras, residents' movement effects, relation effects and meeting effects.
+
+**Rules, from looking at the paintings** (detail images of 清明上河圖 on Wikimedia Commons, the 8-panel 태평성시도 on Google Arts & Culture, Bruegel's Netherlandish Proverbs on Wikimedia Commons):
+
+| Seen in | What it does | Rule here |
+| --- | --- | --- |
+| 清明上河圖 | Roofs are the darkest masses and they are ruled line by line. The ground and water stay almost bare. | Tone comes from how close the lines are. Roofs are ruled tile by tile, streets and squares are bare paper. |
+| 清明上河圖 | No vanishing point: buildings are drawn from one high slanting view, and long diagonals carry the eye. | One parallel view, every building slants the same way, light from the upper left. A river and wires give the long diagonals. |
+| 청명상하도, 태평성시도 | A brush line has pressure. | Lines start thin, swell and lift off (`brush`), and long lines lift and land (`longBrush`). |
+| 태평성시도 | Black pine clumps punctuate the town, and quarters of houses alternate with open ground. | Pines are the blacks and stand in groves. A slow field decides dense quarters and open ones. |
+| Bruegel | A high horizon turns the panel into a stage, and red and blue hold the colour. | Far hills sit under the top edge. Ink has no colour at all, so colour is reserved for people. |
+| All three | Small things reward a long look. | Washing lines, water tanks, carts, stalls, parasols, boats, reeds, willows, a well, signs no one can read. |
+
+**The town** (`js/world-city.js`). Baked once, in about 0.1 s at 1080p. Streets and walking are unchanged. A river now crosses the street grid, and wherever a street meets it there is a bridge, so walkers already cross on them. People only wander in the open ground of parks, plazas and the front of markets (`block.open`). The crowd is back to 480 at most, as ink figures in white cloth or spotted black, a little smaller against the houses.
+
+**Colour.** The tint fields are gone. Each resident has a pool of their spirit's pigment under them, multiplied, so the ink shows through (`drawPigment`). Walking leaves soft touches of it that fade over a few minutes (`PAINT`). Meeting blooms are stronger.
+
+**Arrival.** Nothing dims any more: the arrival spotlight and the dim under the comets are removed. Round a newcomer the ink falls back towards paper and a large wash of their pigment opens, with the rays and rings. The whole room stays as bright as before. The chorus keeps its night, by design.
+
+Measured in the pane at 3200×1800 with 480 figures and 20–27 residents: about 119 frames per second of drawing work, using a timer because the pane slows its own animation. Not yet seen on the real projector, where fine lines and pale pigment need checking.
+
 ## Version B, fifteenth pass: one painting
 
 The world was busy. The city now recedes into bone-coloured planes and a thin ink line: no lane dashes, crosswalks, metro signs, windows, signboards, market awnings or benches by day, and fewer trees. Under everything are four large blurred fields in earth pigments (indigo, vermilion, ochre, celadon), always there and deeper as the city wakes. The grey crowd went from up to 600 to up to 340 figures and its colours are quieter, so each figure reads as a mark. The lit lines along the streets are gone: residents leave a touch of pigment off the path now and then, which soaks in, and 癸's wake closes behind it. Relation pictures lost their white disc. Critic's frame for this direction: the crowd painting (清明上河圖, 太平城市圖, Bruegel) and 氣韻生動.

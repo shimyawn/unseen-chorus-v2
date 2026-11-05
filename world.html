@@ -6,7 +6,7 @@
 <title>Unseen Chorus — World</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
-  :root { --ink:#3b3530; --paper:#e8e1d2; --hand:'Gaegu','Gamja Flower','Apple SD Gothic Neo',sans-serif; }
+  :root { --ink:#3b3530; --paper:#f4f0e6; --hand:'Gaegu','Gamja Flower','Apple SD Gothic Neo',sans-serif; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; overflow:hidden; background:var(--paper); color:var(--ink); font-family:var(--hand); user-select:none; -webkit-user-select:none; touch-action:none; }
   canvas#c { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
@@ -117,6 +117,7 @@ import { meetingStory, nounOf } from './js/stories.js';
 import { RELATION_LABEL as REL_WORD, STEM as STEM_DATA } from './js/elements.js';
 import { padAction } from './js/keypad.js';
 import { createSpirits, SPIRIT_WALK } from './js/world-spirits.js';
+import { drawTown, planTown, PAPER } from './js/world-city.js';
 import { INK, INK_SOFT, TAU, clamp, lerp, mulberry, hsl, hslStr, curveThrough, blobPts, fillBlob, sketchBlob, wline } from './js/hand.js';
 (() => {
 'use strict';
@@ -143,12 +144,6 @@ const CONFIG = {
 const R = mulberry(20261103);
 const rnd = (a = 1, b) => b === undefined ? R() * a : a + R() * (b - a);
 const pick = arr => arr[Math.floor(R() * arr.length)];
-function wrect(ctx, x, y, w, h, rr, j, lw, color, alpha){
-  wline(ctx, x - 1, y, x + w + 1.5, y, rr, j, lw, color, alpha);
-  wline(ctx, x + w, y - 1, x + w, y + h + 1.5, rr, j, lw, color, alpha);
-  wline(ctx, x + w + 1, y + h, x - 1.5, y + h, rr, j, lw, color, alpha);
-  wline(ctx, x, y + h + 1, x, y - 1.5, rr, j, lw, color, alpha);
-}
 // 브러시 질감 채움: 반투명 짧은 스트로크 여러 겹
 function brushFill(ctx, x, y, w, h, color, rr, density = 1, alpha = .12){
   ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -174,7 +169,6 @@ let W = 0, H = 0, DPR = 1, PERSON = 14;
 const bg = document.createElement('canvas'), bgx = bg.getContext('2d');
 const stain = document.createElement('canvas'), stx = stain.getContext('2d');
 const flow = document.createElement('canvas'), flx = flow.getContext('2d');
-const tint = document.createElement('canvas'), tnx = tint.getContext('2d');
 const nightWindows = document.createElement('canvas'), nwx = nightWindows.getContext('2d');   // Version B: lit windows for the chorus
 const cityWindows = [];
 
@@ -183,9 +177,9 @@ let streetsX = [], streetsY = [], nodes = [], blocks = [], exits = [];
 function layout(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth; H = window.innerHeight;
-  for (const c of [cv, bg, stain, flow, tint, nightWindows]){ c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
-  for (const x of [ctx, bgx, stx, flx, tnx, nwx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
-  PERSON = clamp(H / 1080 * 24, 15, 26);
+  for (const c of [cv, bg, stain, flow, nightWindows]){ c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
+  for (const x of [ctx, bgx, stx, flx, nwx]) x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  PERSON = clamp(H / 1080 * 22, 14, 24);
   // 도로 격자 (3/4 시점: 위쪽 블록이 조금 더 촘촘)
   streetsX = []; streetsY = [];
   const colW = clamp(W / 6.2, 120, 230);
@@ -200,76 +194,13 @@ function layout(){
   }
   exits = nodes.filter(() => R() < .08);
   if (!exits.length) exits = [nodes[0]];
-  cityWindows.length = 0; drawCity(); drawTint(); drawNightWindows();
+  planTown(blocks, W, H);
+  cityWindows.length = 0; drawTown(bgx, bg, { W, H, blocks, nodes, streetsX, streetsY, win: cityWindows }); drawNightWindows();
   stx.clearRect(0, 0, W, H); flx.clearRect(0, 0, W, H);
 }
 const nodeAt = (i, j) => nodes[j * streetsX.length + i];
 
-// Hayeon: one painting, not a busy map. The city recedes into bone-coloured planes and a thin ink line, and colour is what people bring.
-const GROUND = '#e8e1d2', PLANE = t => `rgb(${t + 9},${t + 3},${t - 8})`;
-function drawCity(){
-  const g = bgx; const rr = mulberry(77);
-  g.fillStyle = GROUND; g.fillRect(0, 0, W, H);
-  brushFill(g, 0, 0, W, H, '#d8cfbc', rr, .25, .09);
-  for (const b of blocks){
-    if (b.w < 20 || b.h < 16) continue;
-    if (b.kind === 'park') drawPark(g, b, rr);
-    else if (b.kind === 'market') drawMarket(g, b, rr);
-    else if (b.kind === 'plaza') drawPlaza(g, b, rr);
-    else drawBuildings(g, b, rr);
-  }
-  // the edges of the canvas settle, as in a painting
-  const v = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.max(W, H) * .78);
-  v.addColorStop(0, 'rgba(70,58,44,0)'); v.addColorStop(1, 'rgba(70,58,44,.16)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
-  // 종이 그레인
-  const grain = g.createImageData(Math.min(bg.width, 2048), Math.min(bg.height, 2048));
-  const d = grain.data; for (let i = 0; i < d.length; i += 4){ const v = 128 + (Math.random() - .5) * 60; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 14; }
-  const gc = document.createElement('canvas'); gc.width = grain.width; gc.height = grain.height; gc.getContext('2d').putImageData(grain, 0, 0);
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; for (let x = 0; x < bg.width; x += gc.width) for (let y = 0; y < bg.height; y += gc.height) g.drawImage(gc, x, y); g.restore();
-}
-function drawBuildings(g, b, rr){
-  let x = b.x; const n = Math.max(1, Math.round(b.w / rnd(60, 110))), bw = b.w / n;
-  for (let k = 0; k < n; k++){
-    const w = bw - 3, hFront = b.h * rnd(.26, .36), hRoof = b.h - hFront, tone = 204 + Math.floor(rr() * 15);
-    g.fillStyle = PLANE(tone + 6); g.fillRect(x, b.y, w, hRoof);
-    g.fillStyle = PLANE(tone - 7); g.fillRect(x, b.y + hRoof, w, hFront);
-    brushFill(g, x, b.y, w, b.h, PLANE(tone - 22), rr, .9, .05);
-    wrect(g, x, b.y, w, b.h, rr, 1.1, .8, INK, .3);
-    // windows aren't drawn by day, only remembered for the night of the chorus
-    const cols = Math.max(1, Math.floor(w / 9)), rows = Math.max(1, Math.floor(hFront / 9));
-    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++){ if (rr() < .2) continue; cityWindows.push([x + 5 + c * (w - 6) / cols, b.y + hRoof + 5.3 + r * (hFront - 5) / rows]); }
-    x += bw;
-  }
-}
-function drawPark(g, b, rr){
-  g.fillStyle = '#d6d8c6'; g.fillRect(b.x, b.y, b.w, b.h);
-  brushFill(g, b.x, b.y, b.w, b.h, '#bcc0aa', rr, 1.4, .1);
-  const n = Math.floor(b.w * b.h / 1500), trees = []; for (let i = 0; i < n; i++) trees.push([b.x + 8 + rr() * (b.w - 16), b.y + 8 + rr() * (b.h - 16)]);
-  trees.sort((a, c) => a[1] - c[1]);
-  for (const [tx, ty] of trees){ const s = rnd(6, 10), pts = blobPts(tx, ty - s * .4, s, s * .85, 8, .4, rr); fillBlob(g, pts, 'rgba(150,158,132,.42)'); sketchBlob(g, pts, rr, .7, .3); }
-}
-function drawMarket(g, b, rr){
-  g.fillStyle = PLANE(216); g.fillRect(b.x, b.y, b.w, b.h);
-  brushFill(g, b.x, b.y, b.w, b.h, PLANE(196), rr, 1, .05);
-  wrect(g, b.x, b.y, b.w, b.h, rr, 1, .7, INK, .22);
-}
-function drawPlaza(g, b, rr){
-  g.fillStyle = PLANE(222); g.fillRect(b.x, b.y, b.w, b.h);
-  const cx = b.x + b.w / 2, cy = b.y + b.h / 2, pts = blobPts(cx, cy, Math.min(b.w, b.h) * .22, Math.min(b.w, b.h) * .15, 9, .12, rr);
-  fillBlob(g, pts, 'rgba(160,172,172,.32)'); sketchBlob(g, pts, rr, .8, .3);
-}
-// A few large fields of colour under everything, in earth pigments: 쪽 indigo, 황토 ochre, 주사 vermilion, 녹청 celadon. They are the painting; the crowd is the brushwork.
-function drawTint(){
-  const g = tnx; g.clearRect(0, 0, W, H); const rr = mulberry(9), R0 = Math.max(W, H);
-  const fields = [[.2, .14, .62, { h: 222, s: 42, l: 58 }], [.86, .28, .4, { h: 12, s: 56, l: 64 }], [.72, .86, .66, { h: 40, s: 56, l: 62 }], [.1, .84, .44, { h: 150, s: 26, l: 62 }]];
-  // baked once, so a wide blur costs nothing later: the fields breathe into each other with no edges
-  g.save(); g.filter = `blur(${Math.round(R0 * .035)}px)`;
-  for (const [fx, fy, size, c] of fields){
-    const x = fx * W, y = fy * H, r = size * R0;
-    for (let k = 0; k < 10; k++){ const q = 1 - k * .075, pts = blobPts(x + (rr() - .5) * r * .24, y + (rr() - .5) * r * .24, r * q, r * .78 * q, 14, .36, rr); fillBlob(g, pts, hsl(c.h, c.s, c.l, .05)); }
-  }
-  g.restore();
-}
+// The town is one drawing in black ink (js/world-city.js). All colour on top comes from people.
 // the same windows, lit, for the night of the chorus (same blobs as the day, so the drawing does not change)
 function drawNightWindows(){
   const g = nwx, rr = mulberry(31); g.clearRect(0, 0, W, H);
@@ -297,12 +228,14 @@ function renderPersonFrame(g, t, f, colored, pose = null){
   const rr = mulberry(t.seed * 13 + f * 101 + (colored ? 7 : 0));
   const c = t.color, ac = t.accColor;
   const gray = (l, d = 0) => `rgb(${l + 3 + d},${l + 1 + d},${l - 3 + d})`;
-  const shirt = colored ? hsl(c.h, c.s, c.l) : gray(200 + Math.round((c.l - 80) * 1.5));
-  const shirtShade = colored ? hsl(c.h, c.s + 6, c.l - 12, .5) : 'rgba(120,115,110,.25)';
-  const pants = colored ? hsl((c.h + 200) % 360, 22, 52) : gray(150);
-  const hair = colored ? t.hair : gray(105);
-  const skin = colored ? t.skin : gray(228);
-  const acc = colored ? hsl(ac.h, ac.s + 8, ac.l - 6) : gray(178);
+  // no colour yet: an ink figure from a comic, in white cloth or spotted black
+  const v = t.seed % 5, shirtV = v < 2 ? 246 : v === 2 ? 196 : v === 3 ? 92 : 44;
+  const shirt = colored ? hsl(c.h, c.s, c.l) : gray(shirtV);
+  const shirtShade = colored ? hsl(c.h, c.s + 6, c.l - 12, .5) : 'rgba(40,36,34,.3)';
+  const pants = colored ? hsl((c.h + 200) % 360, 22, 52) : gray(t.seed % 3 === 0 ? 190 : 52);
+  const hair = colored ? t.hair : gray(38);
+  const skin = colored ? t.skin : gray(246);
+  const acc = colored ? hsl(ac.h, ac.s + 8, ac.l - 6) : gray(t.seed % 2 ? 60 : 225);
   const swing = posed ? (f % 2 ? .25 : -.25) : [-1, -.3, 1, .3][f];
   g.save(); g.translate(UW / 2, FOOT_Y); g.scale(t.bw, t.tall); g.translate(-12, -FOOT_Y);
   // 그림자 (블롭)
@@ -326,7 +259,7 @@ function renderPersonFrame(g, t, f, colored, pose = null){
   const body = blobPts(12, 18.6, 4.1, 5.2, 8, .14, rr, 1.22);
   fillBlob(g, body, shirt);
   g.save(); g.beginPath(); curveThrough(g, body, true); g.clip(); g.fillStyle = shirtShade; g.beginPath(); g.moveTo(14.5, 12); g.quadraticCurveTo(18, 18, 15, 25); g.lineTo(19, 25); g.lineTo(19, 12); g.fill();
-  brushFill(g, 6, 13, 12, 12, colored ? hsl(c.h, c.s, c.l + 8) : '#ffffff', rr, 3, .18); g.restore();
+  if (colored || shirtV > 150) brushFill(g, 6, 13, 12, 12, colored ? hsl(c.h, c.s, c.l + 8) : '#ffffff', rr, 3, .18); g.restore();
   sketchBlob(g, body, rr, .85);
   // 팔
   const arm = (sx, s, up) => { g.strokeStyle = shirt; g.lineWidth = 2.1; g.beginPath(); g.moveTo(sx, 15.5);
@@ -426,9 +359,9 @@ function crowdColor(stem, i){ const c = STEMS[stem].c1; return { h: (c.h + ((i *
 function spawnGrey(node){ const i = idSeq * 7 + 1000, st = STEM_KEYS[i % 10], p = new Person(makePerson(i, { color: crowdColor(st, i) }), node || pick(exits.length ? exits : nodes)); p.hidden = st; people.push(p); return p; }
 function spawnCrowd(){
   people = [];
-  const N = Math.round(clamp(W * H / 2700, 130, 340));   // fewer, so each figure reads as a mark on the picture
-  const squares = blocks.filter(b => b.kind !== 'bld' && b.w > 30 && b.h > 24);
-  for (let i = 0; i < N; i++){ const st = STEM_KEYS[i % 10], t = makePerson(1000 + i, { color: crowdColor(st, i) }); const p = new Person(t, pick(nodes)); p.hidden = st; if (squares.length && R() < .22){ p.block = pick(squares); p.x = p.block.x + R() * p.block.w; p.y = p.block.y + R() * p.block.h; p.wt = null; } people.push(p); }
+  const N = Math.round(clamp(W * H / 1800, 200, 480));   // a crowd in ink, as in a 군상화
+  const squares = blocks.filter(b => b.kind !== 'bld' && b.kind !== 'bank' && b.w > 30 && b.h > 24);
+  for (let i = 0; i < N; i++){ const st = STEM_KEYS[i % 10], t = makePerson(1000 + i, { color: crowdColor(st, i) }); const p = new Person(t, pick(nodes)); p.hidden = st; if (squares.length && R() < .34){ p.block = pick(squares).open; p.x = p.block.x + R() * p.block.w; p.y = p.block.y + R() * p.block.h; p.wt = null; } people.push(p); }
 }
 
 // ───────────────────────── 상태 ─────────────────────────
@@ -438,7 +371,7 @@ const archive = [];
 function logEvent(type, data){ const e = Object.assign({ t: new Date().toISOString(), type }, data); archive.push(e); renderLog(); }
 
 let dancersNow = 0;
-const PAINT = { gap: 70, alpha: .09 };
+const PAINT = { gap: 58, alpha: .34 };
 function update(dt, now){
   dancersNow = countOf(x => x.danceT > 0);
   const idle = (now - lastInput) / 1000 > CONFIG.idleSec, nowSec = nowS(), gone = [];
@@ -505,7 +438,7 @@ function update(dt, now){
       p.frame += dt * (6 + speed * .12);
     } else p.frame += dt * 2.2; // 멈춰 있어도 선이 살짝 boil
     // Where someone has been: not a lit line along the street, but a touch of pigment now and then, off the path, that soaks in
-    if (p.resident && p.fxOn){ const L = p.lastTrail; if (!L || Math.hypot(p.x - L[0], p.y - L[1]) > PAINT.gap){ p.lastTrail = [p.x, p.y]; if (L && Math.hypot(p.x - L[0], p.y - L[1]) < PAINT.gap * 3){ const c = wearable(p.t.color), rr = mulberry(Math.floor(p.x * 7 + p.y * 3)), rx = PERSON * (.5 + rr() * .9); fillBlob(flx, blobPts(p.x + (rr() - .5) * PERSON * 2.4, p.y + (rr() - .5) * PERSON * 1.6, rx, rx * .72, 8, .4, rr), hsl(c.h, clamp(c.s, 12, 58), clamp(c.l, 40, 76), PAINT.alpha)); } } }
+    if (p.resident && p.fxOn && p.stem){ const L = p.lastTrail; if (!L || Math.hypot(p.x - L[0], p.y - L[1]) > PAINT.gap){ p.lastTrail = [p.x, p.y]; if (L && Math.hypot(p.x - L[0], p.y - L[1]) < PAINT.gap * 3){ const rr = mulberry(Math.floor(p.x * 7 + p.y * 3)), r = PERSON * (.45 + rr() * .55), ox = p.x + (rr() - .5) * PERSON * 1.4, oy = p.y + (rr() - .5) * PERSON; flx.save(); flx.globalAlpha = PAINT.alpha; flx.drawImage(pigmentSprite(p.stem), ox - r, oy - r * .78, r * 2, r * 1.56); flx.restore(); } } }
   }
   for (const p of gone) replaceWithGrey(p);
   harmony = clamp(sum / Math.max(6, people.length * .12), 0, 1);
@@ -513,7 +446,7 @@ function update(dt, now){
   // fade in steps big enough to change an 8-bit canvas: blooms over ~20 s, walking trails over ~10 min
   fadeAcc.s += dt; fadeAcc.f += dt;
   if (fadeAcc.s > 1){ fadeAcc.s = 0; stx.save(); stx.setTransform(1, 0, 0, 1, 0, 0); stx.globalCompositeOperation = 'destination-out'; stx.fillStyle = 'rgba(0,0,0,.1)'; stx.fillRect(0, 0, stain.width, stain.height); stx.restore(); }
-  if (fadeAcc.f > 20){ fadeAcc.f = 0; flx.save(); flx.setTransform(1, 0, 0, 1, 0, 0); flx.globalCompositeOperation = 'destination-out'; flx.fillStyle = 'rgba(0,0,0,.06)'; flx.fillRect(0, 0, flow.width, flow.height); flx.restore(); }
+  if (fadeAcc.f > 10){ fadeAcc.f = 0; flx.save(); flx.setTransform(1, 0, 0, 1, 0, 0); flx.globalCompositeOperation = 'destination-out'; flx.fillStyle = 'rgba(0,0,0,.06)'; flx.fillRect(0, 0, flow.width, flow.height); flx.restore(); }
 }
 function snapToNode(p){ let best = 1e9, bn = nodes[0]; for (const n of nodes){ const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < best){ best = d; bn = n; } } p.node = bn; p.prev = bn; p.next = bn; p.pickNext(); }
 function startHug(p, q){
@@ -526,7 +459,7 @@ function startHug(p, q){
 // 수채 번짐
 function bloom(x, y, c, k = 1){
   const rr = mulberry(Math.floor(x * 13 + y * 7));
-  for (let i = 0; i < 6; i++){ const pts = blobPts(x + (rr() - .5) * 8 * k, y + (rr() - .5) * 4 * k, (10 + rr() * 16) * k, (6 + rr() * 9) * k, 9, .6, rr); fillBlob(stx, pts, hsl(c.h, c.s + 8, c.l - 6, .07 + rr() * .05)); }
+  for (let i = 0; i < 6; i++){ const pts = blobPts(x + (rr() - .5) * 8 * k, y + (rr() - .5) * 4 * k, (10 + rr() * 16) * k, (6 + rr() * 9) * k, 9, .6, rr); fillBlob(stx, pts, hsl(c.h, clamp(c.s + 16, 50, 92), clamp(c.l - 6, 42, 66), .14 + rr() * .09)); }
   const edge = blobPts(x, y, 20 * k, 11 * k, 10, .5, rr); stx.save(); stx.strokeStyle = hsl(c.h, c.s + 10, c.l - 16, .14); stx.lineWidth = 1.2; stx.beginPath(); curveThrough(stx, edge, true); stx.stroke(); stx.restore();
 }
 // ───────────────────────── 렌더 ─────────────────────────
@@ -535,11 +468,10 @@ const NIGHT = 'rgb(52,50,92)';   // also in worldEnv
 function render(now){
   const night = grand.night, beat = now / 1000 * CONFIG.bpm / 60;
   ctx.drawImage(bg, 0, 0, W, H);
-  // always there, and deeper as the city wakes
-  { ctx.save(); ctx.globalAlpha = clamp(.62 + Math.max(harmony, night) * .38, 0, 1); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(tint, 0, 0, W, H); ctx.restore(); }
   ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(stain, 0, 0, W, H); ctx.drawImage(flow, 0, 0, W, H); ctx.restore();
   if (night > .005){ ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = night; ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H); ctx.restore(); ctx.save(); ctx.globalAlpha = night; ctx.drawImage(nightWindows, 0, 0, W, H); ctx.restore(); }
   drawStars(now);
+  drawPigment(now);
   people.sort((a, b) => a.y - b.y);
   for (const p of people){
     const persp = .72 + .36 * clamp(p.y / H, 0, 1);
@@ -578,22 +510,39 @@ function render(now){
   for (const p of people){ if (p.follow && people.includes(p.follow)){ const q = p.follow, hy = p.y - PERSON * .5 * (p.big || 1); wline(ctx, q.x, hy, p.x, hy, mulberry(Math.floor(now / 150) + p.id), .6, 1.1, INK, .75); } }
   drawWorldOverlays(now);
 }
-// a newcomer's moment: the city dims round them, and their aura opens wide
-const ENTRY = { sec: 9, dim: .5, hole: 6.5, glow: 7, rays: 14, rings: 3 };
+// Colour is what people bring. Under each resident lies a pool of pure pigment, multiplied, so the ink of the town shows through it like a wash over a drawing
+const PIGMENT = { arrival: 3.1, settled: 2.4, citizen: 1.6, breath: .05 };
+const pigmentCache = new Map();
+function pigmentSprite(stem){
+  let g = pigmentCache.get(stem); if (g) return g;
+  const S = STEMS[stem], c = S.c1, c2 = S.c2, rr = mulberry(stem.charCodeAt(0)), size = 128, m = size / 2;
+  g = document.createElement('canvas'); g.width = g.height = size; const x = g.getContext('2d');
+  x.filter = 'blur(3px)';
+  for (let i = 0; i < 9; i++){ const q = 1 - i * .085, cc = i % 3 === 2 ? c2 : c; fillBlob(x, blobPts(m + (rr() - .5) * 8, m + (rr() - .5) * 6, m * .84 * q, m * .66 * q, 11, .24, rr), hsl(cc.h, clamp(cc.s + 18, 58, 92), clamp(cc.l, 48, 64), .17)); }
+  // a watercolour dries darker at its edge
+  x.filter = 'blur(1px)'; x.strokeStyle = hsl(c.h, clamp(c.s + 18, 58, 92), clamp(c.l - 10, 40, 58), .26); x.lineWidth = 2.4; x.beginPath(); curveThrough(x, blobPts(m, m, m * .8, m * .62, 12, .2, rr), true); x.closePath(); x.stroke();
+  pigmentCache.set(stem, g); return g;
+}
+function drawPigment(now){
+  const t = now / 1000; ctx.save(); ctx.globalCompositeOperation = 'multiply';
+  for (const p of people){ if (!p.resident || !p.stem || p.ascending) continue;
+    const size = PIGMENT[p.stage] || PIGMENT.settled, R0 = PERSON * size * Math.min(p.big || 1, 1.5) * (1 + Math.sin(t * 1.3 + p.id) * PIGMENT.breath);
+    ctx.globalAlpha = clamp(p.mix, 0, 1); ctx.drawImage(pigmentSprite(p.stem), p.x - R0, p.y - PERSON * .5 - R0 * .78, R0 * 2, R0 * 1.56); }
+  ctx.restore();
+}
+// a newcomer's moment: the ink falls back to bare paper round them and their colour opens wide. The room never gets darker
+const ENTRY = { sec: 9, clear: 11, glow: 7, rays: 14, rings: 3 };
 function drawEntries(now){
   const list = people.filter(p => p.entryT > 0 && p.stem); if (!list.length) return;
   const newest = list.reduce((a, b) => b.entryT > a.entryT ? b : a), t = now / 1000, ease = p => { const u = 1 - p.entryT / ENTRY.sec; return clamp(u * 5, 0, 1) * clamp((1 - u) * 3, 0, 1); };
-  // only one spotlight at a time: with several arriving together the city stays lit and each aura does the work
-  if (list.length === 1){
-    const k = ease(newest), cx = newest.x, cy = newest.y - PERSON * .6, R0 = PERSON * ENTRY.hole * Math.min(newest.big || 1, 1.5), R1 = Math.max(W, H) * .75, g = ctx.createRadialGradient(cx, cy, R0, cx, cy, R1);
-    g.addColorStop(0, 'rgba(24,20,36,0)'); g.addColorStop(.12, `rgba(24,20,36,${ENTRY.dim * k * .7})`); g.addColorStop(1, `rgba(24,20,36,${ENTRY.dim * k})`);
-    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
-  }
   for (const p of list){
     const k = ease(p), S = STEMS[p.stem], big = Math.min(p.big || 1, 1.5), cx = p.x, cy = p.y - PERSON * .6 * big, breath = 1 + Math.sin(t * 2.4) * .08, R0 = PERSON * ENTRY.glow * big * breath;
     ctx.save();
-    ctx.globalAlpha = k * .9; ctx.drawImage(glowSprite(S.c1), cx - R0, cy - R0, R0 * 2, R0 * 2);
-    ctx.globalAlpha = k * .75; const R2 = R0 * .62; ctx.drawImage(glowSprite(S.c2), cx - R2, cy - R2, R2 * 2, R2 * 2);
+    // the town lifts away round them, like the blank round a figure in a comic
+    { const Rc = PERSON * ENTRY.clear * big, gc = ctx.createRadialGradient(cx, cy, 0, cx, cy, Rc); gc.addColorStop(0, `rgba(244,240,230,${.74 * k})`); gc.addColorStop(.55, `rgba(244,240,230,${.5 * k})`); gc.addColorStop(1, 'rgba(244,240,230,0)'); ctx.fillStyle = gc; ctx.fillRect(cx - Rc, cy - Rc, Rc * 2, Rc * 2); }
+    // a big wash of their own pigment: the drawing stays visible through it
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = k; const Rp = R0 * 1.5; ctx.drawImage(pigmentSprite(p.stem), cx - Rp, cy - Rp * .86, Rp * 2, Rp * 1.72); ctx.restore();
+    ctx.globalAlpha = k * .7; const R2 = R0 * .26; ctx.drawImage(glowSprite(S.c2), cx - R2, cy - R2, R2 * 2, R2 * 2);
     // rays turning slowly
     ctx.lineCap = 'round'; ctx.strokeStyle = hslStr(S.c1, .95, -6);
     for (let i = 0; i < ENTRY.rays; i++){
@@ -792,7 +741,7 @@ function applyBirth(code, stem){
   tellPhone(code, { stem, hanja: hanjaOf(stem), spirit: STEM_DATA[stem].en, name: r.name, born: true });
   const p = people.find(q => q.id === r.pid); if (!p) return;
   p.stem = stem; applyMotion(p, r); p.plant = null; p.ap = []; showNameFor(p, ENTRY.sec); bloom(p.x, p.y + 2, residentColor(stem), 1.6); audio.sing(stem, 2, 0, .1, (p.x / W) * 1.6 - .8, 1.6);
-  if (!grand.active){ p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); }   // the same moment as arriving: the city dims and this aura opens
+  if (!grand.active){ p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); }   // the same moment as arriving: this aura opens
 }
 function resetName(id){
   const r = residents.find(x => x.id === id); if (!r) return;
@@ -938,7 +887,7 @@ function landComet(c){
   if (P.gesture === 'wave') p.waveT = 1.5; else if (P.gesture === 'raise') p.singT = 1.5;
   setTimeout(() => { if (p.resident && !grand.active && !p.meet){ p.lookT = 2.4; p.lookFlip = .05; setEmote(p, 'query', 1.8); } }, 1500);
   p.gestureAt = nowS() + 18;
-  // Hayeon: no crowd gathering on arrival. The city dims for a moment and this one aura is what you look at.
+  // Hayeon: no crowd gathering on arrival, and the room never gets darker. This one aura is what you look at.
   p.entryT = ENTRY.sec; p.pause = Math.max(p.pause, ENTRY.sec - 1); showNameFor(p, ENTRY.sec);
 }
 function updateShow(dt){
@@ -953,11 +902,10 @@ function updateShow(dt){
 }
 function drawShow(now){
   if (!show) return; const t = show.t; const env = clamp(t / .6, 0, 1) * clamp((7.4 - t) / .9, 0, 1);
-  if (!show.quiet){ ctx.fillStyle = `rgba(28,24,34,${.3 * env})`; ctx.fillRect(0, 0, W, H); }
   for (const c of show.comets){
     const S = STEMS[c.m.stem]; const k0 = clamp((t - c.delay) / 2.2, 0, 1);
     if (k0 < 1){ for (let i = 0; i < 16; i++){ const k = clamp(k0 - i * .022, 0, 1); if (k <= 0) continue; const e = 1 - Math.pow(1 - k, 2); const u = 1 - e; const cx = (c.sx + c.tx) / 2, cy = Math.min(c.sy, c.ty) - H * .12;
-        const x = u * u * c.sx + 2 * u * e * cx + e * e * c.tx, y = u * u * c.sy + 2 * u * e * cy + e * e * (c.ty - PERSON * 1.4); const R0 = (22 - i * 1.2) * (1 + .3 * Math.sin(now / 90)); ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.globalAlpha = (1 - i / 16) * env; ctx.drawImage(glowSprite(S.c1), x - R0, y - R0, R0 * 2, R0 * 2); ctx.restore(); } }
+        const x = u * u * c.sx + 2 * u * e * cx + e * e * c.tx, y = u * u * c.sy + 2 * u * e * cy + e * e * (c.ty - PERSON * 1.4); const R0 = (22 - i * 1.2) * (1 + .3 * Math.sin(now / 90)); ctx.save(); ctx.globalAlpha = (1 - i / 16) * env; ctx.drawImage(glowSprite(S.c1), x - R0, y - R0, R0 * 2, R0 * 2); ctx.restore(); } }
     else { const k = clamp((t - c.delay - 2.2) / 1.4, 0, 1); if (k < 1){ ctx.save(); ctx.globalAlpha = (1 - k) * .9; ctx.strokeStyle = hslStr(S.c1, 1); ctx.lineWidth = 2.5; const rr = mulberry(7 + c.m.seed % 99); const pts = blobPts(c.tx, c.ty - PERSON * .6, 14 + k * 90, 8 + k * 46, 12, .08, rr); ctx.beginPath(); curveThrough(ctx, pts, true); ctx.stroke(); ctx.restore(); } }
   }
 }

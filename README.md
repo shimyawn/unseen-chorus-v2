@@ -129,6 +129,7 @@ Keys (operator): `D` debug panel · `F` fullscreen · aura `alt+1`–`alt+9`,`al
 | `js/names.js` · `js/qr.js` | name rules and QR codes, no internet needed |
 | `js/traits.js` | movement and colour → automatic name, colour words, why this spirit |
 | `js/lifecycle.js` | stages of a resident, stars, who gets a voice |
+| `js/world-city.js` | the town, baked once in black ink: roofs, river, bridges, hills |
 | `js/world-social.js` | encounters, waking the grey |
 | `js/world-spirits.js` | what each of the ten spirits does in the city |
 | `js/world-chorus.js` | the song of the city, about 15 s |
