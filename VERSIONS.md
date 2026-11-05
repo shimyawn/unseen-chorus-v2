@@ -22,7 +22,7 @@ Residents are saved per address (port). Keep A and B on different ports: A would
 
 ## Version B, tenth pass: the birthday prompt never hides
 
-The slots only appeared after a key was accepted, so nobody could tell a keypad was wanted. Now "Enter your birthday, or stand still" and YYYY MM DD show the whole time someone is being asked, with a thin bar for the time left. Two bugs could also make digits seem to do nothing: a first key other than 1 or 2 was silently refused, so 95… showed nothing (now 95 is 1995 and 03 is 2003, and refused keys say why), and any moment the camera lost someone erased what they had typed (now only going idle clears it). Asking time went from 6 s to 8 s, to give people time to reach the keypad.
+The slots only appeared after a key was accepted, so nobody could tell a keypad was wanted. Now "Enter your birthday, or stand still" and YYYY MM DD show the whole time someone is being asked, with a thin bar for the time left. Two bugs could also make digits seem to do nothing: a first key other than 1 or 2 was silently refused, so 95… showed nothing (now 95 is 1995 and 03 is 2003, and refused keys say why), and any moment the camera lost someone erased what they had typed (now only going idle clears it). Asking time went from 6 s to 8 s, to give people time to reach the keypad. When someone walks away, Your aura is joining the world melts over about 4.6 s while Come closer fades in from 1.5 s, so the two overlap.
 
 ## Version B, ninth pass: no more black labels in the city
 

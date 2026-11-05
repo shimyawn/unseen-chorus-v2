@@ -37,6 +37,12 @@
   #caption.idle .main { font-size:clamp(50px,15.5vmin,210px); animation:breathe 3.6s ease-in-out infinite; }
   #caption.idle .sub { font-size:clamp(22px,5.2vmin,70px); animation:breathe 3.6s ease-in-out infinite; animation-delay:-.3s; }
   @keyframes breathe { 0%,100% { opacity:.34; } 50% { opacity:1; } }
+  /* walking away: this stays for a moment and melts, while Come closer rises through it */
+  #caption.idle.arrive { animation:idlein 2.8s ease-in 1.5s both; }
+  @keyframes idlein { from { opacity:0; } to { opacity:1; } }
+  #joined { position:fixed; left:50%; bottom:calc(3vh + var(--guide) + clamp(4px,1vmin,14px)); width:94vw; transform:translateX(-50%); text-align:center; color:#fff; font-family:Georgia,'Times New Roman','Noto Serif KR',serif; font-size:clamp(28px,7.6vmin,100px); line-height:1.08; text-shadow:0 2px 26px rgba(0,0,0,.8), 0 0 3px rgba(0,0,0,.55); opacity:0; pointer-events:none; }
+  #joined.on { animation:joined 4.6s ease both; }
+  @keyframes joined { 0% { opacity:0; transform:translate(-50%,10px); } 10% { opacity:1; transform:translate(-50%,0); } 55% { opacity:1; } 100% { opacity:0; } }
   #caption.walk .main::after { content:' →'; display:inline-block; white-space:pre; animation:go 1.5s ease-in-out infinite; }
   #caption.walk.left .main::after { content:none; }
   #caption.walk.left .main::before { content:'← '; display:inline-block; white-space:pre; animation:goback 1.5s ease-in-out infinite; }
@@ -114,6 +120,7 @@
 
 <div id="top" class="box"><span class="dot"></span><span>UNSEEN CHORUS</span><span class="sep">|</span><span id="status">WAKING UP</span><span class="sep">|</span><span id="link">WORLD ○ OFFLINE</span></div>
 <div id="scrim"></div>
+<div id="joined">Your aura is joining the world</div>
 <div id="caption" class="idle"><div class="main">Come closer</div><div class="sub">alone or with a friend</div></div>
 <div id="msg" class="box"></div>
 <div id="debug" class="box"></div>
@@ -172,7 +179,6 @@ const CONFIG = {
     autoSendSec: 60,                   // photo taken → goes to the world even if the visitor stays (admin.html)
     revealSec: 2.2,                    // reveal → linger
     rereadSec: 3,                      // a different reading this long (jacket off) → reveal again
-    sendCaptionSec: 2.5,
     pairWithinSec: 4,                  // linked this recently when leaving = arrive together (> vision lostMidSec)
   },
   qrAfterSec: .7,                      // the QR fades in this long after the click
@@ -385,7 +391,6 @@ async function startCamera(){
 function showMsg(title, html){ $('msg').innerHTML = `<b>${title}</b>${html}`; $('msg').classList.add('on'); }
 
 // ───────── flow (v0.4: detect → reveal → linger; leaving after the reveal sends) ─────────
-let lastSend = -99;
 function wantedStem(p){ return override || p.birthStem || (p.reading && p.reading.stem) || null; }
 function reveal(p, stem, t){
   const d = new Date(), born = !override && p.birthStem === stem, r = !born && p.reading && p.reading.stem === stem ? p.reading : null;
@@ -446,7 +451,10 @@ function leave(p){
   removeDom(p);
   for (const [k, L] of links) if (L.a === p || L.b === p) links.delete(k);
   // Hayeon: once the click has happened, walking away is entering. Their card and QR go with them.
-  if (p.locked && !p.sent && p.shotAt != null) sendToWorld(p);
+  if (p.locked && !p.sent && p.shotAt != null){
+    sendToWorld(p);
+    const el = $('joined'); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); joinedAt = nowSec();
+  }
 }
 
 // ───────── the click: a picture of the visitor with their aura, for their phone only ─────────
@@ -492,6 +500,7 @@ function takeShots(people, t){
 
 // ───────── send to the world (v0.4 sendToWorld): the aura shrinks to a seed and flies to the projection ─────────
 const seeds = [];
+let joinedAt = -99;
 let simSmile = false;
 // the name: what the visitor typed on their phone, otherwise one made from their colours and movement
 const typedNames = new Map(); let phoneBase = null;
@@ -514,7 +523,7 @@ function sendToWorld(p){
     name, code: p.nameCode, no: nextDayNumber(localStorage), motion, hair: p.hair || null,
     shirt: read && read.shirt, accent: read && (read.accentColor || read.second),
   }));
-  sentCount++; lastSend = t; chorus.send(p.locked.stem);
+  sentCount++; chorus.send(p.locked.stem);
   console.info('arrival →', msg.tag, msg.partner ? 'with ' + msg.partner : 'alone');
   // the seed: starts at the chest, arcs to the world-side edge
   const B = p.geo ? screenBody(p) : { torso: { x: W / 2, y: H / 2 } }, right = CONFIG.worldSide === 'right';
@@ -947,14 +956,14 @@ function drawDebug(people){
 }
 
 // ───────── the big words, and the HUD (v0.4 wording, English) ─────────
-let capKey = '', guideH = 120;
+let capKey = '', guideH = 120, capMode = '';
 function setCaption(main, sub, mode){
-  const el = $('caption'), key = `${main}|${mode}|${sub}`; if (key === capKey) return;
+  const el = $('caption'), key = `${main}|${mode}|${sub}`; if (key === capKey) return; capMode = mode;
   const sameLine = capKey.split('|').slice(0, 2).join('|') === `${main}|${mode}`; capKey = key;
   el.querySelector('.main').textContent = main; el.querySelector('.sub').textContent = sub;
   el.className = mode; if (el.classList.contains('hide')) el.classList.remove('hide');
-  if (!sameLine && mode !== 'idle' && main){ void el.offsetWidth; el.classList.add('fresh'); }
-  guideH = mode === 'idle' ? 0 : el.offsetHeight; document.documentElement.style.setProperty('--guide', guideH + 'px');
+  if (!sameLine && !mode.startsWith('idle') && main){ void el.offsetWidth; el.classList.add('fresh'); }
+  guideH = mode.startsWith('idle') ? 0 : el.offsetHeight; document.documentElement.style.setProperty('--guide', guideH + 'px');
 }
 let fps = 60, fpsN = 0, fpsT = 0, hudT = 0;
 function hud(t, people, links){
@@ -970,8 +979,7 @@ function hud(t, people, links){
   // one thing to read at a time, large. The click ends the asking: from there on the only instruction is to walk.
   const listening = !!(voice && voice.ready), asks = here.some(p => !p.locked), holding = here.filter(p => p.shotDue != null), right = CONFIG.worldSide === 'right';
   let main = '', sub = '', mode = '';
-  if (!here.length && t - lastSend < CONFIG.flow.sendCaptionSec){ main = 'Your aura is joining the world'; }
-  else if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = 'idle'; }
+  if (!here.length){ main = 'Come closer'; sub = 'alone or with a friend'; mode = t - joinedAt < 6 ? 'idle arrive' : capMode === 'idle arrive' ? 'idle arrive' : 'idle'; }
   else if (pad && pad.active){ main = 'Enter your birthday'; }
   else if (listening && voice.speaking && here.some(p => !p.birthAt)) main = 'Listening…';
   else if (holding.length){ main = 'Hold still'; sub = heardCaption && heardCaption.until > t && heardCaption.main ? `${heardCaption.main} ${heardCaption.sub}` : String(Math.max(1, Math.ceil(Math.min(...holding.map(p => p.shotDue)) - t))); }
