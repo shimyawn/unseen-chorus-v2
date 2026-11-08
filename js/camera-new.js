@@ -1,0 +1,405 @@
+// CLOSER Version NEW — the aura screen (aura.html, the default; aura.html?v=b is Version B).
+// The camera and its reading are Version B's (js/vision.js: pose, person masks, clothes colour, ?sim=N); the flow, the words
+// and the picture are Version NEW (design/version-new/camera-proto.html, BRIEF-2026-11-09):
+//   Come closer → Hello → There is an aura asleep in you → name (keyboard) → birthday (keypad) → Stand easy → 3-2-1 → click
+//   → the reveal (season veil, 年支 above, 日支 sides, 月支 ground + air, 日干 halo, 月干 / 用神 at the hands, 年干 crown, the name)
+//   → card + QR → Walk this way → leaving the frame sends them into the world (channel 'enter', js/channel.js enterMessage).
+// Two people: each has their own aura; when they stand close their auras connect and their meeting plays between them
+// (SAJU.meet); stepping apart breaks it and leaves a fading trace; leaving while connected = arriving together (pairId).
+// No birthday (nothing typed for a while): the colour of their clothes decides the spirit, as in Version B.
+// Privacy: the birthday is used here only to compute the chart and is dropped at once; the world gets the pillars, not the date.
+import { Vision } from './vision.js';
+import { createChannel, enterMessage } from './channel.js';
+import { loadSettings } from './settings.js';
+import { STEM, STEM_ORDER } from './elements.js';
+import { newMotion, trackMotion, personaOf, motionSummary, autoName, nextDayNumber, readingReason } from './traits.js';
+import { newNameCode, followNames, phoneAddress, tellPhone, recordVisit, cleanName } from './names.js';
+import { BirthPad, padAction } from './keypad.js';
+import { drawQR } from './qr.js';
+import { SAJU } from './saju.js';
+import { AURA_SOUND } from './aura-sound.js';
+import { CameraFlow } from './camera-flow.js';
+import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK } from './camera-aura.js';
+
+const q = new URLSearchParams(location.search);
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
+const CONFIG = {
+  camera: { width: 1280, height: 720 },
+  rotate: +(q.get('rotate') || 0),
+  mirror: q.get('mirror') !== '0',
+  model: q.has('sim') ? 'sim' : (q.get('model') === 'movenet' ? 'movenet' : 'mediapipe'),
+  sim: clamp(+(q.get('sim') || 1), 1, 4),
+  stems: stemParam('stem') ? [stemParam('stem')] : [stemParam('a'), stemParam('b')].filter(Boolean),
+  worldSide: q.get('side') === 'left' ? 'left' : 'right',
+  nameLang: q.get('namelang') === 'ko' ? 'ko' : 'en',
+  keepPhotos: true, keepPillars: false, soundVolume: .7,
+  forgetSec: 15,            // someone who entered and is still standing here this long is read as someone new (Version B)
+  pairWithinSec: 4,         // connected this recently when leaving = arriving together
+  maskEvery: 50,            // ms between rebuilds of the people masks and edges
+};
+const STAGES = { veil: [0, .14], above: [.12, .26], sides: [.24, .38], ground: [.36, .5], halo: [.48, .62], hands: [.6, .74], crown: [.7, .82], name: [.78, .95] };
+const CAPS = [['veil', 'the season you were born into'], ['above', 'where you come from'], ['sides', 'what stands closest to you'], ['ground', 'the ground you stand on'], ['halo', 'you'], ['hands', 'what you show  ·  what you need']];
+const STEP_OF = { name: '01', birth: '02', pose: '03', count: '03', click: '03', reveal: '04', card: '05', walk: '05' };
+
+const $ = id => document.getElementById(id);
+const cv = $('nw'), g = cv.getContext('2d', { alpha: false });
+const video = $('cam');
+let W = 0, H = 0, u = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false, debugOn = q.has('debug');
+const R = new CameraAura();
+const flow = new CameraFlow();
+const pad = new BirthPad();
+let override = CONFIG.model !== 'sim' ? stemParam('stem') : null;
+const nowSec = () => performance.now() / 1000;
+const TODAY_TERM = (() => { try { const d = new Date(); return SAJU.chart(d.getFullYear(), d.getMonth() + 1, d.getDate()).term.i; } catch (_){ return 18; } })();
+
+// ───────── the world link and the operator's settings ─────────
+let worldAlive = 0, sentCount = 0;
+const padSeen = new Set();
+const channel = createChannel({ onMessage: m => {
+  if (m.type === 'city-hello') worldAlive = Date.now();
+  if (m.type === 'pad-key' && !padSeen.has(m.id)){ padSeen.add(m.id); if (padSeen.size > 40) padSeen.delete(padSeen.values().next().value); if (m.action) inputAction(m.action); }
+} });
+setInterval(() => channel.post({ type: 'join-ping' }), 1500);
+function applySettings(S){
+  if (S.cv && typeof vision !== 'undefined') vision.tune(S.cv);
+  const F = S.flow || {}, N = S.vnew || {};
+  flow.tune({ ...(F.returnSec != null ? { returnSec: F.returnSec } : {}), ...(F.autoSendSec != null ? { autoSendSec: F.autoSendSec } : {}), ...(N.camTeaserIdleSec != null ? { idleBeforeLoop: N.camTeaserIdleSec } : {}) });
+  CONFIG.keepPhotos = S.keepPhotos !== false; CONFIG.keepPillars = !!N.keepPillars;
+  if (N.soundVolume != null){ CONFIG.soundVolume = N.soundVolume; setVolume(); }
+}
+const adminCh = createChannel({ name: 'unseen-chorus-admin', onMessage: m => { if (m.type === 'config' && m.settings) applySettings(m.settings); } });
+
+// ───────── sound (Tone.js, after the first key or click; the kiosk flag lets it start at once) ─────────
+let soundOn = false, muted = false, lastBreathe = -99;
+function setVolume(){ try { if (window.Tone) Tone.Destination.volume.value = muted ? -Infinity : 20 * Math.log10(Math.max(.001, CONFIG.soundVolume)); } catch (_){} }
+function startSound(){ if (soundOn || !window.Tone) return; AURA_SOUND.start().then(() => { soundOn = Tone.context.state === 'running'; setVolume(); }).catch(() => {}); }
+const snd = f => { if (soundOn && !muted && AURA_SOUND.ready) try { f(AURA_SOUND); } catch (e){ console.warn('sound', e); } };
+
+// ───────── the camera (Version B's reading) ─────────
+const vision = new Vision({ model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems, simLight: true,
+  accent: q.has('accent') ? q.get('accent') !== '0' : undefined, onLeave: p => { flow.left(p.id); } });
+applySettings(loadSettings());
+
+function resize(){ W = innerWidth; H = innerHeight; u = Math.min(W / 1080, H / 1920); cv.width = W; cv.height = H; R.resize(W, H); maskQ.width = Math.max(8, Math.round(W / 4)); maskQ.height = Math.max(8, Math.round(H / 4)); if (CONFIG.model === 'sim') vision.setSimSize(W, H); }
+addEventListener('resize', resize);
+function fitView(){ if (!vision.fw) return; const S = Math.max(W / vision.fw, H / vision.fh); view = { S, ox: (W - vision.fw * S) / 2, oy: (H - vision.fh * S) / 2 }; }
+const toScreen = (fx, fy) => [view.ox + fx * view.S, view.oy + fy * view.S];          // frame px → screen
+const toFrame = (sx, sy) => [(sx - view.ox) / view.S / vision.fw, (sy - view.oy) / view.S / vision.fh];   // screen → normalized frame
+async function startCamera(){
+  try {
+    const want = { width: { ideal: CONFIG.camera.width }, height: { ideal: CONFIG.camera.height } };
+    if (q.get('cam')){ const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach(t => t.stop());
+      const c = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(q.get('cam').toLowerCase())); if (c) want.deviceId = { exact: c.deviceId }; }
+    const stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false });
+    video.srcObject = stream; await new Promise(ok => { if (video.readyState >= 1) ok(); else video.onloadedmetadata = ok; }); await video.play().catch(() => {});
+    stream.getVideoTracks().forEach(tr => tr.addEventListener('ended', () => setTimeout(() => location.reload(), 3000)));
+    return true;
+  } catch (e){ noCamera = true; console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); setTimeout(() => location.reload(), 10000); return false; }
+}
+
+// ───────── the people masks and edges (from vision's label map, every few frames) ─────────
+const labCv = document.createElement('canvas'), labG = labCv.getContext('2d'), maskQ = document.createElement('canvas'), maskG = maskQ.getContext('2d');
+let maskAt = -1e9, maskImg = null; const edges = new Map();   // person id → [[x, y, nx, ny]] in screen px
+function rebuildMasks(now){
+  const L = vision.labels; if (!L || !L.w || !vision.fw) return; maskAt = now;
+  if (labCv.width !== L.w || labCv.height !== L.h){ labCv.width = L.w; labCv.height = L.h; maskImg = labG.createImageData(L.w, L.h); }
+  const d = maskImg.data, lab = L.data, w = L.w, h = L.h;
+  for (let i = 0; i < lab.length; i++){ const o = i * 4; d[o] = d[o + 1] = d[o + 2] = 0; d[o + 3] = lab[i] ? 255 : 0; }
+  labG.putImageData(maskImg, 0, 0);
+  maskG.setTransform(1, 0, 0, 1, 0, 0); maskG.clearRect(0, 0, maskQ.width, maskQ.height); maskG.imageSmoothingEnabled = true;
+  const k = maskQ.width / W, x0 = view.ox * k, y0 = view.oy * k, ww = vision.fw * view.S * k, hh = vision.fh * view.S * k;
+  maskG.filter = 'blur(1.5px)'; for (const [dx, dy] of [[0, 0], [1.2, 0], [-1.2, 0], [0, -1.6]]) maskG.drawImage(labCv, x0 + dx, y0 + dy, ww, hh); maskG.filter = 'none';   // a little wider than the person: hair and edges stay clean
+  // edges, per person slot (slot = index in vision.people + 1, as vision labels them)
+  edges.clear(); const cx = vision.fw / w, cy = vision.fh / h;
+  vision.people.forEach((p, s) => {
+    const slot = s + 1, E = [];
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++){ const i = y * w + x; if (lab[i] !== slot) continue;
+      let nx = 0, ny = 0, out = 0; for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++){ if (!ox && !oy) continue; if (lab[i + oy * w + ox] !== slot){ nx += ox; ny += oy; out++; } }
+      if (out < 2 || out > 7) continue; const l = Math.hypot(nx, ny) || 1, [sx, sy] = toScreen((x + .5) * cx, (y + .5) * cy); E.push([sx, sy, nx / l, ny / l]); }
+    edges.set(p.id, E);
+  });
+}
+function insideFor(p){ const s = vision.people.indexOf(p) + 1, L = vision.labels; return (x, y) => { if (!L || !L.w) return false; const [fx, fy] = toFrame(x, y), lx = Math.floor(fx * L.w), ly = Math.floor(fy * L.h); return lx >= 0 && ly >= 0 && lx < L.w && ly < L.h && L.data[ly * L.w + lx] === s; }; }
+
+// ───────── per-visitor records (kept across frames by vision id) ─────────
+const V = new Map();   // id → { id, code, name, typed, chart, stem, born, layers, motion, sent, sentAt, pairId, pairAt, no, qr }
+function rec(id){ let r = V.get(id); if (!r){ r = { id, code: null, name: '', typed: null, chart: null, stem: null, born: false, layers: null, motion: newMotion(), sent: false, sentAt: null, pairId: null, pairAt: -99, no: null, qr: null, out: 1 }; V.set(id, r); } return r; }
+const personOf = id => vision.people.find(p => p.id === id) || null;
+const typedNames = new Map(); let phoneBase = null;
+const displayName = r => typedNames.get(r.code) || r.name || (r.stem ? autoName(r.stem, personaOf(r.motion), { shirt: shirtOf(r), key: r.code || String(r.id), lang: CONFIG.nameLang }) : '');
+const shirtOf = r => { const p = personOf(r.id); return p && p.reading && p.reading.shirt ? p.reading.shirt : r.shirt || null; };
+if (q.get('names') !== '0'){
+  phoneAddress().then(base => { phoneBase = base || (q.has('qrlocal') ? location.origin : null); });   // ?qrlocal: a QR to this computer itself, for testing without Wi-Fi
+  followNames((code, name) => { typedNames.set(code, name); tellPhone(code, { name, typedName: name }); }, {
+    enter: code => { for (const r of V.values()) if (r.code === code && !r.sent) flow.sendNow(r.id, nowSec()); },
+  });
+}
+function geomOf(p){
+  if (!p || !p.geo) return null; const G = p.geo, S = view.S, [cx, cy] = toScreen(G.cx, G.cy), bw = G.bw * S;
+  const [fx, fy] = toScreen(G.face.x, G.face.y), fr = G.face.r / 1.4 * S, face = { x: fx, y: fy - fr * .12, rx: fr * 1.0, ry: fr * 1.32 };
+  const crown = { x: fx, y: face.y - face.ry * .95, rx: fr * 1.18, ry: fr * .8 };
+  const heart = [cx + G.ux * bw * .75, cy + G.uy * bw * .75];
+  const kpS = n => { const a = p.kp[n]; if (!a || a.v < .5) return null; const [x, y] = toScreen(a.x * vision.fw, a.y * vision.fh); return [x, y]; };
+  const lim = y => Math.min(y, H - 380 * u);
+  let hs = [kpS('lwr'), kpS('rwr')];
+  const fb = side => [cx + side * bw * .62, cy + bw * 1.5];
+  hs = hs.map((h, i) => h || fb(i ? 1 : -1)).sort((a, b) => a[0] - b[0]).map(h => [h[0], lim(h[1] - 40 * u)]);
+  return { cx, cy, bw, face, crown, heart, hands: { L: hs[0], R: hs[1] } };
+}
+function visitRecord(r, event){
+  const S = STEM[r.stem], c = shirtOf(r);
+  const o = { event, code: r.code, no: r.no || null, stem: r.stem, hanja: S.hanja, element: S.element, yin: S.yin, born: !!r.born, name: displayName(r), persona: personaOf(r.motion), clothes: c ? `hsl(${Math.round(c.h)} ${Math.round(c.s)}% ${Math.round(c.l)}%)` : null, term: r.chart ? r.chart.term.hz : null };
+  o.chart = chartOut(r); o.keepPillars = !!CONFIG.keepPillars;   // the server keeps the pillars only when keepPillars is on (docs/SETTINGS-NEW.md)
+  return o;
+}
+const chartOut = r => r.chart ? enterMessage({ id: 'x', chart: r.chart }).chart : null;   // the same chart object the world gets: pillars, term, useful, strong, balance — never the date
+function reasonOf(r){ if (!r.stem) return ''; const s = r.stem; return r.chart ? `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, born in ${r.chart.term.en.toLowerCase()}` : `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, read from your clothes`; }
+
+// ───────── input: the keyboard (name) and the keypad (birthday); operator keys on alt ─────────
+let nameBuf = '', padErr = 0, padErrText = '';
+function inputAction(a){   // keypad actions, from this window or relayed by the world window
+  const st = flow.state;
+  if (st === 'name' && a.kind === 'digit'){ flow.toBirth(); pad.clear(); }
+  if (flow.state !== 'birth') return;
+  flow.typed();
+  if (a.kind === 'clear') return pad.clear();
+  if (a.kind === 'back') return pad.back();
+  if (a.kind === 'lunar') return pad.toggleLunar();
+  const r = pad.press(a.digit);
+  if (!r.ok){ if (r.why){ padErr = 2.6; padErrText = r.why; } return; }
+  padErr = 0; snd(A => A.UI.digit(Math.max(0, pad.digits.length - 1)));
+  if (r.date){
+    const chart = SAJU.chart(r.date.y, r.date.m, r.date.d);   // the date itself goes no further than this line
+    const e = flow.birthDone(chart); if (!e) return; const rr = rec(e.id); rr.chart = chart; rr.stem = chart.pillars.day[0]; rr.born = true; rr.name = e.name; rr.code = rr.code || newNameCode();
+    rr.layers = makeLayers(chart, rr.stem, e.id * 31 + chart.term.i * 7 + 11); snd(A => A.UI.date(chart)); nameBuf = '';
+  }
+}
+addEventListener('pointerdown', startSound);
+addEventListener('keydown', e => {
+  startSound();
+  const st = flow.state, k = e.key;
+  // operator: alt+1…alt+0 pin 甲木…癸水 (used when there is no birthday) · alt+backspace unpins · alt+d debug · alt+m sound · alt+f fullscreen
+  const op = e.altKey && /^Digit([0-9])$/.exec(e.code || ''); if (op){ override = STEM_ORDER[(+op[1] + 9) % 10]; e.preventDefault(); return; }
+  if (e.altKey && e.code === 'Backspace'){ override = null; return; }
+  if (e.altKey && e.code === 'KeyD' || (st !== 'name' && (k === 'd' || k === 'D'))){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); return; }
+  if (e.altKey && e.code === 'KeyM' || (st !== 'name' && st !== 'birth' && (k === 'm' || k === 'M'))){ muted = !muted; setVolume(); return; }
+  if (e.altKey && e.code === 'KeyF' || (st !== 'name' && k === 'f')){ document.documentElement.requestFullscreen?.().catch(() => {}); return; }
+  if (st === 'name'){
+    flow.typed();
+    if (k === 'Enter'){ const e2 = flow.current(); const nm = cleanName(nameBuf) || ''; flow.nameDone(nm); if (e2) rec(e2.id).name = nm; nameBuf = ''; pad.clear(); e.preventDefault(); return; }
+    if (k === 'Backspace'){ nameBuf = nameBuf.slice(0, -1); e.preventDefault(); return; }
+    const a = padAction(e); if (a && a.kind === 'digit'){ inputAction(a); e.preventDefault(); return; }
+    if (k.length === 1 && /[\p{L} .'’-]/u.test(k) && nameBuf.length < flow.C.nameMax){ nameBuf += k; snd(A => A.hit('wood', 'E5', .15, Tone.now(), .12)); e.preventDefault(); }
+    return;
+  }
+  const a = padAction(e); if (a){ if (st === 'birth'){ e.preventDefault(); inputAction(a); } return; }
+  if (CONFIG.model !== 'sim') return;
+  if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
+  if (k === '+' || k === '='){ vision.simAdd(); }
+  if (k === '-'){ vision.simRemove(); }
+});
+addEventListener('keyup', e => { if (CONFIG.model === 'sim' && e.code === 'Space') vision.simHands(false); });
+if (CONFIG.model === 'sim'){
+  const at = (type, e) => vision.simPointer(type, ...toFrame(e.clientX, e.clientY));
+  addEventListener('pointermove', e => at('move', e)); addEventListener('pointerdown', e => at('down', e)); addEventListener('pointerup', e => at('up', e));
+  document.documentElement.addEventListener('mouseleave', () => vision.simPointer('leave')); document.documentElement.addEventListener('mouseenter', () => vision.simPointer('enter'));
+}
+
+// ───────── flow events ─────────
+let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' };
+function onEvent(ev, now){
+  if (ev.type === 'state'){
+    const st = ev.state;
+    if (st === 'noticed'){ snd(A => A.UI.noticed()); photoDone = false; nameBuf = ''; pad.clear(); for (const e of flow.session){ const r = rec(e.id); r.code = r.code || newNameCode(); } }
+    // (the name buffer and the keypad are cleared where the input moves on — nameDone, toBirth, birthDone — not here: these events arrive a frame late and would eat keys)
+    if (st === 'count') [0, 1, 2].forEach(i => setTimeout(() => snd(A => A.UI.count(3 - i)), i * 1000));
+    if (st === 'click'){ flash = 1; snd(A => A.UI.count(0)); for (const e of flow.session){ const r = rec(e.id); if (r.stem) recordVisit(visitRecord(r, 'shot')); } }
+    if (st === 'reveal'){ const r0 = rec(flow.session[0] && flow.session[0].id); snd(A => r0.chart ? A.UI.reveal(r0.chart) : A.call(r0.stem || '甲', '酉')); }
+    if (st === 'walk'){ const r0 = rec(flow.session[0] && flow.session[0].id); if (r0.stem) snd(A => A.UI.walk(r0.stem)); }
+    if (st === 'idle'){ pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' }; }
+  }
+  if (ev.type === 'fallback'){
+    const p = personOf(ev.id), stem = override || (p && p.reading && p.reading.stem) || null;
+    if (stem){ const e = flow.useStem(ev.id, stem); if (e){ const r = rec(e.id); r.stem = stem; r.chart = null; r.born = false; r.name = e.name; r.code = r.code || newNameCode(); r.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); } }
+  }
+  if (ev.type === 'drop'){ const r = V.get(ev.id); if (r && !r.sent) V.delete(ev.id); }
+  if (ev.type === 'send') sendToWorld(ev.id, ev.why, now);
+}
+function sendToWorld(id, why, now){
+  const r = rec(id); if (r.sent || !r.stem) return; r.sent = true; r.sentAt = now;
+  const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
+  r.no = nextDayNumber(localStorage); recordVisit(visitRecord(r, 'entered'));
+  const together = r.pairId && (pairState.on || now - r.pairAt < CONFIG.pairWithinSec);
+  const read = p && p.reading;
+  const msg = channel.post(enterMessage({ id: 'n' + Date.now().toString(36) + id, name: displayName(r), code: r.code, no: r.no, chart: r.chart, stem: r.stem, pairId: together ? r.pairId : null,
+    shirt: read && read.shirt, accent: read && (read.accentColor || read.second), hair: p && p.hair || null, motion: motionSummary(r.motion), photo: photoDone }));
+  sentCount++; console.info('enter →', msg.stem, msg.name, msg.pairId ? 'with ' + msg.pairId : 'alone', why);
+}
+
+// ───────── the photo: the camera and the aura, without the words, taken when the reveal is whole ─────────
+const shotCv = document.createElement('canvas'), SHOT_MAX = 1280;
+function takePhoto(){
+  photoDone = true; const people = flow.session.map(e => rec(e.id)).filter(r => r.stem);
+  if (!people.length) return;
+  for (const r of people) tellPhone(r.code, { state: 'here', stem: r.stem, hanja: STEM[r.stem].hanja, spirit: STEM[r.stem].en, name: displayName(r), born: !!r.born, reason: reasonOf(r), chart: chartOut(r) });
+  if (!phoneBase) return;
+  const k = Math.min(1, SHOT_MAX / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), strip = Math.round(Math.max(w, h) * .06);
+  shotCv.width = w; shotCv.height = h + strip; const s = shotCv.getContext('2d');
+  s.drawImage(cv, 0, 0, w, h); s.fillStyle = '#F6F4EF'; s.fillRect(0, h, w, strip);
+  s.textBaseline = 'middle'; s.fillStyle = INK; s.font = `italic ${strip * .5}px "Instrument Serif", Georgia, serif`; s.fillText(people.map(r => displayName(r)).join('  ·  '), strip * .4, h + strip / 2);
+  s.textAlign = 'right'; s.font = `500 ${strip * .26}px "IBM Plex Mono", monospace`; s.fillText('CLOSER · ' + people.map(r => STEM[r.stem].hanja).join(' '), w - strip * .4, h + strip / 2);
+  const keep = CONFIG.keepPhotos ? '&keep=1' : '';
+  shotCv.toBlob(blob => { if (blob) for (const r of people) fetch(`/api/photo?c=${r.code}&stem=${encodeURIComponent(r.stem)}${keep}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).catch(() => {}); }, 'image/jpeg', .86);
+}
+
+// ───────── words ─────────
+const X = () => 90 * u, Y = y => H - (1920 - y) * u;
+function drawWords(t, people){
+  const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
+  mono(g, 'CLOSER', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
+  if (st === 'idle'){ voice(g, 'Come closer.', x, Y(1660), 112 * u, fadeIn(1)); mono(g, 'stand in front of the screen', x + 4 * u, Y(1730), 22 * u, .55 * fadeIn(1.4)); }
+  if (st === 'loop'){ const beats = [['1', 'Tell us your name,', 'and the day you were born.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
+    const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
+    mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
+  if (st === 'noticed') voice(g, 'Hello.', x, Y(1680), 120 * u, fadeIn(.6));
+  if (st === 'mission'){ voice(g, 'There is an aura', x, Y(1600), 100 * u, fadeIn(.7)); voice(g, 'asleep in you.', x, Y(1700), 100 * u, fadeIn(1.1)); mono(g, 'let’s wake it', x + 4 * u, Y(1780), 24 * u, .6 * fadeIn(1.8)); }
+  const cur = flow.current(), who = pairN && cur ? (flow.session.filter(s => s !== cur).every(s => s.x > cur.x) ? 'you, on the left' : 'you, on the right') : '';
+  if (st === 'name'){ if (who) mono(g, who, x + 4 * u, Y(1500), 22 * u, .6); voice(g, 'What should we call you?', x, Y(1590), 76 * u, fadeIn(.5));
+    voice(g, nameBuf, x, Y(1720), 120 * u, 1); g.font = `italic ${120 * u}px "Instrument Serif", Georgia, serif`; const w = g.measureText(nameBuf).width; if (Math.floor(t * 2) % 2) voice(g, '|', x + w + 6 * u, Y(1716), 110 * u, .55);
+    g.fillStyle = 'rgba(20,24,36,.35)'; g.fillRect(x, Y(1748), 640 * u, Math.max(1, 2 * u)); mono(g, 'type your name  ·  enter ↵   (or just enter)', x + 4 * u, Y(1800), 20 * u, .5); }
+  if (st === 'birth'){ if (who) mono(g, who, x + 4 * u, Y(1500), 22 * u, .6); voice(g, 'When were you born?', x, Y(1590), 76 * u, fadeIn(.5));
+    const slots = 'YYYYMMDD', d = pad.digits, shake = padErr > 0 ? Math.sin(t * 50) * 10 * u * Math.min(1, padErr) : 0; let xx = x + shake;
+    for (let i = 0; i < 8; i++){ const ch = d[i] || slots[i], on = !!d[i]; g.font = `500 ${76 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = on ? .95 : .2; g.fillStyle = INK; g.fillText(ch, xx, Y(1730)); g.globalAlpha = 1;
+      g.fillStyle = `rgba(20,24,36,${i === d.length ? .7 : .25})`; g.fillRect(xx, Y(1752), 44 * u, Math.max(1, 2 * u)); xx += (i === 3 || i === 5 ? 96 : 52) * u; }
+    mono(g, padErr > 0 ? padErrText : pad.lunar ? 'lunar calendar  ·  L for solar' : 'year · month · day  ·  no birthday? just stand still', x + 4 * u, Y(1810), 20 * u, padErr > 0 ? .8 : .5); }
+  if (st === 'pose'){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
+  if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
+  const revealed = people.filter(P => P.layers), pairLineOn = pairState.on && pairState.k > .5 && (st === 'card' || st === 'walk' || (st === 'reveal' && revealK() > .95));
+  if (st === 'reveal'){ const r = revealK();
+    if (!pairLineOn) CAPS.forEach(([k, txt], ci) => { const a = STAGES[k][0], nx = ci + 1 < CAPS.length ? STAGES[CAPS[ci + 1][0]][0] : STAGES.name[0], kk = ease((r - a) / .03) * (1 - ease((r - nx) / .03)); mono(g, txt, x + 4 * u, Y(1590), 24 * u, .7 * kk); });
+    const nk = ease((r - STAGES.name[0]) / (STAGES.name[1] - STAGES.name[0]));
+    if (revealed.length === 1 && !pairLineOn){ const P = revealed[0], nm = displayName(P.r); if (nk > 0){ g.save(); g.beginPath(); g.rect(0, Y(1600), x + nk * 900 * u, 220 * u); g.clip(); voice(g, nm, x, Y(1720), 132 * u, 1); g.restore(); }
+      voice(g, reasonOf(P.r), x, Y(1800), 44 * u, ease((r - .9) / .1) * .85); }
+    else if (!pairLineOn) revealed.forEach(P => voice(g, displayName(P.r), clamp(P.cx, 160 * u, W - 160 * u), Y(1700), 92 * u, nk, 'center'));
+  }
+  const lift = pairN && (st === 'card' || st === 'walk' || st === 'cool') ? 150 : 0, YL = y => Y(y - lift);   // two QR tiles sit low: the words move up
+  if (pairLineOn){ const [l1, l2] = pairState.line || ['', '']; voice(g, l1, x, YL(1560), 66 * u, pairState.k); voice(g, l2, x, YL(1630), 46 * u, pairState.k * .8); }
+  if (st === 'card' || st === 'walk' || st === 'cool'){ const a = st === 'card' ? fadeIn(.8) : st === 'walk' ? 1 : 1 - ease(e / flow.C.cool);
+    if (!pairLineOn){ if (st === 'card'){ voice(g, pairN ? 'Your auras are on their way' : 'Your aura is on its way', x, YL(1590), 72 * u, a); voice(g, 'into the world.', x, YL(1670), 72 * u, a); mono(g, 'scan to keep it — and to find yourself there', x + 4 * u, YL(1730), 20 * u, .55 * a); }
+      else voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1700), 104 * u, a); }
+    else if (st === 'walk') voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1730), 72 * u, a * .9);
+    const show = flow.session.map(e => rec(e.id)).filter(r => r.stem && !r.sent);
+    show.forEach((r, i) => drawCode(r, i, show.length, a));
+  }
+}
+function drawCode(r, i, n, a){
+  if (!phoneBase || !r.code) return;
+  const size = (n > 1 ? 150 : 190) * u, c = ST[r.stem];
+  if (!r.qr || r.qr.size !== Math.round(size)){ const q2 = document.createElement('canvas'); drawQR(q2, `${phoneBase}/name.html?c=${r.code}`, size, { dark: hsl(c[2][0], 48, 13), light: null, dots: true }); r.qr = { cv: q2, size: Math.round(size) }; }
+  const P = personOf(r.id), G = P && geomOf(P), xc = n > 1 && G ? G.cx : W - 262 * u + size / 2, x = clamp(xc - size / 2, 30 * u, W - size - 30 * u), y = n > 1 ? H - 230 * u : H - 330 * u;
+  g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .92); g.fillRect(x - 18 * u, y - 18 * u, size + 36 * u, size + 58 * u);
+  g.drawImage(r.qr.cv, x, y, size, size);
+  g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 28 * u); g.globalAlpha = 1;
+}
+function revealK(){ const st = flow.state; if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
+const lk = name => { const r = revealK(), [a, b] = STAGES[name]; return ease((r - a) / (b - a)); };
+
+// ───────── frame ─────────
+let fps = 60, fpsN = 0, fpsT = 0, workMs = 0, lastNow = performance.now(), hudT = 0, adminT = 0, presence = 0;
+const FPS_CAP = q.has('bench') ? 0 : +(q.get('fps') ?? 60);
+const BEHIND = q.get('behind') || 'auto'; let slowT = 0;   // ?behind=1 | .5 pins the behind layer's resolution; auto halves it when frames run long
+if (BEHIND !== 'auto') R.setBehindScale(+BEHIND === .5 ? .5 : 1);
+function frame(now){
+  const cap = FPS_CAP ? Math.min(FPS_CAP, workMs > 13 ? 30 : FPS_CAP) : 0;
+  if (cap && now - lastNow < 1000 / cap - 2){ requestAnimationFrame(frame); return; }
+  const dt = Math.min(.1, (now - lastNow) / 1000); lastNow = now; const t0 = performance.now(), t = now / 1000;
+  try { step(now, t, dt); } catch (err){ console.error(err); }
+  workMs += (performance.now() - t0 - workMs) * .08;
+  R.q = workMs > 14 ? .4 : workMs > 11 ? .6 : workMs < 8 ? 1 : R.q;
+  if (BEHIND === 'auto'){ if (workMs > 12) slowT += dt; else if (workMs < 6) slowT -= dt; slowT = clamp(slowT, -3, 3); if (slowT >= 3) R.setBehindScale(.5); if (slowT <= -3) R.setBehindScale(1); }
+  fpsN++; if (now - fpsT > 500){ fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
+  if (debugOn && now - hudT > 200){ hudT = now; hud(); }
+  if (now - adminT > 500){ adminT = now; adminCh.post({ type: 'cv-live', fps, detectMs: vision.stats.detectMs, gains: vision.gains, workMs: +workMs.toFixed(1), state: flow.state }); }
+  requestAnimationFrame(frame);
+}
+function step(now, t, dt){
+  const people = vision.step(now); fitView();
+  const ts = nowSec();
+  // someone who entered and is still standing here a while later is read as someone new (Version B)
+  for (let i = people.length - 1; i >= 0; i--){ const p = people[i]; if (p.nwSent && p.present && ts - p.nwSentAt > CONFIG.forgetSec){ people.splice(i, 1); V.delete(p.id); } }
+  if (now - maskAt > CONFIG.maskEvery) rebuildMasks(now);
+  const cands = people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent).map(p => { const G = geomOf(p); return { id: p.id, x: G ? G.cx : 0 }; });
+  for (const ev of flow.update(dt, ts, cands)) onEvent(ev, ts);
+  flow.drain();
+  for (const e of flow.session){ const p = personOf(e.id), r = rec(e.id); if (p && p.present) trackMotion(r.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt); if (!r.name && e.name) r.name = e.name; }
+  flash = Math.max(0, flash - dt * 2.4); padErr = Math.max(0, padErr - dt);
+  // the pictures' records
+  const st = flow.state, pre = ['noticed', 'mission', 'name', 'birth', 'pose', 'count', 'click'].includes(st);
+  presence = lerp(presence, st === 'idle' || st === 'loop' ? 0 : 1, Math.min(1, dt * 2.2));
+  const coolK = st === 'cool' ? 1 - ease(flow.t / flow.C.cool) : 1;
+  const P = [];
+  for (const e of flow.session){
+    const p = personOf(e.id), G = geomOf(p), r = rec(e.id); if (!G) continue;
+    if (r.sent) r.out = Math.max(0, r.out - dt / 1.2); else r.out = Math.min(1, r.out + dt);
+    const rk = r.layers ? { veil: lk('veil'), above: lk('above'), sides: lk('sides'), ground: lk('ground'), halo: lk('halo'), crown: lk('crown'), hands: lk('hands') } : { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 };
+    P.push({ id: e.id, r, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p.present ? presence : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
+  }
+  // the surroundings: each revealed person's band of the screen, split between them
+  const rev = P.filter(x => x.layers).sort((a, b) => a.cx - b.cx);
+  rev.forEach((x, i) => { const a = i ? (rev[i - 1].cx + x.cx) / 2 : 0, b = i < rev.length - 1 ? (x.cx + rev[i + 1].cx) / 2 : W; x.band = [a, b]; x.sides = rev.length === 1 ? [-1, 1] : i === 0 ? [-1] : i === rev.length - 1 ? [1] : []; });
+  for (const x of P) if (!x.band) x.band = [0, W];
+  // two people close together: connect
+  updatePair(rev, ts, dt);
+  // ── draw ──
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, W, H);
+  vision.drawSource(g, view.S, view.ox, view.oy, 1);
+  R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: 1 - presence, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
+    walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
+  if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
+  R.paper(g, u); R.grain(g); drawWords(t, P);
+  if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
+}
+function updatePair(rev, ts, dt){
+  const S = pairState, live = rev.filter(x => !x.r.sent && x.out > .5);
+  if (live.length >= 2){
+    const [a, b] = live, ratio = closeness(a, b), key = a.id + '-' + b.id;
+    if (key !== S.key){ S.key = key; S.on = false; S.ev = null; }
+    const was = S.on; S.on = nextConnected(S.on, ratio); S.a = a; S.b = b;
+    if (S.on && !was){
+      S.ev = a.chart && b.chart ? SAJU.meet(a.chart, b.chart) : { outer: SAJU.stemRelation(a.stem, b.stem), inner: null, undertones: [], extra: [] };
+      S.line = pairLine(S.ev, displayName(a.r), displayName(b.r), a.stem, b.stem); S.at = ts; S.e = 0;
+      const id = a.r.pairId || b.r.pairId || 'p' + Date.now().toString(36); a.r.pairId = b.r.pairId = id;
+      if (ts - S.playedAt > 6){ S.playedAt = ts; snd(A => A.relation(S.ev.outer, { day: a.stem, branch: a.chart ? a.chart.pillars.day[1] : '酉' }, { day: b.stem, branch: b.chart ? b.chart.pillars.day[1] : '酉' })); }
+    }
+    if (S.on){ a.r.pairAt = b.r.pairAt = ts; S.e += dt; }
+  } else { S.on = false; if (S.a && live.length >= 1){ const keep = live.find(x => x.id === S.a.id || x.id === S.b.id); if (keep){ if (keep.id === S.a.id) S.a = keep; else S.b = keep; } } }
+  S.k = S.on ? Math.min(1, S.k + dt / PAIR.fadeIn) : Math.max(0, S.k - dt / PAIR.fadeOut);   // stepping apart leaves a fading trace
+  if (S.k <= 0 && !S.on){ S.a = S.b = null; S.ev = null; }
+  if (S.k > 0 && S.a && S.b){ const fa = rev.find(x => x.id === S.a.id), fb = rev.find(x => x.id === S.b.id); if (fa) S.a = fa; if (fb) S.b = fb; }
+}
+function hud(){
+  const s = vision.stats, people = vision.people;
+  $('debug').textContent = [
+    `CLOSER · aura (Version NEW)   fps ${fps} · work ${workMs.toFixed(1)} ms a frame · lod ${R.q} · behind ${R.bs}×`,
+    `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms · ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}${noCamera ? ' · NO CAMERA' : ''}`,
+    `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''} · screen ${W}×${H} · u ${u.toFixed(2)}`,
+    `flow        ${flow.state} ${flow.t.toFixed(1)}s · session ${flow.session.map(e => '#' + e.id + (e.done ? (e.chart ? ' ' + e.chart.pillars.day.join('') : ' ' + (e.stem || '?')) : ' …') + (e.sent ? ' sent' : '')).join(', ') || '—'}`,
+    `pair        ${pairState.on ? 'connected' : pairState.k > 0 ? 'trace' : '—'}${pairState.ev ? ' · ' + pairState.ev.outer.type + (pairState.ev.inner ? ' / ' + pairState.ev.inner.type : '') : ''} · k ${pairState.k.toFixed(2)}`,
+    `world       ${Date.now() - worldAlive < 4000 ? 'connected' : 'offline'} · sent ${sentCount} · side ${CONFIG.worldSide} · phones ${phoneBase || 'off'}`,
+    `sound       ${soundOn ? (muted ? 'muted' : 'on') : 'off (press a key)'}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
+    `people      ${people.length} · ` + people.map(p => `#${p.id}${p.present ? '●' : '○'}${p.reading ? STEM[p.reading.stem].hanja : '··'}${p.nwSent ? ' entered' : ''}`).join('  '),
+    '', 'keys: letters/enter name · digits birthday (backspace, esc, L lunar) · d debug · m sound · f fullscreen (alt+ while typing)',
+    'operator: alt+1–9, alt+0 pin 甲木…癸水 · alt+backspace unpin' + (CONFIG.model === 'sim' ? ' · sim: mouse = #1, drag others, +/- people, space hands' : ''),
+  ].join('\n');
+}
+
+// ───────── boot ─────────
+resize();
+if (debugOn) $('debug').classList.add('on');
+startSound();
+Promise.all(['italic 100px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f))).catch(() => {});
+if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
+else if (await startCamera()) vision.init(video).then(() => { vision.tune(loadSettings().cv); if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
+window.__aura = { R, flow, vision, rebuildMasks, drawWords, V, pad, pairState: () => pairState, people: () => vision.people, sent: () => sentCount, workMs: () => workMs, fps: () => fps, version: 'new' };
+requestAnimationFrame(frame);

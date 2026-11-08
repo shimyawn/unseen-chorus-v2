@@ -320,6 +320,7 @@ export class Vision {
     this.labels = { w: 0, h: 0, data: new Uint8Array(0) };
     this.stats = { model: this.model, state: 'idle', detectMs: 0, detectFps: 0, error: null };
     this.ready = false; this._busy = false; this._lastTs = 0; this._lastDetect = -1e9; this._fpsN = 0; this._fpsT = 0;
+    this.simLight = !!opts.simLight;   // Version NEW: the simulated room is pale, like the gallery (the sim figures are unchanged)
     this.accentOn = opts.accent ?? this.model !== 'sim';
     this.wbOn = this.model !== 'sim'; this.gains = [1, 1, 1];   // sim scenes are drawn in true colour
     if (this.model === 'sim'){
@@ -648,7 +649,7 @@ export class Vision {
   }
   _drawSimScene(g){
     const W = this.fw, H = this.fh, grad = g.createRadialGradient(W * .5, H * .45, 40, W * .5, H * .5, Math.max(W, H) * .75);
-    grad.addColorStop(0, '#2a2530'); grad.addColorStop(1, '#0d0b10');
+    if (this.simLight){ grad.addColorStop(0, '#dcd6cd'); grad.addColorStop(1, '#b9b1a6'); } else { grad.addColorStop(0, '#2a2530'); grad.addColorStop(1, '#0d0b10'); }
     g.fillStyle = grad; g.fillRect(0, 0, W, H);
     for (const f of this.sim) if (f.present) drawSimFigure(g, simKp(f, W, H), W, H, f.style);
   }
