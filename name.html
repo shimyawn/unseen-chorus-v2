@@ -3,82 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Unseen Chorus — Your Spirit</title>
+<title>CLOSER — your aura</title>
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
+  /* Version NEW: the poster's paper and type. Version B's page is kept in git history (see VERSIONS.md). */
   * { box-sizing:border-box; }
-  :root { --paper:#f2ebdd; --ink:#27211b; --ink2:#6c6252; --ink3:#9a8f7c; --seal:#b23a2e; --rule:rgba(39,33,27,.2); --serif:Georgia,'Times New Roman','Noto Serif KR',serif; }
-  html, body { margin:0; min-height:100%; background:var(--paper); color:var(--ink); font:16px/1.45 -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; }
-  main { max-width:440px; margin:0 auto; padding:20px 16px 36px; }
-  .mark { font-size:11px; font-weight:600; letter-spacing:.18em; color:var(--ink3); margin:0; }
-  .hz { font-family:'Noto Serif KR',serif; font-weight:900; }
-  h1#title { font-family:var(--serif); font-weight:400; font-size:30px; line-height:1.14; margin:10px 0 0; overflow-wrap:anywhere; }
-  #spirit { font-size:15px; color:var(--ink2); margin:5px 0 0; }
-  #glyph { font-size:21px; }
-  section { border-top:1px solid var(--rule); padding:16px 0; margin-top:16px; }
-  h2 { font-size:12px; letter-spacing:.14em; font-weight:600; color:var(--ink2); margin:0 0 10px; }
-  #story p { margin:0 0 10px; }
-  #sImage { font-family:var(--serif); font-size:18px; line-height:1.42; }
-  #sHow, #sTies { font-size:14px; color:var(--ink2); }
-  #photo { display:block; width:100%; height:auto; background:#16130f; min-height:120px; }
-  .note { font-size:13px; color:var(--ink2); margin:8px 0 0; }
-  label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; }
-  input { width:100%; font:inherit; font-size:17px; color:var(--ink); background:#fbf7ee; border:1px solid var(--ink); border-radius:0; padding:12px; appearance:none; }
-  input:focus { outline:2px solid var(--ink); outline-offset:1px; }
-  button, .btn { display:block; width:100%; margin-top:10px; font:inherit; font-weight:700; text-align:center; text-decoration:none; color:var(--paper); background:var(--ink); border:1px solid var(--ink); border-radius:0; padding:13px; cursor:pointer; min-height:48px; }
+  :root { --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.62); --faint:rgba(20,24,36,.4); --line:rgba(20,24,36,.14); --mono:'IBM Plex Mono',ui-monospace,monospace; --voice:'Instrument Serif',Georgia,serif; }
+  html, body { margin:0; min-height:100%; background:var(--paper); color:var(--ink); font:16px/1.5 Inter,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif; }
+  main { max-width:460px; margin:0 auto; padding:18px 20px 40px; }
+  .bar { display:flex; justify-content:space-between; font:500 11px var(--mono); letter-spacing:.06em; color:var(--soft); }
+  h1#title { font:italic 400 46px/1.02 var(--voice); margin:22px 0 4px; overflow-wrap:anywhere; letter-spacing:-.01em; }
+  #spirit { font:500 12px var(--mono); color:var(--soft); margin:0; min-height:18px; }
+  section { margin-top:26px; }
+  h2 { font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--soft); margin:0 0 10px; padding-top:14px; border-top:1px solid var(--line); }
+  h3 { font:italic 400 28px/1.1 var(--voice); margin:4px 0 10px; }
+  #photo { display:block; width:100%; height:auto; border-radius:14px; background:#e7e3da; min-height:120px; }
+  #avatar { display:block; width:100%; aspect-ratio:1/1; border-radius:14px; background:var(--paper); }
+  #reading p { margin:0 0 10px; font-size:15.5px; }
+  #reading p.closing { font:500 11px var(--mono); color:var(--soft); margin-top:12px; }
+  .note { font-size:13px; color:var(--soft); margin:8px 0 0; }
+  label { display:block; font:500 11px var(--mono); color:var(--soft); margin-bottom:6px; }
+  input { width:100%; font:inherit; font-size:17px; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px; appearance:none; }
+  input:focus { outline:1.5px solid var(--ink); outline-offset:1px; }
+  button, .btn { display:block; width:100%; margin-top:10px; font:500 12px var(--mono); letter-spacing:.06em; text-transform:uppercase; text-align:center; text-decoration:none; color:var(--paper); background:var(--ink); border:1px solid var(--ink); border-radius:30px; padding:14px; cursor:pointer; min-height:48px; }
   button.quiet, .btn.quiet { background:transparent; color:var(--ink); }
-  button.red { background:var(--seal); border-color:var(--seal); }
-  button:disabled { opacity:.45; }
+  button:disabled { opacity:.4; }
   [hidden] { display:none !important; }
-  #msg { min-height:22px; margin:10px 0 0; font-size:14px; }
-  #msg.err { color:var(--seal); }
-  .now { padding:12px; background:#fbf7ee; border-left:4px solid var(--seal); }
-  .now .who { font-family:var(--serif); font-size:20px; line-height:1.25; overflow-wrap:anywhere; }
-  .now .txt { font-size:14px; color:var(--ink2); margin-top:3px; }
+  #msg { min-height:22px; margin:14px 0 0; font-size:14px; }
+  #msg.err { color:#a3322a; }
+  .now { padding:14px 16px; background:#fff; border-radius:14px; border:1px solid var(--line); }
+  .now .who { font:italic 400 22px/1.2 var(--voice); overflow-wrap:anywhere; }
+  .now .txt { font-size:14px; color:var(--soft); margin-top:3px; }
   ul { list-style:none; margin:10px 0 0; padding:0; }
-  li { padding:8px 0; border-bottom:1px solid var(--rule); font-size:14px; overflow-wrap:anywhere; }
-  li b { display:block; font-weight:600; }
-  li span { color:var(--ink2); }
-  .small { font-size:12px; color:var(--ink3); margin:14px 0 0; }
+  li { padding:9px 0; border-bottom:1px solid var(--line); font-size:14px; overflow-wrap:anywhere; }
+  li b { display:block; font-weight:600; } li span { color:var(--soft); }
+  .met { display:grid; grid-template-columns:96px 1fr; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .met canvas { width:96px; height:72px; border-radius:10px; background:#fff; }
+  .met .line { font:italic 400 19px/1.25 var(--voice); }
+  .met .when { font:500 10px var(--mono); color:var(--faint); margin-top:4px; }
+  #invite h3 { font-size:34px; }
+  .small { font:500 11px/1.6 var(--mono); color:var(--faint); margin:26px 0 0; }
+  a { color:inherit; }
 </style>
 </head>
 <body>
 <main>
-  <p class="mark">UNSEEN CHORUS</p>
+  <div class="bar"><span>CLOSER</span><span>everybody has their own aura</span></div>
   <h1 id="title">One moment…</h1>
-  <div id="spirit"><span id="glyph" class="hz"></span> <span id="spiritName"></span></div>
+  <p id="spirit"></p>
 
-  <section id="sPhoto" hidden style="border:none;margin-top:6px;padding-top:6px">
+  <section id="sPhoto" hidden>
     <img id="photo" alt="Your photo with your aura">
-    <a class="btn" id="save" download="unseen-chorus.jpg">Save photo</a>
+    <a class="btn" id="save" download="closer-aura.jpg">Save my photo</a>
     <p class="note" id="left"></p>
-    <p class="note"><b>This photo is also kept for the exhibition's record.</b> Your name, spirit and how you moved are kept too. <a href="#" id="forget" style="color:inherit">Delete my photo</a> removes the kept copy as well.</p>
+    <p class="note">A copy of this photo is kept for the exhibition's record, with your name, your spirit and the season you were born in. Your birthday is never kept. <a href="#" id="forget">Delete my photo</a> removes the kept copy too.</p>
   </section>
 
-  <section id="story" hidden>
-    <p id="sImage"></p>
-    <p id="sHow"></p>
-    <p id="sTies" style="margin-bottom:0"></p>
+  <section id="sAvatar" hidden>
+    <h2>You, in the world</h2>
+    <canvas id="avatar" width="720" height="720"></canvas>
+    <button class="quiet" id="saveAvatar" type="button">Save my avatar</button>
+  </section>
+
+  <section id="reading" hidden>
+    <h2>Why your aura looks like this</h2>
+    <h3 id="rTitle"></h3>
+    <div id="rLines"></div>
+    <p class="closing" id="rClosing"></p>
   </section>
 
   <section id="sEnter" hidden>
-    <button class="red" id="enter" type="button">Enter the world now</button>
+    <button id="enter" type="button">Enter the world now</button>
   </section>
 
   <section id="sLive" hidden>
-    <h2>IN THE WORLD, RIGHT NOW</h2>
+    <h2>In the world, right now</h2>
     <div class="now" id="now"></div>
-    <button class="red" id="dance" type="button">Find me: dance on the wall</button>
+    <button id="dance" type="button">Find me ✦ make me shine</button>
     <ul id="feed"></ul>
     <p class="note" id="liveLeft"></p>
   </section>
 
+  <section id="sMet" hidden>
+    <h2>Who you met</h2>
+    <div id="metList"></div>
+  </section>
+
+  <section id="invite">
+    <h2>Next</h2>
+    <h3>Bring someone.</h3>
+    <p>Stand at the camera together. Apart, you each have your own aura; come close, and you'll see what your two auras do together — then walk into the world as a pair.</p>
+  </section>
+
   <section id="sTalk" hidden>
-    <h2>TALK TO THE WORLD</h2>
+    <h2>Your name on the wall</h2>
     <form id="f" autocomplete="off">
       <label for="name">The name others see, up to 12 characters</label>
       <input id="name" name="name" type="text" maxlength="24" autocapitalize="words" enterkeyhint="send" required>
       <button id="send" class="quiet" type="submit">Change my name</button>
     </form>
+    <!-- Version B's messages: kept, off by default in Version NEW (MESSAGES below) -->
     <form id="fsay" autocomplete="off" hidden style="margin-top:18px">
       <label for="say">A message, up to 24 characters</label>
       <input id="say" type="text" maxlength="48" enterkeyhint="send" placeholder="Hello!">
@@ -88,28 +112,54 @@
   </section>
 
   <p id="msg" role="status"></p>
-  <p class="small">Your photo stays available here for 15 minutes. A name or message you send appears in the gallery where everyone can see it.</p>
+  <p class="small">Your photo stays here for 15 minutes. A name you send appears on the wall where everyone can see it.</p>
 </main>
 <script type="module">
 import { cleanName, NAME_RULES } from './js/names.js';
 import { STEM } from './js/elements.js';
 import { storyFor, doingOf } from './js/stories.js';
+import { readingFor, meetLine, stemName } from './js/reading.js';
+import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
+const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
 const POLL_MS = 2500, QUIET_MS = 10000, MAX_WAIT_MS = 15000, say = (text, err) => { $('msg').textContent = text; $('msg').classList.toggle('err', !!err); };
 const send = async body => (await fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...body }) })).status;
 const OFFLINE = 'Can\'t reach the screen. Check that your phone is on the gallery Wi-Fi.';
-let timer = null, stopped = false, photoAt = 0, misses = 0, typing = false, storyKey = '', sayTarget = null, waitMs = POLL_MS, failures = 0;
+let timer = null, stopped = false, photoAt = 0, misses = 0, typing = false, readKey = '', avatarKey = '', anim = null, sayTarget = null, waitMs = POLL_MS, failures = 0, metKey = '';
+const seedOf = s => { let h = 7; for (const ch of String(s || 'x')) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; };
 
-function renderStory(m){
-  const stem = m.stem; if (!STEM[stem]) return;
-  const key = `${stem}|${!!m.born}|${m.reason || ''}`; if (key === storyKey) return; storyKey = key;
-  const S = STEM[stem], st = storyFor(stem, { born: m.born, reason: m.reason });
-  $('glyph').textContent = S.hanja; $('glyph').style.color = `hsl(${S.aura[0].h},${S.aura[0].s}%,${Math.min(S.aura[0].l, 42)}%)`; $('spiritName').textContent = S.en;
-  $('sImage').textContent = st.image; $('sHow').textContent = st.how; $('sTies').textContent = st.ties; $('story').hidden = false;
+function renderReading(m){
+  if (!STEM[m.stem]) return;
+  const key = JSON.stringify([m.stem, m.chart, m.reason]); if (key === readKey) return; readKey = key;
+  $('spirit').textContent = `${stemName(m.stem)} · ${STEM[m.stem].en}` + (m.chart && m.chart.term ? ` · born in ${m.chart.term.en.toLowerCase()}` : '');
+  const r = readingFor(m.chart || null, { stem: m.stem });
+  $('rTitle').textContent = r.title; $('rLines').replaceChildren(...r.lines.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
+  if (!m.chart && m.reason) { const p = document.createElement('p'); p.textContent = storyFor(m.stem, { born: false, reason: m.reason }).how; $('rLines').prepend(p); }
+  $('rClosing').textContent = r.closing; $('reading').hidden = false;
+}
+function renderAvatar(m){
+  if (!STEM[m.stem]) return;
+  const key = JSON.stringify([m.stem, m.chart]); if (key === avatarKey) return; avatarKey = key;
+  if (anim) anim.stop();
+  anim = animateAvatar($('avatar'), personFrom({ stem: m.stem, chart: m.chart || null, seed: seedOf(code) }));
+  $('sAvatar').hidden = false;
+}
+function renderMet(m){
+  const list = Array.isArray(m.met) ? m.met : []; const key = JSON.stringify(list); if (key === metKey) return; metKey = key;
+  $('sMet').hidden = !list.length; const box = $('metList'); box.replaceChildren();
+  for (const x of list.slice(0, 6)){
+    const row = document.createElement('div'), cv = document.createElement('canvas'), right = document.createElement('div'), line = document.createElement('div'), when = document.createElement('div');
+    row.className = 'met'; cv.width = 192; cv.height = 144; line.className = 'line'; when.className = 'when';
+    line.textContent = meetLine(x); when.textContent = x.at ? new Date(x.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · at the centre' : 'at the centre';
+    right.append(line, when); row.append(cv, right); box.append(row);
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 192, 144);
+    const me = personFrom({ stem: m.stem, chart: m.chart || null, seed: seedOf(code) }), them = personFrom({ stem: x.stem || '甲', chart: x.chart || null, seed: seedOf(x.name || x.stem) });
+    drawAvatar(g, me, 62, 118, 80, 1.3); drawAvatar(g, them, 130, 112, 80, 2.1);
+  }
 }
 function render(m){
-  renderStory(m);
-  $('title').textContent = m.name || (STEM[m.stem] ? STEM[m.stem].en : 'Your spirit');
+  renderReading(m); renderAvatar(m); renderMet(m);
+  $('title').textContent = m.name || (STEM[m.stem] ? STEM[m.stem].en : 'Your aura');
   $('sTalk').hidden = false;
   if (!typing && !$('name').value && m.typedName) $('name').value = m.typedName;
   $('sPhoto').hidden = !m.photo;
@@ -122,20 +172,20 @@ function render(m){
   if (inWorld){
     const box = $('now'); box.replaceChildren();
     const line = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; box.append(d); };
-    if (!live){ line('who', 'Your avatar keeps walking.'); line('txt', 'The live view has ended. Find it on the wall.'); }
-    else if (m.dancing){ line('who', 'Dancing! Look at the wall.'); line('txt', 'Your name is above you for a moment.'); }
-    else if (m.arriving){ line('who', 'You have arrived. Look at the wall!'); line('txt', 'The whole city is looking at your light.'); }
+    if (!live){ line('who', 'You keep walking in the world.'); line('txt', 'The live view has ended. Find yourself on the wall.'); }
+    else if (m.dancing){ line('who', 'Look at the wall — you are shining.'); line('txt', 'Your name is above you for a moment.'); }
+    else if (m.arriving){ line('who', 'You have arrived.'); line('txt', 'Your aura is lighting up on the wall.'); }
+    else if (m.waiting){ line('who', 'Waiting for the centre.'); line('txt', 'You are next in line to meet someone.'); }
     else if (m.now){ line('who', m.now.title); line('txt', m.now.text); }
-    else if (STEM[m.stem]){ line('who', doingOf(m.stem) + '.'); line('txt', 'Looking for someone to meet.'); }
-    $('dance').hidden = !live; $('dance').disabled = !!m.dancing || !!m.chorus;
-    if (m.chorus && live) line('txt', 'The whole city is singing. Dancing comes back after it.');
-    // a message goes to everyone, or to whoever you met last
-    sayTarget = live && m.sayTo ? m.sayTo : null; $('fsay').hidden = !live; $('sayOne').hidden = !sayTarget;
+    else if (STEM[m.stem]){ line('who', doingOf(m.stem) + '.'); line('txt', 'Walking among the others.'); }
+    $('dance').hidden = !live; $('dance').disabled = !!m.dancing || !!m.chorus || !!m.teaser;
+    if (anim && m.dancing) anim.dance(5);
+    sayTarget = MESSAGES && live && m.sayTo ? m.sayTo : null; $('fsay').hidden = !(MESSAGES && live); $('sayOne').hidden = !sayTarget;
     if (sayTarget) $('sayOne').textContent = `Send to ${sayTarget.who}`;
     const ul = $('feed'); ul.replaceChildren();
-    for (const x of m.feed || []){ const li = document.createElement('li'), a = document.createElement('b'); a.textContent = x.title; li.append(a); if (x.text){ const b = document.createElement('span'); b.textContent = x.text; li.append(b); } ul.append(li); }
+    if (!Array.isArray(m.met) || !m.met.length) for (const x of m.feed || []){ const li = document.createElement('li'), a = document.createElement('b'); a.textContent = x.title; li.append(a); if (x.text){ const b = document.createElement('span'); b.textContent = x.text; li.append(b); } ul.append(li); }
     $('liveLeft').textContent = live ? `Live for ${m.liveLeft >= 60 ? Math.ceil(m.liveLeft / 60) + ' more min' : m.liveLeft + ' more sec'}.` : '';
-    if (!live && !m.photo) stopped = true;   // nothing more is going to change: stop asking
+    if (!live && !m.photo) stopped = true;
     waitMs = live ? POLL_MS : QUIET_MS;
   }
 }
@@ -151,11 +201,10 @@ async function poll(){
   } catch (_){ failures++; if (failures > 3) say(OFFLINE, true); }
   schedule();
 }
-// everyone slightly out of step, and further apart after a failure, so a full room never asks all at once
 function schedule(){ clearTimeout(timer); if (stopped) return; const wait = Math.min(MAX_WAIT_MS, waitMs * 2 ** Math.min(failures, 3)); timer = setTimeout(poll, wait * (.8 + Math.random() * .4)); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) poll(); });
 
-if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = 'Your spirit'; say('Please scan the code on the screen again.', true); }
+if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = 'Your aura'; say('Please scan the code on the screen again.', true); }
 else poll();
 
 $('name').addEventListener('focus', () => { typing = true; });
@@ -168,14 +217,15 @@ $('f').onsubmit = async e => {
   setTimeout(() => { $('send').disabled = false; }, 1600);
 };
 $('enter').onclick = async () => {
-  $('enter').disabled = true; say('Your spirit is on its way…');
+  $('enter').disabled = true; say('Your aura is on its way…');
   try { const s = await send({ kind: 'enter' }); say(s === 200 ? 'You are entering the world. Look at the wall!' : 'One moment, then try again.', s !== 200); } catch (_){ say(OFFLINE, true); }
   setTimeout(() => { $('enter').disabled = false; }, 3000);
 };
 $('dance').onclick = async () => {
   $('dance').disabled = true;
-  try { const s = await send({ kind: 'dance' }); say(s === 200 ? 'Look at the wall!' : s === 429 ? 'Catch your breath, then dance again.' : 'Your avatar can\'t dance right now.', s !== 200); } catch (_){ say(OFFLINE, true); }
+  try { const s = await send({ kind: 'dance' }); say(s === 200 ? 'Look at the wall!' : s === 429 ? 'Catch your breath, then shine again.' : 'You can\'t shine right now.', s !== 200); if (s === 200 && anim) anim.dance(5); } catch (_){ say(OFFLINE, true); }
 };
+$('saveAvatar').onclick = () => { $('avatar').toBlob(b => { if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'closer-avatar.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png'); };
 async function sendMessage(to, who){
   const text = cleanName($('say').value, { ...NAME_RULES, maxChars: 24 });
   if (!text) return say('Please try a different message, up to 24 characters.', true);

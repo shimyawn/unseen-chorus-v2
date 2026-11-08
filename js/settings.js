@@ -13,6 +13,22 @@ export const SETTINGS_DEFAULT = {
   flow: { listenSec: 8, nextSec: 3, padIdleSec: 8, shotSec: 3, autoSendSec: 60, returnSec: 6 },
   keepPhotos: true,     // a copy of each photo goes into the exhibition's record (Hayeon: all, with a notice on screen and the phone's delete button)
   liveSec: 300,         // how long a phone follows its avatar live, from the moment it enters the world
+  // Version NEW (docs/SETTINGS-NEW.md). world.html and aura.html read these; admin.html sets them live.
+  vnew: {
+    auraCap: 60,          // aura-holders on the wall at once; past it the oldest walks out
+    lifetimeMin: 25,      // an aura-holder walks out after this many minutes
+    greyMin: 34, greyMax: 62, totalCap: 120,   // the grey crowd (people without an aura yet)
+    meetSec: 12,          // a newcomer's meeting at the centre
+    meetBusySec: 8,       // … when two or more are waiting
+    crowdMeetSec: 10,     // two aura-holders meeting when nobody new is waiting
+    queueCap: 6,          // above this many waiting, the next newcomer gets a short solo moment instead of a meeting
+    idleWaitSec: 3,       // the stage stays empty this long before two aura-holders are called
+    teaserEveryMin: 5,    // world teaser: at most this often, and only in a quiet moment
+    teaserQuietSec: 20,   // … nothing arrived for this long
+    camTeaserIdleSec: 20, // camera: the instruction loop starts after nobody has been there this long
+    soundVolume: 0.7,     // Version NEW sound engine (js/aura-sound.js), both screens
+    keepPillars: false,   // record keeps the three pillars too (off: day stem, element balance and solar term only)
+  },
   smileAt: 0.5,
   voice: { minRms: 0.012, ratio: 2.6 },
   // Camera reading (vision.js tune). Changes apply at once.
@@ -28,7 +44,7 @@ export function loadSettings(){
   const D = SETTINGS_DEFAULT, clone = () => JSON.parse(JSON.stringify(D));
   try {
     const S = JSON.parse(localStorage.getItem(KEY) || '{}'), out = { ...clone(), ...S };
-    out.flow = { ...D.flow, ...S.flow }; out.voice = { ...D.voice, ...S.voice };
+    out.flow = { ...D.flow, ...S.flow }; out.voice = { ...D.voice, ...S.voice }; out.vnew = { ...D.vnew, ...S.vnew };
     out.cv = { ...D.cv, ...S.cv, gain: { ...D.cv.gain, ...(S.cv && S.cv.gain) } };
     return out;
   } catch (_){ return clone(); }

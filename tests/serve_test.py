@@ -118,4 +118,60 @@ def folder_files():
 
 
 test("the day's folder keeps a readable summary and spreadsheet", folder_files)
+# ── Version NEW ──
+CHART = {"year": ["己", "巳"], "month": ["辛", "未"], "day": ["甲", "申"], "term": {"i": 11, "hz": "大暑", "en": "Great heat"}, "useful": "癸",
+         "balance": {"wood": 1.5, "fire": 1.3, "earth": 2.6, "metal": 2.5, "water": .5}}
+
+
+def chart_privacy():
+    f = serve.chart_fields({"chart": CHART, "birthday": "1989-07-23"})
+    assert f == {"term": "大暑", "balance": CHART["balance"]}, f
+    assert "pillars" not in f, "the three pillars point back to one date: off by default"
+    f = serve.chart_fields({"chart": CHART, "keepPillars": True})
+    assert f["pillars"] == "己巳 辛未 甲申", f
+    assert serve.chart_fields({"chart": {"term": {"hz": "not a term"}, "balance": {"wood": "x", "evil": 3}}}) == {}, "only known terms and numbers"
+    a = serve.Archive(root=root)
+    fields = {"event": "entered", "code": "dddd4444", "no": 4, "stem": "甲", "hanja": "甲木", "element": "木", "yin": False, "born": True, "name": "Tree"}
+    fields.update(serve.chart_fields({"chart": CHART}))
+    a.log(**fields)
+    a.wait()
+    rows, _ = a.visitors(day)
+    assert rows["dddd4444"]["term"] == "大暑" and "pillars" not in rows["dddd4444"], rows["dddd4444"]
+    text = open(os.path.join(root, day, "visitors.jsonl"), encoding="utf-8").read()
+    assert "1989" not in text and "己巳" not in text, "no birthday, no pillars"
+    assert a.stats(day)["terms"].get("大暑") == 1
+    out = io.StringIO()
+    a.write_csv(day, out)
+    assert "大暑" in out.getvalue() and "earth:2.6" in out.getvalue()
+
+
+test("Version NEW: the record keeps the solar term and balance, never the date, pillars only when asked", chart_privacy)
+
+
+def backups():
+    a = serve.Archive(root=root, mirror=mirror)
+    assert a.latest_backup() is None or isinstance(a.latest_backup(), dict)
+    name = a.backup({"note": "first", "visitors": [{"id": "v1"}]})
+    time.sleep(.01)
+    name2 = a.backup({"note": "second", "visitors": [{"id": "v1"}, {"id": "v2"}]})
+    a.wait()
+    files = sorted(os.listdir(os.path.join(root, day, "backups")))
+    assert name in files and name2 in files, files
+    assert sorted(os.listdir(os.path.join(mirror, day, "backups"))) == files, "the second copy matches"
+    assert a.latest_backup()["note"] == "second"
+
+
+test("Version NEW: the world's backup is written to both places and the latest can be read back", backups)
+
+
+def phone_files():
+    base = os.path.join(os.path.dirname(__file__), "..")
+    missing = [f for f in serve.PHONE_FILES if not os.path.exists(os.path.join(base, f.lstrip("/")))]
+    assert not missing, missing
+    for f in ("/js/saju.js", "/js/reading.js", "/js/avatar.js"):
+        assert f in serve.PHONE_FILES, f
+    assert not [f for f in serve.PHONE_FILES if "data" in f or f.endswith(".py")], "phones never reach the record or the server"
+
+
+test("Version NEW: every file the phone page needs is reachable, and nothing else", phone_files)
 print(f"\n{passed} passed")

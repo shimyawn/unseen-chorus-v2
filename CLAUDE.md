@@ -1,6 +1,6 @@
 # Unseen Chorus v2 — rules for this project
 
-Current build: Version B (branch version-b). VERSIONS.md lists what changed from Version A and how to go back.
+Current build: **Version NEW** (branch version-new), built on Version B. VERSIONS.md lists what changed and how to go back to B (branch version-b).
 
 Read PLAN.md before any work. It is the source of truth; this file is the short version.
 
@@ -10,7 +10,23 @@ Everyone has an aura of their own. Come closer and you can see it; come together
 Every design decision is judged against this sentence. Before adding a feature, ask:
 does it make discovering, connecting, or the harmony stronger? If not, don't add it.
 
-## Two screens, one PC, one browser
+## Version NEW — read this first (9 Nov 2026 onward)
+Version NEW rebuilds the piece in the poster's aesthetic. Where it differs from the Version B rules below, **Version NEW wins**.
+The design lives in `design/version-new/`. `BRIEF-2026-11-09.md` holds Hayeon's instructions and every decision taken for her: read it before changing anything. Also there: `PLAN-VERSION-NEW.md` (steps N0–N7), `PROCESS-LOG.md` (history and prompts), `aura-logic.html` (chart and meeting logic with diagrams), `moodboard.html`, `storyboard.html` (camera flow), `sound-demo.html`, and the prototypes `world-proto.html` and `camera-proto.html`.
+- **Look**: paper `#F6F4EF`, ink `#141824`, the ten-spirit palette (moodboard `STEMS[].p`). Fine, soft particles only (sprite hardness ≤ 0.3, 1–3 px on the camera at 1080×1920); nothing obviously large and no hard circles. Type: Instrument Serif italic (the voice), IBM Plex Mono (small labels), Inter. The camera and the world share the same dot, palette and element face, so a visitor recognises themselves.
+- **Chart**: three pillars only — year, month, day — and the solar term (`js/saju.js`: `SAJU.chart(y, m, d)`, `SAJU.meet(A, B)`). The hour is not asked. The birth date never leaves aura.html; the `enter` message (`js/channel.js enterMessage`) carries the pillars, never the date.
+- **Placement** (one person): stems are the person and what they carry: 日干 the self (the aura, a form behind the body; in the world, the character's face), 月干 in one hand (what they show), 用神 in the other hand (what they need), 年干 worn. Branches are the surroundings: 年支 above, 日支 both sides (its hidden stems in the chest), 月支 the ground and the air. The solar term is the ground of the whole frame. **Nothing crosses the face or the pretty parts of the hair on camera.**
+- **In season (得令)**: if the month is the self's own element, the self's colour wins (crown, aura, floor); if the month feeds it, it shows clearly; otherwise it is quiet and the season leads.
+- **Camera flow** (`storyboard.html`): Come closer → mission ("There is an aura asleep in you.") → name (keyboard, optional) → birthday YYYY MM DD (keypad) → "Stand easy — the way you feel most like yourself." → 3-2-1 → photo → the reveal builds → card + QR → walk → next. Two people: apart, each their own aura; close, the auras connect and `SAJU.meet` plays; apart again, a trace remains (the CLOSER embrace).
+- **World**: a 50° high oblique view, parallel projection (淸明上河圖). People are aura characters: the body is the day stem's form, the face is the element. A grey crowd stands for "not yet". An arrival turns a grey person into the newcomer, who goes straight to the **centre stage** and meets the nearest aura-holder. With no newcomer, the two nearest the centre meet. Meetings elsewhere stay faint. The stage is faster and punchier than wandering. Meetings must read clearly: 生 who fed whom, 剋 who won, 比和 the same.
+- **Running all day**: a FIFO queue (places taken at arrival, never lost, de-duplicated, held during the teaser) · a lifecycle (lifetime + cap, the oldest walk out of the nearest edge) · a teaser only in quiet moments (everyone wears a random aura, like the poster → all fade → back, with a short description, the slogan and an invitation) · the hidden operator menu **Shift+Alt+O** (reset to 0, back up, teaser, status) · a watchdog and snapshots. Settings are `settings.vnew` (docs/SETTINGS-NEW.md); day-of steps are in docs/OPERATIONS-NEW.md.
+- **Sound** (`js/aura-sound.js`, Tone.js in `vendor/Tone.js`): one key (C pentatonic), one room, one pulse (66 BPM). The element is the material (Wood a wooden mallet, Fire a warm bell, Earth felt, Metal glass, Water a dew drop), 五音 the pitch, yin/yang the register, the day branch's animal a rhythm — never an animal voice. Warm, a little cute, never a mobile game. Only the centre stage plays fully.
+- **Phone** (`name.html`): name → photo → avatar (`js/avatar.js`) → reading (`js/reading.js`) → find me → who you met → "Bring someone. Stand together at the camera." Physical meetings at the camera matter more than anything on the phone. Version B's messages are off.
+- **Record**: the day stem, the element balance and the solar term. The three pillars only with `UC_KEEP_PILLARS=1` or the admin switch, because together they point back to one date. Never the birth date. World backups go to `data/<day>/backups/` (`/api/backup`).
+- **Web vs TouchDesigner**: stay on the web. If the camera screen can't hold its budget on the exhibition PC (`?bench=1`), move only the camera drawing to TouchDesigner, sending the same `enter` message (BRIEF B8).
+- **Version NEW files**: `js/saju.js`, `js/aura-sound.js`, `js/reading.js`, `js/avatar.js`, `docs/*-NEW.md`, the camera modules (`js/camera-*.js`), the world modules (`js/world-new-*.js`), tests `tests/saju.test.mjs` and `tests/reading.test.mjs`.
+
+## Two screens, one PC, one browser (Version B — the drawing and flow are replaced in Version NEW, see above)
 - `aura.html`  Step 1 — portrait monitor + webcam. Built on CLOSER (the professor preferred it):
   clear mirror camera (dark overlay ≤ 20%). The aura (js/aura-soft.js): a swaying blur that follows the body and
   one Korean motif per spirit floating up and fading; Hayeon found the particle streaks too fire-like, so aura-gl.js
@@ -51,6 +67,7 @@ does it make discovering, connecting, or the harmony stronger? If not, don't add
   Every one of the 55 pairs must resolve. A shared base connection line sits under every pair.
 
 ## Privacy and the record
+Version NEW: as below, plus the solar term and the element balance in the record. The three pillars are kept only when switched on, and the birth date never (see the Version NEW section).
 No video, skin tone or voice is written to disk or leaves this computer (the face colour is used in memory only, to leave skin out of the vote). A birthday is never kept: it is gone once the stem is worked out.
 Hayeon decided the exhibition's record keeps a copy of every photo, told to visitors in the exhibition text and on the phone page, and the phone's delete button removes it. admin.html can turn this off.
 scripts/serve.py writes data/<day>/ as things happen (visitors.jsonl, visitors.csv, summary.json, photos/): spirit, birthday or clothes, name, movement word, clothing colour, entered, scanned. Message text is never kept, only how many. data/ is never in git and phones can't reach it. UC_DATA moves it, UC_BACKUP_DIR adds a second copy.

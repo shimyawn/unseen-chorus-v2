@@ -84,6 +84,26 @@
     <p class="muted">Saved in this browser and sent live to both screens.</p>
   </section>
 
+  <section>
+    <h2>VERSION NEW · WORLD &amp; CENTRE STAGE</h2>
+    <label>People with an aura on the wall at once <b id="vNCap"></b></label><input type="range" id="sNCap" min="12" max="120" step="2">
+    <label>An aura walks out after <b id="vNLife"></b> min</label><input type="range" id="sNLife" min="3" max="90">
+    <label>Grey crowd, at least <b id="vNGmin"></b></label><input type="range" id="sNGmin" min="0" max="80">
+    <label>Grey crowd, at most <b id="vNGmax"></b></label><input type="range" id="sNGmax" min="0" max="120">
+    <label>Everyone on the wall, at most <b id="vNTotal"></b></label><input type="range" id="sNTotal" min="40" max="200" step="5">
+    <label>A newcomer's meeting at the centre <b id="vNMeet"></b> s</label><input type="range" id="sNMeet" min="6" max="30">
+    <label>… when two or more are waiting <b id="vNBusy"></b> s</label><input type="range" id="sNBusy" min="4" max="20">
+    <label>Two people already there, meeting <b id="vNCrowd"></b> s</label><input type="range" id="sNCrowd" min="4" max="30">
+    <label>Waiting line before a newcomer gets a short solo instead <b id="vNQueue"></b></label><input type="range" id="sNQueue" min="2" max="12">
+    <label>Empty centre before two people are called <b id="vNIdle"></b> s</label><input type="range" id="sNIdle" min="1" max="30">
+    <label>World teaser at most every <b id="vNTeaser"></b> min</label><input type="range" id="sNTeaser" min="1" max="30">
+    <label>… and only after nobody arrived for <b id="vNQuiet"></b> s</label><input type="range" id="sNQuiet" min="5" max="120" step="5">
+    <label>Camera instruction loop after nobody for <b id="vNCam"></b> s</label><input type="range" id="sNCam" min="5" max="120" step="5">
+    <label>Sound (both screens) <b id="vNVol"></b></label><input type="range" id="sNVol" min="0" max="100">
+    <label style="display:flex;gap:8px;align-items:center;margin-top:14px"><input type="checkbox" id="sNPillars" style="accent-color:#fff"> The record keeps the three pillars too</label>
+    <p class="muted">Off by default: the record keeps the day stem, the element balance and the solar term. The three pillars together point back to one birth date. The birth date itself is never kept. In the world: <code>Shift+Alt+O</code> opens the operator menu (reset, backup, teaser, status). See docs/OPERATIONS-NEW.md.</p>
+  </section>
+
   <section style="grid-column:1/-1">
     <h2>THE RECORD</h2>
     <div class="btns" style="align-items:center;margin-bottom:10px"><select id="vDay" style="font:inherit;background:#000;color:#fff;border:1px solid #fff;padding:6px"></select><a id="vCsv"><button>Download this day (CSV)</button></a><label style="margin:0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="sKeep" style="accent-color:#fff"> Keep a copy of every photo</label></div>
@@ -263,9 +283,27 @@ nested('Yin', cv, 'yinL', same);
 nested('Accent', cv, 'accentMin', v => Math.round(v * 100), ...percent);
 nested('Skin', cv, 'skinShare', v => Math.round(v * 100), ...percent);
 ['木', '火', '土', '金', '水'].forEach((el, i) => nested('G' + i, gains, el, v => '×' + v.toFixed(2), ...percent));
+// ── Version NEW (docs/SETTINGS-NEW.md) ──
+const vn = () => S.vnew;
+nested('NCap', vn, 'auraCap', same);
+nested('NLife', vn, 'lifetimeMin', same);
+nested('NGmin', vn, 'greyMin', same);
+nested('NGmax', vn, 'greyMax', same);
+nested('NTotal', vn, 'totalCap', same);
+nested('NMeet', vn, 'meetSec', same);
+nested('NBusy', vn, 'meetBusySec', same);
+nested('NCrowd', vn, 'crowdMeetSec', same);
+nested('NQueue', vn, 'queueCap', same);
+nested('NIdle', vn, 'idleWaitSec', same);
+nested('NTeaser', vn, 'teaserEveryMin', same);
+nested('NQuiet', vn, 'teaserQuietSec', same);
+nested('NCam', vn, 'camTeaserIdleSec', same);
+nested('NVol', vn, 'soundVolume', v => Math.round(v * 100) + '%', ...percent);
+$('sNPillars').checked = !!S.vnew.keepPillars;
+$('sNPillars').onchange = () => { S.vnew.keepPillars = $('sNPillars').checked; saveSettings(S); admin.post({ type: 'config', settings: S }); };
 $('bReset').onclick = () => {
   const D = JSON.parse(JSON.stringify(SETTINGS_DEFAULT));
-  S.flow = D.flow; S.liveSec = D.liveSec; S.smileAt = D.smileAt; S.voice = D.voice; S.cv = D.cv;
+  S.flow = D.flow; S.liveSec = D.liveSec; S.smileAt = D.smileAt; S.voice = D.voice; S.cv = D.cv; S.vnew = D.vnew; $('sNPillars').checked = !!D.vnew.keepPillars;
   shown.forEach(f => f()); saveSettings(S); admin.post({ type: 'config', settings: S });
 };
 

@@ -12,7 +12,9 @@ A photo stays in memory for PHOTO_SEC for the phone, shown to whoever holds its 
 
 The exhibition's record goes to data/<day>/ as it happens, so a crash loses nothing: visitors.jsonl, visitors.csv, summary.json
 and photos/. Set UC_DATA to keep it elsewhere and UC_BACKUP_DIR for a second copy (a USB drive, a cloud-synced folder).
-It holds the spirit, whether it came from a birthday, the name, how they moved, and counts. Never a birth date, a message or a voice.
+It holds the spirit, whether it came from a birthday, the name, how they moved, and counts; in Version NEW also the solar term of birth and the
+element balance (the three pillars only with UC_KEEP_PILLARS=1). Never a birth date, a message or a voice.
+Version NEW: the world's operator backup is POSTed to /api/backup (or /backup) and lands in data/<day>/backups/; GET returns the latest.
 A visitor's delete button removes their kept photo too.
 Pass 127.0.0.1 as the bind address to turn all phone features off: the QR code then does not appear.
 """
@@ -33,7 +35,12 @@ import threading
 import time
 import urllib.parse
 
-PHONE_FILES = {"/name.html", "/js/names.js", "/js/elements.js", "/js/stories.js"}
+PHONE_FILES = {"/name.html", "/js/names.js", "/js/elements.js", "/js/stories.js",
+               # Version NEW: the avatar and the reading are drawn on the phone, in the poster's type
+               "/js/saju.js", "/js/reading.js", "/js/avatar.js", "/vendor/fonts/fonts.css",
+               "/vendor/fonts/Inter-400-latin.woff2", "/vendor/fonts/Inter-400-latin-ext.woff2", "/vendor/fonts/Inter-600-latin.woff2", "/vendor/fonts/Inter-600-latin-ext.woff2",
+               "/vendor/fonts/ibm-plex-mono-latin-400-normal.woff2", "/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2",
+               "/vendor/fonts/instrument-serif-latin-400-normal.woff2", "/vendor/fonts/instrument-serif-latin-400-italic.woff2"}
 MAX_BODY = 2048
 MAX_PHOTO = 4 * 1024 * 1024
 MAX_NAME = 40          # rough limit here; js/names.js applies the real rules
@@ -51,6 +58,14 @@ WATCH_SEC = 12         # a phone that asked this recently is watching: only thos
 MAX_STATE_BODY = 512 * 1024   # the screens send many phones' news at once
 MAX_ACTIVE = 500       # connections at once, one per phone. Beyond this a phone is turned away, waits and asks again, rather than slowing everyone
 MIN_FREE_BYTES = 2 * 1024 ** 3   # stop keeping photos before the disk fills
+MAX_BACKUP = 8 * 1024 * 1024     # the world's operator backup (Version NEW), screens only
+# Version NEW: the record keeps the day stem, the element balance and the solar term of birth. Not the birth date (never), and
+# not the three pillars unless asked: together they point back to one date. Turn on with UC_KEEP_PILLARS=1 or the admin setting.
+KEEP_PILLARS = os.environ.get("UC_KEEP_PILLARS") == "1"
+STEMS, BRANCHES = "甲乙丙丁戊己庚辛壬癸", "子丑寅卯辰巳午未申酉戌亥"
+TERMS = ["立春", "雨水", "驚蟄", "春分", "清明", "穀雨", "立夏", "小滿", "芒種", "夏至", "小暑", "大暑",
+         "立秋", "處暑", "白露", "秋分", "寒露", "霜降", "立冬", "小雪", "大雪", "冬至", "小寒", "大寒"]
+ELEMENT_KEYS = ("wood", "fire", "earth", "metal", "water")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 lock = threading.Lock()
@@ -67,7 +82,7 @@ watching = {}          # code -> when a phone last asked
 class Archive:
     """The record of the exhibition, written by one thread so that no request ever waits for the disk."""
 
-    FIELDS = ["time", "no", "stem", "hanja", "element", "yin", "from", "name", "movement", "clothes", "entered", "scanned", "photo"]
+    FIELDS = ["time", "no", "stem", "hanja", "element", "yin", "from", "term", "balance", "pillars", "name", "movement", "clothes", "entered", "scanned", "photo"]
 
     def __init__(self, root=None, mirror=None):
         self.root = root or os.environ.get("UC_DATA") or os.path.join(ROOT, "data")
@@ -86,6 +101,20 @@ class Archive:
 
     def photo(self, code, stem, data):
         self._put(("photo", time.time(), code, stem, data))
+
+    def backup(self, data):
+        """Version NEW: the world's operator backup, written by the same thread as everything else. Returns the file name."""
+        at = time.time()
+        name = "backup-" + time.strftime("%H%M%S", time.localtime(at)) + f"-{int(at * 1000) % 1000:03d}.json"
+        self._put(("backup", at, name, data))
+        return name
+
+    def latest_backup(self):
+        found = sorted(glob.glob(os.path.join(self.root, "*", "backups", "backup-*.json")))
+        if not found:
+            return None
+        with open(found[-1], encoding="utf-8") as f:
+            return json.load(f)
 
     def forget(self, code):
         self._put(("forget", code))
@@ -155,6 +184,14 @@ class Archive:
                 with open(os.path.join(folder, name + ".part"), "wb") as f:
                     f.write(data)
                 os.replace(os.path.join(folder, name + ".part"), os.path.join(folder, name))
+        elif job[0] == "backup":
+            _, at, name, data = job
+            for place in self._places():
+                folder = os.path.join(place, self._day(at), "backups")
+                os.makedirs(folder, exist_ok=True)
+                with open(os.path.join(folder, name + ".part"), "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False)
+                os.replace(os.path.join(folder, name + ".part"), os.path.join(folder, name))
         elif job[0] == "forget":
             for place in self._places():
                 for old in glob.glob(os.path.join(place, "*", "photos", f"*-{job[1]}.jpg")):
@@ -199,7 +236,7 @@ class Archive:
                     continue
                 r = rows.setdefault(code, {"code": code, "at": e.get("at"), "entered": False, "scanned": False, "photoDeleted": False})
                 if kind == "shot" or kind == "entered":
-                    r.update({k: e[k] for k in ("no", "stem", "hanja", "element", "yin", "born", "name", "persona", "clothes") if e.get(k) is not None})
+                    r.update({k: e[k] for k in ("no", "stem", "hanja", "element", "yin", "born", "name", "persona", "clothes", "term", "balance", "pillars") if e.get(k) is not None})
                 if kind == "entered":
                     r["entered"] = True
                 if kind == "scan":
@@ -221,7 +258,7 @@ class Archive:
         folder = os.path.join(self.root, day, "photos")
         return {
             "day": day, "visitors": len(vals), "entered": sum(r["entered"] for r in vals), "fromBirthday": sum(1 for r in vals if r.get("born")),
-            "scanned": sum(r["scanned"] for r in vals), "elements": by("element"), "stems": by("hanja"), "hours": dict(sorted(hours.items())),
+            "scanned": sum(r["scanned"] for r in vals), "elements": by("element"), "stems": by("hanja"), "terms": by("term"), "hours": dict(sorted(hours.items())),
             "dances": counts["dance"], "messages": counts["say"], "photos": len(glob.glob(os.path.join(folder, "*.jpg"))),
         }
 
@@ -234,11 +271,38 @@ class Archive:
         for r in sorted(rows.values(), key=lambda x: x["at"]):
             found = glob.glob(os.path.join(folder, f"*-{r['code']}.jpg"))
             w.writerow([time.strftime("%H:%M:%S", time.localtime(r["at"])), r.get("no", ""), r.get("stem", ""), r.get("hanja", ""), r.get("element", ""), "yin" if r.get("yin") else "yang",
-                        "birthday" if r.get("born") else "clothes", safe(r.get("name", "")), r.get("persona", ""), r.get("clothes", ""),
+                        "birthday" if r.get("born") else "clothes", r.get("term", ""), " ".join(f"{k}:{v}" for k, v in (r.get("balance") or {}).items()), r.get("pillars", ""),
+                        safe(r.get("name", "")), r.get("persona", ""), r.get("clothes", ""),
                         "yes" if r["entered"] else "no", "yes" if r["scanned"] else "no", os.path.basename(found[0]) if found else ""])
 
 
 archive = None
+
+
+def chart_fields(data):
+    """Version NEW: what of a chart the record may keep. Never a birth date; the three pillars only when asked."""
+    out = {}
+    chart = data.get("chart") if isinstance(data.get("chart"), dict) else {}
+    term = data.get("term", chart.get("term"))
+    if isinstance(term, dict):
+        term = term.get("hz")
+    if isinstance(term, str) and term in TERMS:
+        out["term"] = term
+    balance = data.get("balance", chart.get("balance"))
+    if isinstance(balance, dict):
+        clean = {k: round(float(v), 2) for k, v in balance.items() if k in ELEMENT_KEYS and isinstance(v, (int, float)) and 0 <= v <= 30}
+        if clean:
+            out["balance"] = clean
+    if KEEP_PILLARS or data.get("keepPillars") is True:
+        pills = []
+        for key in ("year", "month", "day"):
+            given = data.get("pillars") if isinstance(data.get("pillars"), dict) else {}
+            v = chart.get(key) or given.get(key)
+            if isinstance(v, (list, tuple)) and len(v) == 2 and v[0] in STEMS and v[1] in BRANCHES:
+                pills.append(v[0] + v[1])
+        if len(pills) == 3:
+            out["pillars"] = " ".join(pills)
+    return out
 
 
 def valid_code(code):
@@ -387,6 +451,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if url.path == "/api/lan":
             open_to_phones = self.server.server_address[0] != "127.0.0.1"
             return self.reply(200, {"ip": lan_ip() if open_to_phones else None, "port": self.server.server_address[1]})
+        if url.path in ("/api/backup", "/backup"):
+            try:
+                data = archive.latest_backup()
+            except (OSError, ValueError):
+                data = None
+            return self.reply(200, data) if data is not None else self.reply(404, {"error": "no backup"})
         if url.path == "/api/names":
             since = query.get("since", ["0"])[0]
             since = int(since) if since.isdigit() else 0
@@ -447,8 +517,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if data is None:
                 return None
             if data.get("event") in ("shot", "entered") and valid_code(data.get("code")):
-                archive.log(**{k: data.get(k) for k in ("event", "code", "no", "stem", "hanja", "element", "yin", "born", "name", "persona", "clothes")})
+                fields = {k: data.get(k) for k in ("event", "code", "no", "stem", "hanja", "element", "yin", "born", "name", "persona", "clothes")}
+                fields.update(chart_fields(data))
+                archive.log(**{k: v for k, v in fields.items() if v is not None})
             return self.reply(200, {"ok": True})
+        if path.path in ("/api/backup", "/backup"):
+            data = self.read_json(MAX_BACKUP)
+            if data is None:
+                return None
+            return self.reply(200, {"ok": True, "file": archive.backup(data)})
         if path.path == "/api/state":
             return self.post_state()
         return self.reply(404, {"error": "not found"})

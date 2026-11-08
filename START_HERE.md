@@ -1,3 +1,23 @@
+# 시작하기 — Version NEW
+
+지금 브랜치는 `version-new`예요. Version B에서 출발했어요.
+
+1. 실행은 Version B와 같아요: `scripts/start-mac.command`, 또는 `python3 scripts/serve.py 8080` 뒤에 `world.html`과 `aura.html`을 같은 크롬에서 열어요.
+2. 먼저 읽을 것 (Claude Code에도 첫 메시지로 이렇게 부탁해요):
+   - `CLAUDE.md`: 작업 규칙. Version NEW 규칙이 맨 위에 있어요.
+   - `design/version-new/BRIEF-2026-11-09.md`: 하연 님이 시킨 것과 그때 내린 결정 전부.
+   - `design/version-new/PLAN-VERSION-NEW.md`: 단계(N0–N7)와 화면별 규칙.
+   - `docs/OPERATIONS-NEW.md`: 전시 당일 체크리스트(관리자 메뉴 Shift+Alt+O, 초기화, 백업, 티저).
+3. 확인 주소:
+   - 월드: `world.html?debug=1`. N은 새 관객, D는 디버그, S는 소리.
+   - 카메라: `aura.html?sim=2`
+   - 휴대폰: QR 스캔 → `name.html`
+4. Version B로 돌아가려면 `git checkout version-b`. 자세한 건 VERSIONS.md에 있어요.
+
+---
+
+*아래는 Version B 이전, 처음 시작할 때의 안내예요 (기록용).*
+
 # 시작하기 (Claude Code)
 
 1. 이 폴더(unseen-chorus-v2)를 열고 터미널에서 `claude`를 실행해요.

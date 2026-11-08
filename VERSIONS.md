@@ -1,5 +1,32 @@
 # Versions
 
+## How to go back to Version B
+
+Version NEW lives on branch `version-new`. Version B is unchanged on branch `version-b` (and on GitHub).
+
+```bash
+git checkout version-b      # Version B
+git checkout version-new    # back to Version NEW
+```
+
+Both keep their residents per address (port) and their own world snapshot key (`closer.world.v2` is Version NEW's). To compare, run them on different ports from two copies of the folder.
+
+## Version NEW (9 Nov 2026 onward)
+
+Hayeon rebuilt the piece in the poster's aesthetic. Everything that was decided, and why, is in `design/version-new/BRIEF-2026-11-09.md` and `design/version-new/PROCESS-LOG.md`. The plan is `design/version-new/PLAN-VERSION-NEW.md`.
+
+**What changed**
+- **Look**: paper ground `#F6F4EF`, fine soft particles only, the ten-spirit palette, Instrument Serif italic + IBM Plex Mono + Inter. The fonts are in `vendor/fonts/`.
+- **Chart**: a birthday gives three pillars (year, month, day) and the solar term (`js/saju.js`, tests in `tests/saju.test.mjs`). The hour is not asked. The birth date never leaves the camera window.
+- **Camera**: the visitor enters a name and a birthday, stands easy, and has a photo taken. The aura builds around them: the season ground, the branches as surroundings, the self behind the head, the month stem and the useful element in the hands, the year stem worn. The face is always clear. Two people apart each have their own aura; close together, the auras connect.
+- **World**: a 50° high angle. A grey crowd stands for "not yet". An arrival lights up a grey person, the newcomer goes to the centre stage, and a FIFO queue waits below it. Meetings are clear (who fed whom, who won, the same element). There are also a lifecycle, a teaser, the operator menu (Shift+Alt+O), a watchdog and snapshots.
+- **Sound**: `js/aura-sound.js` (Tone.js in `vendor/Tone.js`). The element sets the material, 五音 the pitch, yin/yang the register, and the day branch's animal the rhythm.
+- **Phone** (`name.html`): name, photo, avatar (`js/avatar.js`), a reading (`js/reading.js`), find me, who you met, an invitation to come back with someone. Version B's messages are off by default.
+- **Server** (`scripts/serve.py`): the record adds the solar term and the element balance. The three pillars are kept only with `UC_KEEP_PILLARS=1` or the admin switch. A `/api/backup` route stores the world's operator backups in `data/<day>/backups/`, and phones may load the new page files.
+- **Admin**: a *Version NEW · World & centre stage* section (`settings.vnew`, docs/SETTINGS-NEW.md).
+- **Operations**: docs/OPERATIONS-NEW.md.
+
+
 ## How to go back to Version A
 
 Version A is kept in three places. Nothing in Version B changes them.

@@ -4,7 +4,23 @@
 
 Two screens, one PC, one Chrome. **Step 1 · Aura** (portrait monitor + webcam): come closer, your clothes are read as one of ten spirits (天干 = five elements × yin/yang), your aura blooms around you, and standing next to someone shows what your two spirits make together. An arrow fills up and shows the way; walk away and your aura flies into **Step 2 · World** (projector): a hand-drawn city where one of the grey people becomes you, in your clothes, with a name made from what you did, doing what you did. Neighbours gather and answer your song, anyone you meet is joined to you by a line of light that acts out your relation, and every few minutes the whole city falls to night for a 15-second song.
 
-**This is Version B.** [VERSIONS.md](VERSIONS.md) lists what changed from Version A and how to go back.
+**This is Version NEW** (branch `version-new`), built on Version B. [VERSIONS.md](VERSIONS.md) says what changed and how to go back to B.
+
+## Version NEW in short
+
+- **The poster's world.** Paper `#F6F4EF`, fine soft particles, one palette for the ten spirits. Type: Instrument Serif italic for the voice, IBM Plex Mono for small labels, Inter.
+- **A birthday becomes three pillars.** Year, month and day, plus the solar term of birth (`js/saju.js`). The hour is not asked. Stems are the person and what they carry: the self, one hand (month stem), the other hand (the useful element), something worn (year stem). Branches are the surroundings, and the solar term is the ground. On the camera screen the face is always clear.
+- **The camera screen** asks the name and the birthday, says *stand easy, the way you feel most like yourself*, takes the photo, builds the aura, and shows the QR. Two people apart each have their own aura; when they come close, the auras connect and their meeting plays.
+- **The world** (50° high angle) has a grey crowd: people without an aura yet. When a visitor enters, a grey person walks in and lights up as them, then goes to the centre to meet someone, large and on the beat. Elsewhere, meetings stay small. A queue, a lifecycle, a teaser and a hidden operator menu (Shift+Alt+O) keep it running all day: see [docs/OPERATIONS-NEW.md](docs/OPERATIONS-NEW.md).
+- **Sound**: one key, one room, one pulse (`js/aura-sound.js`). The element is the material, the day branch's animal is a rhythm.
+- **The phone** (`name.html`) shows the name, the photo, *you, in the world* (the avatar), a short reading of why the aura looks the way it does, *find me*, who you met at the centre, and an invitation to come back with someone.
+- **The design** behind all this is in `design/version-new/`: `BRIEF-2026-11-09.md` (Hayeon's instructions and every decision), `PLAN-VERSION-NEW.md`, `PROCESS-LOG.md`, `aura-logic.html`, `moodboard.html`, `storyboard.html`, `sound-demo.html`. Settings: [docs/SETTINGS-NEW.md](docs/SETTINGS-NEW.md).
+
+Running it is the same as Version B (below). The record and the phones work the same way, with the Version NEW additions described in *The record* and *Phones*.
+
+---
+
+*Version B, for reference:*
 
 Built from Hayeon's previous versions: **CLOSER** (Step 1 look), **v0.4** (Step 1 flow and sound, Step 2 world), **v0.3** (the hand-drawn city). PLAN.md is the design; CLAUDE.md the working rules.
 
@@ -49,10 +65,13 @@ The reveal card shows a QR code. A phone on the **same Wi-Fi** opens `name.html`
 - Turn **VPN off** on the exhibition computer (or allow local network access in it), and allow Python if the firewall asks. The server warns about a VPN when it starts, and prints a line when a phone opens the page or sends a name. Wi-Fi that isolates devices (many guest networks) blocks phones: use a hotspot and set `?wifi=name`.
 - If the wrong address appears in the QR: `UC_PHONE_IP=192.168.x.x python3 scripts/serve.py 8080`.
 - Typed names are personal data: they appear on the wall and in admin exports. "Clear all residents" in admin removes them. Reset a bad name with "Reset name".
+- **Version NEW:** the phone page draws the visitor's avatar and reading from what the camera tells it (the three pillars and the solar term; never the birth date), and shows who they met at the centre if the world reports it. Version B's messages are off by default (`MESSAGES` in name.html).
 
 ## The record
 
 The server writes the exhibition's record as it happens to `data/<day>/`: `visitors.csv`, `summary.json`, `photos/`, `visitors.jsonl`. admin.html shows the numbers. `data/` is not in git.
+
+**Version NEW** adds two columns, the solar term of birth and the element balance, and keeps the world's operator backups in `data/<day>/backups/`. The three pillars are kept only with `UC_KEEP_PILLARS=1` or the admin switch: together they point back to one birth date. The birth date itself is never kept.
 
 For a second copy, start the server with a USB drive or synced folder:
 
