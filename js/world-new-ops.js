@@ -1,0 +1,145 @@
+// CLOSER · Version NEW — the world page around js/world-new-world.js: the channel from the camera, the phones,
+// the hidden operator menu, snapshots, the live loop with a watchdog and level of detail, deterministic exports.
+// See docs/WORLD-NEW.md.
+import { createWorld } from './world-new-world.js';
+import { UW, UH } from './world-new-art.js';
+import { SAJU } from './saju.js';
+import { AURA_SOUND } from './aura-sound.js';
+import { createChannel } from './channel.js';
+import { loadSettings } from './settings.js';
+import { followNames, tellPhone } from './names.js';
+
+const QS = new URLSearchParams(location.search);
+const SNAP_KEY = 'closer.world.new';
+const NOUN = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'a sun', '丁': 'a candle', '戊': 'a mountain', '己': 'a garden', '庚': 'a rock', '辛': 'a jewel', '壬': 'a river', '癸': 'a drop of rain' };
+const SPIRIT = { '甲': 'Great Tree', '乙': 'Vine & Blossom', '丙': 'Sun', '丁': 'Candle & Star', '戊': 'Mountain', '己': 'Field & Garden', '庚': 'Rock & Iron', '辛': 'Jewel', '壬': 'Ocean & River', '癸': 'Rain & Dew' };
+
+export function startWorld() {
+  const settings = loadSettings();
+  // ── sound: only after a key (S) or the kiosk's autoplay flag ──
+  const sound = {
+    on: false,
+    async toggle() { if (!this.on) { try { await AURA_SOUND.start(); this.on = true; setVolume(); } catch (e) { console.warn('[world] sound', e); } } else this.on = false; },
+    call(day, branch, at, opts) { if (this.on && branch) try { AURA_SOUND.call(day, branch, at, opts); } catch (e) {} },
+    noticed() { if (this.on) try { AURA_SOUND.UI.noticed(); } catch (e) {} },
+    meeting(S) { if (!this.on || !S.ev) return; try { const A = { day: S.a.day, branch: S.a.branch || '子' }, B = { day: S.b.day, branch: S.b.branch || '子' };
+      if (S.ev.inner) AURA_SOUND.meeting(S.ev, A, B); else AURA_SOUND.relation(S.ev.outer, A, B); } catch (e) { console.warn(e); } },
+  };
+  const setVolume = () => { try { const v = Math.max(.001, (settings.vnew && settings.vnew.soundVolume) ?? settings.worldVolume ?? .7); window.Tone.Destination.volume.value = 20 * Math.log10(v); } catch (e) {} };
+  // ── storage: a snapshot in localStorage (same Chrome as aura.html; small: ≤ ~100 people × ~0.4 kB) ──
+  const storage = {
+    save(d) { try { localStorage.setItem(SNAP_KEY, JSON.stringify(d)); } catch (e) {} },
+    load() { try { return JSON.parse(localStorage.getItem(SNAP_KEY) || 'null'); } catch (e) { return null; } },
+    clear() { try { localStorage.removeItem(SNAP_KEY); } catch (e) {} },
+  };
+  // ── the phones (Version B's relay through scripts/serve.py: /api/names, /api/state) ──
+  let watched = new Set(); const liveSent = new Map(), liveSec = settings.liveSec || 300;
+  const report = p => {
+    if (!p || !p.code) return;
+    const met = p.lastMet ? { name: p.lastMet.name || null, stem: p.lastMet.day, noun: NOUN[p.lastMet.day], relation: p.lastMet.outer ? p.lastMet.outer.type : null } : null;
+    const r = { state: 'world', v: 'new', stem: p.day, hanja: p.day, spirit: SPIRIT[p.day], name: p.name || null, liveUntil: p.liveUntil || 0, now: meetLine(p), feed: [], sayTo: null,
+      dancing: (p.findUntil || 0) > world.W.t, arriving: p.state === 'convert' || p.state === 'enterNew', onStage: p.state === 'stage', chorus: world.W.teaser.on,
+      waiting: world.W.queue.includes(p.id) && p.state !== 'stage', teaser: world.W.teaser.on, met: p.metList || [], lastMet: met,
+      chart: p.full ? { year: p.chart.pillars.year, month: p.chart.pillars.month, day: p.chart.pillars.day, term: p.chart.term, useful: p.chart.useful } : null };
+    const text = JSON.stringify(r); if (liveSent.get(p.code) !== text) { liveSent.set(p.code, text); tellPhone(p.code, r); }
+  };
+  const onEvent = (kind, a, b, ev) => {
+    if (kind === 'arrived' && a.code) { a.liveUntil = Date.now() / 1000 + liveSec; report(a); }
+    if (kind === 'meet' || kind === 'parted') { for (const p of [a, b]) if (p && p.code) report(p); }
+    if (kind === 'waiting' && a.code) report(a);
+    if (kind === 'teaser') { document.body.classList.toggle('teaser', !!a); for (const p of world.auraHolders()) if (p.code && (p.liveUntil || 0) > Date.now() / 1000) report(p); }
+  };
+  const world = createWorld({ SAJU, sound, storage, onEvent });
+  world.applyVnew(settings.vnew || {});   // operator settings (js/settings.js · docs/SETTINGS-NEW.md); CFG holds the defaults
+  if (QS.has('cap')) world.CFG.auraCap = +QS.get('cap');
+  function meetLine(p) {
+    const S = world.W.stage; if (!(S.a === p || S.b === p) || !S.ev) return null;
+    const o = p === S.a ? S.b : S.a, who = o.name || NOUN[o.day], me = p === S.a ? 'A' : 'B', x = S.ev.outer;
+    if (x.type === '合') return { title: `You and ${who} fuse into ${x.into}.` };
+    if (x.type === '生') return { title: x.from === me ? `You feed ${who}.` : `${who} feeds you.` };
+    if (x.type === '剋') return { title: x.from === me ? `You hold ${who} in your colour.` : `${who} holds you in their colour.` };
+    if (x.type === '比和') return { title: `You and ${who} are the same element.` };
+    if (x.type === '沖') return { title: `You and ${who} spring apart — and spark.` };
+    return null;
+  }
+  if (QS.get('names') !== '0') {
+    followNames((code, name) => { world.rename(code, name); const p = world.find(code); if (p) report(p); },
+      { dance: code => { world.findMe(code, 6); report(world.find(code)); }, say: () => {}, watching: codes => { watched = new Set(codes); } });
+    setInterval(() => { for (const code of watched) { const p = world.find(code); if (p && (p.liveUntil || 0) > Date.now() / 1000) report(p); } for (const c of liveSent.keys()) if (!watched.has(c)) liveSent.delete(c); }, 1000);
+  }
+  // ── the camera screen: Version NEW 'enter', and Version B 'arrival' (stem only) ──
+  createChannel({ onMessage: m => {
+    if (m.type === 'enter') world.enter(m);
+    if (m.type === 'arrival') world.enter({ id: m.id, stem: m.stem, name: m.name || null, code: m.code || null, no: m.no ?? null });
+    if (m.type === 'find' && m.id) world.findMe(m.id, 6);
+    if (m.type === 'name' && m.id) world.rename(m.id, m.name);
+  } });
+  // ── admin.html, over its own channel ──
+  createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
+    if (m.type === 'hide') world.hide(m.id);
+    if (m.type === 'clear') { storage.clear(); world.reset({ seed: Date.now() % 100000 }); }
+    if (m.type === 'chorus' || m.type === 'teaser') world.playTeaser();
+    if (m.type === 'simulate') testArrival();
+    if (m.type === 'config' && m.settings) { Object.assign(settings, m.settings); world.applyVnew(settings.vnew || {}); setVolume(); }
+  } });
+  function testArrival() { const r = Math.random, d = SAJU.chart(1955 + Math.floor(r() * 54), 1 + Math.floor(r() * 12), 1 + Math.floor(r() * 28));
+    world.enter({ type: 'enter', id: 'k' + Date.now().toString(36) + Math.floor(r() * 1e4), name: null, chart: { year: d.pillars.year, month: d.pillars.month, day: d.pillars.day, term: d.term, useful: d.useful, strong: d.strong } }); }
+
+  // ── the hidden operator menu: Shift+Alt+O, or hold ` for 3 s ──
+  const op = document.getElementById('op'), $ = id => document.getElementById(id); let resetArmed = 0, tickHeld = 0;
+  const opOpen = v => { op.style.display = v ? 'block' : 'none'; if (v) opStatus(); };
+  function opReset() { if (performance.now() - resetArmed < 3000) { storage.clear(); world.reset({ seed: Date.now() % 100000 }); resetArmed = 0; $('opReset').textContent = '1 · Reset to 0 visitors (press twice)'; }
+    else { resetArmed = performance.now(); $('opReset').textContent = '1 · Press again within 3 s to reset'; } }
+  function opBackup() { const d = world.snapshotData(), out = { exported: d.savedAt, note: 'CLOSER world backup — no birthdays are kept', visitors: d.people.map(p => ({ id: p.id, name: p.name, code: p.code, pillars: p.chart.pillars, term: p.chart.term || null, useful: p.chart.useful, created: p.created })) };
+    try { const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'closer-world-backup-' + d.savedAt.replace(/[:.]/g, '-') + '.json'; a.click(); } catch (e) {}
+    fetch('/api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).catch(() => {}); }
+  function opStatus() { if (op.style.display !== 'block') return; const s = world.stats(), up = (performance.now() - started) / 1000;
+    $('opStatus').textContent = `fps ${world.dbg.fps.toFixed(0)} · frame ${world.dbg.frameMs.toFixed(1)} ms · lod ${s.lod}\npeople: grey ${s.grey} · aura ${s.aura}/${world.CFG.auraCap}\nqueue ${s.queue} · held ${s.held}\nstage ${s.stage}\nteaser ${s.teaser ? 'playing' : 'idle'}\nuptime ${Math.floor(up / 60)} min · errors ${s.errors}\nsound ${sound.on ? 'on' : 'off'}`; }
+  $('opReset').onclick = opReset; $('opBackup').onclick = opBackup; $('opTeaser').onclick = () => world.playTeaser(); $('opClose').onclick = () => opOpen(false);
+  addEventListener('keydown', e => {
+    if (e.shiftKey && e.altKey && e.code === 'KeyO') { opOpen(op.style.display !== 'block'); e.preventDefault(); return; }
+    if (e.key === '`' && !e.repeat) tickHeld = performance.now();
+    if (e.key === '`' && e.repeat && tickHeld && performance.now() - tickHeld > 3000) { opOpen(true); tickHeld = 0; }
+    if (op.style.display === 'block') { if (e.key === '1') opReset(); if (e.key === '2') opBackup(); if (e.key === '3') world.playTeaser(); if (e.key === 'Escape') opOpen(false); return; }
+    if (e.key === 'd' || e.key === 'D') world.dbg.on = !world.dbg.on;
+    if (e.key === 's' || e.key === 'S') sound.toggle();
+    if (world.W.teaser.on) return;   // no interaction while the teaser plays
+    if (e.key === 'n' || e.key === 'N') testArrival();
+  });
+  addEventListener('keyup', e => { if (e.key === '`') tickHeld = 0; });
+
+  // ── exports: deterministic, with scripted arrivals (?script=1, window.renderKV) ──
+  const SCRIPT = () => [[5, { id: 's1', name: 'a river at noon', birthday: '1995-03-12' }], [26, { id: 's2', name: 'first frost', birthday: '1989-07-23' }], [28.5, { id: 's3', name: 'a quiet lamp', birthday: '1999-08-03' }],
+    [31, { id: 's4', name: 'morning field', birthday: '2001-05-20' }], [33.5, { id: 's5', name: 'the jewel', birthday: '1993-10-09' }], [36, { id: 's6', name: 'salt wind', birthday: '1986-01-15' }]];
+  const scripted = () => { world.reset({ seed: 2026, script: SCRIPT(), residents: 8 }); world.CFG.auraCap = 12; world.W.autoTeaser = false; world.W.exportMode = true; };
+  function simTo(t) { if (!world.W || !world.W.exportMode || t < world.W.t) scripted(); while (world.W.t < t - 1e-6) world.step(Math.min(1 / 30, t - world.W.t)); }
+  window.renderKV = (c, scale, t, grain = true) => { window.__exporting = true; simTo(t); c.width = UW * scale; c.height = UH * scale; const g = c.getContext('2d'); g.setTransform(scale, 0, 0, scale, 0, 0);
+    world.drawScene(g, t, scale);
+    if (grain) { const img = g.getImageData(0, 0, c.width, c.height), d = img.data; for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 10; d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(img, 0, 0); }
+    world.drawFooter(g); };
+  window.__world = world; window.__enter = m => world.enter(m);
+
+  // ── the live loop: fixed step 30 Hz, draw ≤ 60 fps, watchdog, level of detail ──
+  const cv = document.getElementById('kv'); cv.width = UW; cv.height = UH; const g0 = cv.getContext('2d'); const started = performance.now();
+  if (QS.get('script') === '1') scripted();
+  else if (QS.get('fresh') === '1' || !world.restoreSnapshot()) world.reset({ seed: Date.now() % 100000 });
+  if (QS.has('debug')) world.dbg.on = true;
+  const fpsCap = QS.get('fps') === '0' ? 0 : 1000 / 61;
+  let prev = performance.now(), acc = 0, last = 0, fpsT = performance.now(), frames = 0;
+  const loop = now => {
+    requestAnimationFrame(loop); if (window.__exporting) return;
+    if (now - last < fpsCap) return; const dt = Math.min(.25, (now - prev) / 1000); prev = now; last = now;
+    try {
+      acc += dt; while (acc >= 1 / 30) { world.step(1 / 30); acc -= 1 / 30; }
+      const t0 = performance.now(); world.drawScene(g0, world.W.t, 1); world.drawFooter(g0); world.dbg.frameMs = world.dbg.frameMs * .9 + (performance.now() - t0) * .1;
+    } catch (err) {   // watchdog: log; restore the last snapshot; if it keeps failing, free the stage only
+      console.error('[world] frame error', err); const W = world.W; W.errors.push(performance.now()); W.errors = W.errors.filter(x => performance.now() - x < 10000);
+      if (W.errors.length >= 3) world.recover(); else { const errs = W.errors; if (world.restoreSnapshot()) world.W.errors = errs; }
+      acc = 0;
+    }
+    frames++; if (now - fpsT > 1000) { world.dbg.fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; opStatus();
+      const W = world.W; if (world.dbg.frameMs > 13 && W.lod < 2) W.lod++; else if (world.dbg.frameMs < 7 && W.lod > 0) W.lod--; }
+  };
+  requestAnimationFrame(loop);
+  return world;
+}

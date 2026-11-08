@@ -1,0 +1,114 @@
+// CLOSER · Version NEW — the world's art: palette, soft sprites, element faces, aura-character bodies.
+// Ported from design/version-new/world-proto.html (v2). Pure drawing helpers, no world state.
+// ═══════════════ the element face — self-contained, copy verbatim into the camera prototype ═══════════════
+// drawElementFace(g, stem, x, y, r, t, alpha): the day stem's element where a face would be (or as a halo behind a head).
+// Fine, soft particles only. r ≈ the face radius in px.
+const FACE_SPRITES = new Map();
+function faceSprite(h, s, l) {   // a soft round dot, cached per colour; no hard edge
+  const k = h + ',' + s + ',' + l; if (FACE_SPRITES.has(k)) return FACE_SPRITES.get(k);
+  const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
+  gr.addColorStop(0, `hsla(${h},${s}%,${l}%,1)`); gr.addColorStop(.28, `hsla(${h},${s}%,${l}%,.75)`); gr.addColorStop(1, `hsla(${h},${s}%,${l}%,0)`);
+  x.fillStyle = gr; x.fillRect(0, 0, 48, 48); FACE_SPRITES.set(k, c); return c;
+}
+function faceDot(g, c, x, y, r, a) { if (a <= 0 || r <= 0) return; const k = g.globalAlpha; g.globalAlpha = k * Math.min(1, a); g.drawImage(faceSprite(c[0], c[1], c[2]), x - r, y - r, r * 2, r * 2); g.globalAlpha = k; }
+const FACE_COL = { '甲': [158, 52, 46], '乙': [96, 52, 58], '丙': [8, 84, 60], '丁': [26, 92, 64], '戊': [40, 86, 56], '己': [46, 78, 64], '庚': [212, 30, 62], '辛': [336, 40, 80], '壬': [210, 72, 44], '癸': [192, 62, 70] };
+function drawElementFace(g, stem, x, y, r, t, alpha = 1) {
+  const c = FACE_COL[stem], L = (d) => [c[0], c[1], Math.min(94, c[2] + d)], a = alpha, ph = (x * .013 + y * .007);
+  faceDot(g, L(14), x, y, r * 2.1, .28 * a);                                  // the soft glow every face sits in
+  switch (stem) {
+    case '甲': {  // a green bud of light, two small leaves breathing
+      for (let i = 0; i < 6; i++) faceDot(g, i < 3 ? c : L(14), x, y + r * (.55 - i * .26), r * (.62 - i * .06), .55 * a);
+      const f = Math.sin(t * 2 + ph) * .12; faceDot(g, L(8), x - r * (.7 + f), y - r * .1, r * .42, .5 * a); faceDot(g, L(8), x + r * (.7 + f), y - r * .25, r * .42, .5 * a); break; }
+    case '乙': {  // a curling leaf
+      for (let i = 0; i < 9; i++) { const u = i / 8, an = u * 4.2 + t * .6 + ph, rr = r * (.85 - u * .55); faceDot(g, i % 3 ? c : L(16), x + Math.cos(an) * rr, y + Math.sin(an) * rr * .9, r * (.36 - u * .14), .6 * a); } break; }
+    case '丙': {  // a flickering red-orange gradient flame
+      const fl = (k) => Math.sin(t * 9 + k + ph) * .12 + Math.sin(t * 13.7 + k * 2) * .06;
+      faceDot(g, [4, 82, 54], x + r * fl(0) * .5, y + r * .25, r * .95, .7 * a);
+      faceDot(g, [14, 92, 60], x + r * fl(1) * .7, y - r * .15, r * .78, .7 * a);
+      faceDot(g, [26, 96, 66], x + r * fl(2), y - r * .55, r * .56, .75 * a);
+      faceDot(g, [44, 98, 76], x + r * fl(3) * 1.3, y - r * .9, r * .34, .8 * a);
+      for (let i = 0; i < 4; i++) { const u = ((t * .9 + i / 4 + ph) % 1); faceDot(g, [30, 96, 70], x + Math.sin(i * 2.1 + t * 3) * r * .4, y - r * (.6 + u * 1.2), r * .12 * (1 - u), .7 * (1 - u) * a); } break; }
+    case '丁': {  // a small candle flame, steady at the base
+      const fl = Math.sin(t * 8 + ph) * .08; faceDot(g, [20, 90, 58], x, y + r * .2, r * .55, .6 * a);
+      faceDot(g, [30, 96, 66], x + r * fl, y - r * .2, r * .42, .75 * a); faceDot(g, [44, 98, 80], x + r * fl * 1.6, y - r * .6, r * .24, .85 * a); faceDot(g, [48, 100, 94], x, y, r * .16, .9 * a); break; }
+    case '戊': {  // a warm ochre stone glow
+      faceDot(g, c, x - r * .35, y + r * .25, r * .6, .6 * a); faceDot(g, c, x + r * .35, y + r * .25, r * .6, .6 * a); faceDot(g, L(10), x, y - r * .3, r * .62, .65 * a); faceDot(g, L(26), x, y, r * .3, .5 * a); break; }
+    case '己': {  // a soft wheat-gold haze with drifting motes
+      faceDot(g, c, x, y, r * .95, .5 * a); faceDot(g, L(18), x, y - r * .1, r * .5, .45 * a);
+      for (let i = 0; i < 5; i++) { const an = i * 1.26 + t * .4 + ph; faceDot(g, L(22), x + Math.cos(an) * r * 1.1, y + Math.sin(an) * r * .7, r * .13, .7 * a); } break; }
+    case '庚': {  // a pale silver facet glow, one glint going round
+      faceDot(g, L(10), x, y, r * .55, .55 * a);
+      for (let i = 0; i < 6; i++) { const an = i / 6 * Math.PI * 2 + Math.PI / 6; faceDot(g, i % 2 ? c : L(20), x + Math.cos(an) * r * .72, y + Math.sin(an) * r * .72, r * .26, .6 * a); }
+      const gl = t * 1.2 + ph; faceDot(g, [210, 30, 96], x + Math.cos(gl) * r * .72, y + Math.sin(gl) * r * .72, r * .2, .9 * a); break; }
+    case '辛': {  // a pink-white jewel with a soft four-way sparkle
+      faceDot(g, L(8), x, y, r * .45, .8 * a); faceDot(g, [40, 80, 96], x, y, r * .2, .95 * a);
+      const tw = .5 + .5 * Math.sin(t * 3 + ph);
+      for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + .3; for (let k = 1; k <= 3; k++) faceDot(g, [36, 70, 92], x + Math.cos(an) * r * k * .32, y + Math.sin(an) * r * k * .32, r * (.16 - k * .03), (.8 - k * .2) * tw * a); } break; }
+    case '壬': {  // a deep blue orb, a wave band turning across it
+      faceDot(g, c, x, y, r * .85, .7 * a);
+      for (let i = 0; i < 9; i++) { const u = i / 8 - .5, w = Math.sin(u * 6 + t * 2 + ph) * r * .22; faceDot(g, L(28), x + u * r * 1.5, y + w, r * .16, .7 * a); } break; }
+    case '癸': {  // a pale blue dew drop, now and then a drip
+      faceDot(g, c, x, y + r * .25, r * .62, .7 * a); faceDot(g, c, x, y - r * .2, r * .38, .65 * a); faceDot(g, c, x, y - r * .55, r * .2, .6 * a);
+      faceDot(g, [190, 40, 94], x - r * .18, y + r * .05, r * .14, .9 * a);
+      const u = ((t * .35 + ph) % 1); if (u > .6) faceDot(g, c, x, y + r * (.9 + (u - .6) * 3), r * .12, (1 - u) * 2 * a); break; }
+  }
+}
+// ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const UW = 1920, UH = 1080, TAU = Math.PI * 2;
+const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+const P = { '甲': [158, 52, 46], '乙': [96, 52, 58], '丙': [8, 84, 60], '丁': [26, 92, 64], '戊': [40, 86, 56], '己': [46, 78, 64], '庚': [212, 30, 62], '辛': [36, 62, 72], '壬': [202, 70, 52], '癸': [186, 66, 62] };
+const KEYS = Object.keys(P), GREY = [222, 8, 66], GREY_D = [222, 8, 50];
+const EL = { '甲': 'wood', '乙': 'wood', '丙': 'fire', '丁': 'fire', '戊': 'earth', '己': 'earth', '庚': 'metal', '辛': 'metal', '壬': 'water', '癸': 'water' };
+const ELCOL = { wood: P['甲'], fire: P['丙'], earth: P['戊'], metal: P['庚'], water: P['壬'] };
+const GEN = { wood: 'fire', fire: 'earth', earth: 'metal', metal: 'water', water: 'wood' };
+const LIGHT = new Map(), DEEP = new Map();   // memoised colour variants: no new arrays in the draw loop
+const light = (c, d) => { const k = ((c[0] * 128 + c[1]) * 128 + c[2]) * 64 + Math.round(d); let v = LIGHT.get(k); if (!v) { v = [c[0], c[1], Math.min(92, c[2] + Math.round(d))]; if (LIGHT.size > 5000) LIGHT.clear(); LIGHT.set(k, v); } return v; };
+const deep = c => { const k = (c[0] * 128 + c[1]) * 128 + c[2]; let v = DEEP.get(k); if (!v) { v = [c[0], c[1] * .55, c[2] * .55]; DEEP.set(k, v); } return v; };
+const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round);
+// all particles soft (the sprite never has a hard core); colours are quantised so the cache stays bounded (BRIEF B7: fine and soft, never obviously large)
+const dotC = new Map();
+function sprite(c, hard) {   // numeric key, no string building per dot (fewer allocations, steadier frames)
+  const h = Math.round(c[0]) % 360, sa = Math.round(c[1] / 2), l = Math.round(c[2] / 2), hd = Math.round(Math.min(.3, hard) * 20), k = ((h * 64 + sa) * 64 + l) * 8 + hd;
+  let cv = dotC.get(k); if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24), q = [h, sa * 2, l * 2];
+  gr.addColorStop(0, hsl(...q, 1)); gr.addColorStop(hd / 20, hsl(...q, .7)); gr.addColorStop(1, hsl(...q, 0)); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); if (dotC.size > 6000) dotC.clear(); dotC.set(k, cv); return cv; }
+function dot(g, c, x, y, r, a = 1, hard = .25) { if (a <= 0.003 || r <= 0) return; hard = Math.min(.3, hard); const k = g.globalAlpha; g.globalAlpha = Math.min(1, a) * k; g.drawImage(sprite(c, hard), x - r, y - r, 2 * r, 2 * r); g.globalAlpha = k; }
+const ELEV = 50 * Math.PI / 180, SQ = Math.sin(ELEV), UP = Math.cos(ELEV);
+function dotE(g, c, x, y, rx, ry, a = 1, hard = .25) { if (a <= 0.003 || rx <= 0) return; const k = g.globalAlpha; g.globalAlpha = Math.min(1, a) * k; g.drawImage(sprite(c, Math.min(.3, hard)), x - rx, y - ry, 2 * rx, 2 * ry); g.globalAlpha = k; }   // an ellipse, no save/restore
+function floorDot(g, c, x, y, R, a, hard = .25) { dotE(g, c, x, y, R, R * SQ, a, hard); }
+
+// ─────────────── characters ───────────────
+const YIN = { '乙': 1, '丁': 1, '己': 1, '辛': 1, '癸': 1 };
+const FORM = {   // a point of the body in unit height (feet 0, up negative). Smoothed: no spikes.
+  '甲': r => { if (r() < .32) { const a = r() * TAU, d = Math.sqrt(r()); return [Math.cos(a) * d * .2, -.72 + Math.sin(a) * d * .14]; } const v = r() * .72; return [(r() * 2 - 1) * (.08 + .015 * v), -v]; },
+  '乙': r => { if (r() < .2) { const s = r() < .5 ? -1 : 1, a = r() * TAU, d = Math.sqrt(r()) * .07; return [s * .12 + Math.cos(a) * d, -(.42 + (s > 0 ? .18 : 0)) + Math.sin(a) * d]; } const v = r() * .8; return [.06 * Math.sin(v * 7) + (r() * 2 - 1) * .055, -v]; },
+  '丙': r => { const a = r() * TAU, d = Math.pow(r(), .55) * .25; return [Math.cos(a) * d, -.4 + Math.sin(a) * d * 1.05]; },
+  '丁': r => { const v = r() * .82, k = v / .82, w = .15 * Math.sqrt(Math.max(0, k * (1 - k))) * 2 * (1 - k * .4); return [(r() * 2 - 1) * w, -v]; },
+  '戊': r => { const v = r() * .6, k = v / .6, w = .27 * (1 - k) * (1 - k * .15) + .03 * Math.sin(k * Math.PI); return [(r() * 2 - 1) * w, -v]; },
+  '己': r => { const v = r() * .48, k = v / .48; return [(r() * 2 - 1) * .29 * Math.sqrt(1 - k * k), -v]; },
+  '庚': r => { const v = r() * .78, k = v / .78, w = .15 * (k > .82 ? Math.sqrt(1 - ((k - .82) / .18) ** 2) : 1); return [(r() * 2 - 1) * w, -v]; },
+  '辛': r => { const v = r() * .82, k = v / .82, w = .17 * Math.pow(1 - Math.abs(2 * k - 1), .8); return [(r() * 2 - 1) * w, -v]; },
+  '壬': r => { const v = r() * .78, w = .11 + .035 * Math.sin(v * 6); return [(r() * 2 - 1) * w + (v > .6 ? (v - .6) * .9 : 0), -v]; },
+  '癸': r => { const v = r() * .76, k = v / .76, w = .16 * (k < .4 ? Math.sqrt(1 - ((.4 - k) / .4) ** 2) : (1 - k) / .6); return [(r() * 2 - 1) * Math.max(.012, w), -v]; },
+  grey: r => { const v = r() * .78, k = v / .78, w = .1 * Math.sqrt(1 - Math.pow(Math.abs(2 * k - 1), 6)) + .02; return [(r() * 2 - 1) * w, -v]; },
+};
+const TOP = { '甲': .86, '乙': .82, '丙': .67, '丁': .84, '戊': .62, '己': .5, '庚': .8, '辛': .84, '壬': .8, '癸': .78, grey: .8 };
+const PATTERN = { wood: (x, y) => Math.floor(x * 44 + 10) % 2 === 0, fire: (x, y, k) => k < .22, earth: (x, y) => Math.floor(-y * 26) % 2 === 0,
+  metal: (x, y) => (Math.floor(x * 30 + 10) + Math.floor(-y * 30)) % 2 === 0, water: (x, y) => Math.floor((-y + .03 * Math.sin(x * 40)) * 24) % 2 === 0 };
+// each body is drawn once into a small bitmap (fast: one drawImage per person per frame); the motion moves the bitmap
+const BU = 120, BW = 90, BH = 140;   // bitmap: unit height in px, size
+function bodyBitmap(p, kind, RS) {
+  const key = kind + RS; p.bmp = p.bmp || {}; if (p.bmp[key]) return p.bmp[key];
+  const q = RS * .6, c = document.createElement('canvas'); c.width = Math.ceil(BW * q); c.height = Math.ceil(BH * q); const g = c.getContext('2d'); g.scale(q, q);   // about the size it is shown at
+  const r = rng(p.seed + (kind === 'grey' ? 7 : 3)), form = kind === 'grey' ? 'grey' : p.day, f = FORM[form], k = YIN[form] ? .9 : 1, sx = .9 + p.wide * .25, sy = .9 + p.tall * .2;
+  const n = kind === 'grey' ? 140 : (YIN[form] ? 240 : 210), pat = kind === 'grey' ? null : PATTERN[EL[p.year]];
+  const cloth = kind === 'grey' ? GREY_D : deep(P[p.year]), trim = kind === 'grey' ? GREY : light(P[p.month], 6);
+  for (let i = 0; i < n; i++) { const [x, y] = f(r), on = pat ? pat(x, y, r()) : r() < .3;
+    dot(g, on ? trim : cloth, BW / 2 + x * k * sx * BU, BH - 6 + y * k * sy * BU, kind === 'grey' ? 3.6 : 3.9, .9, .22); }
+  p.bmp[key] = c; p.headU = -(TOP[form] * k * sy + .1); return c;
+}
+
+export { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
+  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap };
