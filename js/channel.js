@@ -59,3 +59,17 @@ export function arrivalMessage({ id, stem, ratio, bw, time, pairId = null, rel =
     at: now.toISOString(),
   };
 }
+
+/**
+ * Version NEW: the message aura.html sends when a visitor walks into the world.
+ * chart: SAJU.chart(y, m, d) — three pillars, the solar term, balance, strength, useful element.
+ *        The birthday itself never leaves aura.html (the pillars are sent, not the date).
+ * Without a birthday (stand still / clothing colour), chart is null and only `stem` is known.
+ * pairId: shared by two people who were connected at the camera when they left.
+ */
+export function enterMessage({ id, name = null, code = null, no = null, chart = null, stem = null, pairId = null, shirt = null, accent = null, hair = null, motion = null, photo = false, now = new Date() }){
+  const round = v => v ? { h: Math.round(v.h), s: Math.round(v.s), l: Math.round(v.l) } : null;
+  const c = chart ? { year: chart.pillars.year, month: chart.pillars.month, day: chart.pillars.day, term: chart.term, useful: chart.useful, strong: chart.strong,
+    balance: Object.fromEntries(Object.entries(chart.balance).map(([e, v]) => [e, Math.round(v * 100) / 100])) } : null;
+  return { type: 'enter', v: 'new', id, name, code, no, chart: c, stem: c ? c.day[0] : stem, pairId, shirt: round(shirt), accent: round(accent), hair: round(hair), motion, photo: !!photo, at: now.toISOString() };
+}
