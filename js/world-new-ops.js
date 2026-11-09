@@ -144,7 +144,7 @@ export function startWorld() {
   // ── the live loop: fixed step 30 Hz, draw ≤ 60 fps, watchdog, level of detail ──
   const cv = document.getElementById('kv'); cv.width = UW; cv.height = UH;
   // projectors wash colour out: a little lift, done by the GPU (10:41); ?grade=0 turns it off
-  if (QS.get('grade') !== '0') cv.style.filter = 'saturate(1.25) contrast(1.05)';
+  const grade = QS.get('grade') !== '0'; if (grade) cv.style.filter = 'saturate(1.25) contrast(1.05)'; world.setClearPaper(grade);
   const g0 = cv.getContext('2d'); const started = performance.now();
   if (QS.get('script') === '1') scripted();
   else if (QS.get('fresh') === '1' || !world.restoreSnapshot()) world.reset({ seed: Date.now() % 100000 });

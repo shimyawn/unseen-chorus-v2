@@ -29,7 +29,7 @@ const ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
 const back = k => { k = Math.max(0, Math.min(1, k)); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };   // snap with a small overshoot
 const win = (e, a, b, r = .5) => ease((e - a) / r) * (1 - ease((e - (b - r)) / r));
 // ─────────────── people ───────────────
-let W = null;
+let W = null, clearPaper = false;
 function newId(prefix) { return prefix + (W.nextId++).toString(36); }
 function makeGrey(x, y, ang) { const r = W.r;
   return { kind: 'grey', id: newId('g'), x, y, ang, v: CFG.walk[0] + r() * (CFG.walk[1] - CFG.walk[0]), s: .95 + r() * .25, sT: 1, state: 'wander', seed: Math.floor(r() * 1e9),
@@ -411,7 +411,9 @@ function drawStageWords(g, t) {
 }
 
 function drawScene(g, t, RS = 1) {
-  g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, UW, UH);
+  // with the projector colour lift on (a CSS filter on the canvas), the paper is left transparent so the page's own #F6F4EF shows through
+  // unchanged — the same cream as the poster (10:46); exports and ?grade=0 paint the paper as before
+  if (clearPaper && !W.exportMode) g.clearRect(0, 0, UW, UH); else { g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, UW, UH); }
   const S = W.stage, on = S.a && S.b && (S.state === 'meet' || S.state === 'part');
   const gap = 150, seg = (p0, p1, c) => { g.strokeStyle = c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.stroke(); };
   seg(LINE_A, [MEET[0] - DIR[0] * (SPOT + gap), MEET[1] - DIR[1] * (SPOT + gap) * SQ], on ? hsl(P[S.a.day][0], P[S.a.day][1], 42, .5) : 'rgba(20,24,36,.1)');
@@ -469,5 +471,5 @@ function applyVnew(v = {}) { const n = x => (typeof x === 'number' && Number.isF
   applySettings({ auraCap: n(v.auraCap), lifetime: v.lifetimeMin != null ? n(v.lifetimeMin * 60) : undefined, greyMin: n(v.greyMin), greyMax: n(v.greyMax), totalCap: n(v.totalCap),
     meet: n(v.meetSec), meetBusy: n(v.meetBusySec), crowdMeet: n(v.crowdMeetSec), queueCap: n(v.queueCap), idleWait: n(v.idleWaitSec),
     teaserGap: v.teaserEveryMin != null ? n(v.teaserEveryMin * 60) : undefined, teaserQuiet: n(v.teaserQuietSec) }); }
-return { CFG, dbg, get W() { return W; }, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
+return { CFG, dbg, get W() { return W; }, setClearPaper(v) { clearPaper = !!v; }, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
 }
