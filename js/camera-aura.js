@@ -161,6 +161,7 @@ export class CameraAura {
     const veilA = revealed.length ? .16 + .46 * Math.max(...revealed.map(P => P.k.veil * P.out)) : F.veilA;
     if (veilA > 0){ b.globalAlpha = veilA; b.drawImage(this._veil(terms, splits), 0, 0, W, H); b.globalAlpha = 1; }
     if (F.idle > 0) this._idleOrb(b, t, F.idle, u, F.todayTerm);
+    for (const P of people) if (!P.layers && P.shimmer > 0) this._hum(b, P, t, P.shimmer, u);
     for (const P of people) if (P.layers){
       const k = P.k, o = P.out;
       if (P.layers.above) this._above(b, P, t, k.above * o, u, q);
@@ -177,6 +178,7 @@ export class CameraAura {
       if (P.layers){ this._rim(g, P, t, P.k.halo * P.out, u, fk, q); this._air(g, P, t, P.k.ground * P.out, u, fk, q); }
     }
     for (const P of people) if (P.layers && P.face) this._blush(g, P, t, P.k.halo * P.out, u);
+    if (F.links > 0) this._links(g, people, t, F.links, u, fk);
     if (F.meeting && F.meeting.k > 0) this._meeting(g, F.meeting, t, u, fk);
     if (F.walk > 0) for (const P of people) if (P.layers && P.walking) this._walk(g, P, t, F.walk * P.out, u, fk, F.worldSide);
     for (const P of people) if (P.layers && P.k.hands > 0){
@@ -246,6 +248,29 @@ export class CameraAura {
   _finder(g, k, u, t){ const W = this.W, H = this.H, m = 70 * u; g.strokeStyle = `rgba(246,244,239,${.75 * k})`; g.lineWidth = Math.max(1, 2 * u); const L = 46 * u, box = [m, 140 * u + m * .4, W - m, H - 560 * u];
     [[box[0], box[1], 1, 1], [box[2], box[1], -1, 1], [box[0], box[3], 1, -1], [box[2], box[3], -1, -1]].forEach(([x, y, sx, sy]) => { g.beginPath(); g.moveTo(x, y + sy * L); g.lineTo(x, y); g.lineTo(x + sx * L, y); g.stroke(); }); }
 
+  /** the neutral aura (Hayeon, 9 Nov 12:45): the moment the camera sees you, a pale pearl glow hums around your outline — no colour yet */
+  _hum(g, P, t, a, u){ const br = .82 + .18 * Math.sin(t * 2.1 + (P.id || 0)), bw = P.bw || 200 * u, [hx, hy] = P.heart, f = P.face, r = rng((P.id || 1) * 17);
+    const pearl = [40, 40, 97], lil = [245, 45, 84], warm = [34, 75, 82];
+    dot(g, lil, hx, hy - bw * .3, bw * 1.35 * br, .35 * a, .02); dot(g, pearl, hx, hy - bw * .3, bw * 1.1 * br, .7 * a, .02);
+    if (f) dot(g, pearl, f.x, f.y - f.ry * .2, f.rx * 3.2 * br, .5 * a, .02);
+    for (let i = 0; i < 9; i++){ const an = r() * TAU + t * (.08 + r() * .06), d = bw * (.7 + r() * .5), y0 = hy - bw * .55;
+      dot(g, i % 3 === 0 ? lil : i % 3 === 1 ? warm : pearl, hx + Math.cos(an) * d, y0 + Math.sin(an) * d * 1.25, (60 + r() * 70) * u * br, .5 * a, .02); } }
+  /** before anyone is read (Hayeon, 9 Nov 12:45): people standing close are joined by a thin neutral thread of light between their hearts,
+   *  with soft blurred sparks where it sags — the network, colourless until the reveal gives it their relation */
+  _links(g, people, t, a, u, fk){
+    const ps = people.filter(P => P.heart && P.bw && !P.layers);
+    for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++){
+      const A = ps[i], B = ps[j], r = closeness(A, B), k = a * clamp((PAIR.off + .15 - r) / (PAIR.off + .15 - PAIR.on)) * Math.min(A.shimmer || 0, B.shimmer || 0); if (k <= .01) continue;
+      const [ax, ay] = A.heart, [bx, by] = B.heart, sag = 46 * u + Math.sin(t * .9 + i + j) * 8 * u, P = v => [lerp(ax, bx, v), lerp(ay, by, v) + Math.sin(v * Math.PI) * sag];
+      for (let n = 0; n < 24; n++){ const v = n / 23, [x, y] = P(v); dot(g, [44, 60, 90], x, y, 16 * u, .22 * k * fk(x, y), .02); }   // a soft glow under the thread
+      for (let n = 0; n < 70; n++){ const v = n / 69, [x, y] = P(v), tw = .6 + .4 * Math.sin(t * 2.4 - v * 9); dot(g, [42, 75, 80], x, y, 3.2 * u, .85 * k * tw * fk(x, y), .3); }
+      for (let n = 0; n < 7; n++){ const v = (t * .22 + n / 7) % 1, [x, y] = P(v); dot(g, [46, 60, 97], x, y, 12 * u, .95 * k * Math.sin(v * Math.PI) * fk(x, y), .12); }   // glints running along it
+      const [mx, my] = P(.5), rr = rng(i * 7 + j * 13 + 3);
+      for (let n = 0; n < 56; n++){ const life = 2.2 + rr() * 2, v = (t / life + rr()) % 1, an = rr() * TAU, d = (10 + v * 110) * u;   // soft blurred sparks drifting off the middle
+        const x = mx + Math.cos(an) * d, y = my + Math.sin(an) * d * .7 - v * 60 * u; dot(g, n % 3 === 0 ? [250, 50, 88] : n % 3 === 1 ? [44, 85, 78] : [46, 40, 97], x, y, (4 + rr() * 12) * u, .85 * k * Math.sin(v * Math.PI) * fk(x, y), n % 4 ? .08 : .3); }
+      dot(g, [44, 70, 92], mx, my, 110 * u, .32 * k * (.8 + .2 * Math.sin(t * 1.7)), .02);
+    }
+  }
   /** two people close together: the meeting of their auras between their hearts (the world's grammar, small and clear) */
   _meeting(g, M, t, u, fk){
     const { a, b, ev } = M, o = ev.outer, ha = a.heart, hb = b.heart, mid = [(ha[0] + hb[0]) / 2, (ha[1] + hb[1]) / 2 - 40 * u], k = M.k, e = M.e || 0;

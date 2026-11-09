@@ -20,7 +20,7 @@ import { drawQR } from './qr.js';
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
 import { CameraFlow } from './camera-flow.js';
-import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK, TERM, dot } from './camera-aura.js';
+import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK, TERM, dot, TAU } from './camera-aura.js';
 
 const q = new URLSearchParams(location.search);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -90,7 +90,7 @@ const vision = new Vision({ model: CONFIG.model, rotate: CONFIG.rotate, mirror: 
   accent: q.has('accent') ? q.get('accent') !== '0' : undefined, onLeave: p => { flow.left(p.id); } });
 applySettings(loadSettings());
 
-function resize(){ W = innerWidth; H = innerHeight; u = Math.min(W / 1080, H / 1920); cv.width = W; cv.height = H; R.resize(W, H); maskQ.width = Math.max(8, Math.round(W / 4)); maskQ.height = Math.max(8, Math.round(H / 4)); if (CONFIG.model === 'sim') vision.setSimSize(W, H); }
+function resize(){ W = innerWidth; H = innerHeight; u = Math.min(W / 1080, H / 1920); cv.width = W; cv.height = H; R.resize(W, H); maskQ.width = Math.max(8, Math.round(W / 4)); maskQ.height = Math.max(8, Math.round(H / 4)); if (CONFIG.model === 'sim') vision.setSimSize(W, H); flow.tune({ frameW: W }); }
 addEventListener('resize', resize);
 function fitView(){ if (!vision.fw) return; const S = Math.max(W / vision.fw, H / vision.fh); view = { S, ox: (W - vision.fw * S) / 2, oy: (H - vision.fh * S) / 2 }; }
 const toScreen = (fx, fy) => [view.ox + fx * view.S, view.oy + fy * view.S];          // frame px → screen
@@ -232,6 +232,8 @@ addEventListener('keydown', e => {
   if (e.altKey && e.code === 'KeyD' || (st !== 'name' && (k === 'd' || k === 'D'))){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); return; }
   if (e.altKey && e.code === 'KeyM' || (st !== 'name' && st !== 'birth' && (k === 'm' || k === 'M'))){ muted = !muted; setVolume(); return; }
   if (e.altKey && e.code === 'KeyF' || (st !== 'name' && k === 'f')){ document.documentElement.requestFullscreen?.().catch(() => {}); return; }
+  // SPACE starts (Hayeon, 9 Nov 12:45): whoever the camera sees now is the session, numbered from the left
+  if (e.code === 'Space' && (st === 'idle' || st === 'loop')){ e.preventDefault(); if (flow.start(nowSec(), lastCands)) snd(A => A.UI.noticed()); return; }
   if (st === 'name'){
     flow.typed();
     if (k === 'Enter'){ const e2 = flow.current(); const nm = cleanName(nameBuf) || ''; flow.nameDone(nm); if (e2) rec(e2.id).name = nm; nameBuf = ''; pad.clear(); e.preventDefault(); return; }
@@ -242,11 +244,11 @@ addEventListener('keydown', e => {
   }
   const a = padAction(e); if (a){ if (st === 'birth'){ e.preventDefault(); inputAction(a); } return; }
   if (CONFIG.model !== 'sim') return;
-  if (e.code === 'Space'){ vision.simHands(true); e.preventDefault(); }
+  if (k === 'h' || k === 'H'){ vision.simHands(true); e.preventDefault(); }
   if (k === '+' || k === '='){ vision.simAdd(); }
   if (k === '-'){ vision.simRemove(); }
 });
-addEventListener('keyup', e => { if (CONFIG.model === 'sim' && e.code === 'Space') vision.simHands(false); });
+addEventListener('keyup', e => { if (CONFIG.model === 'sim' && (e.key === 'h' || e.key === 'H')) vision.simHands(false); });
 if (CONFIG.model === 'sim'){
   const at = (type, e) => vision.simPointer(type, ...toFrame(e.clientX, e.clientY));
   addEventListener('pointermove', e => at('move', e)); addEventListener('pointerdown', e => at('down', e)); addEventListener('pointerup', e => at('up', e));
@@ -254,6 +256,7 @@ if (CONFIG.model === 'sim'){
 }
 
 // ───────── flow events ─────────
+let lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
 let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' };
 function onEvent(ev, now){
   if (ev.type === 'state'){
@@ -270,6 +273,8 @@ function onEvent(ev, now){
     const p = personOf(ev.id), stem = override || (p && p.reading && p.reading.stem) || null;
     if (stem){ const e = flow.useStem(ev.id, stem); if (e){ const r = rec(e.id); r.stem = stem; r.chart = null; r.born = false; r.name = e.name; r.code = r.code || newNameCode(); r.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); } }
   }
+  if (ev.type === 'relink'){ const r = V.get(ev.from); if (r){ V.delete(ev.from); r.id = ev.to; r.qr = null; V.set(ev.to, r); } }   // a hidden seat came back under a new camera id
+  if (ev.type === 'nobody') nobodyAt = now;
   if (ev.type === 'drop'){ const r = V.get(ev.id); if (r && !r.sent) V.delete(ev.id); }
   if (ev.type === 'send') sendToWorld(ev.id, ev.why, now);
 }
@@ -354,14 +359,20 @@ function drawWords(t, people){
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
-    drawGhosts(g, ce, cyc, k === 1, a);
-    voice(g, l1, x, Y(1660), (k ? 92 : 112) * u, a); mono(g, sub, x + 4 * u, Y(1730), 22 * u, .55 * a); }
+    const anyone = seenBodies > 0;
+    if (!anyone){ drawGhosts(g, ce, cyc, k === 1, a); voice(g, l1, x, Y(1600), (k ? 92 : 112) * u, a); mono(g, sub, x + 4 * u, Y(1670), 22 * u, .55 * a); }
+    else { const n = seenFaces, word = ['', 'one', 'two', 'three', 'four'][Math.min(4, n)] || String(n);
+      voice(g, n ? (n === 1 ? 'We see you.' : `We see ${word} of you.`) : 'Almost —', x, Y(1600), 92 * u, fadeIn(.5));
+      mono(g, n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'stand close together — your auras meet' : 'come with a friend, or start alone', x + 4 * u, Y(1670), 22 * u, .55); }
+    startCue(t, anyone ? 1 : .55); }
   if (st === 'loop'){ const beats = [['1', 'Tell us your name,', 'and the day you were born.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
-  if (st === 'noticed') voice(g, 'Hello.', x, Y(1680), 120 * u, fadeIn(.6));
+  if (st === 'noticed'){ const n = flow.session.length; voice(g, n > 1 ? `Hello, ${['', '', 'you two', 'you three', 'all four of you'][Math.min(4, n)]}.` : 'Hello.', x, Y(1680), 120 * u, fadeIn(.6)); }
+  if (st === 'loop') startCue(t, .55);
+  if (['noticed', 'mission', 'name', 'birth', 'pose'].includes(st) && flow.session.length > 1) seatMarks(t, st);
   if (st === 'mission'){ voice(g, 'There is an aura', x, Y(1600), 100 * u, fadeIn(.7)); voice(g, 'asleep in you.', x, Y(1700), 100 * u, fadeIn(1.1)); mono(g, 'let’s wake it', x + 4 * u, Y(1780), 24 * u, .6 * fadeIn(1.8)); }
-  const cur = flow.current(), who = pairN && cur ? (flow.session.filter(s => s !== cur).every(s => s.x > cur.x) ? 'you, on the left' : 'you, on the right') : '';
+  const cur = flow.current(), nS = flow.session.length, who = nS > 1 && cur ? `${cur.no} of ${nS}  ·  ${cur.no === 1 ? 'on the left' : cur.no === nS ? 'on the right' : 'in the middle'}` : '';
   if (st === 'name'){ if (who) mono(g, who, x + 4 * u, Y(1500), 22 * u, .6); voice(g, 'What should we call you?', x, Y(1590), 76 * u, fadeIn(.5));
     voice(g, nameBuf, x, Y(1720), 120 * u, 1); g.font = `italic ${120 * u}px "Instrument Serif", Georgia, serif`; const w = g.measureText(nameBuf).width; if (Math.floor(t * 2) % 2) voice(g, '|', x + w + 6 * u, Y(1716), 110 * u, .55);
     g.fillStyle = 'rgba(20,24,36,.35)'; g.fillRect(x, Y(1748), 640 * u, Math.max(1, 2 * u)); mono(g, 'type your name  ·  enter ↵   (or just enter)', x + 4 * u, Y(1800), 20 * u, .5); }
@@ -370,7 +381,9 @@ function drawWords(t, people){
     for (let i = 0; i < 8; i++){ const ch = d[i] || slots[i], on = !!d[i]; g.font = `500 ${76 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = on ? .95 : .2; g.fillStyle = INK; g.fillText(ch, xx, Y(1730)); g.globalAlpha = 1;
       g.fillStyle = `rgba(20,24,36,${i === d.length ? .7 : .25})`; g.fillRect(xx, Y(1752), 44 * u, Math.max(1, 2 * u)); xx += (i === 3 || i === 5 ? 96 : 52) * u; }
     mono(g, padErr > 0 ? padErrText : pad.lunar ? 'lunar calendar  ·  L for solar' : 'year · month · day  ·  no birthday? just stand still', x + 4 * u, Y(1810), 20 * u, padErr > 0 ? .8 : .5); }
-  if (st === 'pose'){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
+  if (st === 'pose' && flow.session.some(s => s.missing > 0)){ const miss = flow.session.filter(s => s.missing > 0).map(s => s.no).join(' & ');
+    voice(g, nS > 1 ? 'Everyone into the frame —' : 'Come back into the frame —', x, Y(1620), 80 * u, fadeIn(.4)); mono(g, nS > 1 ? `waiting for ${miss}` : 'waiting for you', x + 4 * u, Y(1690), 22 * u, .6); }
+  else if (st === 'pose'){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
   if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
   const revealed = people.filter(P => P.layers), pairLineOn = pairState.on && pairState.k > .5 && (st === 'card' || st === 'walk' || (st === 'reveal' && revealK() > .95));
   if (st === 'reveal'){ const r = revealK();
@@ -403,6 +416,15 @@ function drawCode(r, i, n, a){
   g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 28 * u);
   g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = a * .75; g.fillText('SCAN · SAVE YOUR AURA', x - 18 * u, y - 30 * u); g.globalAlpha = 1;   // the save cue sits on the tile
 }
+// 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
+function startCue(t, a){ const br = .45 + .55 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1790), x = X();
+  mono(g, 'PRESS  SPACE  TO  START', x + 4 * u, y, 26 * u, a * br); g.fillStyle = `rgba(20,24,36,${.35 * a * br})`; g.fillRect(x + 4 * u, y + 14 * u, 380 * u, Math.max(1, 2 * u));
+  if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, y + 52 * u, 20 * u, .7); }
+// each seat's number floats above its head while there are two or more: bright for the one being asked, faint for the others
+function seatMarks(t, st){ const cur = flow.current();
+  for (const e of flow.session){ const p = personOf(e.id), G = geomOf(p); if (!G || !G.crown) continue; const on = cur ? cur === e : true, a = (on ? .95 : .35) * (e.missing > 0 ? .3 : 1);
+    const yy = G.crown.y - G.crown.ry * 2.2 - (on ? Math.sin(t * 3) * 6 * u : 0); voice(g, String(e.no), G.crown.x, yy, (on && cur ? 96 : 64) * u, a, 'center');
+    if (e.done) mono(g, 'ready', G.crown.x, yy + 30 * u, 18 * u, .55, 'center'); } }
 function revealK(){ const st = flow.state; if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
 const lk = name => { const r = revealK(), [a, b] = STAGES[name]; return ease((r - a) / (b - a)); };
 
@@ -431,6 +453,7 @@ function step(now, t, dt){
   for (let i = people.length - 1; i >= 0; i--){ const p = people[i]; if (p.nwSent && p.present && ts - p.nwSentAt > CONFIG.forgetSec){ people.splice(i, 1); V.delete(p.id); } }
   if (now - maskAt > CONFIG.maskEvery) rebuildMasks(now);
   const cands = people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent).map(p => { const G = geomOf(p); return { id: p.id, x: G ? G.cx : 0 }; });
+  lastCands = cands; seenFaces = cands.length; seenBodies = people.filter(p => p.present && p.geo && !p.nwSent).length;
   for (const ev of flow.update(dt, ts, cands)) onEvent(ev, ts);
   flow.drain();
   for (const e of flow.session){ const p = personOf(e.id), r = rec(e.id); if (p && p.present) trackMotion(r.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt); if (!r.name && e.name) r.name = e.name; }
@@ -445,8 +468,12 @@ function step(now, t, dt){
     if (r.sent) r.out = Math.max(0, r.out - dt / 1.2); else r.out = Math.min(1, r.out + dt);
     const rk = r.layers ? { veil: lk('veil'), above: lk('above'), sides: lk('sides'), ground: lk('ground'), halo: lk('halo'), crown: lk('crown'), hands: lk('hands') } : { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 };
     r.hu = r.hu || [0, 0]; r.hu = [0, 1].map(i => lerp(r.hu[i], (i ? G.hands.R : G.hands.L)[2] || 0, Math.min(1, dt * 2.5)));   // a raised hand, smoothed
-    P.push({ id: e.id, r, handUp: r.hu, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p.present ? presence : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
+    P.push({ id: e.id, r, handUp: r.hu, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p.present ? presence * (!flow.current() ? 1 : flow.current() === e ? 1.25 : .4) : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
   }
+  // before SPACE: everyone the camera sees gets the neutral shimmer — faint for a body, full once the face is seen too (so you can tell you were seen)
+  if (st === 'idle' || st === 'loop') for (const p of people){ if (!p.present || p.nwSent || flow.entry(p.id)) continue; const G = geomOf(p); if (!G) continue;
+    const r = rec(p.id); r.idleK = Math.min(1, (r.idleK || 0) + dt * 1.5); const fs = p.geo && p.geo.faceSeen ? 1 : .35;
+    P.push({ id: p.id, r, handUp: [0, 0], stem: null, chart: null, layers: null, ...G, edge: edges.get(p.id) || [], inside: insideFor(p), k: { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 }, shimmer: r.idleK * fs, out: 1, walking: false }); }
   // the surroundings: each revealed person's band of the screen, split between them
   const rev = P.filter(x => x.layers).sort((a, b) => a.cx - b.cx);
   rev.forEach((x, i) => { const a = i ? (rev[i - 1].cx + x.cx) / 2 : 0, b = i < rev.length - 1 ? (x.cx + rev[i + 1].cx) / 2 : W; x.band = [a, b]; x.sides = rev.length === 1 ? [-1, 1] : i === 0 ? [-1] : i === rev.length - 1 ? [1] : []; });
@@ -457,7 +484,7 @@ function step(now, t, dt){
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, W, H);
   vision.drawSource(g, view.S, view.ox, view.oy, 1);
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
-  R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: 1 - presence, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
+  R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: (1 - presence) * (P.length ? .45 : 1), links: revealK() > 0 ? 0 : 1, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);

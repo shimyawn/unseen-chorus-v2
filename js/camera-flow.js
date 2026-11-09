@@ -1,12 +1,14 @@
 // CLOSER Version NEW — the aura screen's visitor flow, as a pure state machine (no DOM, no camera).
 // js/camera-new.js feeds it who the camera sees and what the keyboard/keypad typed; it answers with states and events.
 //
-//   idle ─(10–20 s nobody)→ loop (10 s instruction loop, cut at once by anyone) → idle
-//   idle/loop ─(someone)→ noticed 1.4 s → mission 3.4 s → [per person, from the left: name → birth] → pose 2.6 s → count 3 s
+//   idle ─(10–20 s nobody)→ loop (10 s instruction loop) → idle
+//   idle/loop ─(SPACE pressed, someone seen)→ noticed 1.4 s → mission 3.4 s → [per person, from the left: name → birth] → pose 2.6 s → count 3 s
 //   → click 0.7 s (everyone in the session together) → reveal 9 s (8 s for two) → card 6 s → walk (until they leave) → cool 2 s → idle
 //
-// Session: up to two people, taken when noticed and until the asking ends; asked in turn from the left.
-// Before the click, someone who walks off is dropped. After the click, leaving the frame is entering the world ('send'),
+// Session (Hayeon, 9 Nov 12:45): nothing starts by itself. Everyone seen gets a neutral shimmer; SPACE starts, and whoever the camera sees at
+// that moment is the session (up to maxAsk), numbered from the left and asked in turn. While they type, nobody is dropped for being hidden
+// (one leans over the keypad and covers the other): a person who comes back is joined to their seat again by position ('relink').
+// At the pose the camera waits for everyone (up to seatGrace s); whoever is still missing then is dropped. After the click, leaving the frame is entering the world ('send'),
 // as is the phone's button or autoSendSec after the click. A person with no birthday (nothing typed for askTimeout s)
 // falls back to the colour of their clothes ('fallback' event: the page answers with useStem). While the screen
 // returns to Come closer (returnSec), nobody new is taken.
@@ -17,7 +19,8 @@ export const FLOW = {
   nameIdle: 10, restAfterIdle: 10,   // nothing typed at all this long (name, or birthday with no key yet) → let them go, back to Come closer (Hayeon, 9 Nov: 10 s); nobody new for a moment
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
-  maxAsk: 2, nameMax: 12,
+  maxAsk: 4, nameMax: 12,
+  seatGrace: 8, relinkX: .2,       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
 };
 const ASKING = new Set(['noticed', 'mission', 'name', 'birth']);
 const BEFORE_CLICK = new Set(['noticed', 'mission', 'name', 'birth', 'pose', 'count']);
@@ -58,18 +61,22 @@ export class CameraFlow {
     const C = this.C; this.t += dt;
     const here = new Map(cands.map(c => [c.id, c]));
     for (const e of this.session){ const c = here.get(e.id); if (c){ e.missing = 0; e.x = c.x; } else e.missing += dt; }
+    // a hidden seat whose body comes back under a new id (the camera lost them for a moment): join it again, nearest first
+    if (BEFORE_CLICK.has(this.state)) for (const e of this.session) if (e.missing > 0){
+      const free = cands.filter(c => !this.entry(c.id)).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0];
+      if (free && Math.abs(free.x - e.x) < C.relinkX * (C.frameW || 1)){ this.events.push({ type: 'relink', from: e.id, to: free.id }); e.id = free.id; e.x = free.x; e.missing = 0; } }
     const fresh = cands.filter(c => !this.entry(c.id)).sort((a, b) => a.x - b.x);
     const st = this.state;
     if (st === 'idle' || st === 'loop'){
-      if (fresh.length && now >= this.restUntil){ this.session = fresh.slice(0, C.maxAsk).map(c => this._mk(c)); this.ask = -1; this.idleT = 0; this.go('noticed'); return this.events; }
-      if (st === 'idle'){ this.idleT += dt; if (this.idleT > C.idleBeforeLoop){ this.idleT = 0; this.go('loop'); } }
-      else if (this.t > C.loop){ this.idleT = 0; this.go('idle'); }
+      this.seen = cands.length;
+      if (st === 'idle'){ this.idleT = cands.length ? 0 : this.idleT + dt; if (this.idleT > C.idleBeforeLoop){ this.idleT = 0; this.go('loop'); } }
+      else if (this.t > C.loop || cands.length){ this.idleT = 0; this.go('idle'); }   // the loop gives way as soon as someone is seen
       return this.events;
     }
     if (BEFORE_CLICK.has(st)){
-      for (const e of [...this.session]) if (e.missing > C.lostGrace) this._drop(e);
+      // while asking, a hidden seat is kept (the keypad is the input, not the body); from the pose on, it may be missing at most seatGrace s
+      if (!ASKING.has(st)) for (const e of [...this.session]) if (e.missing > C.seatGrace) this._drop(e);
       if (!this.session.length){ this.idleT = 0; this.go('idle'); return this.events; }
-      if (ASKING.has(st)) for (const c of fresh) if (this.session.length < C.maxAsk && now >= this.restUntil) this.session.push(this._mk(c));
     } else if (AFTER_CLICK.has(st)){
       for (const e of this.session) if (!e.sent && e.missing > C.lostGrace) this._send(e, 'left', now);
       for (const e of this.session) if (!e.sent && e.clickAt != null && now - e.clickAt > C.autoSendSec) this._send(e, 'auto', now);
@@ -87,7 +94,7 @@ export class CameraFlow {
         if (this.state === 'name') break;
         if (e.askT > e.askLimit){ e.askLimit += C.askExtend; this.events.push({ type: 'fallback', id: e.id }); }
         break; }
-      case 'pose': if (this.t > C.pose) this.go('count'); break;
+      case 'pose': if (this.t > C.pose && this.session.every(e => e.missing === 0)) this.go('count'); break;   // everyone back in the frame first
       case 'count': if (this.t > C.count){ for (const e of this.session) e.clickAt = now; this.go('click'); } break;
       case 'click': if (this.t > C.click) this.go('reveal'); break;
       case 'reveal': if (this.t > (this.session.length > 1 ? C.revealPair : C.reveal)) this.go('card'); break;
@@ -99,6 +106,13 @@ export class CameraFlow {
   }
 
   // ── input from the page ──
+  /** SPACE (Hayeon, 9 Nov 12:45): start with everyone the camera sees now, numbered from the left. Nobody seen → a 'nobody' event. */
+  start(now, cands){
+    if (this.state !== 'idle' && this.state !== 'loop') return false;
+    if (!cands.length){ this.events.push({ type: 'nobody' }); return false; }
+    this.session = [...cands].sort((a, b) => a.x - b.x).slice(0, this.C.maxAsk).map((c, i) => Object.assign(this._mk(c), { no: i + 1 }));
+    this.ask = -1; this.idleT = 0; this.go('noticed'); return true;
+  }
   /** any key from the person being asked: their time to answer starts again */
   typed(){ const e = this.current(); if (e){ e.askT = 0; e.touched = true; } }
   /** the name is confirmed (or skipped with ''): on to the birthday */
