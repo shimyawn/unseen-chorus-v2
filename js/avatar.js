@@ -118,8 +118,8 @@ function envFloor(g, env, x, y, R, a) {
   const PAPER = [44, 30, 95];
   fd(mc, x, y, R * 2.6, .5 * a, .1);   // 月支: the wide spotlight
   if (env.side) { fd(PAPER, x, y, R * .95, .35 * a, .2); fd(P[env.side], x, y, R * .85, .7 * a, .3); }   // 日支: the small circle at the feet
-  const ring = (c, an0) => { for (let k = 0; k < 3; k++) { const an = an0 + k * .32, cx = x + Math.cos(an) * R * 2.45, cy = y + Math.sin(an) * R * 2.45 * SQ;
-    fd(PAPER, cx, cy, R * .26, .5 * a, .2); for (let j = 0; j < 7; j++) { const b = j / 7 * Math.PI * 2 + k; dot(g, c, cx + Math.cos(b) * R * .16, cy + Math.sin(b) * R * .16 * SQ, R * .075, .85 * a, .3); } dot(g, c, cx, cy, R * .13, .4 * a, .2); } };
+  const ring = (c, an0) => { for (let k = 0; k < 3; k++) { const an = an0 + k * .32, cx = x + Math.cos(an) * R * 2.45, cy = y + Math.sin(an) * R * 2.45 * SQ;   // small, soft, blurred — never a crisp shape (10:36)
+    fd(c, cx, cy, R * .3, .4 * a, .04); for (let j = 0; j < 4; j++) { const b = j * 2.4 + k * 1.3, d = R * (.08 + (j % 2) * .07); dot(g, c, cx + Math.cos(b) * d, cy + Math.sin(b) * d * SQ, R * .09, .45 * a, .06); } } };
   if (tc) ring(lift(tc[0]), Math.PI * .95);   // the season: small particle circles, left behind
   if (env.back) ring(P[env.back], Math.PI * 1.73);   // 年支: small particle circles, right behind
 }
