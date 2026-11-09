@@ -86,6 +86,7 @@ const snd = f => { if (soundOn && !muted && AURA_SOUND.ready) try { f(AURA_SOUND
 
 // ───────── the camera (Version B's reading) ─────────
 const vision = new Vision({ model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems, simLight: true,
+  config: { detectCrop: q.get('crop') !== '0' }, poseSize: q.get('pose') === 'full' ? 'full' : 'lite',   // several people (9 Nov 13:16): the model sees a square crop; ?crop=0 the whole frame; ?pose=full the larger model
   accent: q.has('accent') ? q.get('accent') !== '0' : undefined, onLeave: p => { flow.left(p.id); } });
 applySettings(loadSettings());
 

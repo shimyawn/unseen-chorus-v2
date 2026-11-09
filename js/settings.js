@@ -33,7 +33,7 @@ export const SETTINGS_DEFAULT = {
   voice: { minRms: 0.012, ratio: 2.6 },
   // Camera reading (vision.js tune). Changes apply at once.
   cv: {
-    poseConf: 0.5, minVis: 0.5, smooth: 0.55, detectInterval: 66, voteSmooth: 0.12,
+    poseConf: 0.4, minVis: 0.5, smooth: 0.55, detectInterval: 66, voteSmooth: 0.12,
     black: 20, dark: 34, achroma: 0.12, woodMaxH: 250, navyL: 28, yinL: 60,
     accentMin: 0.12, skinShare: 0.45,
     gain: { 木: 1.2, 火: 0.92, 土: 0.88, 金: 1, 水: 1.2 },

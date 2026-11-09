@@ -16,6 +16,11 @@ export const CONFIG = {
   lostMidSec: 2.5,       // missing mid-frame (hidden behind someone) waits longer before counting as gone
   edgeX: 0.12,
   matchDist: 0.2,        // max centre jump between frames (× frame width) for the same id
+  // several people at once (Hayeon, 9 Nov 13:16 — two people kept 'switching'). The pose model squeezes its input into a small square, so in a tall
+  // camera frame each person is tiny and only the clearest one is found, frame by frame. The model now sees a square crop of the frame where people
+  // stand (the top of a portrait frame, the middle of a landscape one) at a higher resolution, and someone the model skips for a frame stays present.
+  detectCrop: false, cropTop: 0.03, detW: 512,   // (on for the aura screen: camera-new.js) square crop starting this far down a tall frame; the crop is scaled to detW × detW
+  presentHold: 0.45,     // s: not found for a moment still counts as present (the model often finds people on alternate frames)
   voteSmooth: 0.12,      // colour vote EMA per detection
   minPixels: 24,         // fewer sampled pixels than this → keep the previous reading
   traceMin: 0.1,         // second element shown as "a trace of…" above this share
@@ -45,6 +50,8 @@ export const CONFIG = {
     local: './vendor/tasks-vision', localPose: './vendor/models/pose_landmarker_lite.task',
     cdn: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',
     pose: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+    // ?pose=full: the larger model, better with several people (needs vendor/models/pose_landmarker_full.task, or the internet)
+    localFull: './vendor/models/pose_landmarker_full.task', poseFull: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
   },
   // NOTE: MoveNet loads its model from tfhub.dev, which no longer serves it (404, Nov 2026).
   // ?model=movenet is kept for comparison only; MediaPipe is the exhibition model.
@@ -312,7 +319,7 @@ function loadScript(src){ return new Promise((ok, no) => { const s = document.cr
 export class Vision {
   constructor(opts = {}){
     this.C = { ...CONFIG, ...(opts.config || {}) };
-    this.model = opts.model || 'mediapipe';
+    this.model = opts.model || 'mediapipe'; this.poseSize = opts.poseSize || 'lite';
     this.rotate = opts.rotate || 0; this.mirror = opts.mirror ?? true;
     this.onEnter = opts.onEnter || null; this.onLeave = opts.onLeave || null;
     this.people = []; this.nextId = 1;
@@ -337,6 +344,7 @@ export class Vision {
   async init(video){
     this.video = video;
     this.frameCv = document.createElement('canvas'); this.frameG = this.frameCv.getContext('2d', { willReadFrequently: true });
+    this.detCv = document.createElement('canvas'); this.detG = this.detCv.getContext('2d');
     this.sampleCv = document.createElement('canvas'); this.sampleG = this.sampleCv.getContext('2d', { willReadFrequently: true });
     this.labCv = document.createElement('canvas'); this.labG = this.labCv.getContext('2d', { willReadFrequently: true });
     if (this.model === 'sim'){ this.stats.state = 'ready'; this.ready = true; return; }
@@ -350,9 +358,11 @@ export class Vision {
 
   async _loadMediaPipe(){
     const M = this.C.mediapipe;
-    let base = new URL(M.local, location.href).href, pose = new URL(M.localPose, location.href).href, vision;
+    const full = this.poseSize === 'full';
+    let base = new URL(M.local, location.href).href, pose = new URL(full ? M.localFull : M.localPose, location.href).href, vision;
     try { vision = await import(`${base}/vision_bundle.mjs`); const r = await fetch(pose, { method: 'HEAD' }); if (!r.ok) throw new Error('no local model'); this.stats.source = 'local'; }
-    catch (e){ base = M.cdn; pose = M.pose; vision = await import(`${base}/vision_bundle.mjs`); this.stats.source = 'cdn'; }
+    catch (e){ try { vision = vision || await import(`${base}/vision_bundle.mjs`); } catch (e2){ base = M.cdn; vision = await import(`${base}/vision_bundle.mjs`); } pose = full ? M.poseFull : M.pose; this.stats.source = 'cdn model'; }
+    this.stats.pose = full ? 'full' : 'lite';
     const fileset = await vision.FilesetResolver.forVisionTasks(`${base}/wasm`);
     this.tasks = { vision, fileset };   // js/smile.js shares the loaded runtime
     const opts = delegate => ({
@@ -374,6 +384,12 @@ export class Vision {
     if (fw === this.fw && fh === this.fh) return;
     this.fw = fw; this.fh = fh;
     this.frameCv.width = this.C.detectW; this.frameCv.height = Math.round(fh * this.C.detectW / fw);
+    // the square the pose model sees, in frame px
+    let cw = fw, ch = fh, cx0 = 0, cy0 = 0;
+    if (this.C.detectCrop && fh > fw * 1.15){ ch = fw; cy0 = Math.min(fh - ch, Math.max(0, fh * this.C.cropTop)); }
+    else if (this.C.detectCrop && fw > fh * 1.15){ cw = fh; cx0 = (fw - cw) / 2; }
+    this.crop = { x: cx0, y: cy0, w: cw, h: ch };
+    if (this.detCv){ this.detCv.width = this.C.detW; this.detCv.height = Math.round(this.C.detW * ch / cw); }
     const sw = this.C.sampleW, sh = Math.max(8, Math.round(fh * sw / fw));
     this.sampleCv.width = this.labCv.width = sw; this.sampleCv.height = this.labCv.height = sh;
     this.labels = { w: sw, h: sh, data: new Uint8Array(sw * sh) };
@@ -411,19 +427,24 @@ export class Vision {
     const [a, b, c, d, e, f] = this.m;
     g.setTransform(k * a, k * b, k * c, k * d, k * e, k * f); g.drawImage(this.video, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
     const ts = Math.max(now, this._lastTs + 1); this._lastTs = ts;
+    // the crop the model sees (drawn straight from the video, at its own resolution)
+    const cr = this.crop, D = this.detCv;
+    this.detG.setTransform(1, 0, 0, 1, 0, 0); this.detG.setTransform(a * D.width / cr.w, b * D.width / cr.w, c * D.width / cr.w, d * D.width / cr.w, (e - cr.x) * D.width / cr.w, (f - cr.y) * D.width / cr.w);
+    this.detG.drawImage(this.video, 0, 0); this.detG.setTransform(1, 0, 0, 1, 0, 0);
+    const mapX = x => (cr.x + x * cr.w) / this.fw, mapY = y => (cr.y + y * cr.h) / this.fh;
     if (this.model === 'movenet'){
       if (this._busy) return this.people;
-      this._busy = true; const t0 = performance.now(), W = this.frameCv.width, H = this.frameCv.height;
-      this.mn.estimatePoses(this.frameCv).then(poses => {
-        const cands = poses.map(p => { const kp = {}; for (const n of KP){ const q = p.keypoints.find(k => k.name === MN_NAME[n]); if (q) kp[n] = { x: q.x / W, y: q.y / H, v: q.score ?? 0 }; } return { kp }; });
+      this._busy = true; const t0 = performance.now(), W = D.width, H = D.height;
+      this.mn.estimatePoses(D).then(poses => {
+        const cands = poses.map(p => { const kp = {}; for (const n of KP){ const q = p.keypoints.find(k => k.name === MN_NAME[n]); if (q) kp[n] = { x: mapX(q.x / W), y: mapY(q.y / H), v: q.score ?? 0 }; } return { kp }; });
         this._process(cands, performance.now()); this._tick(performance.now() - t0, performance.now());
       }).catch(err => { this.stats.error = String(err.message || err); this._process([], performance.now()); }).finally(() => { this._busy = false; });
       return this.people;
     }
     const t0 = performance.now(); let res;
-    try { res = this.pose.detectForVideo(this.frameCv, ts); } catch (err){ this.stats.error = String(err.message || err); this._process([], now); return this.people; }
+    try { res = this.pose.detectForVideo(D, ts); } catch (err){ this.stats.error = String(err.message || err); this._process([], now); return this.people; }
     const cands = (res.landmarks || []).map((lm, i) => {
-      const kp = {}; for (const n of KP){ const q = lm[MP_INDEX[n]]; kp[n] = { x: q.x, y: q.y, v: q.visibility ?? 1 }; }
+      const kp = {}; for (const n of KP){ const q = lm[MP_INDEX[n]]; kp[n] = { x: mapX(q.x), y: mapY(q.y), v: q.visibility ?? 1 }; }
       return { kp, mask: res.segmentationMasks ? res.segmentationMasks[i] : null };
     });
     this._process(cands, now);
@@ -463,7 +484,7 @@ export class Vision {
     }
     for (let i = this.people.length - 1; i >= 0; i--){
       const p = this.people[i];
-      if (p.lastSeen !== now) p.present = false;
+      if (p.lastSeen !== now) p.present = now - p.lastSeen <= C.presentHold * 1000;   // a frame or two without them is not gone
       const atEdge = !p.center || p.center.x < C.edgeX || p.center.x > 1 - C.edgeX || p.sim;
       if (now - p.lastSeen > (atEdge ? C.lostSec : C.lostMidSec) * 1000 && !(p.holdUntil > now)){ this.people.splice(i, 1); if (this.onLeave) this.onLeave(p); }
     }
@@ -483,10 +504,11 @@ export class Vision {
     data.fill(0); best.fill(.5);
     for (const c of cands){
       if (!c.mask) continue;
-      const slot = this.people.indexOf(c.person) + 1, arr = c.mask.getAsFloat32Array(), mw = c.mask.width, mh = c.mask.height;
+      const slot = this.people.indexOf(c.person) + 1, arr = c.mask.getAsFloat32Array(), mw = c.mask.width, mh = c.mask.height, cr = this.crop || { x: 0, y: 0, w: this.fw, h: this.fh };
       for (let y = 0; y < h; y++){
-        const row = Math.min(mh - 1, Math.floor((y + .5) * mh / h)) * mw;
-        for (let x = 0; x < w; x++){ const v = arr[row + Math.min(mw - 1, Math.floor((x + .5) * mw / w))], i = y * w + x; if (v > best[i]){ best[i] = v; data[i] = slot; } }
+        const my = ((y + .5) / h * this.fh - cr.y) / cr.h; if (my < 0 || my >= 1) continue;   // the mask covers the crop only
+        const row = Math.min(mh - 1, Math.floor(my * mh)) * mw;
+        for (let x = 0; x < w; x++){ const mx = ((x + .5) / w * this.fw - cr.x) / cr.w; if (mx < 0 || mx >= 1) continue; const v = arr[row + Math.min(mw - 1, Math.floor(mx * mw))], i = y * w + x; if (v > best[i]){ best[i] = v; data[i] = slot; } }
       }
     }
   }
