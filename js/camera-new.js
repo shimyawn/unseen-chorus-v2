@@ -86,13 +86,14 @@ const snd = f => { if (soundOn && !muted && AURA_SOUND.ready) try { f(AURA_SOUND
 
 // ───────── the camera (Version B's reading) ─────────
 const vision = new Vision({ model: CONFIG.model, rotate: CONFIG.rotate, mirror: CONFIG.mirror, sim: CONFIG.sim, stems: CONFIG.stems, simLight: true,
-  config: { detectCrop: q.get('crop') !== '0', poseMode: q.get('posemode') === 'video' ? 'VIDEO' : 'IMAGE', tiles: q.get('tiles') === '1' }, poseSize: q.get('pose') === 'full' ? 'full' : 'lite',   // several people (9 Nov 13:16): the model sees a square crop; ?crop=0 the whole frame; ?pose=full the larger model
+  config: { detectCrop: q.get('crop') !== '0', poseMode: q.get('posemode') === 'video' ? 'VIDEO' : 'IMAGE', tiles: q.get('tiles') !== '0' }, poseSize: q.get('pose') === 'full' ? 'full' : 'lite',   // several people (9 Nov 13:16): the model sees a square crop; ?crop=0 the whole frame; ?pose=full the larger model
   accent: q.has('accent') ? q.get('accent') !== '0' : undefined, onLeave: p => { flow.left(p.id); } });
 applySettings(loadSettings());
 
 function resize(){ W = innerWidth; H = innerHeight; u = Math.min(W / 1080, H / 1920); cv.width = W; cv.height = H; R.resize(W, H); maskQ.width = Math.max(8, Math.round(W / 4)); maskQ.height = Math.max(8, Math.round(H / 4)); if (CONFIG.model === 'sim') vision.setSimSize(W, H); flow.tune({ frameW: W }); }
 addEventListener('resize', resize);
-function fitView(){ if (!vision.fw) return; const S = Math.max(W / vision.fw, H / vision.fh); view = { S, ox: (W - vision.fw * S) / 2, oy: (H - vision.fh * S) / 2 }; }
+function fitView(){ if (!vision.fw) return; const S = Math.max(W / vision.fw, H / vision.fh); view = { S, ox: (W - vision.fw * S) / 2, oy: (H - vision.fh * S) / 2 };
+  vision.setVisible({ x: -view.ox / S, y: -view.oy / S, w: W / S, h: H / S }); }   // the pose model looks only at what is on screen (in square tiles)
 const toScreen = (fx, fy) => [view.ox + fx * view.S, view.oy + fy * view.S];          // frame px → screen
 const toFrame = (sx, sy) => [(sx - view.ox) / view.S / vision.fw, (sy - view.oy) / view.S / vision.fh];   // screen → normalized frame
 async function startCamera(){
@@ -549,7 +550,7 @@ function hud(){
   $('debug').textContent = [
     `CLOSER · aura (Version NEW)   fps ${fps} · work ${workMs.toFixed(1)} ms a frame · lod ${R.q} · behind ${R.bs}×`,
     `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms · ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}${noCamera ? ' · NO CAMERA' : ''}`,
-    `found       ${s.found ?? '—'} this frame · ${vision.people.filter(p => p.present).length} present · ${vision.C.poseMode}${vision.C.tiles ? ' + tiles' : ''} · ${s.pose || 'lite'} · crop ${vision.crop ? Math.round(vision.crop.w) + '×' + Math.round(vision.crop.h) : '—'}`,
+    `found       ${s.found ?? '—'} this frame · ${vision.people.filter(p => p.present).length} present · ${vision.C.poseMode}${vision.C.tiles ? ' + tiles' : ''} · ${s.pose || 'lite'} · tiles ${(vision.tiles || []).map(t => Math.round(t.w) + '×' + Math.round(t.h)).join(' + ') || '—'}`,
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''} · screen ${W}×${H} · u ${u.toFixed(2)}`,
     `flow        ${flow.state} ${flow.t.toFixed(1)}s · session ${flow.session.map(e => '#' + e.id + (e.done ? (e.chart ? ' ' + e.chart.pillars.day.join('') : ' ' + (e.stem || '?')) : ' …') + (e.sent ? ' sent' : '')).join(', ') || '—'}`,
     `pair        ${pairState.on ? 'connected' : pairState.k > 0 ? 'trace' : '—'}${pairState.ev ? ' · ' + pairState.ev.outer.type + (pairState.ev.inner ? ' / ' + pairState.ev.inner.type : '') : ''} · k ${pairState.k.toFixed(2)}`,

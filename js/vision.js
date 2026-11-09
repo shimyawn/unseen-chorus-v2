@@ -22,7 +22,9 @@ export const CONFIG = {
   detectCrop: false, cropTop: 0.03, detW: 512,   // (on for the aura screen: camera-new.js) square crop starting this far down a tall frame; the crop is scaled to detW × detW
   poseMode: 'VIDEO',     // 'IMAGE' (the aura screen): a fresh detection every time. In VIDEO mode MediaPipe follows the people it already has
                          // and finds a second one only now and then, so two people took turns being seen (Hayeon, 9 Nov 13:21)
-  tiles: false,          // also look at the left and right halves (two extra detections): for people standing close together
+  tiles: false,          // (camera-new: on) cover the part of the frame on screen with square tiles, one detection each, merged
+  minRel: 0.45,          // a body narrower than this share of the widest one is someone far behind (or a face on a phone): not a visitor
+  minBw: 0.05,           // and never narrower than this share of the frame width
   presentHold: 0.45,     // s: not found for a moment still counts as present (the model often finds people on alternate frames)
   voteSmooth: 0.12,      // colour vote EMA per detection
   minPixels: 24,         // fewer sampled pixels than this → keep the previous reading
@@ -388,11 +390,7 @@ export class Vision {
     this.fw = fw; this.fh = fh;
     this.frameCv.width = this.C.detectW; this.frameCv.height = Math.round(fh * this.C.detectW / fw);
     // the square the pose model sees, in frame px
-    let cw = fw, ch = fh, cx0 = 0, cy0 = 0;
-    if (this.C.detectCrop && fh > fw * 1.15){ ch = fw; cy0 = Math.min(fh - ch, Math.max(0, fh * this.C.cropTop)); }
-    else if (this.C.detectCrop && fw > fh * 1.15){ cw = fh; cx0 = (fw - cw) / 2; }
-    this.crop = { x: cx0, y: cy0, w: cw, h: ch };
-    if (this.detCv){ this.detCv.width = this.C.detW; this.detCv.height = Math.round(this.C.detW * ch / cw); }
+    this._tiles();
     const sw = this.C.sampleW, sh = Math.max(8, Math.round(fh * sw / fw));
     this.sampleCv.width = this.labCv.width = sw; this.sampleCv.height = this.labCv.height = sh;
     this.labels = { w: sw, h: sh, data: new Uint8Array(sw * sh) };
@@ -402,6 +400,23 @@ export class Vision {
     const v = this.video; if (!v || !v.videoWidth) return false;
     const { m, fw, fh } = frameMatrix(v.videoWidth, v.videoHeight, this.rotate, this.mirror);
     this.m = m; this._size(fw, fh); return true;
+  }
+  /** the part of the frame that is on screen (frame px), from the page; the tiles cover it */
+  setVisible(r){ const v = this.visible, R = { x: Math.max(0, r.x), y: Math.max(0, r.y), w: Math.min(this.fw, r.x + r.w) - Math.max(0, r.x), h: Math.min(this.fh, r.y + r.h) - Math.max(0, r.y) };
+    if (v && Math.abs(v.x - R.x) < 2 && Math.abs(v.y - R.y) < 2 && Math.abs(v.w - R.w) < 2 && Math.abs(v.h - R.h) < 2) return; this.visible = R; this._tiles(); }
+  // square tiles over what is on screen: a tall view → one square at the top (where heads and shoulders are); a wide view → as many squares
+  // side by side as it takes, overlapping evenly; without tiles → one square from the middle (detectCrop) or the whole frame
+  _tiles(){
+    const fw = this.fw, fh = this.fh; if (!fw) return;
+    const V = this.C.tiles && this.visible && this.visible.w > 0 ? this.visible : { x: 0, y: 0, w: fw, h: fh }, T = [];
+    if (!this.C.tiles && !this.C.detectCrop) T.push({ x: 0, y: 0, w: fw, h: fh });
+    else if (V.h > V.w * 1.15){ const sd = V.w; T.push({ x: V.x, y: V.y + Math.min(V.h - sd, V.h * this.C.cropTop), w: sd, h: sd }); }
+    else if (V.w > V.h * 1.15){ const sd = V.h, n = this.C.tiles ? Math.ceil(V.w / sd - .05) : 1;
+      if (n === 1) T.push({ x: V.x + (V.w - sd) / 2, y: V.y, w: sd, h: sd });
+      else for (let i = 0; i < n; i++) T.push({ x: V.x + i * (V.w - sd) / (n - 1), y: V.y, w: sd, h: sd }); }
+    else T.push({ ...V });
+    this.tiles = T; this.crop = T[0];
+    if (this.detCv){ this.detCv.width = this.C.detW; this.detCv.height = Math.round(this.C.detW * T[0].h / T[0].w); }
   }
   /** sim frame = the screen (in CSS px), so the sim maps 1:1 */
   setSimSize(w, h){ if (this.frameCv) this._size(Math.round(w), Math.round(h)); }
@@ -450,16 +465,23 @@ export class Vision {
       return (res.landmarks || []).map((lm, i) => { const kp = {}; for (const n of KP){ const q = lm[MP_INDEX[n]]; kp[n] = { x: (rect.x + q.x * rect.w) / this.fw, y: (rect.y + q.y * rect.h) / this.fh, v: q.visibility ?? 1 }; }
         return { kp, crop: rect, mask: res.segmentationMasks ? res.segmentationMasks[i] : null }; });
     };
-    let cands;
+    let cands = [];
     try {
-      cands = run(cr, D);
-      if (image && this.C.tiles){   // two more looks, at the left and right 60% (square-ish), merged: a person found twice is kept once
-        const T = this._tileCv || (this._tileCv = document.createElement('canvas')), tg = T.getContext('2d'), tw = cr.w * .6, th = Math.min(cr.h, tw * 1.25);
-        for (const x0 of [cr.x, cr.x + cr.w - tw]){ const rect = { x: x0, y: cr.y, w: tw, h: th }, sc = 384 / tw; T.width = 384; T.height = Math.round(th * sc);
-          tg.setTransform(a * sc, b * sc, c * sc, d * sc, (e - x0) * sc, (f - cr.y) * sc); tg.drawImage(this.video, 0, 0); tg.setTransform(1, 0, 0, 1, 0, 0);
-          for (const n of run(rect, T)){ const g2 = bodyGeometry(n.kp, this.fw, this.fh, this.C); if (!g2) { n.mask && n.mask.close(); continue; }
-            const dup = cands.some(o => { const g1 = o.geo || (o.geo = bodyGeometry(o.kp, this.fw, this.fh, this.C)); return g1 && Math.hypot(g1.cx - g2.cx, g1.cy - g2.cy) < Math.max(g1.bw, g2.bw) * .6; });
-            if (dup){ n.mask && n.mask.close(); } else cands.push(n); } } }
+      const tiles = this.tiles && this.tiles.length ? this.tiles : [cr];
+      tiles.forEach((rect, ti) => {
+        let canvas = D;
+        if (ti > 0 || rect !== cr){ const T = this._tileCv || (this._tileCv = document.createElement('canvas')), tg = T.getContext('2d'), sc = this.C.detW / rect.w;
+          T.width = this.C.detW; T.height = Math.round(rect.h * sc); tg.setTransform(a * sc, b * sc, c * sc, d * sc, (e - rect.x) * sc, (f - rect.y) * sc); tg.drawImage(this.video, 0, 0); tg.setTransform(1, 0, 0, 1, 0, 0); canvas = T; }
+        for (const n of run(rect, canvas)){ n.geo = bodyGeometry(n.kp, this.fw, this.fh, this.C); if (!n.geo){ n.mask && n.mask.close(); continue; }
+          // found in two overlapping tiles → keep the one seen more centrally in its tile
+          const k = cands.findIndex(o => Math.hypot(o.geo.cx - n.geo.cx, o.geo.cy - n.geo.cy) < Math.max(o.geo.bw, n.geo.bw) * .6 || Math.hypot(o.geo.face.x - n.geo.face.x, o.geo.face.y - n.geo.face.y) < Math.max(o.geo.face.r, n.geo.face.r) * 1.6);
+          if (k < 0){ cands.push(n); continue; }
+          const mid = q => Math.abs(q.geo.cx - (q.crop.x + q.crop.w / 2)) / q.crop.w;
+          if (mid(n) < mid(cands[k])){ cands[k].mask && cands[k].mask.close(); cands[k] = n; } else n.mask && n.mask.close(); }
+      });
+      // someone far behind, or a face on a phone screen, is much narrower than the visitors at the front: leave them out
+      const widest = Math.max(0, ...cands.map(c => c.geo.bw));
+      cands = cands.filter(c => { const ok = c.geo.bw >= widest * this.C.minRel && c.geo.bw >= this.fw * this.C.minBw; if (!ok && c.mask) c.mask.close(); return ok; });
     } catch (err){ this.stats.error = String(err.message || err); this._process([], now); return this.people; }
     this.stats.found = cands.length;
     this._process(cands, now);
@@ -509,6 +531,10 @@ export class Vision {
       p.center = { x: G.cx / fw, y: G.cy / fh }; p.bw = G.bw / fw; p.face = { x: G.face.x / fw, y: G.face.y / fh, r: G.face.r / fw };
       p.handsUp = G.handsUp; p.seenFor = (now - p.firstSeen) / 1000;
     }
+    // one body tracked twice (two ids close together): keep the older
+    for (let i = this.people.length - 1; i >= 0; i--){ const p = this.people[i], G = p.geo; if (!G) continue;
+      const twin = this.people.find(o => o !== p && o.id < p.id && o.geo && Math.hypot(o.geo.cx - G.cx, o.geo.cy - G.cy) < Math.max(o.geo.bw, G.bw) * .45);
+      if (twin){ this.people.splice(i, 1); for (const c of valid) if (c.person === p) c.person = twin; if (this.onLeave) this.onLeave(p); } }
     valid = valid.filter(c => c.person);
     if (valid.some(c => c.mask)) this._labelsFromMasks(valid); else this._labelsFromFigures();
     if (now - (this._colourAt ?? -1e9) >= this.C.colourEvery){ this._colourAt = now; this._colour(); }
