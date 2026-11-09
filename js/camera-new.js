@@ -38,6 +38,7 @@ const CONFIG = {
   forgetSec: 15,            // someone who entered and is still standing here this long is read as someone new (Version B)
   pairWithinSec: 4,         // connected this recently when leaving = arriving together
   maskEvery: 50,            // ms between rebuilds of the people masks and edges
+  handClear: clamp(q.has('hands') ? +q.get('hands') : 1, 0, 2),   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
 };
 const STAGES = { veil: [0, .14], above: [.12, .26], sides: [.24, .38], ground: [.36, .5], halo: [.48, .62], hands: [.6, .74], crown: [.7, .82], name: [.78, .95] };
@@ -116,6 +117,11 @@ function rebuildMasks(now){
   // stopping at a line — then the person's core on top, so nothing is ever drawn over a face or hair
   const fr = CONFIG.feather; if (fr > 0){ maskG.filter = `blur(${fr}px)`; for (let i = 0; i < 8; i++){ const an = i / 8 * Math.PI * 2; maskG.drawImage(labCv, x0 + Math.cos(an) * fr * .45, y0 + Math.sin(an) * fr * .45 - fr * .25, ww, hh); } }
   maskG.filter = 'blur(1.5px)'; for (const [dx, dy] of [[0, 0], [1.2, 0], [-1.2, 0], [0, -1.6]]) maskG.drawImage(labCv, x0 + dx, y0 + dy, ww, hh); maskG.filter = 'none';
+  // the hands' clear zones join the mask, so nothing behind is drawn over a hand, its fingers or a phone it holds
+  maskG.filter = `blur(${Math.max(2, fr)}px)`; maskG.strokeStyle = '#000'; maskG.lineCap = 'round';
+  for (const p of vision.people){ if (!p.present) continue; const G = geomOf(p); if (!G) continue;
+    for (const z of G.zones){ maskG.lineWidth = z.r * 2 * k; maskG.beginPath(); maskG.moveTo(z.x0 * k, z.y0 * k); maskG.lineTo(z.x1 * k, z.y1 * k); maskG.stroke(); } }
+  maskG.filter = 'none';
   // edges, per person slot (slot = index in vision.people + 1, as vision labels them)
   edges.clear(); const cx = vision.fw / w, cy = vision.fh / h;
   vision.people.forEach((p, s) => {
@@ -148,10 +154,17 @@ function geomOf(p){
   const heart = [cx + G.ux * bw * .75, cy + G.uy * bw * .75];
   const kpS = n => { const a = p.kp[n]; if (!a || a.v < .5) return null; const [x, y] = toScreen(a.x * vision.fw, a.y * vision.fh); return [x, y]; };
   const lim = y => Math.min(y, H - 380 * u);
+  // hands are for photos (Hayeon, 9 Nov 10:02: V signs, finger hearts, a phone held up for a mirror selfie). Each hand gets a clear zone — a capsule
+  // from the wrist along the forearm, wide enough for the fingers and a phone — that the aura never covers; the hand's object floats beside it.
+  const zones = [], ext = CONFIG.handClear;
+  if (ext > 0) for (const [wn, en] of [['lwr', 'lel'], ['rwr', 'rel']]){ const w = kpS(wn); if (!w) continue; const el = kpS(en);
+    let dx = 0, dy = -1; if (el){ const l = Math.hypot(w[0] - el[0], w[1] - el[1]) || 1; dx = (w[0] - el[0]) / l; dy = (w[1] - el[1]) / l; }
+    const up = dy < -.2;   // forearm pointing up: a hand raised for a pose or holding a phone — a longer, wider zone
+    zones.push({ x0: w[0] - dx * bw * .12, y0: w[1] - dy * bw * .12, x1: w[0] + dx * bw * (up ? .85 : .6) * ext, y1: w[1] + dy * bw * (up ? .85 : .6) * ext, r: bw * (up ? .42 : .36) * ext, up }); }
   let hs = [kpS('lwr'), kpS('rwr')];
   const fb = side => [cx + side * bw * .62, cy + bw * 1.5];
-  hs = hs.map((h, i) => h || fb(i ? 1 : -1)).sort((a, b) => a[0] - b[0]).map(h => [h[0], lim(h[1] - 40 * u)]);
-  return { cx, cy, bw, face, crown, heart, hands: { L: hs[0], R: hs[1] } };
+  hs = hs.map((h, i) => h || fb(i ? 1 : -1)).sort((a, b) => a[0] - b[0]).map((h, i) => [h[0] + (i ? 1 : -1) * bw * .55, lim(h[1] + bw * .05)]);   // the objects sit beside the hands, outward, not on them
+  return { cx, cy, bw, face, crown, heart, hands: { L: hs[0], R: hs[1] }, zones };
 }
 function visitRecord(r, event){
   const S = STEM[r.stem], c = shirtOf(r);

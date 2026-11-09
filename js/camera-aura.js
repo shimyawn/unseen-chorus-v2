@@ -129,7 +129,9 @@ export class CameraAura {
   /** face / crown clear zone: 0 on the face and the crown of the hair, 1 away from them */
   faceK(people){ return (x, y) => { let k = 1; for (const P of people){ if (!P.face) continue; const f = P.face, c = P.crown;
       const d1 = Math.hypot((x - f.x) / (f.rx * 1.22), (y - f.y) / (f.ry * 1.18)), d2 = Math.hypot((x - c.x) / (c.rx * 1.12), (y - c.y) / (c.ry * 1.12));
-      k = Math.min(k, clamp((d1 - 1) / .3), clamp((d2 - 1) / .25)); if (k <= 0) return 0; } return k; }; }
+      k = Math.min(k, clamp((d1 - 1) / .3), clamp((d2 - 1) / .25)); if (k <= 0) return 0;
+      for (const z of P.zones || []){ const vx = z.x1 - z.x0, vy = z.y1 - z.y0, L2 = vx * vx + vy * vy || 1, s = clamp(((x - z.x0) * vx + (y - z.y0) * vy) / L2), d = Math.hypot(x - z.x0 - vx * s, y - z.y0 - vy * s) / z.r;
+        k = Math.min(k, clamp((d - 1) / .35)); if (k <= 0) return 0; } } return k; }; }   // faces, crowns and the hands' clear zones (photo poses, phones)
 
   /** the season veil: each person's own term on their side of the screen (soft split), or today's term when nobody is revealed */
   _veil(terms, splits){
