@@ -161,7 +161,7 @@ export class CameraAura {
     const veilA = revealed.length ? .16 + .46 * Math.max(...revealed.map(P => P.k.veil * P.out)) : F.veilA;
     if (veilA > 0){ b.globalAlpha = veilA; b.drawImage(this._veil(terms, splits), 0, 0, W, H); b.globalAlpha = 1; }
     if (F.idle > 0) this._idleOrb(b, t, F.idle, u, F.todayTerm);
-    for (const P of people) if (!P.layers && P.shimmer > 0) this._hum(b, P, t, P.shimmer, u);
+    if (F.hum !== false) for (const P of people) if (!P.layers && P.shimmer > 0) this._hum(b, P, t, P.shimmer, u);
     for (const P of people) if (P.layers){
       const k = P.k, o = P.out;
       if (P.layers.above) this._above(b, P, t, k.above * o, u, q);

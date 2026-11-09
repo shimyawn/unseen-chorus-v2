@@ -40,6 +40,8 @@ const CONFIG = {
   maskEvery: 50,            // ms between rebuilds of the people masks and edges
   handClear: clamp(q.has('hands') ? +q.get('hands') : 1, 0, 2),
   autoNames: q.get('names') === 'auto',
+  orbAt: q.get('orb') === 'heart' ? 'heart' : 'head',   // where the orb floats: above the head (like the Sims) or ?orb=heart on the chest (13:41)
+  groupOrbs: q.get('group') !== 'full',   // two or more people: just big orbs above the heads, no background colour (Hayeon, 9 Nov 13:41); ?group=full = the whole aura
   glow: clamp(q.has('glow') ? +q.get('glow') : .22, 0, .6),   // the face's soft glow (뽀샤시, not too much — Hayeon, 10:20); ?glow=0 turns it off
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
@@ -297,7 +299,9 @@ function meetStart(now){
     snd(A => A.relation(p0.ev.outer, { day: a.stem, branch: a.chart ? a.chart.pillars.day[1] : '酉' }, { day: b.stem, branch: b.chart ? b.chart.pillars.day[1] : '酉' })); }
 }
 function fitVoice(txt, x, y, size, a, align = 'left', maxW = W - 2 * X()){ g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; const w = g.measureText(txt).width; voice(g, txt, x, y, w > maxW ? size * maxW / w : size, a, align); }
-function orbAt(P, ts){ const G = P, cr = G.crown, x = cr ? cr.x : G.cx, y = (cr ? cr.y - cr.ry * 2.3 : G.cy - 400 * u) + Math.sin(ts * 1.8 + (P.id || 0)) * 8 * u; return [x, y]; }
+function orbAt(P, ts){ const bob = Math.sin(ts * 1.8 + (P.id || 0)) * 8 * u;
+  if (CONFIG.orbAt === 'heart' && P.heart) return [P.heart[0], P.heart[1] - (P.bw || 200 * u) * .15 + bob];
+  const cr = P.crown, x = cr ? cr.x : P.cx, y = (cr ? cr.y - cr.ry * 2.3 : P.cy - 400 * u) + bob; return [x, y]; }
 function plumb(x, y, stem, a, s = 1, ts = 0){ const c = stem ? ST[stem] : [[40, 30, 88], [42, 40, 96], [250, 30, 86]], R = 56 * u * s, br = .9 + .1 * Math.sin(ts * 2.4);
   dot(g, lt(c[1], 8), x, y, R * 2.8 * br, .45 * a, .02); dot(g, c[0], x, y, R * 1.3, .95 * a, .06); dot(g, lt(c[1], 10), x, y, R * 1.0, a, .25);
   dot(g, [0, 0, 100], x - R * .3, y - R * .34, R * .32, .85 * a, .35);   // a soft highlight: cute, not a hard bead
@@ -321,7 +325,7 @@ function drawOrbs(P, ts){
     if (o.type === '比和'){ const pulse = 1 + .3 * Math.sin(ph * TAU * 3) * mk; size.set(A.id, pulse); size.set(B.id, pulse);
       for (let j = 0; j < 40; j++){ const v = j / 39; dot(g, lt(ST[A.stem][1], 10), lerp(ax, bx, v), lerp(ay, by, v) - Math.sin(v * Math.PI) * 50 * u, 3.2 * u, .7 * mk, .3); } }
   }
-  for (const p of rev){ const [x, y] = pos.get(p.id); plumb(x, y, p.stem, a0 * p.out, size.get(p.id), ts); }
+  const big = CONFIG.groupOrbs ? 1.7 : 1; for (const p of rev){ const [x, y] = pos.get(p.id); plumb(x, y, p.stem, a0 * p.out, size.get(p.id) * big, ts); }
   if (st === 'meet' && meet.line){ const k = ease(me / .6) * (1 - ease((me - flow.C.meet + .5) / .5)), x = X(); fitVoice(meet.line[0], x, Y(1600), 66 * u, k); fitVoice(meet.line[1], x, Y(1670), 46 * u, k * .8); }
 }
 function drawExitFills(g, now){
@@ -443,7 +447,7 @@ function drawWords(t, people){
   if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
   const revealed = people.filter(P => P.layers), pairLineOn = pairState.on && pairState.k > .5 && (st === 'card' || st === 'walk' || (st === 'reveal' && revealK() > .95));
   if (st === 'reveal'){ const r = revealK();
-    if (!pairLineOn && revealed.length) captions(revealed[0], r, t, 1);
+    if (!pairLineOn && revealed.length && !(CONFIG.groupOrbs && flow.session.length > 1)) captions(revealed[0], r, t, 1);
     const nk = ease((r - STAGES.name[0]) / (STAGES.name[1] - STAGES.name[0]));
     if (revealed.length === 1 && !pairLineOn){ const P = revealed[0], nm = displayName(P.r); if (nk > 0){ g.save(); g.beginPath(); g.rect(0, Y(1600), x + nk * 900 * u, 220 * u); g.clip(); g.font = `italic ${132 * u}px "Instrument Serif", Georgia, serif`; voice(g, nm, x, Y(1720), Math.min(132 * u, 132 * u * (W - x - 60 * u) / Math.max(1, g.measureText(nm).width)), 1); g.restore(); }   // a long automatic name shrinks to fit
       voice(g, whoLine(P.r), x, Y(1800), 44 * u, ease((r - .82) / .08) * .9); }
@@ -555,7 +559,8 @@ function step(now, t, dt){
   for (const e of flow.session){
     const p = personOf(e.id), G = geomOf(p), r = rec(e.id); if (!G) continue;
     if (r.sent) r.out = Math.max(0, r.out - dt / 1.2); else r.out = Math.min(1, r.out + dt);
-    const rk = r.layers ? { veil: lk('veil'), above: lk('above'), sides: lk('sides'), ground: lk('ground'), halo: lk('halo'), crown: lk('crown'), hands: lk('hands') } : { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 };
+    const orbsOnly = CONFIG.groupOrbs && flow.session.length > 1;   // two or more (13:41): no background colour, no body aura — just the big orbs
+    const rk = r.layers && !orbsOnly ? { veil: lk('veil'), above: lk('above'), sides: lk('sides'), ground: lk('ground'), halo: lk('halo'), crown: lk('crown'), hands: lk('hands') } : { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 };
     r.hu = r.hu || [0, 0]; r.hu = [0, 1].map(i => lerp(r.hu[i], (i ? G.hands.R : G.hands.L)[2] || 0, Math.min(1, dt * 2.5)));   // a raised hand, smoothed
     P.push({ id: e.id, r, handUp: r.hu, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p.present ? presence * (!flow.current() ? 1 : flow.current() === e ? 1.25 : .4) : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
   }
@@ -573,11 +578,11 @@ function step(now, t, dt){
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, W, H);
   vision.drawSource(g, view.S, view.ox, view.oy, 1);
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
-  R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: (1 - presence) * (P.length ? .45 : 1), links: revealK() > 0 ? 0 : 1, maskGrow: flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
+  R.draw(g, { t, u, people: P, hum: !CONFIG.groupOrbs, mask: maskQ, todayTerm: TODAY_TERM, veilA: CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16, idle: (1 - presence) * (P.length ? .45 : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (flow.session.length > 1 && revealK() > 0) drawOrbs(P, ts);
   else if (st === 'idle' || st === 'loop'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // a neutral orb above everyone the camera sees (13:37)
-    for (const p of P) if (p.shimmer > 0 && p.crown){ const [ox, oy] = orbAt(p, ts); plumb(ox, oy, null, Math.min(1, p.shimmer) * .9, .8, ts); } }
+    for (const p of P) if (p.shimmer > 0 && p.crown){ const [ox, oy] = orbAt(p, ts); plumb(ox, oy, null, Math.min(1, p.shimmer), 1.25, ts); } }
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
   R.paper(g, u); R.grain(g); drawWords(t, P);
