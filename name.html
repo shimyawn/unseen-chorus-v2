@@ -138,6 +138,7 @@ import { storyFor, doingOf } from './js/stories.js';
 import { readingFor, meetLine, stemName, fateFor } from './js/reading.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
 import { makeCard, saveCard } from './js/card.js';
+import { SAJU } from './js/saju.js';
 import { KEEP_BASE, keepFrom, keepLink } from './js/keep.js';
 const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
@@ -150,7 +151,7 @@ const seedOf = s => { let h = 7; for (const ch of String(s || 'x')) h = (h * 31 
 function renderReading(m){
   if (!STEM[m.stem]) return;
   const key = JSON.stringify([m.stem, m.chart, m.reason]); if (key === readKey) return; readKey = key;
-  $('spirit').textContent = `${stemName(m.stem)} · ${STEM[m.stem].en}` + (m.chart && m.chart.term ? ` · born in ${m.chart.term.en.toLowerCase()}` : '');
+  $('spirit').textContent = `${stemName(m.stem)} · ${STEM[m.stem].en}` + (m.chart && m.chart.term ? ` · born in ${SAJU.TERMS_PLAIN[m.chart.term.i]}` : '');
   const r = readingFor(m.chart || null, { stem: m.stem });
   $('rTitle').textContent = r.title; $('rLines').replaceChildren(...r.lines.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
   if (!m.chart && m.reason) { const p = document.createElement('p'); p.textContent = storyFor(m.stem, { born: false, reason: m.reason }).how; $('rLines').prepend(p); }

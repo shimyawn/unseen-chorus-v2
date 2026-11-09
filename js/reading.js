@@ -54,7 +54,7 @@ export function readingFor(chart, { stem = null } = {}){
   }
   const self = chart.day[0], tier = seasonTier(chart), term = chart.term || {}, light = TERM_LIGHT[term.i] ?? '';
   const lines = [];
-  lines.push(`You were born at ${term.hz ? term.hz + ', ' : ''}${(term.en || 'your season').toLowerCase()}: ${light}. That light is the ground your aura stands on.`);
+  lines.push(`You were born in ${SAJU.TERMS_PLAIN[term.i] || 'your season'}${light ? ': ' + light : ''}. That light is the ground your aura stands on.`);
   lines.push(`At the centre is ${stemName(self)}, ${nounOf(self)}. ` + (tier === 2 ? 'Born in its own season, it shines at full strength: your aura, your crown and the ground beneath you take its colour.'
     : tier === 1 ? 'The season feeds it, so its colour comes through clearly.' : 'Born outside its season, it glows quietly, and the season colours the space around you.'));
   const ms = chart.month[0], use = chart.useful;

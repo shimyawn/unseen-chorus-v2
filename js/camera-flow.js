@@ -11,7 +11,7 @@
 // falls back to the colour of their clothes ('fallback' event: the page answers with useStem). While the screen
 // returns to Come closer (returnSec), nobody new is taken.
 export const FLOW = {
-  noticed: 1.4, mission: 3.4, pose: 2.6, count: 3, click: .7, reveal: 9, revealPair: 8, card: 6, cool: 2,
+  noticed: 1.4, mission: 3.4, pose: 2.6, count: 3, click: .7, reveal: 9, revealPair: 8, card: 6, cool: 3.6,   // cool: the exit wash fills the screen and fades (Hayeon, 9 Nov)
   idleBeforeLoop: 20, loop: 10,      // camera teaser: nobody there this long → the 10 s instruction loop (settings vnew.camTeaserIdleSec)
   askTimeout: 16, askExtend: 6,      // birthday: nothing typed this long → read the clothes instead; no reading yet → wait this much more
   nameIdle: 10, restAfterIdle: 10,   // nothing typed at all this long (name, or birthday with no key yet) → let them go, back to Come closer (Hayeon, 9 Nov: 10 s); nobody new for a moment

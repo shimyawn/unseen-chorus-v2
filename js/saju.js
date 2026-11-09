@@ -19,6 +19,11 @@
     '立秋', '處暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒'];
   const TERMS_EN = ['Spring begins', 'Rain water', 'Insects wake', 'Spring equinox', 'Clear and bright', 'Grain rain', 'Summer begins', 'Grain fills', 'Grain in ear', 'Summer solstice', 'Lesser heat', 'Great heat',
     'Autumn begins', 'Heat ends', 'White dew', 'Autumn equinox', 'Cold dew', 'Frost falls', 'Winter begins', 'Lesser snow', 'Great snow', 'Winter solstice', 'Lesser cold', 'Great cold'];
+  // plain words for the visitors (Hayeon, 9 Nov: the term names are too technical) — used wherever a visitor reads their season
+  const TERMS_PLAIN = ['the first days of spring', 'early spring, when the rain comes', 'spring, as the earth wakes', 'the middle of spring', 'bright spring days', 'the last rains of spring',
+    'the start of summer', 'early summer', 'early summer, in full green', 'midsummer', 'the first heat of summer', 'the height of summer',
+    'the start of autumn', 'late summer, as it cools', 'early autumn, with dew', 'the middle of autumn', 'autumn, with cold dew', 'late autumn, at first frost',
+    'the start of winter', 'early winter, at first snow', 'deep winter snow', 'midwinter', 'the first cold of winter', 'the depth of winter'];
 
   // ── the sun's apparent longitude (low precision, ~0.01°: good to a few minutes at a term boundary) ──
   function sunLongitude(utcMs) {
@@ -140,7 +145,7 @@
     return ev;
   }
   // public API
-  globalThis.__SAJU_API = { STEMS, BRANCHES, EL, HIDDEN, TERMS, TERMS_EN, BR_EL, GEN, CTRL, GUIREN, stemEl, stemYang, sunLongitude, chart, balance, stemRelation, branchRelations, meet,
+  globalThis.__SAJU_API = { STEMS, BRANCHES, EL, HIDDEN, TERMS, TERMS_EN, TERMS_PLAIN, BR_EL, GEN, CTRL, GUIREN, stemEl, stemYang, sunLongitude, chart, balance, stemRelation, branchRelations, meet,
     tables: { STEM_HE, STEM_CHONG, LIUHE, TRIADS, DIRS, CHONG, XING, PO, HAI } };
 
 }

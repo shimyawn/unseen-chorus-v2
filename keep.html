@@ -86,6 +86,7 @@ import { readingFor, meetLine, stemName, fateFor } from './js/reading.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
 import { makeCard, saveCard } from './js/card.js';
 import { decodeKeep, chartFromKeep, metFromKeep } from './js/keep.js';
+import { SAJU } from './js/saju.js';
 const $ = id => document.getElementById(id);
 const k = decodeKeep(location.hash);
 const seed = (() => { const s = +(new URLSearchParams(location.hash.slice(1)).get('s')); return Number.isInteger(s) && s > 0 && s < 1e6 ? s : 7; })();
@@ -95,7 +96,7 @@ else {
   const p = text => { const e = document.createElement('p'); e.textContent = text; return e; };   // every visitor-written string goes in as text, never HTML
   $('title').textContent = m.name || STEM[m.stem].en;
   document.title = `CLOSER — ${m.name || STEM[m.stem].en}`;
-  $('spirit').textContent = `${stemName(m.stem)} · ${STEM[m.stem].en}` + (chart && chart.term ? ` · born in ${chart.term.en.toLowerCase()}` : '');
+  $('spirit').textContent = `${stemName(m.stem)} · ${STEM[m.stem].en}` + (chart && chart.term ? ` · born in ${SAJU.TERMS_PLAIN[chart.term.i]}` : '');
   animateAvatar($('avatar'), personFrom({ stem: m.stem, chart, seed })); $('sAvatar').hidden = false;
   const r = readingFor(chart, { stem: m.stem });
   $('rTitle').textContent = r.title; $('rLines').replaceChildren(...r.lines.map(p)); $('rClosing').textContent = r.closing; $('reading').hidden = false;

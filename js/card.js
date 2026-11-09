@@ -1,6 +1,7 @@
 // CLOSER — Version NEW: the aura card, one portrait image to keep (1080 × 1920), drawn on the phone.
 // Moved out of name.html (9 Nov) so the permanent link page (keep.html) draws the very same card.
 import { STEM } from './elements.js';
+import { SAJU } from './saju.js';
 import { readingFor, fateFor } from './reading.js';
 import { personFrom, drawAvatar } from './avatar.js';
 
@@ -22,7 +23,7 @@ export async function makeCard(m, seed) {
   y += 40; mono('YOUR AURA OF FATE', 84, y, 24, .6); y += 52;
   y = wrap(f.lines[0], 84, y, 40, W - 168, 54, 'italic 42px "Instrument Serif", Georgia, serif');
   const them = personFrom({ stem: f.partner, chart: null, seed: 11 }); drawAvatar(g, them, W - 160, Math.min(y + 230, 1760), 260, 2.4);
-  mono((m.chart && m.chart.term ? `born in ${m.chart.term.en.toLowerCase()} · ` : '') + 'a picture, not a prediction', 84, H - 130, 22, .55);
+  mono((m.chart && m.chart.term ? `born in ${SAJU.TERMS_PLAIN[m.chart.term.i]} · ` : '') + 'a picture, not a prediction', 84, H - 130, 22, .55);
   mono('2026.12.10. – 12.18. · SHIM YEON 심연', 84, H - 90, 22, .55);
   return cv;
 }

@@ -9,7 +9,7 @@ const ch = (y, m, d) => { const C = SAJU.chart(y, m, d); return { year: C.pillar
 const C = ch(1989, 7, 23);
 const r = readingFor(C);
 assert.equal(r.title, '甲木 · a great tree');
-assert.ok(r.lines[0].includes('大暑'), 'the season comes first');
+assert.ok(r.lines[0].includes('the height of summer') && !r.lines[0].includes('大暑'), 'the season comes first, in plain words (no term names)');
 assert.ok(r.lines.join(' ').includes('辛金') && r.lines.join(' ').includes('癸水'), 'both hands: month stem and useful element');
 assert.ok(!/\b1989\b|07-23/.test(JSON.stringify(r)), 'no date anywhere');
 assert.ok(!/[子丑寅卯辰巳午未申酉戌亥]/.test(r.lines.join('')), 'branches are said as images, never as bare hanja');

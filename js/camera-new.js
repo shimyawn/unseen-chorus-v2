@@ -20,7 +20,7 @@ import { drawQR } from './qr.js';
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
 import { CameraFlow } from './camera-flow.js';
-import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK } from './camera-aura.js';
+import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK, TERM, dot } from './camera-aura.js';
 
 const q = new URLSearchParams(location.search);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -161,8 +161,8 @@ function visitRecord(r, event){
 }
 const chartOut = r => r.chart ? enterMessage({ id: 'x', chart: r.chart }).chart : null;   // the same chart object the world gets: pillars, term, useful, strong, balance — never the date
 // who you are, said as a sentence (Hayeon, 9 Nov 09:47: it stays on through the card, with "Your aura is on its way" added below it)
-function whoLine(r){ if (!r || !r.stem) return ''; const s = r.stem, n = SPIRIT[s]; return r.chart ? `You are ${n}, ${s}${ELHZ[EL(s)]} — born in ${r.chart.term.en.toLowerCase()}.` : `You are ${n}, ${s}${ELHZ[EL(s)]} — read from your clothes today.`; }
-function reasonOf(r){ if (!r.stem) return ''; const s = r.stem; return r.chart ? `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, born in ${r.chart.term.en.toLowerCase()}` : `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, read from your clothes`; }
+function whoLine(r){ if (!r || !r.stem) return ''; const s = r.stem, n = SPIRIT[s]; return r.chart ? `You are ${n}, ${s}${ELHZ[EL(s)]} — born in ${SAJU.TERMS_PLAIN[r.chart.term.i]}.` : `You are ${n}, ${s}${ELHZ[EL(s)]} — read from your clothes today.`; }
+function reasonOf(r){ if (!r.stem) return ''; const s = r.stem; return r.chart ? `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, born in ${SAJU.TERMS_PLAIN[r.chart.term.i]}` : `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, read from your clothes`; }
 
 // ───────── input: the keyboard (name) and the keypad (birthday); operator keys on alt ─────────
 let nameBuf = '', padErr = 0, padErrText = '';
@@ -249,8 +249,22 @@ function onEvent(ev, now){
   if (ev.type === 'drop'){ const r = V.get(ev.id); if (r && !r.sent) V.delete(ev.id); }
   if (ev.type === 'send') sendToWorld(ev.id, ev.why, now);
 }
+// the exit wash (Hayeon, 9 Nov 09:51): when someone walks into the world, their aura fills the whole screen once — the season as the ground,
+// the self's colour blooming from where they left, particles rising — then it fades and the screen goes back to Come closer.
+const exitFills = [], EXIT = { rise: .7, hold: .7, fade: 2.6 };
+function drawExitFills(g, now){
+  for (let i = exitFills.length - 1; i >= 0; i--){ const f = exitFills[i], e = now - f.at, L = EXIT.rise + EXIT.hold + EXIT.fade; if (e > L){ exitFills.splice(i, 1); continue; }
+    const k = e < EXIT.rise ? ease(e / EXIT.rise) : e < EXIT.rise + EXIT.hold ? 1 : 1 - ease((e - EXIT.rise - EXIT.hold) / EXIT.fade), c = ST[f.stem], tc = f.term != null ? TERM[f.term] : null;
+    const cx = f.side ?? W / 2, cy = H * .45, R0 = Math.hypot(W, H) * (.25 + .4 * ease(Math.min(1, e / (EXIT.rise + .4))));   // the season fills the frame; the self blooms in it
+    const lin = g.createLinearGradient(0, 0, 0, H); lin.addColorStop(0, hsl(...(tc ? tc[0] : lt(c[0], 18)), 1)); lin.addColorStop(1, hsl(...(tc ? tc[1] : lt(c[1], 6)), 1));
+    g.globalAlpha = .9 * k; g.fillStyle = lin; g.fillRect(0, 0, W, H);
+    const rad = g.createRadialGradient(cx, cy, 0, cx, cy, R0); rad.addColorStop(0, hsl(...lt(c[1], 10), .9)); rad.addColorStop(.4, hsl(...c[0], .42)); rad.addColorStop(1, hsl(...c[0], 0));
+    g.fillStyle = rad; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    for (let j = 0; j < 90; j++){ const fr = v => v - Math.floor(v), u = fr(e * .18 + fr(Math.sin(j * 12.9898) * 43758.5)), x = fr(Math.sin(j * 78.233) * 12345.6) * W, y = H * (1.05 - u * 1.2); dot(g, j % 3 ? c[1] : lt(c[2] || c[0], 10), x + Math.sin(e + j) * 12 * u, y, (3 + (j % 4)) * u * 1.4, .7 * k * Math.sin(u * Math.PI), .2); } }
+}
 function sendToWorld(id, why, now){
   const r = rec(id); if (r.sent || !r.stem) return; r.sent = true; r.sentAt = now;
+  exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: performance.now() / 1000, side: personOf(id) ? personOf(id).cx : null });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
   r.no = nextDayNumber(localStorage); recordVisit(visitRecord(r, 'entered'));
   const together = r.pairId && (pairState.on || now - r.pairAt < CONFIG.pairWithinSec);
@@ -387,6 +401,7 @@ function step(now, t, dt){
   R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: 1 - presence, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
+  if (exitFills.length) drawExitFills(g, performance.now() / 1000);
   R.paper(g, u); R.grain(g); drawWords(t, P);
   if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
 }
