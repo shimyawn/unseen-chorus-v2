@@ -411,7 +411,7 @@ export class Vision {
     const V = this.C.tiles && this.visible && this.visible.w > 0 ? this.visible : { x: 0, y: 0, w: fw, h: fh }, T = [];
     if (!this.C.tiles && !this.C.detectCrop) T.push({ x: 0, y: 0, w: fw, h: fh });
     else if (V.h > V.w * 1.15){ const sd = V.w; T.push({ x: V.x, y: V.y + Math.min(V.h - sd, V.h * this.C.cropTop), w: sd, h: sd }); }
-    else if (V.w > V.h * 1.15){ const sd = V.h, n = this.C.tiles ? Math.ceil(V.w / sd - .05) + 1 : 1;   // one more than it takes, so they overlap well: a body sits whole in one of them
+    else if (V.w > V.h * 1.15){ const sd = V.h, n = this.C.tiles ? Math.ceil(V.w / sd - .05) : 1;   // (a landscape window is only for testing; the exhibition screen is portrait = one tile)
       if (n === 1) T.push({ x: V.x + (V.w - sd) / 2, y: V.y, w: sd, h: sd });
       else for (let i = 0; i < n; i++) T.push({ x: V.x + i * (V.w - sd) / (n - 1), y: V.y, w: sd, h: sd }); }
     else T.push({ ...V });
