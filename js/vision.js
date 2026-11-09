@@ -20,6 +20,9 @@ export const CONFIG = {
   // camera frame each person is tiny and only the clearest one is found, frame by frame. The model now sees a square crop of the frame where people
   // stand (the top of a portrait frame, the middle of a landscape one) at a higher resolution, and someone the model skips for a frame stays present.
   detectCrop: false, cropTop: 0.03, detW: 512,   // (on for the aura screen: camera-new.js) square crop starting this far down a tall frame; the crop is scaled to detW × detW
+  poseMode: 'VIDEO',     // 'IMAGE' (the aura screen): a fresh detection every time. In VIDEO mode MediaPipe follows the people it already has
+                         // and finds a second one only now and then, so two people took turns being seen (Hayeon, 9 Nov 13:21)
+  tiles: false,          // also look at the left and right halves (two extra detections): for people standing close together
   presentHold: 0.45,     // s: not found for a moment still counts as present (the model often finds people on alternate frames)
   voteSmooth: 0.12,      // colour vote EMA per detection
   minPixels: 24,         // fewer sampled pixels than this → keep the previous reading
@@ -366,7 +369,7 @@ export class Vision {
     const fileset = await vision.FilesetResolver.forVisionTasks(`${base}/wasm`);
     this.tasks = { vision, fileset };   // js/smile.js shares the loaded runtime
     const opts = delegate => ({
-      baseOptions: { modelAssetPath: pose, delegate }, runningMode: 'VIDEO', numPoses: this.C.maxPeople,
+      baseOptions: { modelAssetPath: pose, delegate }, runningMode: this.C.poseMode, numPoses: this.C.maxPeople,
       minPoseDetectionConfidence: this._wantConf ?? .5, minPosePresenceConfidence: this._wantConf ?? .5, minTrackingConfidence: this._wantConf ?? .5, outputSegmentationMasks: true,
     });
     try { this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); this.stats.delegate = 'GPU'; }
@@ -441,12 +444,24 @@ export class Vision {
       }).catch(err => { this.stats.error = String(err.message || err); this._process([], performance.now()); }).finally(() => { this._busy = false; });
       return this.people;
     }
-    const t0 = performance.now(); let res;
-    try { res = this.pose.detectForVideo(D, ts); } catch (err){ this.stats.error = String(err.message || err); this._process([], now); return this.people; }
-    const cands = (res.landmarks || []).map((lm, i) => {
-      const kp = {}; for (const n of KP){ const q = lm[MP_INDEX[n]]; kp[n] = { x: mapX(q.x), y: mapY(q.y), v: q.visibility ?? 1 }; }
-      return { kp, mask: res.segmentationMasks ? res.segmentationMasks[i] : null };
-    });
+    const t0 = performance.now(), image = this.C.poseMode === 'IMAGE';
+    const run = (rect, canvas) => {   // detect on canvas (= rect of the frame) → candidates in frame coordinates, each with its own crop for the mask
+      const res = image ? this.pose.detect(canvas) : this.pose.detectForVideo(canvas, ts);
+      return (res.landmarks || []).map((lm, i) => { const kp = {}; for (const n of KP){ const q = lm[MP_INDEX[n]]; kp[n] = { x: (rect.x + q.x * rect.w) / this.fw, y: (rect.y + q.y * rect.h) / this.fh, v: q.visibility ?? 1 }; }
+        return { kp, crop: rect, mask: res.segmentationMasks ? res.segmentationMasks[i] : null }; });
+    };
+    let cands;
+    try {
+      cands = run(cr, D);
+      if (image && this.C.tiles){   // two more looks, at the left and right 60% (square-ish), merged: a person found twice is kept once
+        const T = this._tileCv || (this._tileCv = document.createElement('canvas')), tg = T.getContext('2d'), tw = cr.w * .6, th = Math.min(cr.h, tw * 1.25);
+        for (const x0 of [cr.x, cr.x + cr.w - tw]){ const rect = { x: x0, y: cr.y, w: tw, h: th }, sc = 384 / tw; T.width = 384; T.height = Math.round(th * sc);
+          tg.setTransform(a * sc, b * sc, c * sc, d * sc, (e - x0) * sc, (f - cr.y) * sc); tg.drawImage(this.video, 0, 0); tg.setTransform(1, 0, 0, 1, 0, 0);
+          for (const n of run(rect, T)){ const g2 = bodyGeometry(n.kp, this.fw, this.fh, this.C); if (!g2) { n.mask && n.mask.close(); continue; }
+            const dup = cands.some(o => { const g1 = o.geo || (o.geo = bodyGeometry(o.kp, this.fw, this.fh, this.C)); return g1 && Math.hypot(g1.cx - g2.cx, g1.cy - g2.cy) < Math.max(g1.bw, g2.bw) * .6; });
+            if (dup){ n.mask && n.mask.close(); } else cands.push(n); } } }
+    } catch (err){ this.stats.error = String(err.message || err); this._process([], now); return this.people; }
+    this.stats.found = cands.length;
     this._process(cands, now);
     for (const c of cands) if (c.mask) c.mask.close();
     this._tick(performance.now() - t0, now);
@@ -504,7 +519,7 @@ export class Vision {
     data.fill(0); best.fill(.5);
     for (const c of cands){
       if (!c.mask) continue;
-      const slot = this.people.indexOf(c.person) + 1, arr = c.mask.getAsFloat32Array(), mw = c.mask.width, mh = c.mask.height, cr = this.crop || { x: 0, y: 0, w: this.fw, h: this.fh };
+      const slot = this.people.indexOf(c.person) + 1, arr = c.mask.getAsFloat32Array(), mw = c.mask.width, mh = c.mask.height, cr = c.crop || this.crop || { x: 0, y: 0, w: this.fw, h: this.fh };
       for (let y = 0; y < h; y++){
         const my = ((y + .5) / h * this.fh - cr.y) / cr.h; if (my < 0 || my >= 1) continue;   // the mask covers the crop only
         const row = Math.min(mh - 1, Math.floor(my * mh)) * mw;
