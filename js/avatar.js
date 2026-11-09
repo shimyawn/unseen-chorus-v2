@@ -111,15 +111,16 @@ const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a
 function envFloor(g, env, x, y, R, a) {
   const fd = (c, X, Y, r, al, hd) => dotE(g, c, X, Y, r, r * SQ, al, hd);
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
-  // (10:29) a well-mixed chart made a muddy, dark floor: every colour was stacked on the same spot. Now the season is the one big pool, and the
-  // branches are separate, smaller, more opaque circles around it that barely overlap — each on a little paper light, so no colour muddies another.
-  const PAPER = [44, 30, 95], sat = (c, X, Y, r) => { fd(PAPER, X, Y, r * 1.15, .45 * a, .2); fd(c, X, Y, r, .66 * a, .3); };
-  if (tc) { const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; on the paper floor they would read as mud, so they are lifted
-    fd(lift(tc[0]), x, y, R * 3.0, .48 * a, .08); fd(lift(tc[1]), x, y, R * 1.9, .5 * a, .12); }
-  else fd(mc, x, y, R * 2.3, .3 * a, .12);
-  if (env.back) sat(P[env.back], x, y - R * 1.4 * SQ, R * .6);   // the year branch: behind (up the floor, like above)
-  if (env.side) for (const s of [-1, 1]) sat(P[env.side], x + s * R * 1.8, y + R * .1 * SQ, R * .6);   // the day branch: both sides
-  if (tc) sat(mc, x, y + R * .55 * SQ, R * .82);   // the month branch: the ground they stand on, just in front of the feet
+  // (10:33, Hayeon) underfoot: the month branch as the wide circle, the day branch as the small one inside it; the season is the faint light
+  // around them both; everything else (the year branch) is only small circles of particles around the edge. Each circle sits on a little
+  // paper light, so colours never muddy one another (10:29).
+  const PAPER = [44, 30, 95], sat = (c, X, Y, r, al) => { fd(PAPER, X, Y, r * 1.12, .42 * a, .2); fd(c, X, Y, r, al * a, .3); };
+  const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; on the paper floor they would read as mud
+  if (tc) fd(lift(tc[0]), x, y, R * 3.0, .4 * a, .08);   // the season: a wide, faint light
+  sat(mc, x, y, R * 1.85, tc ? .58 : .45);   // 月支: the wide circle underfoot
+  if (env.side) sat(P[env.side], x, y, R * .8, .72);   // 日支: the small circle underfoot
+  if (env.back) { const c = P[env.back]; for (let k = 0; k < 3; k++) { const an = Math.PI * (1.15 + k * .35), cx = x + Math.cos(an) * R * 2.35, cy = y + Math.sin(an) * R * 2.35 * SQ;   // 年支: three small circles of particles behind
+    for (let j = 0; j < 7; j++) { const b = j / 7 * Math.PI * 2 + k; dot(g, c, cx + Math.cos(b) * R * .16, cy + Math.sin(b) * R * .16 * SQ, R * .07, .8 * a, .3); } dot(g, c, cx, cy, R * .14, .35 * a, .2); } }
 }
 /** a person to draw, from the phone's state: { stem } and, with a birthday, { chart } (year/month/day pairs, useful) */
 export function personFrom({ stem = null, chart = null, seed = 7 } = {}) {
