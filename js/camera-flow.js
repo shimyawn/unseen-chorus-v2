@@ -20,7 +20,7 @@ export const FLOW = {
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
   maxAsk: 4, nameMax: 12,
-  seatGrace: 8, relinkX: .2,       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
+  seatGrace: 15, relinkX: .2,       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
 };
 const ASKING = new Set(['noticed', 'mission', 'name', 'birth']);
 const BEFORE_CLICK = new Set(['noticed', 'mission', 'name', 'birth', 'pose', 'count']);

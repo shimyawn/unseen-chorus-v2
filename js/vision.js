@@ -25,7 +25,7 @@ export const CONFIG = {
   tiles: false,          // (camera-new: on) cover the part of the frame on screen with square tiles, one detection each, merged
   minRel: 0.45,          // a body narrower than this share of the widest one is someone far behind (or a face on a phone): not a visitor
   minBw: 0.05,           // and never narrower than this share of the frame width
-  presentHold: 0.45,     // s: not found for a moment still counts as present (the model often finds people on alternate frames)
+  presentHold: 0.8,     // s: not found for a moment still counts as present (the model often finds people on alternate frames)
   voteSmooth: 0.12,      // colour vote EMA per detection
   minPixels: 24,         // fewer sampled pixels than this → keep the previous reading
   traceMin: 0.1,         // second element shown as "a trace of…" above this share

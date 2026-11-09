@@ -127,6 +127,9 @@ export class CameraAura {
   /** the behind layer's resolution: 1, or .5 (soft particles and the veil survive it; it saves most of the fill on a slow machine) */
   setBehindScale(s){ if (s === this.bs) return; this.bs = s; if (this.W) this.resize(this.W, this.H); }
   /** face / crown clear zone: 0 on the face and the crown of the hair, 1 away from them */
+  /** without a mask (cloud mode), keep the upper body readable too: orbs fade inside an ellipse around each torso (soft edge) */
+  bodyK(people, fk){ return (x, y) => { let k = fk ? fk(x, y) : 1; for (const P of people){ if (!P.heart || !P.bw) continue; const rx = P.bw * .62, ry = P.bw * 1.05, dx = (x - P.heart[0]) / rx, dy = (y - (P.heart[1] + P.bw * .25)) / ry, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 1.15) k *= Math.max(.12, Math.min(1, (d - .7) / .45)); } return k; }; }
   faceK(people, withHands = true){ return (x, y) => { let k = 1; for (const P of people){ if (!P.face) continue; const f = P.face, c = P.crown;
       const d1 = Math.hypot((x - f.x) / (f.rx * 1.22), (y - f.y) / (f.ry * 1.18)), d2 = Math.hypot((x - c.x) / (c.rx * 1.12), (y - c.y) / (c.ry * 1.12));
       k = Math.min(k, clamp((d1 - 1) / .3), clamp((d2 - 1) / .25)); if (k <= 0) return 0;
@@ -153,12 +156,14 @@ export class CameraAura {
    *       inside(x,y), k:{veil,above,sides,ground,halo,crown,hands}, shimmer (0..1), out (0..1) }
    */
   draw(g, F){
-    const { t, u } = F, W = this.W, H = this.H, people = F.people, fk = this.faceK(people), fkFace = this.faceK(people, false), q = this.q;
+    const { t, u } = F, W = this.W, H = this.H, people = F.people, fk = this.faceK(people), fkFace = this.faceK(people, false), q = this.q, bk = F.cloud ? this.bodyK(people, fk) : fk;
     // ── behind ──
     const b = this.b, bs = this.bs; b.setTransform(bs, 0, 0, bs, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.clearRect(0, 0, W, H);
     const revealed = people.filter(P => P.layers && P.k.veil > 0 && P.layers.term != null).sort((x, y) => x.cx - y.cx);
     const terms = revealed.length ? revealed.map(P => P.layers.term) : [F.todayTerm], splits = revealed.slice(1).map((P, i) => (revealed[i].cx + P.cx) / 2);
-    const veilA = revealed.length ? .16 + .46 * Math.max(...revealed.map(P => P.k.veil * P.out)) : F.veilA;
+    // cloud mode (Hayeon, 9 Nov 14:03): the person mask is too rough for a full background fill — a light tint only, and the aura is
+    // drawn as many soft orbs around each person instead (_cloud), which forgive an imprecise outline
+    const veilA = (revealed.length ? .16 + .46 * Math.max(...revealed.map(P => P.k.veil * P.out)) : F.veilA) * (F.cloud ? .32 : 1);
     if (veilA > 0){ b.globalAlpha = veilA; b.drawImage(this._veil(terms, splits), 0, 0, W, H); b.globalAlpha = 1; }
     if (F.idle > 0) this._idleOrb(b, t, F.idle, u, F.todayTerm);
     if (F.hum !== false) for (const P of people) if (!P.layers && P.shimmer > 0) this._hum(b, P, t, P.shimmer, u);
@@ -166,11 +171,11 @@ export class CameraAura {
       const k = P.k, o = P.out;
       if (P.layers.above) this._above(b, P, t, k.above * o, u, q);
       if (P.layers.sides) this._sides(b, P, t, k.sides * o, u, q);
-      if (P.layers.ground) this._ground(b, P, t, k.ground * o, u, q);
-      this._halo(b, P, t, k.halo * o, u);
+      if (P.layers.ground && !F.cloud) this._ground(b, P, t, k.ground * o, u, q);
+      if (!F.cloud) this._halo(b, P, t, k.halo * o, u);
       if (P.chart) this._crown(b, P, t, k.crown * o, u);
     }
-    if (F.mask){ b.globalCompositeOperation = 'destination-out'; b.drawImage(F.mask, 0, 0, W, H);
+    if (F.mask && !F.cloud){ b.globalCompositeOperation = 'destination-out'; b.drawImage(F.mask, 0, 0, W, H);
       // two or more people (Hayeon, 9 Nov 13:36): a wider clear outline around each body — the mask stamped around a small circle
       const gr = F.maskGrow || 0; if (gr > 0) for (let i = 0; i < 8; i++){ const an = i / 8 * TAU; b.drawImage(F.mask, Math.cos(an) * gr, Math.sin(an) * gr, W, H); }
       b.globalCompositeOperation = 'source-over'; }
@@ -178,7 +183,8 @@ export class CameraAura {
     // ── front ──
     for (const P of people){
       if (P.shimmer > 0 && F.shimmer !== false) this._shimmer(g, P, t, P.shimmer, u, fk, q);
-      if (P.layers){ this._rim(g, P, t, P.k.halo * P.out, u, fk, q); this._air(g, P, t, P.k.ground * P.out, u, fk, q); }
+      if (P.layers && F.cloud) this._cloud(g, P, t, P.out, u, bk, q);
+      else if (P.layers){ this._rim(g, P, t, P.k.halo * P.out, u, fk, q); this._air(g, P, t, P.k.ground * P.out, u, fk, q); }
     }
     for (const P of people) if (P.layers && P.face) this._blush(g, P, t, P.k.halo * P.out, u);
     if (F.links > 0) this._links(g, people, t, F.links, u, fk);
@@ -251,6 +257,21 @@ export class CameraAura {
   _finder(g, k, u, t){ const W = this.W, H = this.H, m = 70 * u; g.strokeStyle = `rgba(246,244,239,${.75 * k})`; g.lineWidth = Math.max(1, 2 * u); const L = 46 * u, box = [m, 140 * u + m * .4, W - m, H - 560 * u];
     [[box[0], box[1], 1, 1], [box[2], box[1], -1, 1], [box[0], box[3], 1, -1], [box[2], box[3], -1, -1]].forEach(([x, y, sx, sy]) => { g.beginPath(); g.moveTo(x, y + sy * L); g.lineTo(x, y); g.lineTo(x + sx * L, y); g.stroke(); }); }
 
+  /** the aura as a cloud of soft orbs around head and shoulders: the season's colours first, then the branches', then the self's near the head.
+   *  They sit outside an ellipse around the upper body and drift slowly; faces and hands stay clear (fk). */
+  _cloud(g, P, t, o, u, fk, q){ const L = P.layers, f = P.face; if (!f) return;
+    if (!L.cloud){ const r = rng(STEMS_IDX(P.stem) * 13 + (L.term || 0) + 7); L.cloud = Array.from({ length: 34 }, (_, i) => ({ an: r() * TAU, rf: r(), s: .5 + r() * .9, g: i % 3, ph: r() * TAU, dir: r() < .5 ? -1 : 1 })); }
+    const k = P.k, sky = L.term != null ? TERM[L.term] : null, c = ST[P.stem], br = (L.sides && L.sides.cols) || [[c[0], c[1], c[2]]], gr = (L.ground && L.ground.cols) || br;
+    const cx = f.x, cy = f.y + f.ry * 1.1, rx = Math.max((P.bw || 0) * .75, f.rx * 3.0), ry = f.ry * 3.1, n = Math.round(L.cloud.length * Math.max(.5, q));
+    for (let i = 0; i < n; i++){ const b = L.cloud[i], an = b.an + t * .045 * b.dir, rr = 1.02 + b.rf * .7 + .05 * Math.sin(t * .6 + b.ph);
+      const x = cx + Math.cos(an) * rx * rr, y = cy + Math.sin(an) * ry * rr * (Math.sin(an) > 0 ? .9 : 1.05);
+      const stage = b.g === 0 ? k.veil : b.g === 1 ? Math.max(k.sides, k.ground) : k.halo, a = stage * o; if (a <= .01) continue;
+      const col = b.g === 0 ? (sky ? sky[i % 2] : c[0]) : b.g === 1 ? (i % 2 ? br : gr)[i % (i % 2 ? br : gr).length][0] : c[i % 2];
+      const R = (70 + 90 * b.s) * u * (b.g === 2 ? .85 : 1), tw = .8 + .2 * Math.sin(t * .9 + b.ph);
+      dot(g, lt(col, 4), x, y, R, .5 * a * tw * fk(x, y), .02); dot(g, lt(col, 10), x, y, R * .38, .55 * a * tw * fk(x, y), .08); }
+    for (let i = 0; i < Math.round(60 * q); i++){ const b = L.cloud[i % L.cloud.length], v = (t * .12 + i / 60) % 1, an = b.an + i * .7 + t * .05, rr = 1 + v * .9;   // motes drifting out
+      const x = cx + Math.cos(an) * rx * rr, y = cy + Math.sin(an) * ry * rr - v * 60 * u, a = k.halo * o * Math.sin(v * Math.PI); if (a <= .01) continue;
+      dot(g, lt(c[1], 12), x, y, (2 + (i % 3)) * u, .8 * a * fk(x, y), .3); } }
   /** the neutral aura (Hayeon, 9 Nov 12:45): the moment the camera sees you, a pale pearl glow hums around your outline — no colour yet */
   _hum(g, P, t, a, u){ const br = .82 + .18 * Math.sin(t * 2.1 + (P.id || 0)), bw = P.bw || 200 * u, [hx, hy] = P.heart, f = P.face, r = rng((P.id || 1) * 17);
     const pearl = [40, 40, 97], lil = [245, 45, 84], warm = [34, 75, 82];

@@ -87,7 +87,7 @@ test('hidden while typing: the seat is kept and joined again under a new id; mis
   assert.deepEqual(ev.filter(x => x.type === 'relink').map(x => [x.from, x.to]), [[2, 9]]); assert.equal(f.session[1].id, 9);
   f.nameDone('A'); f.birthDone(chart); f.nameDone('B'); f.birthDone(chart); assert.equal(f.state, 'pose');
   run(f, 3, [{ id: 1, x: 300 }], c); assert.equal(f.state, 'pose');   // the pose waits for everyone
-  const ev2 = run(f, 8.5, [{ id: 1, x: 300 }], c);
+  const ev2 = run(f, 15.5, [{ id: 1, x: 300 }], c);
   assert.deepEqual(ev2.filter(x => x.type === 'drop').map(x => x.id), [9]); assert.ok(['count', 'click'].includes(f.state));
 });
 
