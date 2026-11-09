@@ -11,6 +11,7 @@
 import { Vision } from './vision.js';
 import { createChannel, enterMessage } from './channel.js';
 import { loadSettings } from './settings.js';
+import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
 import { STEM, STEM_ORDER } from './elements.js';
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nextDayNumber, readingReason } from './traits.js';
 import { newNameCode, followNames, phoneAddress, tellPhone, recordVisit, cleanName } from './names.js';
@@ -69,7 +70,8 @@ function applySettings(S){
   CONFIG.keepPhotos = S.keepPhotos !== false; CONFIG.keepPillars = !!N.keepPillars;
   if (N.soundVolume != null){ CONFIG.soundVolume = N.soundVolume; setVolume(); }
 }
-const adminCh = createChannel({ name: 'unseen-chorus-admin', onMessage: m => { if (m.type === 'config' && m.settings) applySettings(m.settings); } });
+const adminCh = createChannel({ name: 'unseen-chorus-admin', onMessage: m => { if (m.type === 'config' && m.settings) applySettings(m.settings);
+  if (m.type === 'op' && m.from !== 'camera' && typeof runOp === 'function') runOp(m.act, { remote: true }); } });   // a key pressed on the world
 
 // ───────── sound (Tone.js, after the first key or click; the kiosk flag lets it start at once) ─────────
 let soundOn = false, muted = false, lastBreathe = -99;
@@ -158,6 +160,8 @@ function visitRecord(r, event){
   return o;
 }
 const chartOut = r => r.chart ? enterMessage({ id: 'x', chart: r.chart }).chart : null;   // the same chart object the world gets: pillars, term, useful, strong, balance — never the date
+// who you are, said as a sentence (Hayeon, 9 Nov 09:47: it stays on through the card, with "Your aura is on its way" added below it)
+function whoLine(r){ if (!r || !r.stem) return ''; const s = r.stem, n = SPIRIT[s]; return r.chart ? `You are ${n}, ${s}${ELHZ[EL(s)]} — born in ${r.chart.term.en.toLowerCase()}.` : `You are ${n}, ${s}${ELHZ[EL(s)]} — read from your clothes today.`; }
 function reasonOf(r){ if (!r.stem) return ''; const s = r.stem; return r.chart ? `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, born in ${r.chart.term.en.toLowerCase()}` : `${s}${ELHZ[EL(s)]} · ${SPIRIT[s]}, read from your clothes`; }
 
 // ───────── input: the keyboard (name) and the keypad (birthday); operator keys on alt ─────────
@@ -179,6 +183,21 @@ function inputAction(a){   // keypad actions, from this window or relayed by the
     rr.layers = makeLayers(chart, rr.stem, e.id * 31 + chart.term.i * 7 + 11); snd(A => A.UI.date(chart)); nameBuf = '';
   }
 }
+const randomChart = () => { const r = Math.random; return SAJU.chart(1955 + Math.floor(r() * 54), 1 + Math.floor(r() * 12), 1 + Math.floor(r() * 28)); };
+function testBirth(){   // operator test: the person being asked gets a random birthday, as if typed on the keypad
+  const chart = randomChart(), e = flow.birthDone(chart); if (!e) return false; const rr = rec(e.id); rr.chart = chart; rr.stem = chart.pillars.day[0]; rr.born = true; rr.name = e.name; rr.code = rr.code || newNameCode();
+  rr.layers = makeLayers(chart, rr.stem, e.id * 31 + chart.term.i * 7 + 11); snd(A => A.UI.date(chart)); nameBuf = ''; pad.clear(); return true; }
+
+// ───────── operator keys, Shift+Alt+… (js/operator-keys.js · docs/OPERATOR-KEYS.md). T, L and R also reach the world. ─────────
+const shareOp = act => adminCh.post({ type: 'op', act, from: 'camera' });
+const runOp = bindOperatorKeys({
+  teaser: ({ remote }) => { if (!remote) shareOp('teaser'); const ok = flow.playLoop(); return remote ? null : ok ? 'Teaser playing (camera loop + world)' : 'World teaser playing · the camera loop waits until nobody is being read'; },
+  latest: ({ remote }) => { if (!remote) shareOp('latest'); applySettings(loadSettings()); return remote ? null : 'Settings reloaded · the world is loading its latest data'; },
+  reset: ({ remote }) => { if (!remote) shareOp('reset'); flow.opReset(); V.clear(); nameBuf = ''; pad.clear(); try { localStorage.removeItem('uc-day-count'); } catch (e){} return remote ? null : 'Restarted from 0 visitors (camera and world; backups are kept)'; },
+  test: () => { if ((flow.state === 'name' || flow.state === 'birth') && testBirth()) return 'Test: a random birthday for the person being asked';
+    const chart = randomChart(); channel.post(enterMessage({ id: 't' + Date.now().toString(36), name: null, chart, stem: chart.pillars.day[0] })); return 'Test: a random visitor sent to the world'; },
+  clear: () => { clearAndRestart('aura.html' + location.search, ['uc-settings-b3', 'uc-day-count']); return 'Clearing the cache and restarting…'; },
+}, { title: 'Camera' });
 addEventListener('pointerdown', startSound);
 addEventListener('keydown', e => {
   startSound();
@@ -286,14 +305,16 @@ function drawWords(t, people){
   if (st === 'reveal'){ const r = revealK();
     if (!pairLineOn) CAPS.forEach(([k, txt], ci) => { const a = STAGES[k][0], nx = ci + 1 < CAPS.length ? STAGES[CAPS[ci + 1][0]][0] : STAGES.name[0], kk = ease((r - a) / .03) * (1 - ease((r - nx) / .03)); mono(g, txt, x + 4 * u, Y(1590), 24 * u, .7 * kk); });
     const nk = ease((r - STAGES.name[0]) / (STAGES.name[1] - STAGES.name[0]));
-    if (revealed.length === 1 && !pairLineOn){ const P = revealed[0], nm = displayName(P.r); if (nk > 0){ g.save(); g.beginPath(); g.rect(0, Y(1600), x + nk * 900 * u, 220 * u); g.clip(); voice(g, nm, x, Y(1720), 132 * u, 1); g.restore(); }
-      voice(g, reasonOf(P.r), x, Y(1800), 44 * u, ease((r - .9) / .1) * .85); }
+    if (revealed.length === 1 && !pairLineOn){ const P = revealed[0], nm = displayName(P.r); if (nk > 0){ g.save(); g.beginPath(); g.rect(0, Y(1600), x + nk * 900 * u, 220 * u); g.clip(); g.font = `italic ${132 * u}px "Instrument Serif", Georgia, serif`; voice(g, nm, x, Y(1720), Math.min(132 * u, 132 * u * (W - x - 60 * u) / Math.max(1, g.measureText(nm).width)), 1); g.restore(); }   // a long automatic name shrinks to fit
+      voice(g, whoLine(P.r), x, Y(1800), 44 * u, ease((r - .82) / .08) * .9); }
     else if (!pairLineOn) revealed.forEach(P => voice(g, displayName(P.r), clamp(P.cx, 160 * u, W - 160 * u), Y(1700), 92 * u, nk, 'center'));
   }
   const lift = pairN && (st === 'card' || st === 'walk' || st === 'cool') ? 150 : 0, YL = y => Y(y - lift);   // two QR tiles sit low: the words move up
   if (pairLineOn){ const [l1, l2] = pairState.line || ['', '']; voice(g, l1, x, YL(1560), 66 * u, pairState.k); voice(g, l2, x, YL(1630), 46 * u, pairState.k * .8); }
   if (st === 'card' || st === 'walk' || st === 'cool'){ const a = st === 'card' ? fadeIn(.8) : st === 'walk' ? 1 : 1 - ease(e / flow.C.cool);
-    if (!pairLineOn){ if (st === 'card'){ voice(g, pairN ? 'Your auras are on their way' : 'Your aura is on its way', x, YL(1590), 72 * u, a); voice(g, 'into the world.', x, YL(1670), 72 * u, a); mono(g, 'scan the code  ·  save your aura card  ·  find yourself in the world', x + 4 * u, YL(1730), 20 * u, .6 * a); }
+    const solo = !pairN && revealed.length === 1 ? revealed[0].r : null, sa = st === 'cool' ? a : 1;   // who you are stays, from the reveal on
+    if (solo && !pairLineOn && st !== 'cool'){ { const nm = displayName(solo); g.font = `italic ${96 * u}px "Instrument Serif", Georgia, serif`; const fit = Math.min(96 * u, 96 * u * (W - x - 60 * u) / Math.max(1, g.measureText(nm).width)); voice(g, nm, x, YL(1400), fit, sa); } voice(g, whoLine(solo), x, YL(1468), 40 * u, .9 * sa); }
+    if (!pairLineOn){ if (st === 'card'){ voice(g, pairN ? 'Your auras are on their way' : 'Your aura is on its way', x, YL(1590), 72 * u, a); voice(g, 'into the world.', x, YL(1670), 72 * u, a); mono(g, 'scan the code  ·  save your aura card', x + 4 * u, YL(1730), 20 * u, .6 * a); mono(g, 'find yourself in the world', x + 4 * u, YL(1762), 20 * u, .6 * a); }   // two lines: one ran under the QR
       else if (st === 'walk') voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1700), 104 * u, a); }
     else if (st === 'walk') voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1730), 72 * u, a * .9);
     if (st === 'cool' && !pairLineOn){ voice(g, 'Your aura is in the world now.', x, YL(1620), 64 * u, a); voice(g, 'Come back with a friend.', x, YL(1700), 64 * u, a * .85); }

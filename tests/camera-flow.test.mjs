@@ -62,6 +62,13 @@ test('a digit skips the name; then nothing more is still an answer begun → fal
   assert.ok(!ev.some(x => x.type === 'drop')); assert.deepEqual(ev.filter(x => x.type === 'fallback').map(x => x.id), [1]);
 });
 
+test('operator: playLoop only from idle; reset drops everyone', () => {
+  const f = new CameraFlow(), c = { now: 0 }, me = [{ id: 1, x: 500 }];
+  assert.equal(f.playLoop(), true); assert.equal(f.state, 'loop');
+  run(f, 5.2, me, c); assert.equal(f.state, 'name'); assert.equal(f.playLoop(), false);
+  f.opReset(); assert.equal(f.state, 'idle'); assert.equal(f.session.length, 0);
+});
+
 test('typing keeps the time to answer open', () => {
   const f = new CameraFlow(), c = { now: 0 }, me = [{ id: 1, x: 500 }];
   run(f, 5.2, me, c);

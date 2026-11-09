@@ -111,6 +111,10 @@ export class CameraFlow {
   useStem(id, stem){ const e = this.entry(id); if (!e || e.done || !stem) return null; e.stem = stem; e.chart = null; e.born = false; e.done = true; if (this.session[this.ask] === e && (this.state === 'name' || this.state === 'birth')) this._askNext(); return e; }
   /** the phone's button: enter now (only after the click) */
   sendNow(id, now){ const e = this.entry(id); if (e && !e.sent && e.clickAt != null) this._send(e, 'phone', now); }
+  /** operator (Shift+Alt+T): play the instruction loop now, if nobody is being read */
+  playLoop(){ if (this.state === 'idle' || this.state === 'loop'){ this.idleT = 0; this.go('loop'); return true; } return false; }
+  /** operator (Shift+Alt+R): drop everyone in front of the camera and go back to Come closer (reset() above is the constructor's) */
+  opReset(){ this.session = []; this.ask = -1; this.idleT = 0; this.restUntil = -1e9; this.go('idle'); }
   /** vision lost this person for good */
   left(id){ const e = this.entry(id); if (e) e.missing = Infinity; }
 }

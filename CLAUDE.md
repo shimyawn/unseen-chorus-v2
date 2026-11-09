@@ -77,6 +77,7 @@ scripts/serve.py writes data/<day>/ as things happen (visitors.jsonl, visitors.c
   benchmark both), Tone.js 14.8, three.js (or raw WebGL2) for the aura renderer.
 - All numbers in a `CONFIG` object. `D` key = debug panel (fps, people, state).
 - Operator keys on aura.html: alt+1…alt+0 pin a spirit, alt+backspace unpins. Plain digits are the visitors' keypad.
+- Version NEW operator keys, both windows: Shift+Alt+T/L/R/F/X/A/N/C/H (js/operator-keys.js, manual docs/OPERATOR-KEYS.md). R and C never touch data/ on the server.
 - Test hooks: `?sim=N` (N virtual people, mouse-driven; `&pad=1` makes the keyboard the keypad), `?stem=壬`, `?sim=2&a=丙&b=甲`, `?bench=1`.
 - Limits to respect: Step 1 = 1–4 people (best 2); world = up to 340 people at rest, kept few so it reads as one painting (residents are converted crowd),
   ≤ 300 walking residents, older residents become stars as the chorus ends. Store residents in IndexedDB.

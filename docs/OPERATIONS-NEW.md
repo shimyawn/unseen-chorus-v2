@@ -8,6 +8,9 @@
 5. Sound: press **S** once in the world window and press a key in the camera window. Browsers only start sound after a key press. Set the volume in admin.html (*Sound, both screens*).
 6. First day only: run the benchmark (below).
 
+## Operator keys (both windows)
+Shift+Option(Alt)+T teaser · L latest data · R restart from 0 (twice) · F / X fullscreen on/off · A admin · N random test · C clear the cache and restart (twice) · H the list. The full manual, in Korean: [OPERATOR-KEYS.md](OPERATOR-KEYS.md).
+
 ## During the day: the operator menu (world window)
 **Shift + Alt + O**, or hold **`** for 3 s, opens the menu. It is never shown to visitors.
 

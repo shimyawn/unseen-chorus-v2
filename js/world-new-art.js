@@ -91,11 +91,12 @@ const TERM_COL = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70]],
 function envFloor(g, env, x, y, R, a, lod = 0) {
   if (a <= 0) return;
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
-  if (tc) { floorDot(g, tc[0], x, y, R * 3.1, .44 * a, .08); floorDot(g, mixc(tc[1], mc, .35), x, y, R * 2.2, .52 * a, .12); }
+  // the solar term leads, as the camera's whole background does (checked 9 Nov with 2001-07-20: 小暑 red there, the 未 ground yellow underfoot only)
+  if (tc) { floorDot(g, tc[0], x, y, R * 3.1, .5 * a, .08); floorDot(g, mixc(tc[0], tc[1], .35), x, y, R * 2.2, .62 * a, .12); }
   else floorDot(g, mc, x, y, R * 2.3, .26 * a, .12);
   if (!lod && env.back) floorDot(g, P[env.back], x, y - R * .75 * SQ, R * 1.15, .3 * a, .12);   // the year branch: behind (up the floor, like above)
   if (!lod && env.side) for (const s of [-1, 1]) floorDot(g, P[env.side], x + s * R * 1.25, y, R * .85, .34 * a, .14);   // the day branch: both sides
-  floorDot(g, mc, x, y, R * 1.45, .78 * a, .18);   // the month branch: the ground they stand on
+  floorDot(g, mc, x, y, tc ? R * 1.05 : R * 1.45, (tc ? .55 : .78) * a, .18);   // the month branch: the ground they stand on
 }
 
 // ─────────────── characters ───────────────

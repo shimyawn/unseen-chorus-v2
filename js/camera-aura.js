@@ -48,6 +48,9 @@ function sprite(c, hard){ const k = ((Math.round(c[0]) * 128 + Math.round(c[1]))
   if (dotC.size > 4000) dotC.clear(); dotC.set(k, s); return s; }
 export function dot(g, c, x, y, r, a = 1, hard = .22){ if (a <= .003 || r <= 0) return; const k = g.globalAlpha; g.globalAlpha = clamp(a) * k; g.drawImage(sprite(c, hard), x - r, y - r, 2 * r, 2 * r); g.globalAlpha = k; }
 
+// a blur orb: a wide soft light with a brighter middle, like an out-of-focus lamp (never a hard disc)
+function orb(g, c, x, y, r, a){ if (a <= .003) return; dot(g, c, x, y, r, a * .55, .02); dot(g, lt(c, 12), x, y, r * .5, a * .5, .08); }
+
 // ───────── a person's layers, made once when their chart (or their clothes' stem) is known ─────────
 export function tierOf(C){ const me = EL(C.pillars.day[0]), mo = BEL(C.pillars.month[1]); return mo === me ? 2 : SAJU.GEN[mo] === me ? 1 : 0; }
 const hidCols = b => SAJU.HIDDEN[b].map(s => ST[s]);
@@ -64,6 +67,7 @@ export function makeLayers(chart, stem, seed){
   const airCols = chart ? hidCols(chart.pillars.month[1]) : [ST[stem]];
   L.air = { cols: airCols, pts: mk(240, () => ({ u: r(), v: r(), w: r(), ph: r() * TAU, s: 1.1 + r() * 1.4 })) };
   L.rim = mk(760, () => ({ i: Math.floor(r() * 1e6), ph: r(), life: 2 + r() * 2.5, w: r() }));
+  L.orbs = mk(16, () => ({ u: r(), v: r(), w: r(), ph: r() * TAU }));   // blur orbs (Hayeon, 9 Nov): the other elements, readable at a glance
   L.stem = stem; L.chart = chart;
   return L;
 }
@@ -100,7 +104,7 @@ function haloImg(stem){ if (haloC.has(stem)) return haloC.get(stem); const c = d
 // ───────── a small object near a hand: the month stem (what they show) or the useful element (what they need) ─────────
 const STEMS_IDX = s => '甲乙丙丁戊己庚辛壬癸'.indexOf(s);
 function handObject(g, stem, x, y, t, a, u, faceK){ if (a <= 0) return; const p = ST[stem], el = EL(stem), sc = 1.45 * u, r = rng(STEMS_IDX(stem) + 5);
-  dot(g, p[1], x, y, 54 * sc, .32 * a * faceK(x, y), .1);
+  dot(g, p[1], x, y, 54 * sc, .32 * a * faceK(x, y), .1); orb(g, p[0], x, y - 18 * sc, 110 * sc, .75 * a * faceK(x, y));   // a blur orb of the object's colour around the hand
   for (let i = 0; i < 70; i++){ const q = r(), w = r(), ph = r() * TAU; let dx = 0, dy = 0;
     if (stem === '甲' || stem === '乙'){ dx = (q - .5) * 10 + Math.sin(ph + t) * 3; dy = -q * 60; if (w < .4) dx += (w - .2) * 120 * q; }
     else if (el === 'fire'){ const k = (t * .7 + q) % 1; dx = Math.sin(t * 6 + ph) * 6 * (1 - k); dy = -k * (stem === '丙' ? 26 : 50); if (stem === '丙'){ dx = Math.cos(ph) * 22; dy = Math.sin(ph) * 22; } }
@@ -187,7 +191,8 @@ export class CameraAura {
     for (let k = 0; k < 4; k++) dot(g, Ly.cols[k % Ly.cols.length][0], x0 + w * (.12 + k * .25), (230 + Math.sin(t * .4 + k) * 20) * v, 240 * u, .34 * a, .02);
     for (let j = 0; j < n; j++){ const p = Ly.pts[j], [dx, dy, al] = elMove(Ly.el, p, t); let x = x0 + ((p.u + dx) % 1) * w, y = (150 + p.v * 230 + dy * 220) * v;
       if (Ly.el === 'water') y = (160 + Math.round(p.v * 5) / 5 * 220) * v + Math.sin(x * .012 + t + p.ph) * 10 * u;
-      dot(g, Ly.cols[j % Ly.cols.length][j % 4 === 0 ? 1 : j % 3 === 0 ? 2 : 0], x, y, p.s * u * 1.15, Math.min(1, a * al * 1.3), .3); } }
+      dot(g, Ly.cols[j % Ly.cols.length][j % 4 === 0 ? 1 : j % 3 === 0 ? 2 : 0], x, y, p.s * u * 1.15, Math.min(1, a * al * 1.3), .3); }
+    for (let i = 0; i < 5; i++){ const o = P.layers.orbs[i], c = Ly.cols[i % Ly.cols.length][i % 2]; orb(g, c, x0 + w * ((o.u + t * .006 * (o.w - .5) + 1) % 1), (170 + o.v * 260 + Math.sin(t * .3 + o.ph) * 24) * v, (46 + o.w * 60) * u, a); } }
   _sides(g, P, t, a, u, q){ if (a <= 0) return; const Ly = P.layers.sides, W = this.W, v = this.H / 1920, n = Math.round(Ly.pts.length * q);
     const sides = P.sides || [-1, 1];
     for (const sd of sides) for (let k = 0; k < 4; k++) dot(g, Ly.cols[k % Ly.cols.length][0], sd < 0 ? 30 * u : W - 30 * u, (560 + k * 330) * v + Math.sin(t * .3 + k) * 30 * u, 200 * u, .34 * a, .02);
@@ -195,11 +200,15 @@ export class CameraAura {
       const edgeX = side < 0 ? 0 : W, depth = (30 + p.w * 150 * (1 - Math.abs(p.v - .5) * .6)) * u;
       let x = edgeX - side * depth, y = (420 + ((p.v - dy * .5 + 1) % 1) * 1250) * v; if (Ly.el === 'metal') x = edgeX - side * (Math.round(depth / (24 * u)) * 24 * u);
       if (Ly.el === 'water') y = (420 + ((p.v + t * .03 * (1 + p.w)) % 1) * 1250) * v;
-      dot(g, Ly.cols[j % Ly.cols.length][j % 5 === 0 ? 1 : j % 3 === 0 ? 2 : 0], x, y, p.s * u * 1.15, Math.min(1, a * al * 1.3), .3); } }
+      dot(g, Ly.cols[j % Ly.cols.length][j % 5 === 0 ? 1 : j % 3 === 0 ? 2 : 0], x, y, p.s * u * 1.15, Math.min(1, a * al * 1.3), .3); }
+    for (let i = 0; i < 6; i++){ const o = P.layers.orbs[5 + i], sd = sides.length === 1 ? sides[0] : i % 2 ? 1 : -1, c = Ly.cols[i % Ly.cols.length][(i >> 1) % 2];
+      orb(g, c, (sd < 0 ? 0 : W) - sd * (60 + o.w * 170) * u, (500 + ((o.v + t * .004 * (1 + o.w)) % 1) * 1100) * v, (40 + o.w * 54) * u, a); } }
   _ground(g, P, t, a, u, q){ if (a <= 0) return; const Ly = P.layers.ground, [x0, x1] = P.band, w = x1 - x0, H = this.H, n = Math.round(Ly.pts.length * q);
     for (let k = 0; k < 3; k++) dot(g, Ly.cols[k % Ly.cols.length][0], x0 + w * (.2 + k * .3), H + 20 * u, w * .32, .36 * a, .02);
     for (let j = 0; j < n; j++){ const p = Ly.pts[j], [dx, dy, al] = elMove(Ly.el, p, t), x = x0 + ((p.u + dx * .3) % 1) * w, y = H - (30 + p.v * p.v * 260) * u + dy * 120 * u;
-      dot(g, Ly.cols[j % Ly.cols.length][j % 4 === 0 ? 1 : j % 3 === 0 ? 2 : 0], x, y, p.s * u * 1.15, Math.min(1, a * al * 1.2), .3); } }
+      dot(g, Ly.cols[j % Ly.cols.length][j % 4 === 0 ? 1 : j % 3 === 0 ? 2 : 0], x, y, p.s * u * 1.15, Math.min(1, a * al * 1.2), .3); }
+    for (let i = 0; i < 5; i++){ const o = P.layers.orbs[11 + i], k = (t * .02 * (.6 + o.w) + o.v) % 1, c = Ly.cols[i % Ly.cols.length][i % 2];
+      orb(g, c, x0 + w * (.1 + o.u * .8) + Math.sin(t * .4 + o.ph) * 20 * u, H - (50 + k * 300) * u, (44 + o.w * 56) * u, a * Math.sin(k * Math.PI)); } }
   _halo(g, P, t, a, u){ if (a <= 0 || !P.face) return; const stem = P.stem, tier = P.layers.tier, f = P.face, x = f.x, y = f.y - f.ry * .15, sc = (f.ry / 140) * (1.38 + tier * .1);
     const fl = EL(stem) === 'fire' ? 1 + .05 * Math.sin(t * 7) + .03 * Math.sin(t * 13) : 1 + .02 * Math.sin(t * 1.4);
     g.save(); g.globalAlpha = a * (.72 + tier * .12); g.translate(x, y); g.scale(sc, sc * fl); g.drawImage(haloImg(stem), -350, -420); g.restore();
@@ -210,7 +219,8 @@ export class CameraAura {
     if (stem === '癸') for (let j = 0; j < 8; j++){ const v = (t * .3 + j / 8) % 1; dot(g, ST['癸'][1], x + (j - 4) * 26 * fr, y - 220 * fr + v * 260 * fr, 2.4 * u, a * .7 * Math.sin(v * Math.PI), .22); } }
   _crown(g, P, t, a, u){ if (a <= 0 || !P.crown) return; const ys = P.chart.pillars.year[0], c = P.crown, x = c.x, y = c.y - c.ry * .2, col = ST[ys];
     for (let j = 0; j < 140; j++){ const an = Math.PI * (1.08 + .84 * j / 139), x2 = x + Math.cos(an) * (c.rx + 30 * u), y2 = y + Math.sin(an) * (c.rx + 30 * u) * .55 - 20 * u;
-      dot(g, j % 4 ? col[0] : lt(col[1], 6), x2, y2, (1.6 + (j % 3) * .4) * u, a * .75 * (.6 + .4 * Math.sin(t * 2 + j * .3)), .22); } }
+      dot(g, j % 4 ? col[0] : lt(col[1], 6), x2, y2, (1.6 + (j % 3) * .4) * u, a * .75 * (.6 + .4 * Math.sin(t * 2 + j * .3)), .22); }
+    for (let k = 0; k < 3; k++){ const an = Math.PI * (1.2 + .3 * k) + Math.sin(t * .3 + k) * .05; orb(g, col[k % 2 ? 1 : 0], x + Math.cos(an) * (c.rx + 70 * u), y + Math.sin(an) * (c.rx + 70 * u) * .6 - 30 * u, 34 * u, a * .8); } }
   _shimmer(g, P, t, a, u, fk, q){ if (!P.edge || !P.edge.length) return; const n = Math.round(300 * q), E = P.edge;
     for (let j = 0; j < n; j++){ const e = E[(j * 37) % E.length], v = (t * .4 + j / n) % 1, d = (4 + v * 26) * u, x = e[0] + e[2] * d, y = e[1] + e[3] * d - v * 30 * u;
       dot(g, [40, 60, 92], x, y, (1.6 + (j % 3) * .5) * u, .55 * Math.sin(v * Math.PI) * a * fk(x, y), .25); } }

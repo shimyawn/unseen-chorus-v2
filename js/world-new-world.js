@@ -18,7 +18,7 @@ const CFG = {
   walk: [8, 15], walkIn: 80, stageWalk: 220, convert: 3,
   meet: 12, meetBusy: 8, queueBusy: 2, queueCap: 6, solo: 7, soloShort: 4, part: 1.4,
   crowdMeet: 10, idleWait: 3, partnerCooldown: 30,
-  teaserLen: 10, teaserGap: 300, teaserQuiet: 20,
+  teaserLen: 14, teaserGap: 300, teaserQuiet: 20,
   welcomeLen: 5.5, welcomeGap: 20,   // the welcome that covers the wall once a newcomer has entered (Hayeon, 9 Nov); closer together → words only
   snapshotEvery: 3, beat: 60 / 66,
 };
@@ -122,7 +122,7 @@ function stageStep() {
     if (ps.some(p => !byId(p.id))) { endStage(); return; }
     if (ps.every(p => fdist(p.x, p.y, p.tx, p.ty) < 3) || t - S.since > 8) {
       ps.forEach(p => { p.x = p.tx; p.y = p.ty; p.state = 'stage'; });
-      Object.assign(S, { state: S.mode === 'solo' ? 'solo' : 'meet', since: t, ev: S.mode === 'solo' ? null : meetEv(S.a, S.b), len: 0 }); S.len = stageLen();
+      Object.assign(S, { state: S.mode === 'solo' ? 'solo' : 'meet', since: t, ev: S.mode === 'solo' ? null : meetEv(S.a, S.b), len: 0 }); S.len = stageLen(); S.pick = Math.floor(W.r() * 1e6);
       onEvent(S.mode === 'solo' ? 'solo' : 'meet', S.a, S.b, S.ev);
       if (SOUND.on) { if (S.mode === 'solo') S.a.branch && AURA_SOUND.call(S.a.day, S.a.branch); else soundMeeting(S); }
     }
@@ -336,20 +336,23 @@ function smallMeetings(g, t) {
   if (relCache.size > 5000) relCache.clear();
 }
 
-// the teaser (BRIEF C): everyone — grey people too — briefly wears a beautiful aura like the poster, then every aura
-// fades away, then the world returns as it was; the slogan, one line about the work and an invitation appear on the way.
+// the teaser (BRIEF C; three cuts, Hayeon 9 Nov 09:39): (1) every aura on — grey people too, each given a random colour — like the poster,
+// with the slogan; (2) every aura off, one line about the work; (3) every aura on again with the visitors' names above them, and the invitation.
+// Then the world returns as it was. Timings are tenths of CFG.teaserLen (14 s).
 const TEASER_LINES = [
-  [0.7, 4.3, 'slogan'], [4.5, 7.2, 'Everyone carries an aura. Most of us never see it.'], [7.4, 10, 'Find the camera. Tell it your birthday. Walk in.'] ];
+  [0.5, 3.6, 'slogan'], [3.9, 6.3, 'Everyone carries an aura. Most of us never see it.'], [6.5, 8.0, 'Find the camera. Tell it your birthday. Walk in.'],
+  [8.0, 8.95, 'dates'], [8.95, 10, 'artist'] ];   // the end, one card at a time (Hayeon, 9 Nov 09:40): the invitation / the dates / SHIM YEON ⏎ 심연
 function teaserMix(t) { if (!W.teaser.on) return null; const e = t - W.teaser.t0, L = CFG.teaserLen / 10;
-  return { e, dress: win(e, .2 * L, 4.4 * L, 1.1 * L), strip: win(e, 4.6 * L, 7.6 * L, .8 * L) }; }
+  return { e, dress: Math.min(1, win(e, .2 * L, 3.7 * L, .9 * L) + win(e, 6.3 * L, 10 * L, .9 * L)), strip: win(e, 3.8 * L, 6.3 * L, .6 * L), names: win(e, 6.6 * L, 9.8 * L, .7 * L) }; }
 function drawTeaser(g, t) {
   const e = t - W.teaser.t0, L = CFG.teaserLen / 10;
-  for (const [a, b, line] of TEASER_LINES) { const k = win(e, a * L, b * L, .6 * L); if (!k) continue;
+  for (const [a, b, line] of TEASER_LINES) { const k = win(e, a * L, b * L, (b - a < 1.2 ? .25 : .6) * L); if (!k) continue;
     const cy = line === 'slogan' ? 300 : 260; dotE(g, [44, 30, 96], UW / 2, cy - 10, 720, 150, .85 * k, .2);   // a soft paper glow keeps the words legible
     g.globalAlpha = k; g.fillStyle = '#141824'; g.textAlign = 'center';
     if (line === 'slogan') { g.font = '600 150px Inter, sans-serif'; g.fillText('CLOSER', UW / 2, cy + 10); g.font = 'italic 52px "Instrument Serif"'; g.fillText('everybody has their own aura', UW / 2, cy + 78); }
-    else { g.font = 'italic 56px "Instrument Serif"'; g.fillText(line, UW / 2, cy + 20);
-      if (b === 10) { g.font = '500 17px "IBM Plex Mono"'; g.fillText('2026.12.10. – 2026.12.18. · SHIM YEON 심연', UW / 2, cy + 72); } }
+    else if (line === 'dates') { g.font = '500 40px "IBM Plex Mono"'; g.fillText('2026.12.10. – 2026.12.18.', UW / 2, cy + 34); }
+    else if (line === 'artist') { g.font = '600 64px Inter, sans-serif'; g.fillText('SHIM YEON', UW / 2, cy + 6); g.font = '500 46px Inter, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'; g.fillText('심연', UW / 2, cy + 66); }
+    else { g.font = 'italic 56px "Instrument Serif"'; g.fillText(line, UW / 2, cy + 20); }
     g.textAlign = 'left'; g.globalAlpha = 1; }
 }
 // the welcome (Hayeon, 9 Nov): once a newcomer has entered, their colour washes over the wall for a moment with three lines —
@@ -371,6 +374,41 @@ function drawWelcome(g, t) {
 }
 function playTeaser() { if (W.teaser.on) return; W.teaser.on = true; W.teaser.t0 = W.t; const r = W.r; for (const p of W.people) p.tStem = p.kind === 'aura' ? p.day : KEYS[Math.floor(r() * 10)]; onEvent('teaser', true); }
 
+// the words at the centre (Hayeon, 9 Nov 09:45): the two names, what their meeting means, and one line chosen from a few — warm, never a verdict.
+// {A} {B}: the two; {G}/{R}: who gives / who receives (生); {W}/{L}: who holds / who is held (剋); {I}: what two become (合).
+const NOUN_W = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'the sun', '丁': 'a candle', '戊': 'a mountain', '己': 'a garden', '庚': 'a rock', '辛': 'a jewel', '壬': 'a river', '癸': 'a drop of rain' };
+const INTO_W = { wood: 'a forest', fire: 'a fire', earth: 'a field', metal: 'a blade of light', water: 'the sea' };
+const MEANING = {   // short on purpose (Hayeon, 9 Nov 09:48: not too big, not too long)
+  '生': ['ONE GIVES LIFE TO THE OTHER', ['{G} keeps {R} alight.', '{R} blooms beside {G}.', 'What {G} gives, {R} grows from.']],
+  '剋': ['ONE GIVES THE OTHER ITS SHAPE', ['{W} holds {L} together.', '{L} finds its shape in {W}.', 'Held, not defeated.']],
+  '比和': ['THE SAME LIGHT', ['Made of the same light.', 'Two of a kind.', 'No words needed.']],
+  '合': ['TWO BECOME ONE', ['Together, {I}.', 'Alone, themselves. Together, {I}.', 'Two lights, one {I}.']],
+  '沖': ['OPPOSITES THAT WAKE EACH OTHER', ['Far apart, and sparking.', 'Each wakes the other.', 'Opposites, wide awake.']],
+};
+const whoOf = p => (p.name && p.name.trim()) || NOUN_W[p.day] || 'someone';
+function stageWords(S) {
+  const o = S.ev && S.ev.outer; if (!o || !MEANING[o.type]) return null;
+  const [head, lines] = MEANING[o.type], line = lines[(S.pick || 0) % lines.length];
+  const A = whoOf(S.a), B = whoOf(S.b), [G, R] = o.from === 'B' ? [B, A] : [A, B];
+  const fill = line.replace(/\{A\}/g, A).replace(/\{B\}/g, B).replace(/\{G\}/g, G).replace(/\{R\}/g, R).replace(/\{W\}/g, G).replace(/\{L\}/g, R).replace(/\{I\}/g, INTO_W[o.into] || 'something new');
+  return { head, line: fill.charAt(0).toUpperCase() + fill.slice(1) };
+}
+function drawStageWords(g, t) {
+  const S = W.stage; if (!S.a || !S.b || S.mode === 'solo' || (S.state !== 'meet' && S.state !== 'part')) return;
+  const e = t - S.since, B = CFG.beat; let k = S.state === 'part' ? Math.max(0, 1 - (t - S.since) / CFG.part) : win(e, B * 1.5, (S.len || 10) + 2, .8); if (k <= 0) return;
+  if (S._wordsKey !== S.pick) { S._words = stageWords(S); S._wordsKey = S.pick; } const w = S._words; if (!w) return;
+  g.textAlign = 'center'; g.fillStyle = '#141824';
+  const [L, Rr] = S.a.x <= S.b.x ? [S.a, S.b] : [S.b, S.a], ny = Math.min(L.y - H_OF(L) * (L.fx?.scale || 1), Rr.y - H_OF(Rr) * (Rr.fx?.scale || 1)) * 1 - 22;
+  g.globalAlpha = .85 * k; g.font = 'italic 30px "Instrument Serif"';   // the two names, handwritten, above them — each leaning outward so they never sit on each other
+  g.textAlign = 'right'; g.fillText(whoOf(L), L.x + 24, ny); g.textAlign = 'left'; g.fillText(whoOf(Rr), Rr.x - 24, ny); g.textAlign = 'center';
+  S.wordsA = (S.wordsA ?? 0) + ((W.welcome ? 0 : 1) - (S.wordsA ?? 0)) * .06; k *= S.wordsA;   // after the welcome, never under it
+  const cy = MEET[1] - STAGE_R * SQ - 90;   // above the stage: the queue waits below it
+  dotE(g, [44, 30, 96], MEET[0], cy - 10, 460, 80, .75 * k, .2);   // a soft paper glow keeps the words legible
+  g.globalAlpha = k * .6; g.font = '500 13px "IBM Plex Mono"'; g.fillText(w.head, MEET[0], cy - 28);
+  g.globalAlpha = S.state === 'part' ? k : k * win(e, B * 2.5, (S.len || 10) + 2, .9); g.font = 'italic 32px "Instrument Serif"'; let fs = 32; while (g.measureText(w.line).width > 640 && fs > 24) { fs -= 2; g.font = `italic ${fs}px "Instrument Serif"`; } g.fillText(w.line, MEET[0], cy + 16);
+  g.globalAlpha = 1; g.textAlign = 'left';
+}
+
 function drawScene(g, t, RS = 1) {
   g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, UW, UH);
   const S = W.stage, on = S.a && S.b && (S.state === 'meet' || S.state === 'part');
@@ -386,10 +424,11 @@ function drawScene(g, t, RS = 1) {
   for (const p of all) drawFigure(g, p, t, RS, p.state === 'leave' ? Math.max(0, Math.min(1, Math.min(p.x + 60, UW + 60 - p.x, p.y + 60, UH + 60 - p.y) / 80)) : 1);
   drawStage(g, t, 'air');
   // notes: a newcomer's name, handwritten, for a few seconds; and when they ask the phone to "find me"
-  const notes = []; g.font = 'italic 30px "Instrument Serif"';
-  for (const p of W.people) { if (p.kind !== 'aura' || !p.name) continue; const age = t - (p.noteAt ?? -99), k = Math.max(win(age, 0, 7), p.findUntil > t ? 1 : 0); if (!k) continue;
+  const notes = [], tzN = W.teaser.on ? teaserMix(t).names : 0; g.font = 'italic 30px "Instrument Serif"';   // the teaser's third cut: every visitor's name
+  for (const p of W.people) { if (p.kind !== 'aura' || !p.name || ((p === W.stage.a || p === W.stage.b) && (W.stage.state === 'meet' || W.stage.state === 'part'))) continue; const age = t - (p.noteAt ?? -99), k = Math.max(win(age, 0, 7), p.findUntil > t ? 1 : 0, tzN); if (!k) continue;
     const w = g.measureText(p.name).width; let y = p.y - H_OF(p) * 1.3 - 14; while (notes.some(n => Math.abs(n.x - p.x) < (n.w + w) / 2 + 12 && Math.abs(n.y - y) < 32)) y -= 34; notes.push({ x: p.x, y, w, k, name: p.name }); }
   notes.forEach(n => { g.globalAlpha = .8 * n.k; g.fillStyle = '#141824'; g.textAlign = 'center'; g.fillText(n.name, n.x, n.y); }); g.textAlign = 'left'; g.globalAlpha = 1;
+  if (!W.teaser.on) drawStageWords(g, t);
   if (W.welcome && !W.teaser.on) drawWelcome(g, t);
   if (W.teaser.on) drawTeaser(g, t);
   if (dbg.on) { g.fillStyle = 'rgba(20,24,36,.82)'; g.font = '500 14px "IBM Plex Mono"'; const ev = S.ev, nA = auraHolders().length;

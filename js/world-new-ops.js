@@ -8,6 +8,7 @@ import { AURA_SOUND } from './aura-sound.js';
 import { createChannel } from './channel.js';
 import { loadSettings } from './settings.js';
 import { followNames, tellPhone } from './names.js';
+import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
 
 const QS = new URLSearchParams(location.search);
 const SNAP_KEY = 'closer.world.new';
@@ -75,7 +76,8 @@ export function startWorld() {
     if (m.type === 'name' && m.id) world.rename(m.id, m.name);
   } });
   // ── admin.html, over its own channel ──
-  createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
+  const adminCh = createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
+    if (m.type === 'op' && m.from !== 'world' && runOp) runOp(m.act, { remote: true });   // an operator key pressed on the camera screen
     if (m.type === 'hide') world.hide(m.id);
     if (m.type === 'clear') { storage.clear(); world.reset({ seed: Date.now() % 100000 }); }
     if (m.type === 'chorus' || m.type === 'teaser') world.playTeaser();
@@ -90,7 +92,8 @@ export function startWorld() {
   const opOpen = v => { op.style.display = v ? 'block' : 'none'; if (v) opStatus(); };
   function opReset() { if (performance.now() - resetArmed < 3000) { storage.clear(); world.reset({ seed: Date.now() % 100000 }); resetArmed = 0; $('opReset').textContent = '1 · Reset to 0 visitors (press twice)'; }
     else { resetArmed = performance.now(); $('opReset').textContent = '1 · Press again within 3 s to reset'; } }
-  function opBackup() { const d = world.snapshotData(), out = { exported: d.savedAt, note: 'CLOSER world backup — no birthdays are kept', visitors: d.people.map(p => ({ id: p.id, name: p.name, code: p.code, pillars: p.chart.pillars, term: p.chart.term || null, useful: p.chart.useful, created: p.created })) };
+  function backupData() { const d = world.snapshotData(); return { exported: d.savedAt, note: 'CLOSER world backup — no birthdays are kept', visitors: d.people.map(p => ({ id: p.id, name: p.name, code: p.code, pillars: p.chart.pillars, term: p.chart.term || null, useful: p.chart.useful, created: p.created })), snapshot: d }; }
+  function opBackup() { const out = backupData(), d = { savedAt: out.exported };
     try { const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'closer-world-backup-' + d.savedAt.replace(/[:.]/g, '-') + '.json'; a.click(); } catch (e) {}
     fetch('/api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }).catch(() => {}); }
   function opStatus() { if (op.style.display !== 'block') return; const s = world.stats(), up = (performance.now() - started) / 1000;
@@ -107,6 +110,25 @@ export function startWorld() {
     if (e.key === 'n' || e.key === 'N') testArrival();
   });
   addEventListener('keyup', e => { if (e.key === '`') tickHeld = 0; });
+
+  // ── operator keys, Shift+Alt+… (js/operator-keys.js · docs/OPERATOR-KEYS.md). T, L and R also reach the camera screen. ──
+  const shared = act => adminCh.post({ type: 'op', act, from: 'world' });
+  const backupNow = () => fetch('/api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(backupData()) }).catch(() => {});
+  async function loadLatest() {
+    Object.assign(settings, loadSettings()); world.applyVnew(settings.vnew || {}); setVolume();
+    const local = storage.load(); let server = null;
+    try { const r = await fetch('/api/backup', { cache: 'no-store' }); if (r.ok) server = (await r.json()).snapshot || null; } catch (e) {}
+    const pick = server && (!local || String(server.savedAt) > String(local.savedAt)) ? server : local;
+    return pick && world.restoreSnapshot(pick) ? `Loaded the latest data (${pick === server ? 'server backup' : 'this browser'}, ${pick.savedAt.slice(0, 16).replace('T', ' ')})` : 'Settings reloaded · no saved world found';
+  }
+  var runOp = bindOperatorKeys({
+    teaser: ({ remote }) => { if (!remote) shared('teaser'); world.playTeaser(); return remote ? null : 'Teaser playing'; },
+    latest: ({ remote }) => { if (!remote) shared('latest'); loadLatest().then(t => remote || toastLater(t)); return remote ? null : 'Loading the latest data…'; },
+    reset: ({ remote }) => { if (!remote) shared('reset'); backupNow(); storage.clear(); world.reset({ seed: Date.now() % 100000 }); return remote ? null : 'Restarted from 0 visitors (backup sent; nothing deleted on the server)'; },
+    test: () => { testArrival(); return 'A random test visitor is arriving'; },
+    clear: () => { Promise.race([backupNow(), new Promise(r => setTimeout(r, 1500))]).then(() => clearAndRestart('world.html?fresh=1', ['uc-settings-b3', 'uc-day-count'])); return 'Clearing the cache and restarting…'; },
+  }, { title: 'World' });
+  const toastLater = t => import('./operator-keys.js').then(m => m.toast(t));
 
   // ── exports: deterministic, with scripted arrivals (?script=1, window.renderKV) ──
   const SCRIPT = () => [[5, { id: 's1', name: 'a river at noon', birthday: '1995-03-12' }], [26, { id: 's2', name: 'first frost', birthday: '1989-07-23' }], [28.5, { id: 's3', name: 'a quiet lamp', birthday: '1999-08-03' }],
