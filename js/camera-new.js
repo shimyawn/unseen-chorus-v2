@@ -301,7 +301,7 @@ function meetStart(now){
 function fitVoice(txt, x, y, size, a, align = 'left', maxW = W - 2 * X()){ g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; const w = g.measureText(txt).width; voice(g, txt, x, y, w > maxW ? size * maxW / w : size, a, align); }
 function orbAt(P, ts){ const bob = Math.sin(ts * 1.8 + (P.id || 0)) * 8 * u;
   if (CONFIG.orbAt === 'heart' && P.heart) return [P.heart[0], P.heart[1] - (P.bw || 200 * u) * .15 + bob];
-  const cr = P.crown, x = cr ? cr.x : P.cx, y = (cr ? cr.y - cr.ry * 2.3 : P.cy - 400 * u) + bob; return [x, y]; }
+  const cr = P.crown, x = cr ? cr.x : P.cx, y = (cr ? cr.y - cr.ry * 2.3 : P.cy - 400 * u) + bob; return [x, Math.max(y, 150 * u + bob)]; }   // someone very close: the orb stays on screen
 function plumb(x, y, stem, a, s = 1, ts = 0){ const c = stem ? ST[stem] : [[40, 30, 88], [42, 40, 96], [250, 30, 86]], R = 56 * u * s, br = .9 + .1 * Math.sin(ts * 2.4);
   dot(g, lt(c[1], 8), x, y, R * 2.8 * br, .45 * a, .02); dot(g, c[0], x, y, R * 1.3, .95 * a, .06); dot(g, lt(c[1], 10), x, y, R * 1.0, a, .25);
   dot(g, [0, 0, 100], x - R * .3, y - R * .34, R * .32, .85 * a, .35);   // a soft highlight: cute, not a hard bead
