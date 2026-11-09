@@ -108,7 +108,8 @@ const TERM_COL = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70]],
   [[36, 60, 70], [42, 50, 62]], [[44, 50, 78], [40, 40, 68]], [[48, 20, 90], [40, 20, 78]], [[44, 40, 82], [36, 40, 68]], [[210, 16, 82], [30, 24, 66]], [[214, 18, 86], [26, 18, 62]],
   [[214, 22, 72], [220, 14, 54]], [[206, 30, 80], [214, 18, 64]], [[214, 40, 56], [220, 30, 40]], [[224, 42, 32], [226, 36, 22]], [[222, 34, 26], [220, 30, 18]], [[220, 30, 18], [160, 30, 24]]];
 const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round);
-function envFloor(g, env, x, y, R, a) {
+const seasonCol = (env, fb) => { if (!env || env.term == null) return fb; const c = TERM_COL[env.term][0]; return [c[0], Math.max(c[1], 30), Math.max(c[2], 64)]; };   // 月支 as its season (10:37)
+function envFloor(g, env, x, y, R, a, t = 0) {
   const fd = (c, X, Y, r, al, hd) => dotE(g, c, X, Y, r, r * SQ, al, hd);
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
   const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; lifted for the paper floor
@@ -116,12 +117,15 @@ function envFloor(g, env, x, y, R, a) {
   // small circle at the feet (drawn with the body); everything else — the season and the year branch — is small circles of particles around
   // the edge, the season to the left behind, the year branch to the right behind. Each circle sits on a little paper light (10:29).
   const PAPER = [44, 30, 95];
-  fd(mc, x, y, R * 2.6, .5 * a, .1);   // 月支: the wide spotlight
+  // 月支 as its season's qi (10:37, Hayeon: 未 in summer is red earth, not plain yellow) — so the spotlight takes the solar term's colours,
+  // the same as the camera's whole background; without a birthday it is the month's own stem colour
+  if (tc) { fd(lift(tc[0]), x, y, R * 2.6, .52 * a, .1); fd(lift(tc[1]), x, y, R * 1.55, .42 * a, .12); }
+  else fd(mc, x, y, R * 2.6, .5 * a, .1);
   if (env.side) { fd(PAPER, x, y, R * .95, .35 * a, .2); fd(P[env.side], x, y, R * .85, .7 * a, .3); }   // 日支: the small circle at the feet
-  const ring = (c, an0) => { for (let k = 0; k < 3; k++) { const an = an0 + k * .32, cx = x + Math.cos(an) * R * 2.45, cy = y + Math.sin(an) * R * 2.45 * SQ;   // small, soft, blurred — never a crisp shape (10:36)
-    fd(c, cx, cy, R * .3, .4 * a, .04); for (let j = 0; j < 4; j++) { const b = j * 2.4 + k * 1.3, d = R * (.08 + (j % 2) * .07); dot(g, c, cx + Math.cos(b) * d, cy + Math.sin(b) * d * SQ, R * .09, .45 * a, .06); } } };
-  if (tc) ring(lift(tc[0]), Math.PI * .95);   // the season: small particle circles, left behind
-  if (env.back) ring(P[env.back], Math.PI * 1.73);   // 年支: small particle circles, right behind
+  // (10:38) one soft blurred circle each, drifting gently — no clusters
+  const orbAt = (c, an, ph) => { const bob = Math.sin(t * .8 + ph) * R * .1, cx = x + Math.cos(an) * R * 2.3, cy = y + Math.sin(an) * R * 2.3 * SQ - R * .35 + bob;
+    dot(g, c, cx, cy, R * .3, .5 * a, .05); };
+  if (env.back) { orbAt(P[env.back], Math.PI * 1.1, 0); orbAt(P[env.back], Math.PI * 1.9, 2.1); }   // 年支: a soft circle floating at each side, behind
 }
 /** a person to draw, from the phone's state: { stem } and, with a birthday, { chart } (year/month/day pairs, useful) */
 export function personFrom({ stem = null, chart = null, seed = 7 } = {}) {
@@ -144,7 +148,7 @@ function bodyBitmap(p, scale) {
   // drawn large (the phone), the body gets more, finer points — never bigger dots (particles stay fine when it is shown big)
   const fine = Math.max(1, Math.min(3.2, scale * .8)), r = rng(p.seed + 3), f = FORM[p.day], k = YIN[p.day] ? .9 : 1, sx = .9 + p.wide * .25, sy = .9 + p.tall * .2;
   const n = Math.min(3200, Math.round((YIN[p.day] ? 260 : 230) * fine * fine)), rad = 3.6 / fine, pat = PATTERN[EL[p.year]];
-  const cloth = deep(P[p.year]), trim = light(P[p.month], 6);
+  const cloth = deep(P[p.year]), trim = light(seasonCol(p.env, P[p.month]), 6);
   for (let i = 0; i < n; i++) { const [x, y] = f(r), on = pat(x, y, r()); dot(g, on ? trim : cloth, BW / 2 + x * k * sx * BU, BH - 6 + y * k * sy * BU, rad, .9, .22); }
   p.bmp[key] = c; p.headU = -(TOP[p.day] * k * sy + .1); return c;
 }
@@ -158,7 +162,7 @@ export function drawAvatar(g, p, x, y, size, t, opts = {}) {
   if (el === 'earth') { sy = 1 - .05 * Math.abs(Math.sin(ph * 3)); sx = 2 - sy; } if (el === 'wood') skew = Math.sin(ph * 1.8) * .06; if (el === 'water') skew = Math.sin(ph * 3) * .04;
   if (opts.dance) bob += Math.abs(Math.sin(t * 7)) * .12 * opts.dance;
   // the floor: the camera's environment (the solar term wide, branches around, the month underfoot), the self's light at its centre
-  envFloor(g, p.env || { term: null, month: p.month }, x, y, R * .62, 1); if (!p.env || !p.env.side) dotE(g, light(P[p.day], 10), x, y, R * .55, R * .55 * SQ, .45);
+  envFloor(g, p.env || { term: null, month: p.month }, x, y, R * .62, 1, t); if (!p.env || !p.env.side) dotE(g, light(P[p.day], 10), x, y, R * .55, R * .55 * SQ, .45);
   // the self's aura around the body, by season
   dotE(g, light(P[p.day], 6), x, y - H * .62, H * (.62 + tier * .16) * (.5 + tier * .08), H * (.62 + tier * .16) * .82, .2 + tier * .2);   // 日干 around the head and chest
   if (p.env && p.env.side) dotE(g, light(P[p.env.side], 4), x, y - H * .2, H * .28, H * .26, .18 + tier * .17);   // 日支: the aura low on the body (10:34)
@@ -172,7 +176,7 @@ export function drawAvatar(g, p, x, y, size, t, opts = {}) {
   for (let i = 0; i < 6 + tier * 5; i++) { const [ox, ph2, life, w] = p.rise[i % p.rise.length], u = ((t / life + ph2 + i * .13) % 1), bx = x + ox * H * .17, by = y - H * (.15 + w * .7);
     let px = bx, py = by; if (el === 'wood') { py -= u * H * .6; px += Math.sin(u * 5 + ph2 * 9) * H * .03; } if (el === 'fire') { py -= u * u * H * .7; px += Math.sin(t * 6 + ph2 * 9) * H * .015; }
     if (el === 'water') { py += u * H * .35; px += ox * u * H * .1; } if (el === 'earth') { py += u * (y - by); px += ox * Math.sin(u * Math.PI) * H * .07; } if (el === 'metal') { px = x + ox * H * .17 * (1 + (1 - u) * .9); py = by - (1 - u) * H * .04; }
-    dot(g, tier === 0 && i % 2 ? P[p.month] : w < .3 ? P[p.day] : light(P[p.day], 14), px, py, H * .013 * (1 - u * .4), Math.sin(u * Math.PI) * .8, .2); }
+    dot(g, tier === 0 && i % 2 ? seasonCol(p.env, P[p.month]) : w < .3 ? P[p.day] : light(P[p.day], 14), px, py, H * .013 * (1 - u * .4), Math.sin(u * Math.PI) * .8, .2); }
   // the familiar (month stem) beside, the satellite (useful element) circling
   const fa = ph * 1.3, mx = x + (p.side * .27 + Math.cos(fa) * .03) * H, my = y - (.5 + Math.sin(fa) * .05 + bob) * H;
   dot(g, light(P[p.mstem], 12), mx, my, H * .04, .35); dot(g, P[p.mstem], mx, my, H * .016, .9);

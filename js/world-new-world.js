@@ -1,7 +1,7 @@
 // CLOSER · Version NEW — the world: grey crowd, arrivals, the centre stage and its queue, lifecycle, teaser.
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
-import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor,
+import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor, seasonCol,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap } from './world-new-art.js';
 
 export function createWorld({ SAJU, sound = null, storage = null, onEvent = () => {}, now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) } = {}) {
@@ -204,9 +204,9 @@ function drawFloor(g, p, t, alpha = 1) {
   if (p.state === 'wander' && W.lod < 2) { const dx = Math.cos(p.ang), dy = Math.sin(p.ang) * SQ; for (let k = 3; k >= 1; k--) floorDot(g, P[p.year], p.x - dx * k * 12 * p.s, p.y - dy * k * 12 * p.s, (20 - k * 3) * p.s, .08 * a); }
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
   // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
-  envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv, W.lod);
+  envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv, W.lod, t + p.ph);
   if (!p.env || !p.env.side) floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);   // without a day branch (clothes only), the self's light at the feet
-  if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(P[p.month], 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
+  if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(seasonCol(p.env, P[p.month]), 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
   p.gifts.forEach((k, i) => { const an = t * .5 + i * 1.7 + p.ph; dot(g, P[k], p.x + Math.cos(an) * R * .95, p.y + Math.sin(an) * R * .95 * SQ, 1.8 * p.s, .8 * a, .2); });
 }
 function drawFigure(g, p, t, RS, alpha = 1) {
@@ -246,7 +246,7 @@ function drawFigure(g, p, t, RS, alpha = 1) {
     for (let i = 0; i < nRise; i++) { const [ox, ph2, life, w] = p.rise[i % p.rise.length], u = ((t / life + ph2 + i * .13) % 1), bx = p.x + ox * H * .17, by = p.y - H * (.15 + w * .7);
       let x = bx, y = by; if (el === 'wood') { y -= u * H * .6; x += Math.sin(u * 5 + ph2 * 9) * 4; } if (el === 'fire') { y -= u * u * H * .7; x += Math.sin(t * 6 + ph2 * 9) * 2; }
       if (el === 'water') { y += u * H * .35; x += ox * u * 14; } if (el === 'earth') { y += u * (p.y - by); x += ox * Math.sin(u * Math.PI) * 10; } if (el === 'metal') { x = p.x + ox * H * .17 * (1 + (1 - u) * .9); y = by - (1 - u) * 6; }
-      dot(g, tier === 0 && i % 2 ? P[p.month] : w < .3 ? P[p.day] : light(P[p.day], 14), x, y, 1.7 * p.s * (1 - u * .4), Math.sin(u * Math.PI) * .8 * (1 - (fx.pale || 0) * .7), .2); }
+      dot(g, tier === 0 && i % 2 ? seasonCol(p.env, P[p.month]) : w < .3 ? P[p.day] : light(P[p.day], 14), x, y, 1.7 * p.s * (1 - u * .4), Math.sin(u * Math.PI) * .8 * (1 - (fx.pale || 0) * .7), .2); }
     // the familiar (month stem) beside, the satellite (useful) circling
     const fa = ph * 1.3, mx = p.x + (p.side * .27 + Math.cos(fa) * .03) * H, my = p.y - (.5 + Math.sin(fa) * .05 + bob) * H;
     dot(g, light(P[p.mstem], 12), mx, my, 5 * p.s, .35, .2); dot(g, P[p.mstem], mx, my, 2 * p.s, .9, .25);

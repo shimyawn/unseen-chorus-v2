@@ -88,7 +88,9 @@ const TERM_COL = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70]],
   [[36, 60, 70], [42, 50, 62]], [[44, 50, 78], [40, 40, 68]], [[48, 20, 90], [40, 20, 78]], [[44, 40, 82], [36, 40, 68]], [[210, 16, 82], [30, 24, 66]], [[214, 18, 86], [26, 18, 62]],
   [[214, 22, 72], [220, 14, 54]], [[206, 30, 80], [214, 18, 64]], [[214, 40, 56], [220, 30, 40]], [[224, 42, 32], [226, 36, 22]], [[222, 34, 26], [220, 30, 18]], [[220, 30, 18], [160, 30, 24]]];
 /** env: { term: 0…23 | null, month, side, back } (stem keys: the main hidden stem of the month / day / year branch). lod ≥ 1 skips the side and back tints. */
-function envFloor(g, env, x, y, R, a, lod = 0) {
+// 月支's colour as its season's qi (10:37): the solar term's colour, lifted for paper; without a term, the month's stem colour
+const seasonCol = (env, fb) => { if (!env || env.term == null) return fb; const c = TERM_COL[env.term][0]; return [c[0], Math.max(c[1], 30), Math.max(c[2], 64)]; };
+function envFloor(g, env, x, y, R, a, lod = 0, t = 0) {
   if (a <= 0) return;
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
   const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; lifted for the paper floor
@@ -96,12 +98,15 @@ function envFloor(g, env, x, y, R, a, lod = 0) {
   // small circle at the feet (drawn with the body); everything else — the season and the year branch — is small circles of particles around
   // the edge, the season to the left behind, the year branch to the right behind. Each circle sits on a little paper light (10:29).
   const PAPER = [44, 30, 95];
-  floorDot(g, mc, x, y, R * 2.6, .5 * a, .1);   // 月支: the wide spotlight
+  // 月支 as its season's qi (10:37, Hayeon: 未 in summer is red earth, not plain yellow) — so the spotlight takes the solar term's colours,
+  // the same as the camera's whole background; without a birthday it is the month's own stem colour
+  if (tc) { floorDot(g, lift(tc[0]), x, y, R * 2.6, .52 * a, .1); floorDot(g, lift(tc[1]), x, y, R * 1.55, .42 * a, .12); }
+  else floorDot(g, mc, x, y, R * 2.6, .5 * a, .1);
   if (env.side) { floorDot(g, PAPER, x, y, R * .95, .35 * a, .2); floorDot(g, P[env.side], x, y, R * .85, .7 * a, .3); }   // 日支: the small circle at the feet
-  const ring = (c, an0) => { for (let k = 0; k < 3; k++) { const an = an0 + k * .32, cx = x + Math.cos(an) * R * 2.45, cy = y + Math.sin(an) * R * 2.45 * SQ;   // small, soft, blurred — never a crisp shape (10:36)
-    floorDot(g, c, cx, cy, R * .3, .4 * a, .04); for (let j = 0; j < 4; j++) { const b = j * 2.4 + k * 1.3, d = R * (.08 + (j % 2) * .07); dot(g, c, cx + Math.cos(b) * d, cy + Math.sin(b) * d * SQ, R * .09, .45 * a, .06); } } };
-  if (!lod && tc) ring(lift(tc[0]), Math.PI * .95);   // the season: small particle circles, left behind
-  if (!lod && env.back) ring(P[env.back], Math.PI * 1.73);   // 年支: small particle circles, right behind
+  // (10:38) one soft blurred circle each, drifting gently — no clusters
+  const orbAt = (c, an, ph) => { const bob = Math.sin(t * .8 + ph) * R * .1, cx = x + Math.cos(an) * R * 2.3, cy = y + Math.sin(an) * R * 2.3 * SQ - R * .35 + bob;
+    dot(g, c, cx, cy, R * .3, .5 * a, .05); };
+  if (!lod && env.back) { orbAt(P[env.back], Math.PI * 1.1, 0); orbAt(P[env.back], Math.PI * 1.9, 2.1); }   // 年支: a soft circle floating at each side, behind
 }
 
 // ─────────────── characters ───────────────
@@ -138,11 +143,11 @@ function bodyBitmap(p, kind, RS) {
   const q = RS * .6, c = document.createElement('canvas'); c.width = Math.ceil(BW * q); c.height = Math.ceil(BH * q); const g = c.getContext('2d'); g.scale(q, q);   // about the size it is shown at
   const r = rng(p.seed + (kind === 'grey' ? 7 : 3)), form = kind === 'grey' ? 'grey' : p.day, f = FORM[form], k = YIN[form] ? .9 : 1, sx = .9 + p.wide * .25, sy = .9 + p.tall * .2;
   const n = kind === 'grey' ? 140 : (YIN[form] ? 240 : 210), pat = kind === 'grey' ? null : PATTERN[EL[p.year]];
-  const cloth = kind === 'grey' ? GREY_D : deep(P[p.year]), trim = kind === 'grey' ? GREY : light(P[p.month], 6);
+  const cloth = kind === 'grey' ? GREY_D : deep(P[p.year]), trim = kind === 'grey' ? GREY : light(seasonCol(p.env, P[p.month]), 6);   // the stripes: 月支 as its season
   for (let i = 0; i < n; i++) { const [x, y] = f(r), on = pat ? pat(x, y, r()) : r() < .3;
     dot(g, on ? trim : cloth, BW / 2 + x * k * sx * BU, BH - 6 + y * k * sy * BU, kind === 'grey' ? 3.6 : 3.9, .9, .22); }
   p.bmp[key] = c; p.headU = -(TOP[form] * k * sy + .1); return c;
 }
 
-export { envFloor, TERM_COL, FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
+export { envFloor, seasonCol, TERM_COL, FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap };
