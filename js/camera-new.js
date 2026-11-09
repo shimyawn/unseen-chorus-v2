@@ -160,7 +160,8 @@ function geomOf(p){
   if (ext > 0) for (const [wn, en] of [['lwr', 'lel'], ['rwr', 'rel']]){ const w = kpS(wn); if (!w) continue; const el = kpS(en);
     let dx = 0, dy = -1; if (el){ const l = Math.hypot(w[0] - el[0], w[1] - el[1]) || 1; dx = (w[0] - el[0]) / l; dy = (w[1] - el[1]) / l; }
     const up = dy < -.2;   // forearm pointing up: a hand raised for a pose or holding a phone — a longer, wider zone
-    zones.push({ x0: w[0] - dx * bw * .12, y0: w[1] - dy * bw * .12, x1: w[0] + dx * bw * (up ? .85 : .6) * ext, y1: w[1] + dy * bw * (up ? .85 : .6) * ext, r: bw * (up ? .42 : .36) * ext, up }); }
+    const L = fr * (up ? 1.5 : 1.0) * ext, rr = fr * (up ? 1.05 : .85) * ext;   // about a face's worth of room around the hand (Hayeon, 10:07: not wider)
+    zones.push({ x0: w[0] - dx * fr * .2, y0: w[1] - dy * fr * .2, x1: w[0] + dx * L, y1: w[1] + dy * L, r: rr, up }); }
   let hs = [kpS('lwr'), kpS('rwr')];
   const fb = side => [cx + side * bw * .62, cy + bw * 1.5];
   hs = hs.map((h, i) => h || fb(i ? 1 : -1)).sort((a, b) => a[0] - b[0]).map((h, i) => [h[0] + (i ? 1 : -1) * bw * .55, lim(h[1] + bw * .05)]);   // the objects sit beside the hands, outward, not on them
