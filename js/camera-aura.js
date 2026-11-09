@@ -177,7 +177,7 @@ export class CameraAura {
     g.drawImage(this.B, 0, 0, W, H);
     // ── front ──
     for (const P of people){
-      if (P.shimmer > 0) this._shimmer(g, P, t, P.shimmer, u, fk, q);
+      if (P.shimmer > 0 && F.shimmer !== false) this._shimmer(g, P, t, P.shimmer, u, fk, q);
       if (P.layers){ this._rim(g, P, t, P.k.halo * P.out, u, fk, q); this._air(g, P, t, P.k.ground * P.out, u, fk, q); }
     }
     for (const P of people) if (P.layers && P.face) this._blush(g, P, t, P.k.halo * P.out, u);
@@ -261,10 +261,10 @@ export class CameraAura {
   /** before anyone is read (Hayeon, 9 Nov 12:45): people standing close are joined by a thin neutral thread of light between their hearts,
    *  with soft blurred sparks where it sags — the network, colourless until the reveal gives it their relation */
   _links(g, people, t, a, u, fk){
-    const ps = people.filter(P => P.heart && P.bw && !P.layers);
+    const ps = people.filter(P => P.heart && P.bw && !P.layers);   // the thread runs between the orbs when there are orbs (P.orb), else between hearts
     for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++){
       const A = ps[i], B = ps[j], r = closeness(A, B), k = a * clamp((PAIR.off + .15 - r) / (PAIR.off + .15 - PAIR.on)) * Math.min(A.shimmer || 0, B.shimmer || 0); if (k <= .01) continue;
-      const [ax, ay] = A.heart, [bx, by] = B.heart, sag = 46 * u + Math.sin(t * .9 + i + j) * 8 * u, P = v => [lerp(ax, bx, v), lerp(ay, by, v) + Math.sin(v * Math.PI) * sag];
+      const [ax, ay] = A.orb || A.heart, [bx, by] = B.orb || B.heart, sag = 46 * u + Math.sin(t * .9 + i + j) * 8 * u, P = v => [lerp(ax, bx, v), lerp(ay, by, v) + Math.sin(v * Math.PI) * sag];
       for (let n = 0; n < 24; n++){ const v = n / 23, [x, y] = P(v); dot(g, [44, 60, 90], x, y, 16 * u, .22 * k * fk(x, y), .02); }   // a soft glow under the thread
       for (let n = 0; n < 70; n++){ const v = n / 69, [x, y] = P(v), tw = .6 + .4 * Math.sin(t * 2.4 - v * 9); dot(g, [42, 75, 80], x, y, 3.2 * u, .85 * k * tw * fk(x, y), .3); }
       for (let n = 0; n < 7; n++){ const v = (t * .22 + n / 7) % 1, [x, y] = P(v); dot(g, [46, 60, 97], x, y, 12 * u, .95 * k * Math.sin(v * Math.PI) * fk(x, y), .12); }   // glints running along it

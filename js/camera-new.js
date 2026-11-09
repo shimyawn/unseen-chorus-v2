@@ -41,7 +41,8 @@ const CONFIG = {
   handClear: clamp(q.has('hands') ? +q.get('hands') : 1, 0, 2),
   autoNames: q.get('names') === 'auto',
   orbAt: q.get('orb') === 'heart' ? 'heart' : 'head',   // where the orb floats: above the head (like the Sims) or ?orb=heart on the chest (13:41)
-  groupOrbs: q.get('group') !== 'full',   // two or more people: just big orbs above the heads, no background colour (Hayeon, 9 Nov 13:41); ?group=full = the whole aura
+  groupOrbs: q.get('group') !== 'full',
+  orbsBefore: q.get('fog') !== '1',   // before the reveal only the orbs, no neutral fog around the body (Hayeon, 9 Nov 13:50); ?fog=1 brings it back   // two or more people: just big orbs above the heads, no background colour (Hayeon, 9 Nov 13:41); ?group=full = the whole aura
   glow: clamp(q.has('glow') ? +q.get('glow') : .22, 0, .6),   // the face's soft glow (뽀샤시, not too much — Hayeon, 10:20); ?glow=0 turns it off
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
@@ -302,7 +303,8 @@ function fitVoice(txt, x, y, size, a, align = 'left', maxW = W - 2 * X()){ g.fon
 function orbAt(P, ts){ const bob = Math.sin(ts * 1.8 + (P.id || 0)) * 8 * u;
   if (CONFIG.orbAt === 'heart' && P.heart) return [P.heart[0], P.heart[1] - (P.bw || 200 * u) * .15 + bob];
   const cr = P.crown, x = cr ? cr.x : P.cx, y = (cr ? cr.y - cr.ry * 2.3 : P.cy - 400 * u) + bob; return [x, Math.max(y, 150 * u + bob)]; }   // someone very close: the orb stays on screen
-function plumb(x, y, stem, a, s = 1, ts = 0){ const c = stem ? ST[stem] : [[40, 30, 88], [42, 40, 96], [250, 30, 86]], R = 56 * u * s, br = .9 + .1 * Math.sin(ts * 2.4);
+function plumbCol(x, y, c, a, s, ts){ return plumb(x, y, null, a, s, ts, c); }
+function plumb(x, y, stem, a, s = 1, ts = 0, col = null){ const c = col || (stem ? ST[stem] : [[40, 30, 88], [42, 40, 96], [250, 30, 86]]), R = 56 * u * s, br = .9 + .1 * Math.sin(ts * 2.4);
   dot(g, lt(c[1], 8), x, y, R * 2.8 * br, .45 * a, .02); dot(g, c[0], x, y, R * 1.3, .95 * a, .06); dot(g, lt(c[1], 10), x, y, R * 1.0, a, .25);
   dot(g, [0, 0, 100], x - R * .3, y - R * .34, R * .32, .85 * a, .35);   // a soft highlight: cute, not a hard bead
   for (let j = 0; j < 5; j++){ const an = ts * .9 + j / 5 * TAU; dot(g, lt(c[1], 14), x + Math.cos(an) * R * 1.7, y + Math.sin(an) * R * .55, 3.2 * u, .7 * a, .3); } }   // a few motes circling it   // a soft highlight: cute, not a hard bead
@@ -514,10 +516,18 @@ function titleCard(t, a){ const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(
   g.letterSpacing = '0px'; g.font = `400 ${44 * u}px Inter, sans-serif`; g.fillText('Everybody has their own aura.', x, y + 74 * u);
   g.globalAlpha = a * .75; g.font = `500 ${22 * u}px "IBM Plex Mono", "Noto Sans KR", monospace`; g.letterSpacing = `${2 * u}px`; g.fillText('SHIM YEON  심연', x + 2 * u, y + 130 * u); g.restore(); }
 // each seat's number floats above its head while there are two or more: bright for the one being asked, faint for the others
-function seatMarks(t, st){ const cur = flow.current();
-  for (const e of flow.session){ const p = personOf(e.id), G = geomOf(p); if (!G || !G.crown) continue; const on = cur ? cur === e : true, a = (on ? .95 : .35) * (e.missing > 0 ? .3 : 1);
-    const yy = G.crown.y - G.crown.ry * 2.2 - (on ? Math.sin(t * 3) * 6 * u : 0); voice(g, String(e.no), G.crown.x, yy, (on && cur ? 96 : 64) * u, a, 'center');
-    if (e.done) mono(g, 'ready', G.crown.x, yy + 30 * u, 18 * u, .55, 'center'); } }
+// whose turn it is (Hayeon, 9 Nov 13:50): the orb of the person being asked lights up — a pop of warm yellow-green — the others stay pale;
+// the seat's number sits in the orb
+const TURN = [[72, 92, 58], [62, 96, 70], [84, 80, 46]]; let turnId = null, turnAt = -99;
+function seatOrbs(P, ts){ const cur = flow.current(); if ((cur && cur.id) !== turnId){ turnId = cur && cur.id; turnAt = ts; }
+  for (const e of flow.session){ const p = P.find(x => x.id === e.id); if (!p || !p.crown) continue; const [x, y] = orbAt(p, ts), on = cur === e, miss = e.missing > 0 ? .35 : 1;
+    if (on){ const pk = ts - turnAt, pop = 1 + .55 * Math.exp(-pk * 6) * Math.sin(Math.min(pk * 14, Math.PI)), c = TURN;   // 'ppyong': it springs in
+      dot(g, lt(c[1], 6), x, y, 56 * u * 3.2 * pop, .4 * miss, .02); plumbCol(x, y, c, miss, 1.35 * pop, ts); }
+    else plumbCol(x, y, null, (e.done ? .8 : .5) * miss, e.done ? 1.05 : .95, ts); } }
+function seatMarks(t, st){ const cur = flow.current(), ts = nowSec();
+  for (const e of flow.session){ const p = personOf(e.id), G = geomOf(p); if (!G || !G.crown) continue; const on = cur ? cur === e : true, a = (on ? .95 : .5) * (e.missing > 0 ? .3 : 1);
+    const [ox, oy] = orbAt(G, ts); voice(g, String(e.no), ox, oy + 16 * u, (on && cur ? 54 : 40) * u, a, 'center');
+    if (e.done) mono(g, 'ready', ox, oy + 96 * u, 18 * u, .6, 'center'); } }
 function revealK(){ const st = flow.state; if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['meet', 'card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
 const lk = name => { const r = revealK(), [a, b] = STAGES[name]; return ease((r - a) / (b - a)); };
 
@@ -568,6 +578,7 @@ function step(now, t, dt){
   if (st === 'idle' || st === 'loop') for (const p of people){ if (!p.present || p.nwSent || flow.entry(p.id)) continue; const G = geomOf(p); if (!G) continue;
     const r = rec(p.id); r.idleK = Math.min(1, (r.idleK || 0) + dt * 1.5); const fs = p.geo && p.geo.faceSeen ? 1 : .35;
     P.push({ id: p.id, r, handUp: [0, 0], stem: null, chart: null, layers: null, ...G, edge: edges.get(p.id) || [], inside: insideFor(p), k: { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 }, shimmer: r.idleK * fs, out: 1, walking: false }); }
+  for (const p of P) if (p.crown) p.orb = orbAt(p, ts);   // the threads join the orbs
   // the surroundings: each revealed person's band of the screen, split between them
   const rev = P.filter(x => x.layers).sort((a, b) => a.cx - b.cx);
   rev.forEach((x, i) => { const a = i ? (rev[i - 1].cx + x.cx) / 2 : 0, b = i < rev.length - 1 ? (x.cx + rev[i + 1].cx) / 2 : W; x.band = [a, b]; x.sides = rev.length === 1 ? [-1, 1] : i === 0 ? [-1] : i === rev.length - 1 ? [1] : []; });
@@ -578,11 +589,12 @@ function step(now, t, dt){
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, W, H);
   vision.drawSource(g, view.S, view.ox, view.oy, 1);
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
-  R.draw(g, { t, u, people: P, hum: !CONFIG.groupOrbs, mask: maskQ, todayTerm: TODAY_TERM, veilA: CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16, idle: (1 - presence) * (P.length ? .45 : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
+  R.draw(g, { t, u, people: P, hum: !CONFIG.orbsBefore, shimmer: !CONFIG.orbsBefore, mask: maskQ, todayTerm: TODAY_TERM, veilA: CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16, idle: (1 - presence) * (P.length ? (CONFIG.orbsBefore ? 0 : .45) : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (flow.session.length > 1 && revealK() > 0) drawOrbs(P, ts);
   else if (st === 'idle' || st === 'loop'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // a neutral orb above everyone the camera sees (13:37)
     for (const p of P) if (p.shimmer > 0 && p.crown){ const [ox, oy] = orbAt(p, ts); plumb(ox, oy, null, Math.min(1, p.shimmer), 1.25, ts); } }
+  else if (revealK() === 0 && flow.session.length){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0); seatOrbs(P, ts); }
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
   R.paper(g, u); R.grain(g); drawWords(t, P);
