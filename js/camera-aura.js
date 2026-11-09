@@ -170,7 +170,10 @@ export class CameraAura {
       this._halo(b, P, t, k.halo * o, u);
       if (P.chart) this._crown(b, P, t, k.crown * o, u);
     }
-    if (F.mask){ b.globalCompositeOperation = 'destination-out'; b.drawImage(F.mask, 0, 0, W, H); b.globalCompositeOperation = 'source-over'; }
+    if (F.mask){ b.globalCompositeOperation = 'destination-out'; b.drawImage(F.mask, 0, 0, W, H);
+      // two or more people (Hayeon, 9 Nov 13:36): a wider clear outline around each body — the mask stamped around a small circle
+      const gr = F.maskGrow || 0; if (gr > 0) for (let i = 0; i < 8; i++){ const an = i / 8 * TAU; b.drawImage(F.mask, Math.cos(an) * gr, Math.sin(an) * gr, W, H); }
+      b.globalCompositeOperation = 'source-over'; }
     g.drawImage(this.B, 0, 0, W, H);
     // ── front ──
     for (const P of people){

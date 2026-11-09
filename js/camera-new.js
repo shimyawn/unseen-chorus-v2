@@ -45,7 +45,7 @@ const CONFIG = {
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
 };
 const STAGES = { veil: [0, .14], above: [.12, .26], sides: [.24, .38], ground: [.36, .5], halo: [.48, .62], hands: [.6, .74], crown: [.7, .82], name: [.78, .95] };
-const STEP_OF = { name: '01', birth: '02', pose: '03', count: '03', click: '03', reveal: '04', card: '05', walk: '05' };
+const STEP_OF = { name: '01', birth: '02', pose: '03', count: '03', click: '03', reveal: '04', meet: '04', card: '05', walk: '05' };
 
 const $ = id => document.getElementById(id);
 const cv = $('nw'), g = cv.getContext('2d', { alpha: false });
@@ -257,13 +257,15 @@ if (CONFIG.model === 'sim'){
 }
 
 // ───────── flow events ─────────
-let endAt = 0, lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
+let sessionNo = 0, meet = { pairs: [], line: null, at: -99 }, endAt = 0, lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
 let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' };
 function onEvent(ev, now){
   if (ev.type === 'state'){
     const st = ev.state;
     if (st === 'card') endAt = nowSec();
-    if (st === 'noticed'){ snd(A => A.UI.noticed()); photoDone = false; nameBuf = ''; pad.clear(); for (const e of flow.session){ const r = rec(e.id); r.code = r.code || newNameCode(); } }
+    if (st === 'meet') meetStart(now);
+    if (st === 'noticed'){ sessionNo++; meet = { pairs: [], line: null, at: -99 };
+      snd(A => A.UI.noticed()); photoDone = false; nameBuf = ''; pad.clear(); for (const e of flow.session){ const r = rec(e.id); r.code = r.code || newNameCode(); } }
     // (the name buffer and the keypad are cleared where the input moves on — nameDone, toBirth, birthDone — not here: these events arrive a frame late and would eat keys)
     if (st === 'count') [0, 1, 2].forEach(i => setTimeout(() => snd(A => A.UI.count(3 - i)), i * 1000));
     if (st === 'click'){ flash = 1; snd(A => A.UI.count(0)); for (const e of flow.session){ const r = rec(e.id); if (r.stem) recordVisit(visitRecord(r, 'shot')); } }
@@ -283,9 +285,58 @@ function onEvent(ev, now){
 // the exit wash (Hayeon, 9 Nov 09:51): when someone walks into the world, their aura fills the whole screen once — the season as the ground,
 // the self's colour blooming from where they left, particles rising — then it fades and the screen goes back to Come closer.
 const exitFills = [], EXIT = { rise: .7, hold: .7, fade: 2.6 };
+// ───────── two or more (Hayeon, 9 Nov 13:36): a little orb of the day stem's colour floats above each head (like the Sims), and once all are
+// revealed the orbs play their relation, side by side: 合 they fuse, 生 one feeds the other, 剋 one circles the other, 沖 they bump and spark,
+// 比和 they pulse together. The flow holds in 'meet' until it has played.
+function meetStart(now){
+  const ss = flow.session.map(e => rec(e.id)).filter(r => r.stem).map(r => ({ r, x: (personOf(r.id) && geomOf(personOf(r.id)) || {}).cx || 0 })).sort((a, b) => a.x - b.x);
+  meet.pairs = []; for (let i = 0; i + 1 < ss.length; i++){ const a = ss[i].r, b = ss[i + 1].r, ev = a.chart && b.chart ? SAJU.meet(a.chart, b.chart) : { outer: SAJU.stemRelation(a.stem, b.stem), inner: null, undertones: [], extra: [] };
+    meet.pairs.push({ a: a.id, b: b.id, ev }); }
+  meet.at = now; const p0 = meet.pairs[0];
+  if (p0){ const a = rec(p0.a), b = rec(p0.b); meet.line = pairLine(p0.ev, displayName(a), displayName(b), a.stem, b.stem); a.pairId = b.pairId = a.pairId || b.pairId || 'p' + Date.now().toString(36);
+    snd(A => A.relation(p0.ev.outer, { day: a.stem, branch: a.chart ? a.chart.pillars.day[1] : '酉' }, { day: b.stem, branch: b.chart ? b.chart.pillars.day[1] : '酉' })); }
+}
+function fitVoice(txt, x, y, size, a, align = 'left', maxW = W - 2 * X()){ g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; const w = g.measureText(txt).width; voice(g, txt, x, y, w > maxW ? size * maxW / w : size, a, align); }
+function orbAt(P, ts){ const G = P, cr = G.crown, x = cr ? cr.x : G.cx, y = (cr ? cr.y - cr.ry * 2.3 : G.cy - 400 * u) + Math.sin(ts * 1.8 + (P.id || 0)) * 8 * u; return [x, y]; }
+function plumb(x, y, stem, a, s = 1, ts = 0){ const c = stem ? ST[stem] : [[40, 30, 88], [42, 40, 96], [250, 30, 86]], R = 56 * u * s, br = .9 + .1 * Math.sin(ts * 2.4);
+  dot(g, lt(c[1], 8), x, y, R * 2.8 * br, .45 * a, .02); dot(g, c[0], x, y, R * 1.3, .95 * a, .06); dot(g, lt(c[1], 10), x, y, R * 1.0, a, .25);
+  dot(g, [0, 0, 100], x - R * .3, y - R * .34, R * .32, .85 * a, .35);   // a soft highlight: cute, not a hard bead
+  for (let j = 0; j < 5; j++){ const an = ts * .9 + j / 5 * TAU; dot(g, lt(c[1], 14), x + Math.cos(an) * R * 1.7, y + Math.sin(an) * R * .55, 3.2 * u, .7 * a, .3); } }   // a few motes circling it   // a soft highlight: cute, not a hard bead
+function drawOrbs(P, ts){
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);
+  const rev = P.filter(p => p.layers && p.stem && !p.r.sent), byId = new Map(rev.map(p => [p.id, p])); if (!rev.length) return;
+  const st = flow.state, a0 = ease((revealK() - .78) / .12), me = st === 'meet' ? flow.t : -1, mk = me >= 0 ? Math.sin(Math.min(1, me / flow.C.meet) * Math.PI) : 0;
+  const pos = new Map(rev.map(p => [p.id, orbAt(p, ts)])), size = new Map(rev.map(p => [p.id, 1]));
+  for (const pr of meet.pairs){ const A = byId.get(pr.a), B = byId.get(pr.b); if (!A || !B || mk <= 0) continue;
+    const [ax, ay] = pos.get(A.id), [bx, by] = pos.get(B.id), mx = (ax + bx) / 2, my = Math.min(ay, by) - 60 * u, o = pr.ev.outer, ph = me / flow.C.meet;
+    if (o.type === '合'){ const kk = Math.sin(Math.min(1, ph * 1.25) * Math.PI); pos.set(A.id, [lerp(ax, mx, kk), lerp(ay, my, kk)]); pos.set(B.id, [lerp(bx, mx, kk), lerp(by, my, kk)]);
+      if (kk > .6){ const into = ST[{ wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' }[o.into] || A.stem]; dot(g, lt(into[1], 10), mx, my, 120 * u * kk, .55 * kk, .03); } }
+    if (o.type === '生'){ const giver = o.from === 'A' ? A : B, recv = giver === A ? B : A, [gx, gy] = pos.get(giver.id), [rx, ry] = pos.get(recv.id), cg = ST[giver.stem];
+      for (let j = 0; j < 14; j++){ const v = (ph * 2.2 + j / 14) % 1; dot(g, lt(cg[1], 8), lerp(gx, rx, v), lerp(gy, ry, v) - Math.sin(v * Math.PI) * 90 * u, 9 * u, .9 * mk * Math.sin(v * Math.PI), .2); }
+      size.set(recv.id, 1 + .45 * mk); }
+    if (o.type === '剋'){ const w = o.from === 'A' ? A : B, l = w === A ? B : A, [lx, ly] = pos.get(l.id), an = ph * TAU * 1.6;
+      pos.set(w.id, [lerp(pos.get(w.id)[0], lx + Math.cos(an) * 90 * u, mk), lerp(pos.get(w.id)[1], ly + Math.sin(an) * 50 * u - 20 * u, mk)]); size.set(l.id, 1 - .3 * mk); }
+    if (o.type === '沖'){ const bump = Math.max(0, Math.sin(ph * TAU * 2)), kk = mk * bump; pos.set(A.id, [lerp(ax, mx - 40 * u, kk), ay]); pos.set(B.id, [lerp(bx, mx + 40 * u, kk), by]);
+      if (bump > .8) for (let j = 0; j < 18; j++){ const an = j / 18 * TAU; dot(g, [44, 96, 70], mx + Math.cos(an) * 70 * u * bump, ay + Math.sin(an) * 50 * u * bump, 4 * u, .9 * mk, .3); } }
+    if (o.type === '比和'){ const pulse = 1 + .3 * Math.sin(ph * TAU * 3) * mk; size.set(A.id, pulse); size.set(B.id, pulse);
+      for (let j = 0; j < 40; j++){ const v = j / 39; dot(g, lt(ST[A.stem][1], 10), lerp(ax, bx, v), lerp(ay, by, v) - Math.sin(v * Math.PI) * 50 * u, 3.2 * u, .7 * mk, .3); } }
+  }
+  for (const p of rev){ const [x, y] = pos.get(p.id); plumb(x, y, p.stem, a0 * p.out, size.get(p.id), ts); }
+  if (st === 'meet' && meet.line){ const k = ease(me / .6) * (1 - ease((me - flow.C.meet + .5) / .5)), x = X(); fitVoice(meet.line[0], x, Y(1600), 66 * u, k); fitVoice(meet.line[1], x, Y(1670), 46 * u, k * .8); }
+}
 function drawExitFills(g, now){
   for (let i = exitFills.length - 1; i >= 0; i--){ const f = exitFills[i], e = now - f.at, L = EXIT.rise + EXIT.hold + EXIT.fade; if (e > L){ exitFills.splice(i, 1); continue; }
-    const k = e < EXIT.rise ? ease(e / EXIT.rise) : e < EXIT.rise + EXIT.hold ? 1 : 1 - ease((e - EXIT.rise - EXIT.hold) / EXIT.fade), c = ST[f.stem], tc = f.term != null ? TERM[f.term] : null;
+    const hold = EXIT.hold + (f.hold || 0), k = e < EXIT.rise ? ease(e / EXIT.rise) : e < EXIT.rise + hold ? 1 : 1 - ease((e - EXIT.rise - hold) / EXIT.fade), c = ST[f.stem], tc = f.term != null ? TERM[f.term] : null;
+    if (f.more && f.more.length){   // a pair: their colours mix across the screen, each blooming from where they left, and their relation is told
+      const all = [{ stem: f.stem, side: f.side }, ...f.more].sort((p, q) => (p.side ?? 0) - (q.side ?? 0)), lin = g.createLinearGradient(0, 0, W, 0);
+      all.forEach((p, i) => { const cc = ST[p.stem]; lin.addColorStop(all.length === 1 ? 0 : i / (all.length - 1), hsl(...lt(cc[1], 6), 1)); });
+      g.globalAlpha = .92 * k; g.fillStyle = lin; g.fillRect(0, 0, W, H);
+      const mx = W / 2, my = H * .45, R1 = Math.hypot(W, H) * .4, mixed = g.createRadialGradient(mx, my, 0, mx, my, R1); mixed.addColorStop(0, 'rgba(255,250,240,.55)'); mixed.addColorStop(1, 'rgba(255,250,240,0)');
+      all.forEach(p => { const cc = ST[p.stem], px = p.side ?? W / 2, rr = g.createRadialGradient(px, my, 0, px, my, R1 * .8); rr.addColorStop(0, hsl(...lt(cc[1], 10), .85)); rr.addColorStop(1, hsl(...cc[0], 0)); g.fillStyle = rr; g.fillRect(0, 0, W, H); });
+      g.fillStyle = mixed; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+      for (let j = 0; j < 120; j++){ const fr = v => v - Math.floor(v), uu = fr(e * .16 + fr(Math.sin(j * 12.9898) * 43758.5)), x = fr(Math.sin(j * 78.233) * 12345.6) * W, cc = ST[all[j % all.length].stem]; dot(g, j % 3 ? cc[1] : lt(cc[2], 12), x, H * (1.05 - uu * 1.2), (3 + (j % 4)) * u * 1.4, .7 * k * Math.sin(uu * Math.PI), .2); }
+      if (f.line){ const lk = k * ease((e - .5) / .8); fitVoice(f.line[0], W / 2, H * .5, 64 * u, lk, 'center'); fitVoice(f.line[1], W / 2, H * .5 + 64 * u, 44 * u, lk * .8, 'center'); }
+      continue; }
     const cx = f.side ?? W / 2, cy = H * .45, R0 = Math.hypot(W, H) * (.25 + .4 * ease(Math.min(1, e / (EXIT.rise + .4))));   // the season fills the frame; the self blooms in it
     const lin = g.createLinearGradient(0, 0, 0, H); lin.addColorStop(0, hsl(...(tc ? tc[0] : lt(c[0], 18)), 1)); lin.addColorStop(1, hsl(...(tc ? tc[1] : lt(c[1], 6)), 1));
     g.globalAlpha = .9 * k; g.fillStyle = lin; g.fillRect(0, 0, W, H);
@@ -295,7 +346,9 @@ function drawExitFills(g, now){
 }
 function sendToWorld(id, why, now){
   const r = rec(id); if (r.sent || !r.stem) return; r.sent = true; r.sentAt = now;
-  exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: performance.now() / 1000, side: personOf(id) ? personOf(id).cx : null });   // walking out: the screen fills with their aura once
+  const nowP = performance.now() / 1000, side = personOf(id) ? personOf(id).cx : null, mate = exitFills.find(f => f.session === sessionNo && nowP - f.at < 4);
+  if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
+  else exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: nowP, side, session: sessionNo, line: flow.session.length > 1 ? meet.line : null, hold: flow.session.length > 1 ? 2.6 : 0 });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
   r.no = nextDayNumber(localStorage); recordVisit(visitRecord(r, 'entered'));
   const together = r.pairId && (pairState.on || now - r.pairAt < CONFIG.pairWithinSec);
@@ -461,7 +514,7 @@ function seatMarks(t, st){ const cur = flow.current();
   for (const e of flow.session){ const p = personOf(e.id), G = geomOf(p); if (!G || !G.crown) continue; const on = cur ? cur === e : true, a = (on ? .95 : .35) * (e.missing > 0 ? .3 : 1);
     const yy = G.crown.y - G.crown.ry * 2.2 - (on ? Math.sin(t * 3) * 6 * u : 0); voice(g, String(e.no), G.crown.x, yy, (on && cur ? 96 : 64) * u, a, 'center');
     if (e.done) mono(g, 'ready', G.crown.x, yy + 30 * u, 18 * u, .55, 'center'); } }
-function revealK(){ const st = flow.state; if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
+function revealK(){ const st = flow.state; if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['meet', 'card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
 const lk = name => { const r = revealK(), [a, b] = STAGES[name]; return ease((r - a) / (b - a)); };
 
 // ───────── frame ─────────
@@ -520,8 +573,11 @@ function step(now, t, dt){
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, W, H);
   vision.drawSource(g, view.S, view.ox, view.oy, 1);
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
-  R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: (1 - presence) * (P.length ? .45 : 1), links: revealK() > 0 ? 0 : 1, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
+  R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: (1 - presence) * (P.length ? .45 : 1), links: revealK() > 0 ? 0 : 1, maskGrow: flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
+  if (flow.session.length > 1 && revealK() > 0) drawOrbs(P, ts);
+  else if (st === 'idle' || st === 'loop'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // a neutral orb above everyone the camera sees (13:37)
+    for (const p of P) if (p.shimmer > 0 && p.crown){ const [ox, oy] = orbAt(p, ts); plumb(ox, oy, null, Math.min(1, p.shimmer) * .9, .8, ts); } }
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
   R.paper(g, u); R.grain(g); drawWords(t, P);

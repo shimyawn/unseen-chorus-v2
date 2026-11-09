@@ -13,7 +13,7 @@
 // falls back to the colour of their clothes ('fallback' event: the page answers with useStem). While the screen
 // returns to Come closer (returnSec), nobody new is taken.
 export const FLOW = {
-  noticed: 1.4, mission: 3.4, pose: 2.6, count: 3, click: .7, reveal: 11, revealPair: 10, card: 6, cool: 3.6,   // reveal 11 s: the captions pile up and stay to be read (Hayeon, 9 Nov 12:57);   // cool: the exit wash fills the screen and fades (Hayeon, 9 Nov)
+  noticed: 1.4, mission: 3.4, pose: 2.6, count: 3, click: .7, reveal: 11, revealPair: 10, card: 6, cool: 3.6, meet: 3.6,   // reveal 11 s: the captions pile up and stay to be read (Hayeon, 9 Nov 12:57);   // cool: the exit wash fills the screen and fades (Hayeon, 9 Nov)
   idleBeforeLoop: 20, loop: 10,      // camera teaser: nobody there this long → the 10 s instruction loop (settings vnew.camTeaserIdleSec)
   askTimeout: 16, askExtend: 6,      // birthday: nothing typed this long → read the clothes instead; no reading yet → wait this much more
   nameIdle: 10, restAfterIdle: 10,   // nothing typed at all this long (name, or birthday with no key yet) → let them go, back to Come closer (Hayeon, 9 Nov: 10 s); nobody new for a moment
@@ -24,7 +24,7 @@ export const FLOW = {
 };
 const ASKING = new Set(['noticed', 'mission', 'name', 'birth']);
 const BEFORE_CLICK = new Set(['noticed', 'mission', 'name', 'birth', 'pose', 'count']);
-const AFTER_CLICK = new Set(['click', 'reveal', 'card', 'walk']);
+const AFTER_CLICK = new Set(['click', 'reveal', 'meet', 'card', 'walk']);
 
 export class CameraFlow {
   constructor(cfg = {}){ this.C = { ...FLOW, ...cfg }; this.restUntil = -1e9; this.reset(); }
@@ -97,7 +97,9 @@ export class CameraFlow {
       case 'pose': if (this.t > C.pose && this.session.every(e => e.missing === 0)) this.go('count'); break;   // everyone back in the frame first
       case 'count': if (this.t > C.count){ for (const e of this.session) e.clickAt = now; this.go('click'); } break;
       case 'click': if (this.t > C.click) this.go('reveal'); break;
-      case 'reveal': if (this.t > (this.session.length > 1 ? C.revealPair : C.reveal)) this.go('card'); break;
+      case 'reveal': if (this.t > (this.session.length > 1 ? C.revealPair : C.reveal)) this.go(this.session.length > 1 ? 'meet' : 'card'); break;
+      // two or more (Hayeon, 9 Nov 13:36): their orbs play their relation, and nothing moves on until it has played (at least 3 s)
+      case 'meet': if (this.t > C.meet) this.go('card'); break;
       case 'card': if (this.t > C.card) this.go('walk'); break;
       case 'cool': if (this.t > C.cool){ this.session = []; this.idleT = 0; this.go('idle'); } break;
     }
