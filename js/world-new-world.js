@@ -205,7 +205,7 @@ function drawFloor(g, p, t, alpha = 1) {
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
   // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
   envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv, W.lod);
-  floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);
+  if (!p.env || !p.env.side) floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);   // without a day branch (clothes only), the self's light at the feet
   if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(P[p.month], 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
   p.gifts.forEach((k, i) => { const an = t * .5 + i * 1.7 + p.ph; dot(g, P[k], p.x + Math.cos(an) * R * .95, p.y + Math.sin(an) * R * .95 * SQ, 1.8 * p.s, .8 * a, .2); });
 }
@@ -227,7 +227,8 @@ function drawFigure(g, p, t, RS, alpha = 1) {
     dotE(g, light(c, 6), p.x, p.y - H * .5, H * .5, H * .95, .5 * k, .2);
     for (let i = 0; i < 10; i++) { const u = ((t * .5 + i / 10 + p.ph) % 1); dot(g, i % 2 ? c : light(c, 14), p.x + Math.sin(i * 2.3 + p.ph) * H * .22, p.y - H * (.2 + u * 1.1), 1.8, .8 * Math.sin(u * Math.PI) * k, .2); } }
   // the self's aura around the body, by season tier (grey: none)
-  if (conv > 0) { const glow = (.32 + tier * .2) * (fx.glow || 1) * conv * (1 - (fx.pale || 0) * .6), gr = H * (.78 + tier * .18) * (fx.glow > 1 ? 1.2 : 1);   /* stronger and wider, as on the camera (Hayeon, 9 Nov) */ dotE(g, light(P[p.day], 6), p.x, p.y - H * .5, gr * (.5 + tier * .08), gr, glow, .2); }
+  if (conv > 0) { const glow = (.32 + tier * .2) * (fx.glow || 1) * conv * (1 - (fx.pale || 0) * .6), gr = H * (.78 + tier * .18) * (fx.glow > 1 ? 1.2 : 1);   /* stronger and wider, as on the camera (Hayeon, 9 Nov) */ dotE(g, light(P[p.day], 6), p.x, p.y - H * .62, gr * (.5 + tier * .08), gr * .82, glow, .2);   // 日干 around the head and chest
+    if (p.env && p.env.side) dotE(g, light(P[p.env.side], 4), p.x, p.y - H * .2, gr * .42, gr * .4, glow * .9, .2); }   // 日支: the aura low on the body (10:34)
   if (p.state === 'convert') { const k = Math.sin(conv * Math.PI); dot(g, [44, 96, 84], p.x, p.y - H * .5, H * (.6 + conv * .8), .55 * k, .2); for (let i = 0; i < 14; i++) { const u = (conv * 2 + i / 14) % 1; dot(g, [44, 92, 78], p.x + Math.sin(i * 2.3) * H * .3, p.y - H * (.2 + u * .9), 1.6, .8 * Math.sin(u * Math.PI) * k, .2); } }
   // the body: one bitmap, moved and shaped by its element
   const draw = (bmp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const k = H / (BU * UP) * UP / 1; const s2 = (92 * sc * UP) / BU; g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore(); };

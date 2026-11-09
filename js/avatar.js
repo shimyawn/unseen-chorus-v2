@@ -111,16 +111,17 @@ const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a
 function envFloor(g, env, x, y, R, a) {
   const fd = (c, X, Y, r, al, hd) => dotE(g, c, X, Y, r, r * SQ, al, hd);
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
-  // (10:33, Hayeon) underfoot: the month branch as the wide circle, the day branch as the small one inside it; the season is the faint light
-  // around them both; everything else (the year branch) is only small circles of particles around the edge. Each circle sits on a little
-  // paper light, so colours never muddy one another (10:29).
-  const PAPER = [44, 30, 95], sat = (c, X, Y, r, al) => { fd(PAPER, X, Y, r * 1.12, .42 * a, .2); fd(c, X, Y, r, al * a, .3); };
-  const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; on the paper floor they would read as mud
-  if (tc) fd(lift(tc[0]), x, y, R * 3.0, .4 * a, .08);   // the season: a wide, faint light
-  sat(mc, x, y, R * 1.85, tc ? .58 : .45);   // 月支: the wide circle underfoot
-  if (env.side) sat(P[env.side], x, y, R * .8, .72);   // 日支: the small circle underfoot
-  if (env.back) { const c = P[env.back]; for (let k = 0; k < 3; k++) { const an = Math.PI * (1.15 + k * .35), cx = x + Math.cos(an) * R * 2.35, cy = y + Math.sin(an) * R * 2.35 * SQ;   // 年支: three small circles of particles behind
-    for (let j = 0; j < 7; j++) { const b = j / 7 * Math.PI * 2 + k; dot(g, c, cx + Math.cos(b) * R * .16, cy + Math.sin(b) * R * .16 * SQ, R * .07, .8 * a, .3); } dot(g, c, cx, cy, R * .14, .35 * a, .2); } }
+  const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; lifted for the paper floor
+  // (10:34, Hayeon) one clear reading: the wide spotlight is the month branch (月支); the day branch (日支) is the aura low on the body and the
+  // small circle at the feet (drawn with the body); everything else — the season and the year branch — is small circles of particles around
+  // the edge, the season to the left behind, the year branch to the right behind. Each circle sits on a little paper light (10:29).
+  const PAPER = [44, 30, 95];
+  fd(mc, x, y, R * 2.6, .5 * a, .1);   // 月支: the wide spotlight
+  if (env.side) { fd(PAPER, x, y, R * .95, .35 * a, .2); fd(P[env.side], x, y, R * .85, .7 * a, .3); }   // 日支: the small circle at the feet
+  const ring = (c, an0) => { for (let k = 0; k < 3; k++) { const an = an0 + k * .32, cx = x + Math.cos(an) * R * 2.45, cy = y + Math.sin(an) * R * 2.45 * SQ;
+    fd(PAPER, cx, cy, R * .26, .5 * a, .2); for (let j = 0; j < 7; j++) { const b = j / 7 * Math.PI * 2 + k; dot(g, c, cx + Math.cos(b) * R * .16, cy + Math.sin(b) * R * .16 * SQ, R * .075, .85 * a, .3); } dot(g, c, cx, cy, R * .13, .4 * a, .2); } };
+  if (tc) ring(lift(tc[0]), Math.PI * .95);   // the season: small particle circles, left behind
+  if (env.back) ring(P[env.back], Math.PI * 1.73);   // 年支: small particle circles, right behind
 }
 /** a person to draw, from the phone's state: { stem } and, with a birthday, { chart } (year/month/day pairs, useful) */
 export function personFrom({ stem = null, chart = null, seed = 7 } = {}) {
@@ -157,9 +158,10 @@ export function drawAvatar(g, p, x, y, size, t, opts = {}) {
   if (el === 'earth') { sy = 1 - .05 * Math.abs(Math.sin(ph * 3)); sx = 2 - sy; } if (el === 'wood') skew = Math.sin(ph * 1.8) * .06; if (el === 'water') skew = Math.sin(ph * 3) * .04;
   if (opts.dance) bob += Math.abs(Math.sin(t * 7)) * .12 * opts.dance;
   // the floor: the camera's environment (the solar term wide, branches around, the month underfoot), the self's light at its centre
-  envFloor(g, p.env || { term: null, month: p.month }, x, y, R * .62, 1); dotE(g, light(P[p.day], 10), x, y, R * .55, R * .55 * SQ, .45);
+  envFloor(g, p.env || { term: null, month: p.month }, x, y, R * .62, 1); if (!p.env || !p.env.side) dotE(g, light(P[p.day], 10), x, y, R * .55, R * .55 * SQ, .45);
   // the self's aura around the body, by season
-  dotE(g, light(P[p.day], 6), x, y - H * .5, H * (.62 + tier * .16) * (.5 + tier * .08), H * (.62 + tier * .16), .2 + tier * .2);
+  dotE(g, light(P[p.day], 6), x, y - H * .62, H * (.62 + tier * .16) * (.5 + tier * .08), H * (.62 + tier * .16) * .82, .2 + tier * .2);   // 日干 around the head and chest
+  if (p.env && p.env.side) dotE(g, light(P[p.env.side], 4), x, y - H * .2, H * .28, H * .26, .18 + tier * .17);   // 日支: the aura low on the body (10:34)
   // the body
   const scale = Math.max(.5, Math.min(4, (H / BU) * 1.2)), bmp = bodyBitmap(p, scale), s2 = H / BU;
   g.save(); g.translate(x, y - bob * H); g.transform(sx, 0, -skew, sy, 0, 0); g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore();
