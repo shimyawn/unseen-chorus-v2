@@ -232,7 +232,7 @@ function drawFigure(g, p, t, RS, alpha = 1) {
   if (p.state === 'convert') { const k = Math.sin(conv * Math.PI); dot(g, [44, 96, 84], p.x, p.y - H * .5, H * (.6 + conv * .8), .55 * k, .2); for (let i = 0; i < 14; i++) { const u = (conv * 2 + i / 14) % 1; dot(g, [44, 92, 78], p.x + Math.sin(i * 2.3) * H * .3, p.y - H * (.2 + u * .9), 1.6, .8 * Math.sin(u * Math.PI) * k, .2); } }
   // the body: one bitmap, moved and shaped by its element
   const draw = (bmp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const k = H / (BU * UP) * UP / 1; const s2 = (92 * sc * UP) / BU; g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore(); };
-  if (conv < 1) draw(bodyBitmap(p, 'grey', RS), 1 - conv);
+  if (conv < 1) draw(bodyBitmap(p, 'grey', RS), (1 - conv) * .6);   // the grey crowd steps back so the colours carry the picture (10:41)
   if (conv > 0) { if (fx.pale) g.filter = `saturate(${1 - fx.pale * .85}) brightness(${1 + fx.pale * .18})`; draw(bodyBitmap(p, 'aura', RS), conv); g.filter = 'none'; }
   // the face: the day stem's element (grey: a soft grey blob)
   const hu = p.headU ?? -.88, hx = p.x - hu * (skew + lean) * H, hy = p.y + hu * H * sy - bob * H, fr = H * .1;

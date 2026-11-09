@@ -142,7 +142,10 @@ export function startWorld() {
   window.__world = world; window.__enter = m => world.enter(m);
 
   // ── the live loop: fixed step 30 Hz, draw ≤ 60 fps, watchdog, level of detail ──
-  const cv = document.getElementById('kv'); cv.width = UW; cv.height = UH; const g0 = cv.getContext('2d'); const started = performance.now();
+  const cv = document.getElementById('kv'); cv.width = UW; cv.height = UH;
+  // projectors wash colour out: a little lift, done by the GPU (10:41); ?grade=0 turns it off
+  if (QS.get('grade') !== '0') cv.style.filter = 'saturate(1.25) contrast(1.05)';
+  const g0 = cv.getContext('2d'); const started = performance.now();
   if (QS.get('script') === '1') scripted();
   else if (QS.get('fresh') === '1' || !world.restoreSnapshot()) world.reset({ seed: Date.now() % 100000 });
   if (QS.has('debug')) world.dbg.on = true;

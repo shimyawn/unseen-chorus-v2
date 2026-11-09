@@ -89,19 +89,19 @@ const TERM_COL = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70]],
   [[214, 22, 72], [220, 14, 54]], [[206, 30, 80], [214, 18, 64]], [[214, 40, 56], [220, 30, 40]], [[224, 42, 32], [226, 36, 22]], [[222, 34, 26], [220, 30, 18]], [[220, 30, 18], [160, 30, 24]]];
 /** env: { term: 0…23 | null, month, side, back } (stem keys: the main hidden stem of the month / day / year branch). lod ≥ 1 skips the side and back tints. */
 // 月支's colour as its season's qi (10:37): the solar term's colour, lifted for paper; without a term, the month's stem colour
-const seasonCol = (env, fb) => { if (!env || env.term == null) return fb; const c = TERM_COL[env.term][0]; return [c[0], Math.max(c[1], 30), Math.max(c[2], 64)]; };
+const seasonCol = (env, fb) => { if (!env || env.term == null) return fb; const c = TERM_COL[env.term][0]; return [c[0], Math.max(c[1], 58), Math.min(70, Math.max(c[2], 60))]; };
 function envFloor(g, env, x, y, R, a, lod = 0, t = 0) {
   if (a <= 0) return;
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
-  const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; lifted for the paper floor
+  const lift = c => [c[0], Math.max(c[1], 58), Math.min(70, Math.max(c[2], 60))];   // (10:41) projection: saturated, never washed out   // winter terms are dark on the camera; lifted for the paper floor
   // (10:34, Hayeon) one clear reading: the wide spotlight is the month branch (月支); the day branch (日支) is the aura low on the body and the
   // small circle at the feet (drawn with the body); everything else — the season and the year branch — is small circles of particles around
   // the edge, the season to the left behind, the year branch to the right behind. Each circle sits on a little paper light (10:29).
   const PAPER = [44, 30, 95];
   // 月支 as its season's qi (10:37, Hayeon: 未 in summer is red earth, not plain yellow) — so the spotlight takes the solar term's colours,
   // the same as the camera's whole background; without a birthday it is the month's own stem colour
-  if (tc) { floorDot(g, lift(tc[0]), x, y, R * 2.6, .52 * a, .1); floorDot(g, lift(tc[1]), x, y, R * 1.55, .42 * a, .12); }
-  else floorDot(g, mc, x, y, R * 2.6, .5 * a, .1);
+  if (tc) { floorDot(g, lift(tc[0]), x, y, R * 2.4, .78 * a, .3); floorDot(g, lift(tc[1]), x, y, R * 1.5, .5 * a, .2); }   // a coloured coin of light, like the poster's discs (10:41)
+  else floorDot(g, mc, x, y, R * 2.4, .72 * a, .3);
   if (env.side) { floorDot(g, PAPER, x, y, R * .95, .35 * a, .2); floorDot(g, P[env.side], x, y, R * .85, .7 * a, .3); }   // 日支: the small circle at the feet
   // (10:38) one soft blurred circle each, drifting gently — no clusters
   const orbAt = (c, an, ph) => { const bob = Math.sin(t * .8 + ph) * R * .1, cx = x + Math.cos(an) * R * 2.3, cy = y + Math.sin(an) * R * 2.3 * SQ - R * .35 + bob;
