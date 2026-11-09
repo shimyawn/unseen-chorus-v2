@@ -24,6 +24,7 @@ test('one visitor: noticed → mission → name → birth → pose → count →
   f.drain();
   ev = run(f, 2.6 + 3 + .7 + 11 + 6 + .5, me, c);
   assert.deepEqual(states(ev), ['count', 'click', 'reveal', 'card', 'walk']);
+  ev = run(f, 1.5, [], c); assert.deepEqual(ev.filter(x => x.type === 'send'), []);   // a moment out of sight is not leaving (14:14)
   ev = run(f, 1.5, [], c);
   assert.deepEqual(ev.filter(x => x.type === 'send').map(x => x.why), ['left']);
   assert.equal(f.state, 'cool');
@@ -110,8 +111,8 @@ test('the phone sends only after the click; autoSendSec sends a person who stays
 
 test('while the screen returns to Come closer, nobody new is taken', () => {
   const f = new CameraFlow({ returnSec: 6 }), c = { now: 0 }, me = [{ id: 1, x: 500 }];
-  begin(f, me, c); f.useStem(1, '丙'); run(f, 7, me, c);
-  run(f, 1.5, [], c); run(f, 3.8, [], c); assert.equal(f.state, 'idle');
+  begin(f, me, c); f.useStem(1, '丙'); run(f, 7 + 11 + 6, me, c); assert.equal(f.state, 'walk');
+  run(f, 3, [], c); run(f, 3.8, [], c); assert.equal(f.state, 'idle');
   run(f, 4, [{ id: 2, x: 400 }], c); assert.equal(f.state, 'idle');
 });
 
@@ -119,6 +120,15 @@ test('nobody for camTeaserIdleSec → the instruction loop; anyone seen ends it 
   const f = new CameraFlow({ idleBeforeLoop: 5 }), c = { now: 0 };
   run(f, 5.2, [], c); assert.equal(f.state, 'loop');
   run(f, .1, [{ id: 4, x: 10 }], c); assert.equal(f.state, 'idle');
+});
+
+test('after the click a flicker does not end it; a body back under a new id keeps its seat; walk ends after walkMax anyway', () => {
+  const f = new CameraFlow({ frameW: 1000 }), c = { now: 0 }, me = [{ id: 1, x: 500 }];
+  begin(f, me, c); f.useStem(1, '甲'); run(f, 2.6 + 3 + 1, me, c); assert.equal(f.state, 'reveal');
+  let ev = run(f, 3, [], c); assert.deepEqual(ev.filter(x => x.type === 'send'), []);
+  ev = run(f, .5, [{ id: 8, x: 510 }], c); assert.deepEqual(ev.filter(x => x.type === 'relink').map(x => x.to), [8]);
+  run(f, 11 + 6, [{ id: 8, x: 510 }], c); assert.equal(f.state, 'walk');
+  ev = run(f, 20.5, [{ id: 8, x: 510 }], c); assert.deepEqual(ev.filter(x => x.type === 'send').map(x => x.why), ['auto']);
 });
 
 const { closeness, nextConnected, PAIR } = await import('../js/camera-aura.js').catch(() => ({}));

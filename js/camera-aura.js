@@ -164,7 +164,11 @@ export class CameraAura {
     // cloud mode (Hayeon, 9 Nov 14:03): the person mask is too rough for a full background fill — a light tint only, and the aura is
     // drawn as many soft orbs around each person instead (_cloud), which forgive an imprecise outline
     const veilA = (revealed.length ? .16 + .46 * Math.max(...revealed.map(P => P.k.veil * P.out)) : F.veilA) * (F.cloud ? 0 : 1);   // 14:07: no fog filling the background at all
-    if (veilA > 0){ b.globalAlpha = veilA; b.drawImage(this._veil(terms, splits), 0, 0, W, H); b.globalAlpha = 1; }
+    if (veilA > 0){ b.globalAlpha = veilA; b.drawImage(this._veil(terms, splits), 0, 0, W, H); b.globalAlpha = 1;
+      // the season fills the screen from the ground up (Hayeon, 9 Nov 14:14: the filling should be seen happening)
+      const rise = F.veilRise ?? 1; if (rise < 1){ const ly = H * (1.12 - rise * 1.3), soft = H * .16, gr = b.createLinearGradient(0, ly - soft, 0, ly);
+        gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); b.globalCompositeOperation = 'destination-out'; b.fillStyle = gr; b.fillRect(0, Math.max(0, ly - soft), W, soft);
+        if (ly - soft > 0){ b.fillStyle = '#000'; b.fillRect(0, 0, W, ly - soft); } b.globalCompositeOperation = 'source-over'; } }
     if (F.idle > 0) this._idleOrb(b, t, F.idle, u, F.todayTerm);
     if (F.hum !== false) for (const P of people) if (!P.layers && P.shimmer > 0) this._hum(b, P, t, P.shimmer, u);
     for (const P of people) if (P.layers){

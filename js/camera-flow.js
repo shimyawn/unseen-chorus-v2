@@ -20,7 +20,9 @@ export const FLOW = {
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
   maxAsk: 4, nameMax: 12,
-  seatGrace: 15, relinkX: .2,       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
+  seatGrace: 15, relinkX: .2,
+  leaveGrace: 2.5, walkMax: 20,     // after the click (Hayeon, 9 Nov 14:14): only once they are asked to walk does leaving count, and only
+                                    // after 2.5 s out of sight — a flicker no longer ends it; walkMax s after 'walk this way', it ends anyway       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
 };
 const ASKING = new Set(['noticed', 'mission', 'name', 'birth']);
 const BEFORE_CLICK = new Set(['noticed', 'mission', 'name', 'birth', 'pose', 'count']);
@@ -62,7 +64,7 @@ export class CameraFlow {
     const here = new Map(cands.map(c => [c.id, c]));
     for (const e of this.session){ const c = here.get(e.id); if (c){ e.missing = 0; e.x = c.x; } else e.missing += dt; }
     // a hidden seat whose body comes back under a new id (the camera lost them for a moment): join it again, nearest first
-    if (BEFORE_CLICK.has(this.state)) for (const e of this.session) if (e.missing > 0){
+    if (BEFORE_CLICK.has(this.state) || (AFTER_CLICK.has(this.state) && this.state !== 'walk')) for (const e of this.session) if (e.missing > 0 && !e.sent){
       const free = cands.filter(c => !this.entry(c.id)).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0];
       if (free && Math.abs(free.x - e.x) < C.relinkX * (C.frameW || 1)){ this.events.push({ type: 'relink', from: e.id, to: free.id }); e.id = free.id; e.x = free.x; e.missing = 0; } }
     const fresh = cands.filter(c => !this.entry(c.id)).sort((a, b) => a.x - b.x);
@@ -78,8 +80,9 @@ export class CameraFlow {
       if (!ASKING.has(st)) for (const e of [...this.session]) if (e.missing > C.seatGrace) this._drop(e);
       if (!this.session.length){ this.idleT = 0; this.go('idle'); return this.events; }
     } else if (AFTER_CLICK.has(st)){
-      for (const e of this.session) if (!e.sent && e.missing > C.lostGrace) this._send(e, 'left', now);
+      if (st === 'walk') for (const e of this.session) if (!e.sent && e.missing > C.leaveGrace) this._send(e, 'left', now);
       for (const e of this.session) if (!e.sent && e.clickAt != null && now - e.clickAt > C.autoSendSec) this._send(e, 'auto', now);
+      if (st === 'walk' && this.t > C.walkMax) for (const e of this.session) if (!e.sent) this._send(e, 'auto', now);   // in any case, back to the start
     }
     switch (this.state){
       case 'noticed': if (this.t > C.noticed) this.go('mission'); break;
