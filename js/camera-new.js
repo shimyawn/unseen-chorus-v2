@@ -38,7 +38,9 @@ const CONFIG = {
   forgetSec: 15,            // someone who entered and is still standing here this long is read as someone new (Version B)
   pairWithinSec: 4,         // connected this recently when leaving = arriving together
   maskEvery: 50,            // ms between rebuilds of the people masks and edges
-  handClear: clamp(q.has('hands') ? +q.get('hands') : 1, 0, 2),   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
+  handClear: clamp(q.has('hands') ? +q.get('hands') : 1, 0, 2),
+  glow: clamp(q.has('glow') ? +q.get('glow') : .22, 0, .6),   // the face's soft glow (뽀샤시, not too much — Hayeon, 10:20); ?glow=0 turns it off
+  grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
 };
 const STAGES = { veil: [0, .14], above: [.12, .26], sides: [.24, .38], ground: [.36, .5], halo: [.48, .62], hands: [.6, .74], crown: [.7, .82], name: [.78, .95] };
@@ -47,6 +49,8 @@ const STEP_OF = { name: '01', birth: '02', pose: '03', count: '03', click: '03',
 
 const $ = id => document.getElementById(id);
 const cv = $('nw'), g = cv.getContext('2d', { alpha: false });
+const GRADE = 'contrast(1.07) saturate(1.14)';   // done by the compositor, so it costs nothing per frame; the saved photo gets the same filter
+if (CONFIG.grade) cv.style.filter = GRADE;
 const video = $('cam');
 let W = 0, H = 0, u = 1, view = { S: 1, ox: 0, oy: 0 }, noCamera = false, debugOn = q.has('debug');
 const R = new CameraAura();
@@ -160,11 +164,13 @@ function geomOf(p){
   if (ext > 0) for (const [wn, en] of [['lwr', 'lel'], ['rwr', 'rel']]){ const w = kpS(wn); if (!w) continue; const el = kpS(en);
     let dx = 0, dy = -1; if (el){ const l = Math.hypot(w[0] - el[0], w[1] - el[1]) || 1; dx = (w[0] - el[0]) / l; dy = (w[1] - el[1]) / l; }
     const up = dy < -.2;   // forearm pointing up: a hand raised for a pose or holding a phone — a longer, wider zone
-    const L = fr * (up ? 1.5 : 1.0) * ext, rr = fr * (up ? 1.05 : .85) * ext;   // about a face's worth of room around the hand (Hayeon, 10:07: not wider)
-    zones.push({ x0: w[0] - dx * fr * .2, y0: w[1] - dy * fr * .2, x1: w[0] + dx * L, y1: w[1] + dy * L, r: rr, up }); }
-  let hs = [kpS('lwr'), kpS('rwr')];
-  const fb = side => [cx + side * bw * .62, cy + bw * 1.5];
-  hs = hs.map((h, i) => h || fb(i ? 1 : -1)).sort((a, b) => a[0] - b[0]).map((h, i) => [h[0] + (i ? 1 : -1) * bw * .55, lim(h[1] + bw * .05)]);   // the objects sit beside the hands, outward, not on them
+    const L = fr * (up ? 1.85 : 1.15) * ext, rr = fr * (up ? 1.2 : .95) * ext;   // about a face's worth of room around the hand (10:07: not wider; 10:19: a little more — phones were cut)
+    zones.push({ x0: w[0] - dx * fr * .2, y0: w[1] - dy * fr * .2, x1: w[0] + dx * L, y1: w[1] + dy * L, r: rr, up, wx: w[0] }); }
+  // the objects are held in the hands (moodboard: 月干 in one hand, 用神 in the other). A raised hand is posing or holding a phone:
+  // its object fades away (h[2] = 1) and comes back when the arm comes down (10:19 — floating beside the hands they read as stray sparkles)
+  let hs = [kpS('lwr'), kpS('rwr')].map((h, i) => h ? [h[0], h[1], zones.find(z => z.wx === h[0] && z.up) ? 1 : 0] : null);
+  const fb = side => [cx + side * bw * .62, cy + bw * 1.5, 0];
+  hs = hs.map((h, i) => h || fb(i ? 1 : -1)).sort((a, b) => a[0] - b[0]).map(h => [h[0], lim(h[1] - 40 * u), h[2]]);
   return { cx, cy, bw, face, crown, heart, hands: { L: hs[0], R: hs[1] }, zones };
 }
 function visitRecord(r, event){
@@ -290,6 +296,18 @@ function sendToWorld(id, why, now){
 
 // ───────── the photo: the camera and the aura, without the words, taken when the reveal is whole ─────────
 const shotCv = document.createElement('canvas'), SHOT_MAX = 1280;
+// the face's soft glow (뽀샤시, Hayeon 10:19–10:20, "not too much"): the face is copied small, blurred, cut to a soft oval and laid back
+// over itself with 'screen' — a little brighter, a little softer, the edges of the frame untouched. All on a 96 × 128 canvas: cheap.
+const glowA = document.createElement('canvas'), glowB = document.createElement('canvas'); glowA.width = glowB.width = 96; glowA.height = glowB.height = 128;
+function softGlow(g, f, k){
+  if (k <= .01) return; const w = f.rx * 2.6, h = f.ry * 2.4, x = f.x - w / 2, y = f.y - h / 2; if (w < 8) return;
+  const a = glowA.getContext('2d'), b = glowB.getContext('2d');
+  a.clearRect(0, 0, 96, 128); a.drawImage(cv, x, y, w, h, 0, 0, 96, 128);
+  b.globalCompositeOperation = 'source-over'; b.clearRect(0, 0, 96, 128); b.filter = 'blur(3px)'; b.drawImage(glowA, 0, 0); b.filter = 'none';
+  const m = b.createRadialGradient(48, 64, 8, 48, 64, 58); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(.7, 'rgba(0,0,0,.7)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  b.globalCompositeOperation = 'destination-in'; b.fillStyle = m; b.fillRect(0, 0, 96, 128); b.globalCompositeOperation = 'source-over';
+  g.save(); g.globalCompositeOperation = 'screen'; g.globalAlpha = k; g.drawImage(glowB, x, y, w, h); g.restore();
+}
 function takePhoto(){
   photoDone = true; const people = flow.session.map(e => rec(e.id)).filter(r => r.stem);
   if (!people.length) return;
@@ -297,7 +315,7 @@ function takePhoto(){
   if (!phoneBase) return;
   const k = Math.min(1, SHOT_MAX / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), strip = Math.round(Math.max(w, h) * .06);
   shotCv.width = w; shotCv.height = h + strip; const s = shotCv.getContext('2d');
-  s.drawImage(cv, 0, 0, w, h); s.fillStyle = '#F6F4EF'; s.fillRect(0, h, w, strip);
+  if (CONFIG.grade) s.filter = GRADE; s.drawImage(cv, 0, 0, w, h); s.filter = 'none'; s.fillStyle = '#F6F4EF'; s.fillRect(0, h, w, strip);
   s.textBaseline = 'middle'; s.fillStyle = INK; s.font = `italic ${strip * .5}px "Instrument Serif", Georgia, serif`; s.fillText(people.map(r => displayName(r)).join('  ·  '), strip * .4, h + strip / 2);
   s.textAlign = 'right'; s.font = `500 ${strip * .26}px "IBM Plex Mono", monospace`; s.fillText('CLOSER · ' + people.map(r => STEM[r.stem].hanja).join(' '), w - strip * .4, h + strip / 2);
   const keep = CONFIG.keepPhotos ? '&keep=1' : '';
@@ -422,7 +440,8 @@ function step(now, t, dt){
     const p = personOf(e.id), G = geomOf(p), r = rec(e.id); if (!G) continue;
     if (r.sent) r.out = Math.max(0, r.out - dt / 1.2); else r.out = Math.min(1, r.out + dt);
     const rk = r.layers ? { veil: lk('veil'), above: lk('above'), sides: lk('sides'), ground: lk('ground'), halo: lk('halo'), crown: lk('crown'), hands: lk('hands') } : { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 };
-    P.push({ id: e.id, r, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p.present ? presence : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
+    r.hu = r.hu || [0, 0]; r.hu = [0, 1].map(i => lerp(r.hu[i], (i ? G.hands.R : G.hands.L)[2] || 0, Math.min(1, dt * 2.5)));   // a raised hand, smoothed
+    P.push({ id: e.id, r, handUp: r.hu, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p.present ? presence : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
   }
   // the surroundings: each revealed person's band of the screen, split between them
   const rev = P.filter(x => x.layers).sort((a, b) => a.cx - b.cx);
@@ -433,6 +452,7 @@ function step(now, t, dt){
   // ── draw ──
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, W, H);
   vision.drawSource(g, view.S, view.ox, view.oy, 1);
+  if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
   R.draw(g, { t, u, people: P, mask: maskQ, todayTerm: TODAY_TERM, veilA: .16, idle: 1 - presence, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();

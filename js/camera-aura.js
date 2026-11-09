@@ -127,10 +127,10 @@ export class CameraAura {
   /** the behind layer's resolution: 1, or .5 (soft particles and the veil survive it; it saves most of the fill on a slow machine) */
   setBehindScale(s){ if (s === this.bs) return; this.bs = s; if (this.W) this.resize(this.W, this.H); }
   /** face / crown clear zone: 0 on the face and the crown of the hair, 1 away from them */
-  faceK(people){ return (x, y) => { let k = 1; for (const P of people){ if (!P.face) continue; const f = P.face, c = P.crown;
+  faceK(people, withHands = true){ return (x, y) => { let k = 1; for (const P of people){ if (!P.face) continue; const f = P.face, c = P.crown;
       const d1 = Math.hypot((x - f.x) / (f.rx * 1.22), (y - f.y) / (f.ry * 1.18)), d2 = Math.hypot((x - c.x) / (c.rx * 1.12), (y - c.y) / (c.ry * 1.12));
       k = Math.min(k, clamp((d1 - 1) / .3), clamp((d2 - 1) / .25)); if (k <= 0) return 0;
-      for (const z of P.zones || []){ const vx = z.x1 - z.x0, vy = z.y1 - z.y0, L2 = vx * vx + vy * vy || 1, s = clamp(((x - z.x0) * vx + (y - z.y0) * vy) / L2), d = Math.hypot(x - z.x0 - vx * s, y - z.y0 - vy * s) / z.r;
+      if (withHands) for (const z of P.zones || []){ const vx = z.x1 - z.x0, vy = z.y1 - z.y0, L2 = vx * vx + vy * vy || 1, s = clamp(((x - z.x0) * vx + (y - z.y0) * vy) / L2), d = Math.hypot(x - z.x0 - vx * s, y - z.y0 - vy * s) / z.r;
         k = Math.min(k, clamp((d - 1) / .35)); if (k <= 0) return 0; } } return k; }; }   // faces, crowns and the hands' clear zones (photo poses, phones)
 
   /** the season veil: each person's own term on their side of the screen (soft split), or today's term when nobody is revealed */
@@ -153,7 +153,7 @@ export class CameraAura {
    *       inside(x,y), k:{veil,above,sides,ground,halo,crown,hands}, shimmer (0..1), out (0..1) }
    */
   draw(g, F){
-    const { t, u } = F, W = this.W, H = this.H, people = F.people, fk = this.faceK(people), q = this.q;
+    const { t, u } = F, W = this.W, H = this.H, people = F.people, fk = this.faceK(people), fkFace = this.faceK(people, false), q = this.q;
     // ── behind ──
     const b = this.b, bs = this.bs; b.setTransform(bs, 0, 0, bs, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.clearRect(0, 0, W, H);
     const revealed = people.filter(P => P.layers && P.k.veil > 0 && P.layers.term != null).sort((x, y) => x.cx - y.cx);
@@ -176,15 +176,22 @@ export class CameraAura {
       if (P.shimmer > 0) this._shimmer(g, P, t, P.shimmer, u, fk, q);
       if (P.layers){ this._rim(g, P, t, P.k.halo * P.out, u, fk, q); this._air(g, P, t, P.k.ground * P.out, u, fk, q); }
     }
+    for (const P of people) if (P.layers && P.face) this._blush(g, P, t, P.k.halo * P.out, u);
     if (F.meeting && F.meeting.k > 0) this._meeting(g, F.meeting, t, u, fk);
     if (F.walk > 0) for (const P of people) if (P.layers && P.walking) this._walk(g, P, t, F.walk * P.out, u, fk, F.worldSide);
     for (const P of people) if (P.layers && P.k.hands > 0){
-      const a = P.k.hands * P.out; if (P.chart){ handObject(g, P.chart.useful, P.hands.L[0], P.hands.L[1], t, a, u, fk); handObject(g, P.chart.pillars.month[0], P.hands.R[0], P.hands.R[1], t, a, u, fk); }
+      const a = P.k.hands * P.out, hu = P.handUp || [0, 0];   // in the hand; a raised (posing) hand lets its object go for a while
+      if (P.chart){ handObject(g, P.chart.useful, P.hands.L[0], P.hands.L[1], t, a * (1 - hu[0]), u, fkFace); handObject(g, P.chart.pillars.month[0], P.hands.R[0], P.hands.R[1], t, a * (1 - hu[1]), u, fkFace); }
     }
     if (F.finder > 0) this._finder(g, F.finder, u, t);
     if (F.flash > 0){ g.fillStyle = `rgba(255,252,246,${.42 * F.flash})`; g.fillRect(0, 0, W, H); }
   }
 
+  // blush (Hayeon, 9 Nov 10:19): a few soft dots on each cheek in the day stem's colour, warmed toward pink — the only thing ever drawn on a face
+  _blush(g, P, t, a, u){ if (a <= 0) return; const f = P.face, c = ST[P.stem], pink = [352, 78, 78], col = lt(c[1], 4), r = rng(STEMS_IDX(P.stem) + 77);
+    for (const sd of [-1, 1]){ const bx = f.x + sd * f.rx * .52, by = f.y + f.ry * .22;
+      dot(g, pink, bx, by, f.rx * .3, .24 * a, .02);   // a soft peach-pink flush, then a few dots of their own colour on it
+      for (let i = 0; i < 4; i++){ const ox = (r() - .5) * f.rx * .34, oy = (r() - .5) * f.ry * .14, tw = .75 + .25 * Math.sin(t * 1.6 + i * 2 + sd); dot(g, col, bx + ox, by + oy, f.rx * (.05 + r() * .035), .55 * a * tw, .15); } } }
   _idleOrb(g, t, a, u, term){ const br = .5 + .5 * Math.sin(t * TAU / 8), [sky] = TERM[term], cx = this.W / 2, cy = this.H * .45;
     g.save(); g.globalAlpha = a; dot(g, [14, 72, 74], cx, cy, (380 + br * 60) * u, .62, .02); dot(g, [28, 88, 80], cx, cy, (250 + br * 46) * u, .75, .04); dot(g, [42, 92, 92], cx, cy, (120 + br * 34) * u, .85, .1); dot(g, lt(sky, 6), cx + 60 * u, cy - 100 * u, 260 * u, .25, .02);
     const r = rng(4); for (let i = 0; i < 140; i++){ const an = r() * TAU, d = (200 + r() * 260 + Math.sin(t * .5 + i) * 10) * u, k = (t * .03 + r()) % 1; dot(g, i % 3 ? [36, 60, 80] : lt(sky, 4), cx + Math.cos(an + t * .02) * d, cy + Math.sin(an + t * .02) * d * 1.1 - k * 30 * u, (1.6 + r() * 1.4) * u, .5 * Math.sin(k * Math.PI), .2); }
