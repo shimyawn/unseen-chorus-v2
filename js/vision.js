@@ -411,7 +411,7 @@ export class Vision {
     const V = this.C.tiles && this.visible && this.visible.w > 0 ? this.visible : { x: 0, y: 0, w: fw, h: fh }, T = [];
     if (!this.C.tiles && !this.C.detectCrop) T.push({ x: 0, y: 0, w: fw, h: fh });
     else if (V.h > V.w * 1.15){ const sd = V.w; T.push({ x: V.x, y: V.y + Math.min(V.h - sd, V.h * this.C.cropTop), w: sd, h: sd }); }
-    else if (V.w > V.h * 1.15){ const sd = V.h, n = this.C.tiles ? Math.ceil(V.w / sd - .05) : 1;
+    else if (V.w > V.h * 1.15){ const sd = V.h, n = this.C.tiles ? Math.ceil(V.w / sd - .05) + 1 : 1;   // one more than it takes, so they overlap well: a body sits whole in one of them
       if (n === 1) T.push({ x: V.x + (V.w - sd) / 2, y: V.y, w: sd, h: sd });
       else for (let i = 0; i < n; i++) T.push({ x: V.x + i * (V.w - sd) / (n - 1), y: V.y, w: sd, h: sd }); }
     else T.push({ ...V });
@@ -476,16 +476,19 @@ export class Vision {
           // found in two overlapping tiles → keep the one seen more centrally in its tile
           const k = cands.findIndex(o => Math.hypot(o.geo.cx - n.geo.cx, o.geo.cy - n.geo.cy) < Math.max(o.geo.bw, n.geo.bw) * .6 || Math.hypot(o.geo.face.x - n.geo.face.x, o.geo.face.y - n.geo.face.y) < Math.max(o.geo.face.r, n.geo.face.r) * 1.6);
           if (k < 0){ cands.push(n); continue; }
-          const mid = q => Math.abs(q.geo.cx - (q.crop.x + q.crop.w / 2)) / q.crop.w;
-          if (mid(n) < mid(cands[k])){ cands[k].mask && cands[k].mask.close(); cands[k] = n; } else n.mask && n.mask.close(); }
+          // keep the one seen more centrally for the landmarks, but keep both masks: a body across two tiles is cut at the tile's edge in each
+          // (13:31 — a straight vertical edge of aura across a face)
+          const mid = q => Math.abs(q.geo.cx - (q.crop.x + q.crop.w / 2)) / q.crop.w, o = cands[k];
+          const keep = mid(n) < mid(o) ? n : o, drop = keep === n ? o : n;
+          keep.extra = [...(keep.extra || []), ...(drop.extra || []), ...(drop.mask ? [{ mask: drop.mask, crop: drop.crop }] : [])]; cands[k] = keep; }
       });
       // someone far behind, or a face on a phone screen, is much narrower than the visitors at the front: leave them out
       const widest = Math.max(0, ...cands.map(c => c.geo.bw));
-      cands = cands.filter(c => { const ok = c.geo.bw >= widest * this.C.minRel && c.geo.bw >= this.fw * this.C.minBw; if (!ok && c.mask) c.mask.close(); return ok; });
+      cands = cands.filter(c => { const ok = c.geo.bw >= widest * this.C.minRel && c.geo.bw >= this.fw * this.C.minBw; if (!ok){ c.mask && c.mask.close(); (c.extra || []).forEach(x => x.mask.close()); } return ok; });
     } catch (err){ this.stats.error = String(err.message || err); this._process([], now); return this.people; }
     this.stats.found = cands.length;
     this._process(cands, now);
-    for (const c of cands) if (c.mask) c.mask.close();
+    for (const c of cands){ if (c.mask) c.mask.close(); (c.extra || []).forEach(x => x.mask.close()); }
     this._tick(performance.now() - t0, now);
     return this.people;
   }
@@ -543,7 +546,7 @@ export class Vision {
   _labelsFromMasks(cands){
     const { w, h, data } = this.labels, best = this._best;
     data.fill(0); best.fill(.5);
-    for (const c of cands){
+    for (const c0 of cands) for (const c of [c0, ...(c0.extra || []).map(x => ({ ...x, person: c0.person }))]){
       if (!c.mask) continue;
       const slot = this.people.indexOf(c.person) + 1, arr = c.mask.getAsFloat32Array(), mw = c.mask.width, mh = c.mask.height, cr = c.crop || this.crop || { x: 0, y: 0, w: this.fw, h: this.fh };
       for (let y = 0; y < h; y++){
