@@ -292,12 +292,33 @@ function takePhoto(){
 
 // ───────── words ─────────
 const X = () => 90 * u, Y = y => H - (1920 - y) * u;
+// the idle invitation's ghosts (Hayeon, 9 Nov 09:59): a soft, blurred human silhouette — one, then two — rushes up close to the screen and glows
+// gently, so the screen itself shows what to do: come closer, alone or with someone.
+let ghostCv = null;
+function ghostShape(){ if (ghostCv) return ghostCv; const c = document.createElement('canvas'); c.width = 420; c.height = 760; const q = c.getContext('2d');
+  q.filter = 'blur(18px)'; q.fillStyle = '#fff3e8';
+  q.beginPath(); q.ellipse(210, 170, 78, 96, 0, 0, Math.PI * 2); q.fill();   // head
+  q.beginPath(); q.moveTo(160, 268); q.lineTo(260, 268); q.quadraticCurveTo(395, 300, 400, 470); q.lineTo(400, 760); q.lineTo(20, 760); q.lineTo(20, 470); q.quadraticCurveTo(25, 300, 160, 268); q.fill();   // neck, shoulders, body
+  return (ghostCv = c); }
+function drawGhosts(g, ce, cyc, two, a){
+  if (a <= 0) return; const img = ghostShape();
+  const n = two ? 2 : 1;
+  for (let i = 0; i < n; i++){
+    const e = ce - i * .25, come = ease(Math.min(1, Math.max(0, e - .2) / 1.3)), far = 1 - come;   // 훅: far and small → close and large, quickly
+    const sc = (.38 + .92 * come) * u * 1.25, w = img.width * sc, h = img.height * sc;
+    const cx = W / 2 + (two ? (i ? 1 : -1) * (120 + 140 * come) * u : 0), base = H * (1.04 - .24 * far);
+    const blink = .75 + .25 * Math.sin((ce - 1.6) * Math.PI * 1.1);   // a soft pulse once it has arrived
+    const al = a * Math.min(1, come * 1.6) * (come > .98 ? blink : 1);
+    g.save(); g.globalAlpha = .5 * al; g.filter = `blur(${Math.round(6 + far * 14)}px)`; g.drawImage(img, cx - w / 2, base - h, w, h);
+    g.globalCompositeOperation = 'multiply'; g.globalAlpha = .16 * al; g.drawImage(img, cx - w / 2 + 6 * u, base - h + 6 * u, w, h); g.restore(); }
+}
 function drawWords(t, people){
   const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
   mono(g, 'CLOSER', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
+    drawGhosts(g, ce, cyc, k === 1, a);
     voice(g, l1, x, Y(1660), (k ? 92 : 112) * u, a); mono(g, sub, x + 4 * u, Y(1730), 22 * u, .55 * a); }
   if (st === 'loop'){ const beats = [['1', 'Tell us your name,', 'and the day you were born.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
