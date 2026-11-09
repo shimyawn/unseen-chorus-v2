@@ -22,7 +22,7 @@ test('one visitor: noticed → mission → name → birth → pose → count →
   f.nameDone('Hayeon'); assert.equal(f.state, 'birth'); assert.equal(f.session[0].name, 'Hayeon');
   const e = f.birthDone(chart); assert.equal(e.stem, chart.pillars.day[0]); assert.equal(f.state, 'pose');
   f.drain();
-  ev = run(f, 2.6 + 3 + .7 + 9 + 6 + .5, me, c);
+  ev = run(f, 2.6 + 3 + .7 + 11 + 6 + .5, me, c);
   assert.deepEqual(states(ev), ['count', 'click', 'reveal', 'card', 'walk']);
   ev = run(f, 1.5, [], c);
   assert.deepEqual(ev.filter(x => x.type === 'send').map(x => x.why), ['left']);

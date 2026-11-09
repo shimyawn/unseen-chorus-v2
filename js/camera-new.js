@@ -45,7 +45,6 @@ const CONFIG = {
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
 };
 const STAGES = { veil: [0, .14], above: [.12, .26], sides: [.24, .38], ground: [.36, .5], halo: [.48, .62], hands: [.6, .74], crown: [.7, .82], name: [.78, .95] };
-const CAPS = [['veil', 'the season you were born into'], ['above', 'where you come from'], ['sides', 'what stands closest to you'], ['ground', 'the ground you stand on'], ['halo', 'you'], ['hands', 'what you show  ·  what you need']];
 const STEP_OF = { name: '01', birth: '02', pose: '03', count: '03', click: '03', reveal: '04', card: '05', walk: '05' };
 
 const $ = id => document.getElementById(id);
@@ -256,11 +255,12 @@ if (CONFIG.model === 'sim'){
 }
 
 // ───────── flow events ─────────
-let lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
+let endAt = 0, lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
 let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' };
 function onEvent(ev, now){
   if (ev.type === 'state'){
     const st = ev.state;
+    if (st === 'card') endAt = nowSec();
     if (st === 'noticed'){ snd(A => A.UI.noticed()); photoDone = false; nameBuf = ''; pad.clear(); for (const e of flow.session){ const r = rec(e.id); r.code = r.code || newNameCode(); } }
     // (the name buffer and the keypad are cleared where the input moves on — nameDone, toBirth, birthDone — not here: these events arrive a frame late and would eat keys)
     if (st === 'count') [0, 1, 2].forEach(i => setTimeout(() => snd(A => A.UI.count(3 - i)), i * 1000));
@@ -388,20 +388,28 @@ function drawWords(t, people){
   if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
   const revealed = people.filter(P => P.layers), pairLineOn = pairState.on && pairState.k > .5 && (st === 'card' || st === 'walk' || (st === 'reveal' && revealK() > .95));
   if (st === 'reveal'){ const r = revealK();
-    if (!pairLineOn) CAPS.forEach(([k, txt], ci) => { const a = STAGES[k][0], nx = ci + 1 < CAPS.length ? STAGES[CAPS[ci + 1][0]][0] : STAGES.name[0], kk = ease((r - a) / .03) * (1 - ease((r - nx) / .03)); mono(g, txt, x + 4 * u, Y(1590), 24 * u, .7 * kk); });
+    if (!pairLineOn && revealed.length) captions(revealed[0], r, t, 1);
     const nk = ease((r - STAGES.name[0]) / (STAGES.name[1] - STAGES.name[0]));
     if (revealed.length === 1 && !pairLineOn){ const P = revealed[0], nm = displayName(P.r); if (nk > 0){ g.save(); g.beginPath(); g.rect(0, Y(1600), x + nk * 900 * u, 220 * u); g.clip(); g.font = `italic ${132 * u}px "Instrument Serif", Georgia, serif`; voice(g, nm, x, Y(1720), Math.min(132 * u, 132 * u * (W - x - 60 * u) / Math.max(1, g.measureText(nm).width)), 1); g.restore(); }   // a long automatic name shrinks to fit
       voice(g, whoLine(P.r), x, Y(1800), 44 * u, ease((r - .82) / .08) * .9); }
     else if (!pairLineOn) revealed.forEach(P => voice(g, displayName(P.r), clamp(P.cx, 160 * u, W - 160 * u), Y(1700), 92 * u, nk, 'center'));
   }
   const lift = pairN && (st === 'card' || st === 'walk' || st === 'cool') ? 150 : 0, YL = y => Y(y - lift);   // two QR tiles sit low: the words move up
-  if (pairLineOn){ const [l1, l2] = pairState.line || ['', '']; voice(g, l1, x, YL(1560), 66 * u, pairState.k); voice(g, l2, x, YL(1630), 46 * u, pairState.k * .8); }
+  if (pairLineOn && st === 'reveal'){ const [l1, l2] = pairState.line || ['', '']; voice(g, l1, x, YL(1560), 66 * u, pairState.k); voice(g, l2, x, YL(1630), 46 * u, pairState.k * .8); }
   if (st === 'card' || st === 'walk' || st === 'cool'){ const a = st === 'card' ? fadeIn(.8) : st === 'walk' ? 1 : 1 - ease(e / flow.C.cool);
-    const solo = !pairN && revealed.length === 1 ? revealed[0].r : null, sa = st === 'cool' ? a : 1;   // who you are stays, from the reveal on
-    if (solo && !pairLineOn && st !== 'cool'){ { const nm = displayName(solo); g.font = `italic ${96 * u}px "Instrument Serif", Georgia, serif`; const fit = Math.min(96 * u, 96 * u * (W - x - 60 * u) / Math.max(1, g.measureText(nm).width)); voice(g, nm, x, YL(1400), fit, sa); } voice(g, whoLine(solo), x, YL(1468), 40 * u, .9 * sa); }
-    if (!pairLineOn){ if (st === 'card'){ voice(g, pairN ? 'Your auras are on their way' : 'Your aura is on its way', x, YL(1590), 72 * u, a); voice(g, 'into the world.', x, YL(1670), 72 * u, a); mono(g, 'scan the code  ·  save your aura card', x + 4 * u, YL(1730), 20 * u, .6 * a); mono(g, 'find yourself in the world', x + 4 * u, YL(1762), 20 * u, .6 * a); }   // two lines: one ran under the QR
-      else if (st === 'walk') voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1700), 104 * u, a); }
-    else if (st === 'walk') voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1730), 72 * u, a * .9);
+    // the end (Hayeon, 9 Nov 12:57): 'who you are' and 'save your QR and walk this way' take turns, so it never reads as over
+    if (st !== 'cool'){ const T = nowSec() - endAt, per = 4.5, side = Math.floor(T / per) % 2;
+      const k = a * clamp(Math.min((T % per) / .6, (per - T % per) / .6));   // each half fades in and out
+      if (side === 0){
+        if (pairLineOn){ const [l1, l2] = pairState.line || ['', '']; voice(g, l1, x, YL(1600), 66 * u, k * pairState.k); voice(g, l2, x, YL(1670), 46 * u, k * pairState.k * .8); }
+        else if (!pairN && revealed.length === 1){ const r1 = revealed[0].r, nm = displayName(r1); g.font = `italic ${104 * u}px "Instrument Serif", Georgia, serif`;
+          voice(g, nm, x, YL(1560), Math.min(104 * u, 104 * u * (W - x - 300 * u) / Math.max(1, g.measureText(nm).width)), k);
+          whoLine(r1).split(' — ').forEach((ln, i) => voice(g, i ? '— ' + ln : ln, x, YL(1632 + i * 50), 40 * u, .9 * k)); }   // two lines: it ran under the QR
+        else revealed.forEach(P => { voice(g, displayName(P.r), clamp(P.cx, 170 * u, W - 170 * u), YL(1600), 80 * u, k, 'center'); mono(g, `${P.r.stem}${ELHZ[EL(P.r.stem)]}  ·  ${SPIRIT[P.r.stem]}`, clamp(P.cx, 170 * u, W - 170 * u), YL(1650), 22 * u, .7 * k, 'center'); });
+      } else {
+        const arrow = CONFIG.worldSide === 'left' ? '←' : '→';
+        voice(g, pairN ? 'Save your QR codes,' : 'Save your QR,', x, YL(1590), 88 * u, k); voice(g, CONFIG.worldSide === 'left' ? `${arrow} and walk this way` : `and walk this way ${arrow}`, x, YL(1680), 88 * u, k);
+        mono(g, pairN ? 'your auras go first, into the world' : 'your aura goes first, into the world', x + 4 * u, YL(1730), 22 * u, .65 * k); } }
     if (st === 'cool' && !pairLineOn){ voice(g, 'Your aura is in the world now.', x, YL(1620), 64 * u, a); voice(g, 'Come back with a friend.', x, YL(1700), 64 * u, a * .85); }
     const show = flow.session.map(e => rec(e.id)).filter(r => r.stem && !r.sent);
     show.forEach((r, i) => drawCode(r, i, show.length, a));
@@ -417,6 +425,24 @@ function drawCode(r, i, n, a){
   g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 28 * u);
   g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = a * .75; g.fillText('SCAN · SAVE YOUR AURA', x - 18 * u, y - 30 * u); g.globalAlpha = 1;   // the save cue sits on the tile
 }
+// the reveal's captions (Hayeon, 9 Nov 12:57): each one appears beside the part of the aura it names, larger, and they stay — they pile up,
+// so the screen can be read: the season is the whole background, 'where you come from' points at the lights above, and so on
+function captions(P, r, t, a0){
+  const rr = P.r, season = rr.chart ? SAJU.TERMS_PLAIN[rr.chart.term.i] : 'today’s season', v = H / 1920, nameK = ease((r - STAGES.name[0]) / .06), A = a0 * (1 - .55 * nameK);
+  const fx = P.face ? P.face.x : P.cx, fy = P.face ? P.face.y : P.heart[1] - 300 * u, right = fx < W * .62, sx = right ? 1 : -1, al = right ? 'right' : 'left';   // the captions sit on the open side, flush to the edge
+  const hand = (sx > 0 ? P.hands.R : P.hands.L) || P.hands.R || P.hands.L, by = P.band ? (P.band[0] + P.band[1]) / 2 : P.cx;
+  const C = [
+    ['veil', 'THE SEASON YOU WERE BORN INTO', season, X(), Y(205), 'left', null],
+    ['above', 'ABOVE YOU', 'where you come from', W - 60 * u, Y(330), 'right', [by, 236 * v]],
+    ['sides', 'AT YOUR SIDES', 'what stands closest to you', sx > 0 ? W - 60 * u : X(), P.heart[1] - 40 * u, sx > 0 ? 'right' : 'left', null],
+    ['ground', 'BENEATH YOU', 'the ground you stand on', X(), Y(1440), 'left', [X() + 120 * u, H - 120 * u]],
+    ['halo', 'AROUND YOUR HEAD', 'you — ' + (SPIRIT[rr.stem] || ''), sx > 0 ? W - 60 * u : X(), fy - 60 * u, al, [fx + sx * (P.face ? P.face.rx * 1.25 : 90 * u), fy - 20 * u]],
+    ['hands', 'IN YOUR HANDS', 'what you show · what you need', sx > 0 ? W - 60 * u : X(), Math.max(P.heart[1] + 150 * u, hand ? hand[1] + 70 * u : 0), al, hand ? [hand[0] + sx * 30 * u, hand[1]] : null]];
+  g.save(); g.shadowColor = 'rgba(246,244,239,.95)'; g.shadowBlur = 16 * u;
+  for (const [k, lab, txt, tx, ty, align, to] of C){ const kk = A * ease((r - STAGES[k][0]) / .05); if (kk <= .01) continue;
+    if (to){ g.shadowBlur = 0; g.strokeStyle = `rgba(20,24,36,${.35 * kk})`; g.lineWidth = Math.max(1, 1.4 * u); g.beginPath(); g.moveTo(tx + (align === 'left' ? -10 : 10) * u, ty - 14 * u); g.lineTo(to[0], to[1]); g.stroke(); dot(g, [40, 20, 20], to[0], to[1], 5 * u, .5 * kk, .6); g.shadowBlur = 16 * u; }
+    mono(g, lab, tx, ty - 44 * u, 18 * u, .6 * kk, align); voice(g, txt, tx, ty, 46 * u, kk, align); }
+  g.restore(); }
 // 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
 function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1680), x = X();
   g.save(); g.globalAlpha = a * br; g.fillStyle = INK; g.font = `500 ${54 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${6 * u}px`;
