@@ -41,7 +41,7 @@ const CONFIG = {
   handClear: clamp(q.has('hands') ? +q.get('hands') : 1, 0, 2),
   autoNames: q.get('names') === 'auto',
   orbAt: q.get('orb') === 'heart' ? 'heart' : 'head',   // where the orb floats: above the head (like the Sims) or ?orb=heart on the chest (13:41)
-  groupOrbs: q.get('group') !== 'full',
+  groupOrbs: q.get('group') === 'orbs',   // groups get the full aura again (13:55); ?group=orbs = only the big orbs
   orbsBefore: q.get('fog') !== '1',   // before the reveal only the orbs, no neutral fog around the body (Hayeon, 9 Nov 13:50); ?fog=1 brings it back   // two or more people: just big orbs above the heads, no background colour (Hayeon, 9 Nov 13:41); ?group=full = the whole aura
   glow: clamp(q.has('glow') ? +q.get('glow') : .22, 0, .6),   // the face's soft glow (뽀샤시, not too much — Hayeon, 10:20); ?glow=0 turns it off
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
@@ -299,7 +299,38 @@ function meetStart(now){
   if (p0){ const a = rec(p0.a), b = rec(p0.b); meet.line = pairLine(p0.ev, displayName(a), displayName(b), a.stem, b.stem); a.pairId = b.pairId = a.pairId || b.pairId || 'p' + Date.now().toString(36);
     snd(A => A.relation(p0.ev.outer, { day: a.stem, branch: a.chart ? a.chart.pillars.day[1] : '酉' }, { day: b.stem, branch: b.chart ? b.chart.pillars.day[1] : '酉' })); }
 }
+// a line too long for the width breaks into lines at this size (rather than shrinking); returns the y below the last line
+function wrapVoice(txt, x, y, size, a, align = 'left', maxW = W - 2 * X(), lh = 1.08){ g.font = `italic ${size}px "Instrument Serif", Georgia, serif`;
+  const words = String(txt).split(' '), lines = []; let cur = '';
+  for (const w of words){ const tryL = cur ? cur + ' ' + w : w; if (g.measureText(tryL).width > maxW && cur){ lines.push(cur); cur = w; } else cur = tryL; } if (cur) lines.push(cur);
+  lines.forEach((ln, i) => voice(g, ln, x, y + i * size * lh, size, a, align)); return y + (lines.length - 1) * size * lh; }
 function fitVoice(txt, x, y, size, a, align = 'left', maxW = W - 2 * X()){ g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; const w = g.measureText(txt).width; voice(g, txt, x, y, w > maxW ? size * maxW / w : size, a, align); }
+// the meeting's wash (Hayeon, 9 Nov 13:55): behind the people, the background floods with both colours, big, and the relation shows
+// in how they mix — 合 one fused colour blooms from the middle, 生 the giver's colour pours across to the other, 剋 one presses over the
+// other's half, 沖 they collide in a bright seam, 比和 both swell together. People stay clear (the person mask is cut out).
+const washCv = document.createElement('canvas'), washG = washCv.getContext('2d');
+function meetWash(P, ts){
+  const me = flow.t, ph = Math.min(1, me / flow.C.meet), env = ease(me / .7) * (1 - ease((me - flow.C.meet + .6) / .6)); if (env <= 0) return;
+  const ww = Math.max(8, Math.round(W / 3)), hh = Math.max(8, Math.round(H / 3)); if (washCv.width !== ww || washCv.height !== hh){ washCv.width = ww; washCv.height = hh; }
+  const k = ww / W, G2 = washG; G2.setTransform(1, 0, 0, 1, 0, 0); G2.globalCompositeOperation = 'source-over'; G2.clearRect(0, 0, ww, hh);
+  const byId = new Map(P.map(p => [p.id, p])), blob = (x, y, r, c, a) => { const gr = G2.createRadialGradient(x * k, y * k, 0, x * k, y * k, r * k); gr.addColorStop(0, hsl(...c, a)); gr.addColorStop(.55, hsl(...c, a * .6)); gr.addColorStop(1, hsl(...c, 0)); G2.fillStyle = gr; G2.fillRect(0, 0, ww, hh); };
+  const R0 = Math.hypot(W, H) * .55;
+  for (const pr of meet.pairs){ const A = byId.get(pr.a), B = byId.get(pr.b); if (!A || !B) continue;
+    const ca = ST[A.stem], cb = ST[B.stem], ax = A.cx, bx = B.cx, mx = (ax + bx) / 2, y = H * .42, o = pr.ev.outer;
+    let ra = R0 * .8, rb = R0 * .8, pa = ax, pb = bx;
+    if (o.type === '生'){ const gA = o.from === 'A'; if (gA){ pa = lerp(ax, bx, ease(ph)); ra = R0 * (.8 + .5 * ph); } else { pb = lerp(bx, ax, ease(ph)); rb = R0 * (.8 + .5 * ph); } }
+    if (o.type === '剋'){ const wA = o.from === 'A'; if (wA){ pa = lerp(ax, bx, .6 * ease(ph)); ra = R0 * (.8 + .6 * ph); rb = R0 * (.8 - .4 * ph); } else { pb = lerp(bx, ax, .6 * ease(ph)); rb = R0 * (.8 + .6 * ph); ra = R0 * (.8 - .4 * ph); } }
+    if (o.type === '沖'){ const bump = Math.abs(Math.sin(ph * Math.PI * 2)); pa = lerp(ax, mx, .5 * bump); pb = lerp(bx, mx, .5 * bump); }
+    if (o.type === '比和'){ const sw = 1 + .25 * Math.sin(ph * TAU * 2.5); ra *= sw; rb *= sw; }
+    blob(pa, y, ra, lt(ca[0], 6), .9); blob(pb, y, rb, lt(cb[0], 6), .9);
+    if (o.type === '合'){ const into = ST[{ wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' }[o.into] || A.stem]; blob(mx, y, R0 * (.2 + 1.1 * ease(ph)), lt(into[1], 4), .95); }
+    if (o.type === '沖'){ const bump = Math.abs(Math.sin(ph * Math.PI * 2)); blob(mx, y, R0 * .25 * bump, [50, 100, 92], .9 * bump); }
+    blob(mx, y, R0 * .45, lt(ca[1], 12).map((v, i) => i === 0 ? (ca[1][0] + cb[1][0]) / 2 : v), .35);   // where they meet, a lighter mixed glow
+  }
+  // people stay clear: cut the person mask out of the wash
+  G2.globalCompositeOperation = 'destination-out'; G2.drawImage(maskQ, 0, 0, ww, hh); G2.globalCompositeOperation = 'source-over';
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .85 * env; g.imageSmoothingQuality = 'high'; g.drawImage(washCv, 0, 0, W, H); g.restore();
+}
 function orbAt(P, ts){ const bob = Math.sin(ts * 1.8 + (P.id || 0)) * 8 * u;
   if (CONFIG.orbAt === 'heart' && P.heart) return [P.heart[0], P.heart[1] - (P.bw || 200 * u) * .15 + bob];
   const cr = P.crown, x = cr ? cr.x : P.cx, y = (cr ? cr.y - cr.ry * 2.3 : P.cy - 400 * u) + bob; return [x, Math.max(y, 150 * u + bob)]; }   // someone very close: the orb stays on screen
@@ -328,7 +359,8 @@ function drawOrbs(P, ts){
       for (let j = 0; j < 40; j++){ const v = j / 39; dot(g, lt(ST[A.stem][1], 10), lerp(ax, bx, v), lerp(ay, by, v) - Math.sin(v * Math.PI) * 50 * u, 3.2 * u, .7 * mk, .3); } }
   }
   const big = CONFIG.groupOrbs ? 1.7 : 1; for (const p of rev){ const [x, y] = pos.get(p.id); plumb(x, y, p.stem, a0 * p.out, size.get(p.id) * big, ts); }
-  if (st === 'meet' && meet.line){ const k = ease(me / .6) * (1 - ease((me - flow.C.meet + .5) / .5)), x = X(); fitVoice(meet.line[0], x, Y(1600), 66 * u, k); fitVoice(meet.line[1], x, Y(1670), 46 * u, k * .8); }
+  if (st === 'meet' && meet.line){ const k = ease(me / .6) * (1 - ease((me - flow.C.meet + .5) / .5)), x = X();
+    g.save(); g.shadowColor = 'rgba(246,244,239,.9)'; g.shadowBlur = 22 * u; const yb = wrapVoice(meet.line[0], x, Y(1500), 88 * u, k); wrapVoice(meet.line[1], x, yb + 78 * u, 58 * u, k * .9); g.restore(); }
 }
 function drawExitFills(g, now){
   for (let i = exitFills.length - 1; i >= 0; i--){ const f = exitFills[i], e = now - f.at, L = EXIT.rise + EXIT.hold + EXIT.fade; if (e > L){ exitFills.splice(i, 1); continue; }
@@ -341,7 +373,7 @@ function drawExitFills(g, now){
       all.forEach(p => { const cc = ST[p.stem], px = p.side ?? W / 2, rr = g.createRadialGradient(px, my, 0, px, my, R1 * .8); rr.addColorStop(0, hsl(...lt(cc[1], 10), .85)); rr.addColorStop(1, hsl(...cc[0], 0)); g.fillStyle = rr; g.fillRect(0, 0, W, H); });
       g.fillStyle = mixed; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
       for (let j = 0; j < 120; j++){ const fr = v => v - Math.floor(v), uu = fr(e * .16 + fr(Math.sin(j * 12.9898) * 43758.5)), x = fr(Math.sin(j * 78.233) * 12345.6) * W, cc = ST[all[j % all.length].stem]; dot(g, j % 3 ? cc[1] : lt(cc[2], 12), x, H * (1.05 - uu * 1.2), (3 + (j % 4)) * u * 1.4, .7 * k * Math.sin(uu * Math.PI), .2); }
-      if (f.line){ const lk = k * ease((e - .5) / .8); fitVoice(f.line[0], W / 2, H * .5, 64 * u, lk, 'center'); fitVoice(f.line[1], W / 2, H * .5 + 64 * u, 44 * u, lk * .8, 'center'); }
+      if (f.line){ const lk = k * ease((e - .5) / .8), yb = wrapVoice(f.line[0], W / 2, H * .42, 84 * u, lk, 'center'); wrapVoice(f.line[1], W / 2, yb + 76 * u, 54 * u, lk * .85, 'center'); }
       continue; }
     const cx = f.side ?? W / 2, cy = H * .45, R0 = Math.hypot(W, H) * (.25 + .4 * ease(Math.min(1, e / (EXIT.rise + .4))));   // the season fills the frame; the self blooms in it
     const lin = g.createLinearGradient(0, 0, 0, H); lin.addColorStop(0, hsl(...(tc ? tc[0] : lt(c[0], 18)), 1)); lin.addColorStop(1, hsl(...(tc ? tc[1] : lt(c[1], 6)), 1));
@@ -591,6 +623,7 @@ function step(now, t, dt){
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
   R.draw(g, { t, u, people: P, hum: !CONFIG.orbsBefore, shimmer: !CONFIG.orbsBefore, mask: maskQ, todayTerm: TODAY_TERM, veilA: CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16, idle: (1 - presence) * (P.length ? (CONFIG.orbsBefore ? 0 : .45) : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
+  if (flow.state === 'meet') meetWash(P, ts);   // the meeting floods the background with both colours (13:55)
   if (flow.session.length > 1 && revealK() > 0) drawOrbs(P, ts);
   else if (st === 'idle' || st === 'loop'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // a neutral orb above everyone the camera sees (13:37)
     for (const p of P) if (p.shimmer > 0 && p.crown){ const [ox, oy] = orbAt(p, ts); plumb(ox, oy, null, Math.min(1, p.shimmer), 1.25, ts); } }
