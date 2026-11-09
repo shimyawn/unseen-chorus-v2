@@ -355,16 +355,17 @@ function drawGhosts(g, ce, cyc, two, a){
 }
 function drawWords(t, people){
   const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
-  mono(g, 'CLOSER', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
+  if (st !== 'idle'){ mono(g, 'CLOSER', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); } if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
-    const anyone = seenBodies > 0;
-    if (!anyone){ drawGhosts(g, ce, cyc, k === 1, a); voice(g, l1, x, Y(1600), (k ? 92 : 112) * u, a); mono(g, sub, x + 4 * u, Y(1670), 22 * u, .55 * a); }
-    else { const n = seenFaces, word = ['', 'one', 'two', 'three', 'four'][Math.min(4, n)] || String(n);
-      voice(g, n ? (n === 1 ? 'We see you.' : `We see ${word} of you.`) : 'Almost —', x, Y(1600), 92 * u, fadeIn(.5));
-      mono(g, n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'stand close together — your auras meet' : 'come with a friend, or start alone', x + 4 * u, Y(1670), 22 * u, .55); }
-    startCue(t, anyone ? 1 : .55); }
+    const anyone = seenBodies > 0, n = seenFaces, word = ['', 'one', 'two', 'three', 'four'][Math.min(4, n)] || String(n);
+    titleCard(t, fadeIn(1.2));
+    if (!anyone) drawGhosts(g, ce, cyc, k === 1, a);
+    // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
+    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'stand close, your auras meet' : 'come with a friend, or start alone'), .8];
+    mono(g, hint[0], x + 4 * u, Y(1560), 22 * u, .6 * hint[1]);
+    startCue(t, 1); }
   if (st === 'loop'){ const beats = [['1', 'Tell us your name,', 'and the day you were born.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
@@ -417,9 +418,16 @@ function drawCode(r, i, n, a){
   g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = a * .75; g.fillText('SCAN · SAVE YOUR AURA', x - 18 * u, y - 30 * u); g.globalAlpha = 1;   // the save cue sits on the tile
 }
 // 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
-function startCue(t, a){ const br = .45 + .55 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1790), x = X();
-  mono(g, 'PRESS  SPACE  TO  START', x + 4 * u, y, 26 * u, a * br); g.fillStyle = `rgba(20,24,36,${.35 * a * br})`; g.fillRect(x + 4 * u, y + 14 * u, 380 * u, Math.max(1, 2 * u));
-  if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, y + 52 * u, 20 * u, .7); }
+function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1680), x = X();
+  g.save(); g.globalAlpha = a * br; g.fillStyle = INK; g.font = `500 ${54 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${6 * u}px`;
+  g.fillText('PRESS SPACE BAR', x, y); g.fillText('TO START', x, y + 70 * u); g.restore();
+  g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 560 * u, Math.max(1, 2.5 * u));
+  if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, y + 150 * u, 22 * u, .75); }
+// the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
+function titleCard(t, a){ const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
+  g.save(); g.globalAlpha = a; g.fillStyle = INK; g.font = `600 ${190 * u}px Inter, sans-serif`; g.letterSpacing = `${-8 * u}px`; g.fillText('CLOSER', x - 6 * u, y);
+  g.letterSpacing = '0px'; g.font = `400 ${44 * u}px Inter, sans-serif`; g.fillText('Everybody has their own aura.', x, y + 74 * u);
+  g.globalAlpha = a * .75; g.font = `500 ${22 * u}px "IBM Plex Mono", "Noto Sans KR", monospace`; g.letterSpacing = `${2 * u}px`; g.fillText('SHIM YEON  심연', x + 2 * u, y + 130 * u); g.restore(); }
 // each seat's number floats above its head while there are two or more: bright for the one being asked, faint for the others
 function seatMarks(t, st){ const cur = flow.current();
   for (const e of flow.session){ const p = personOf(e.id), G = geomOf(p); if (!G || !G.crown) continue; const on = cur ? cur === e : true, a = (on ? .95 : .35) * (e.missing > 0 ? .3 : 1);
