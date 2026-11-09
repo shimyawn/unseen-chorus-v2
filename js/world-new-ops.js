@@ -126,7 +126,7 @@ export function startWorld() {
     latest: ({ remote }) => { if (!remote) shared('latest'); loadLatest().then(t => remote || toastLater(t)); return remote ? null : 'Loading the latest data…'; },
     reset: ({ remote }) => { if (!remote) shared('reset'); backupNow(); storage.clear(); world.reset({ seed: Date.now() % 100000 }); return remote ? null : 'Restarted from 0 visitors (backup sent; nothing deleted on the server)'; },
     test: () => { testArrival(); return 'A random test visitor is arriving'; },
-    clear: () => { Promise.race([backupNow(), new Promise(r => setTimeout(r, 1500))]).then(() => clearAndRestart('world.html?fresh=1', ['uc-settings-b3', 'uc-day-count'])); return 'Clearing the cache and restarting…'; },
+    clear: () => { Promise.race([backupNow(), new Promise(r => setTimeout(r, 1500))]).then(() => clearAndRestart('world.html?fresh=1', ['uc-settings-b3', 'uc-day-count', 'uc-anon-count'])); return 'Clearing the cache and restarting…'; },
   }, { title: 'World' });
   const toastLater = t => import('./operator-keys.js').then(m => m.toast(t));
 

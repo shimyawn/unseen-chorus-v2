@@ -39,6 +39,7 @@ const CONFIG = {
   pairWithinSec: 4,         // connected this recently when leaving = arriving together
   maskEvery: 50,            // ms between rebuilds of the people masks and edges
   handClear: clamp(q.has('hands') ? +q.get('hands') : 1, 0, 2),
+  autoNames: q.get('names') === 'auto',
   glow: clamp(q.has('glow') ? +q.get('glow') : .22, 0, .6),   // the face's soft glow (뽀샤시, not too much — Hayeon, 10:20); ?glow=0 turns it off
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
@@ -143,7 +144,10 @@ const V = new Map();   // id → { id, code, name, typed, chart, stem, born, lay
 function rec(id){ let r = V.get(id); if (!r){ r = { id, code: null, name: '', typed: null, chart: null, stem: null, born: false, layers: null, motion: newMotion(), sent: false, sentAt: null, pairId: null, pairAt: -99, no: null, qr: null, out: 1 }; V.set(id, r); } return r; }
 const personOf = id => vision.people.find(p => p.id === id) || null;
 const typedNames = new Map(); let phoneBase = null;
-const displayName = r => typedNames.get(r.code) || r.name || (r.stem ? autoName(r.stem, personaOf(r.motion), { shirt: shirtOf(r), key: r.code || String(r.id), lang: CONFIG.nameLang }) : '');
+// no name typed → a plain pseudonym, numbered through the day: "Anonymous 1", "Anonymous 2"… (Hayeon, 9 Nov 10:25). ?names=auto brings back
+// the automatic image names (traits.js autoName). The phone can still change it.
+const displayName = r => typedNames.get(r.code) || r.name || (!r.stem ? '' : CONFIG.autoNames ? autoName(r.stem, personaOf(r.motion), { shirt: shirtOf(r), key: r.code || String(r.id), lang: CONFIG.nameLang })
+  : `Anonymous ${r.anonNo || (r.anonNo = nextDayNumber(localStorage, new Date(), 'uc-anon-count'))}`);
 const shirtOf = r => { const p = personOf(r.id); return p && p.reading && p.reading.shirt ? p.reading.shirt : r.shirt || null; };
 if (q.get('names') !== '0'){
   phoneAddress().then(base => { phoneBase = base || (q.has('qrlocal') ? location.origin : null); });   // ?qrlocal: a QR to this computer itself, for testing without Wi-Fi
@@ -213,10 +217,10 @@ const shareOp = act => adminCh.post({ type: 'op', act, from: 'camera' });
 const runOp = bindOperatorKeys({
   teaser: ({ remote }) => { if (!remote) shareOp('teaser'); const ok = flow.playLoop(); return remote ? null : ok ? 'Teaser playing (camera loop + world)' : 'World teaser playing · the camera loop waits until nobody is being read'; },
   latest: ({ remote }) => { if (!remote) shareOp('latest'); applySettings(loadSettings()); return remote ? null : 'Settings reloaded · the world is loading its latest data'; },
-  reset: ({ remote }) => { if (!remote) shareOp('reset'); flow.opReset(); V.clear(); nameBuf = ''; pad.clear(); try { localStorage.removeItem('uc-day-count'); } catch (e){} return remote ? null : 'Restarted from 0 visitors (camera and world; backups are kept)'; },
+  reset: ({ remote }) => { if (!remote) shareOp('reset'); flow.opReset(); V.clear(); nameBuf = ''; pad.clear(); try { localStorage.removeItem('uc-day-count'); localStorage.removeItem('uc-anon-count'); } catch (e){} return remote ? null : 'Restarted from 0 visitors (camera and world; backups are kept)'; },
   test: () => { if ((flow.state === 'name' || flow.state === 'birth') && testBirth()) return 'Test: a random birthday for the person being asked';
     const chart = randomChart(); channel.post(enterMessage({ id: 't' + Date.now().toString(36), name: null, chart, stem: chart.pillars.day[0] })); return 'Test: a random visitor sent to the world'; },
-  clear: () => { clearAndRestart('aura.html' + location.search, ['uc-settings-b3', 'uc-day-count']); return 'Clearing the cache and restarting…'; },
+  clear: () => { clearAndRestart('aura.html' + location.search, ['uc-settings-b3', 'uc-day-count', 'uc-anon-count']); return 'Clearing the cache and restarting…'; },
 }, { title: 'Camera' });
 addEventListener('pointerdown', startSound);
 addEventListener('keydown', e => {

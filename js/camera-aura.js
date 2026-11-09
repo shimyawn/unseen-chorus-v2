@@ -190,8 +190,8 @@ export class CameraAura {
   // blush (Hayeon, 9 Nov 10:19): a few soft dots on each cheek in the day stem's colour, warmed toward pink — the only thing ever drawn on a face
   _blush(g, P, t, a, u){ if (a <= 0) return; const f = P.face, c = ST[P.stem], pink = [352, 78, 78], col = lt(c[1], 4), r = rng(STEMS_IDX(P.stem) + 77);
     for (const sd of [-1, 1]){ const bx = f.x + sd * f.rx * .52, by = f.y + f.ry * .22;
-      dot(g, pink, bx, by, f.rx * .3, .24 * a, .02);   // a soft peach-pink flush, then a few dots of their own colour on it
-      for (let i = 0; i < 4; i++){ const ox = (r() - .5) * f.rx * .34, oy = (r() - .5) * f.ry * .14, tw = .75 + .25 * Math.sin(t * 1.6 + i * 2 + sd); dot(g, col, bx + ox, by + oy, f.rx * (.05 + r() * .035), .55 * a * tw, .15); } } }
+      dot(g, pink, bx, by, f.rx * .34, .38 * a, .02);   // a soft peach-pink flush, then a few dots of their own colour on it
+      for (let i = 0; i < 4; i++){ const ox = (r() - .5) * f.rx * .34, oy = (r() - .5) * f.ry * .14, tw = .75 + .25 * Math.sin(t * 1.6 + i * 2 + sd); dot(g, col, bx + ox, by + oy, f.rx * (.06 + r() * .04), .8 * a * tw, .18); } } }
   _idleOrb(g, t, a, u, term){ const br = .5 + .5 * Math.sin(t * TAU / 8), [sky] = TERM[term], cx = this.W / 2, cy = this.H * .45;
     g.save(); g.globalAlpha = a; dot(g, [14, 72, 74], cx, cy, (380 + br * 60) * u, .62, .02); dot(g, [28, 88, 80], cx, cy, (250 + br * 46) * u, .75, .04); dot(g, [42, 92, 92], cx, cy, (120 + br * 34) * u, .85, .1); dot(g, lt(sky, 6), cx + 60 * u, cy - 100 * u, 260 * u, .25, .02);
     const r = rng(4); for (let i = 0; i < 140; i++){ const an = r() * TAU, d = (200 + r() * 260 + Math.sin(t * .5 + i) * 10) * u, k = (t * .03 + r()) % 1; dot(g, i % 3 ? [36, 60, 80] : lt(sky, 4), cx + Math.cos(an + t * .02) * d, cy + Math.sin(an + t * .02) * d * 1.1 - k * 30 * u, (1.6 + r() * 1.4) * u, .5 * Math.sin(k * Math.PI), .2); }
