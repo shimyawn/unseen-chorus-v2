@@ -91,12 +91,15 @@ const TERM_COL = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70]],
 function envFloor(g, env, x, y, R, a, lod = 0) {
   if (a <= 0) return;
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
-  // the solar term leads, as the camera's whole background does (checked 9 Nov with 2001-07-20: 小暑 red there, the 未 ground yellow underfoot only)
-  if (tc) { floorDot(g, tc[0], x, y, R * 3.1, .5 * a, .08); floorDot(g, mixc(tc[0], tc[1], .35), x, y, R * 2.2, .62 * a, .12); }
-  else floorDot(g, mc, x, y, R * 2.3, .26 * a, .12);
-  if (!lod && env.back) floorDot(g, P[env.back], x, y - R * .75 * SQ, R * 1.15, .3 * a, .12);   // the year branch: behind (up the floor, like above)
-  if (!lod && env.side) for (const s of [-1, 1]) floorDot(g, P[env.side], x + s * R * 1.25, y, R * .85, .34 * a, .14);   // the day branch: both sides
-  floorDot(g, mc, x, y, tc ? R * 1.05 : R * 1.45, (tc ? .55 : .78) * a, .18);   // the month branch: the ground they stand on
+  // (10:29) a well-mixed chart made a muddy, dark floor: every colour was stacked on the same spot. Now the season is the one big pool, and the
+  // branches are separate, smaller, more opaque circles around it that barely overlap — each on a little paper light, so no colour muddies another.
+  const PAPER = [44, 30, 95], sat = (c, X, Y, r) => { floorDot(g, PAPER, X, Y, r * 1.15, .45 * a, .2); floorDot(g, c, X, Y, r, .66 * a, .3); };
+  if (tc) { const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; on the paper floor they would read as mud, so they are lifted
+    floorDot(g, lift(tc[0]), x, y, R * 3.0, .48 * a, .08); floorDot(g, lift(tc[1]), x, y, R * 1.9, .5 * a, .12); }
+  else floorDot(g, mc, x, y, R * 2.3, .3 * a, .12);
+  if (!lod && env.back) sat(P[env.back], x, y - R * 1.4 * SQ, R * .6);   // the year branch: behind (up the floor, like above)
+  if (!lod && env.side) for (const s of [-1, 1]) sat(P[env.side], x + s * R * 1.8, y + R * .1 * SQ, R * .6);   // the day branch: both sides
+  if (tc) sat(mc, x, y + R * .55 * SQ, R * .82);   // the month branch: the ground they stand on, just in front of the feet
 }
 
 // ─────────────── characters ───────────────

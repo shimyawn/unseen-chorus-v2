@@ -111,12 +111,15 @@ const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a
 function envFloor(g, env, x, y, R, a) {
   const fd = (c, X, Y, r, al, hd) => dotE(g, c, X, Y, r, r * SQ, al, hd);
   const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
-  // the solar term leads, as the camera's whole background does (checked 9 Nov with 2001-07-20: 小暑 red there, the 未 ground yellow underfoot only)
-  if (tc) { fd(tc[0], x, y, R * 3.1, .5 * a, .08); fd(mixc(tc[0], tc[1], .35), x, y, R * 2.2, .62 * a, .12); }
-  else fd(mc, x, y, R * 2.3, .26 * a, .12);
-  if (env.back) fd(P[env.back], x, y - R * .75 * SQ, R * 1.15, .3 * a, .12);   // the year branch: behind (up the floor, like above)
-  if (env.side) for (const s of [-1, 1]) fd(P[env.side], x + s * R * 1.25, y, R * .85, .34 * a, .14);   // the day branch: both sides
-  fd(mc, x, y, tc ? R * 1.05 : R * 1.45, (tc ? .55 : .78) * a, .18);   // the month branch: the ground they stand on
+  // (10:29) a well-mixed chart made a muddy, dark floor: every colour was stacked on the same spot. Now the season is the one big pool, and the
+  // branches are separate, smaller, more opaque circles around it that barely overlap — each on a little paper light, so no colour muddies another.
+  const PAPER = [44, 30, 95], sat = (c, X, Y, r) => { fd(PAPER, X, Y, r * 1.15, .45 * a, .2); fd(c, X, Y, r, .66 * a, .3); };
+  if (tc) { const lift = c => [c[0], Math.max(c[1], 30), Math.max(c[2], 64)];   // winter terms are dark on the camera; on the paper floor they would read as mud, so they are lifted
+    fd(lift(tc[0]), x, y, R * 3.0, .48 * a, .08); fd(lift(tc[1]), x, y, R * 1.9, .5 * a, .12); }
+  else fd(mc, x, y, R * 2.3, .3 * a, .12);
+  if (env.back) sat(P[env.back], x, y - R * 1.4 * SQ, R * .6);   // the year branch: behind (up the floor, like above)
+  if (env.side) for (const s of [-1, 1]) sat(P[env.side], x + s * R * 1.8, y + R * .1 * SQ, R * .6);   // the day branch: both sides
+  if (tc) sat(mc, x, y + R * .55 * SQ, R * .82);   // the month branch: the ground they stand on, just in front of the feet
 }
 /** a person to draw, from the phone's state: { stem } and, with a birthday, { chart } (year/month/day pairs, useful) */
 export function personFrom({ stem = null, chart = null, seed = 7 } = {}) {
