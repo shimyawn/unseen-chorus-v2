@@ -1,7 +1,7 @@
 // CLOSER · Version NEW — the world: grey crowd, arrivals, the centre stage and its queue, lifecycle, teaser.
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
-import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
+import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap } from './world-new-art.js';
 
 export function createWorld({ SAJU, sound = null, storage = null, onEvent = () => {}, now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) } = {}) {
@@ -41,6 +41,8 @@ function auraFrom(p, chart, name) {   // turn a person record into an aura-holde
     month: full ? mainOf(mb) : pl.day[0], mstem: full ? pl.month[0] : pl.day[0], year: full ? pl.year[0] : pl.day[0], guard: chart.useful || pl.day[0],
     gifts: [], met: new Set(), specks: Array.from({ length: 10 }, () => [W.r() * TAU, Math.sqrt(W.r()), W.r() * 6]), rise: Array.from({ length: 24 }, () => [W.r() * 2 - 1, W.r(), W.r() * 2 + 2, W.r()]), side: W.r() < .5 ? -1 : 1 });
   p.tier = !full ? 1 : EL[p.month] === EL[p.day] ? 2 : GEN[EL[p.month]] === EL[p.day] ? 1 : 0;
+  const ti = chart.term && Number.isInteger(chart.term.i) ? chart.term.i : null;   // the camera's environment, laid on the floor
+  p.env = { term: ti, month: p.month, side: full ? mainOf(pl.day[1]) : null, back: full ? mainOf(pl.year[1]) : null };
   p.bmp = null; return p;
 }
 const auraHolders = () => W.people.filter(p => p.kind === 'aura' && p.state !== 'convert');
@@ -201,7 +203,8 @@ function drawFloor(g, p, t, alpha = 1) {
   const R = R_OF(p) * (p.fx?.scale || 1), conv = p.state === 'convert' ? 0 : 1, a = alpha * (p.fx ? 1 - (p.fx.pale || 0) * .5 : 1);
   if (p.state === 'wander' && W.lod < 2) { const dx = Math.cos(p.ang), dy = Math.sin(p.ang) * SQ; for (let k = 3; k >= 1; k--) floorDot(g, P[p.year], p.x - dx * k * 12 * p.s, p.y - dy * k * 12 * p.s, (20 - k * 3) * p.s, .08 * a); }
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
-  floorDot(g, P[p.month], p.x, p.y, R * 2.3, .26 * a * conv, .12); floorDot(g, P[p.month], p.x, p.y, R * 1.45, .8 * a * conv, .18);
+  // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
+  envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv, W.lod);
   floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);
   if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(P[p.month], 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
   p.gifts.forEach((k, i) => { const an = t * .5 + i * 1.7 + p.ph; dot(g, P[k], p.x + Math.cos(an) * R * .95, p.y + Math.sin(an) * R * .95 * SQ, 1.8 * p.s, .8 * a, .2); });

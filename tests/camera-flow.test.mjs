@@ -41,7 +41,7 @@ test('two visitors are asked in turn from the left', () => {
 test('no name for a while → let go, back to Come closer, nobody new for a moment', () => {
   const f = new CameraFlow(), c = { now: 0 }, me = [{ id: 1, x: 500 }];
   run(f, 5.2, me, c); assert.equal(f.state, 'name');
-  const ev = run(f, 21, me, c);
+  const ev = run(f, 10.5, me, c);   // 10 s with nothing typed (Hayeon, 9 Nov)
   assert.ok(ev.some(x => x.type === 'drop' && x.id === 1 && x.why === 'noName')); assert.equal(f.state, 'idle'); assert.equal(f.session.length, 0);
   run(f, 5, me, c); assert.equal(f.state, 'idle');            // still resting
   run(f, 6, me, c); assert.ok(['noticed', 'mission'].includes(f.state));   // then greeted again
@@ -55,10 +55,17 @@ test('nothing typed at the birthday → fallback; the clothes stem finishes that
   const e = f.useStem(1, '壬'); assert.equal(e.stem, '壬'); assert.equal(e.chart, null); assert.equal(f.state, 'pose');
 });
 
+test('a digit skips the name; then nothing more is still an answer begun → fallback, not let go', () => {
+  const f = new CameraFlow(), c = { now: 0 }, me = [{ id: 1, x: 500 }];
+  run(f, 5.2, me, c); f.toBirth(); assert.equal(f.state, 'birth');
+  const ev = run(f, 16.5, me, c);
+  assert.ok(!ev.some(x => x.type === 'drop')); assert.deepEqual(ev.filter(x => x.type === 'fallback').map(x => x.id), [1]);
+});
+
 test('typing keeps the time to answer open', () => {
   const f = new CameraFlow(), c = { now: 0 }, me = [{ id: 1, x: 500 }];
   run(f, 5.2, me, c);
-  for (let i = 0; i < 4; i++){ run(f, 10, me, c); f.typed(); }
+  for (let i = 0; i < 4; i++){ run(f, 8, me, c); f.typed(); }
   assert.equal(f.state, 'name');
 });
 

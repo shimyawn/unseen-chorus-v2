@@ -22,6 +22,11 @@ The menu also shows the status: fps, frame time, grey and aura counts, the queue
 
 Other keys: **D** shows the debug panel, **N** sends a test newcomer, **S** turns sound on or off.
 
+## The permanent page (Keep forever)
+- `keep.html` is a static page: each visitor's link carries its own state in the `#hash` (js/keep.js). It needs no server and never expires.
+- Publish or update it: `sh scripts/publish-keep.sh ../closer-pages`, then commit and push that folder (GitHub Pages: shimyawn/closer, main, root). Check one link on a phone off the gallery Wi-Fi before the doors open.
+- The address is `KEEP_BASE` in `js/keep.js`. A test deployment: open the phone page with `?keep=https://…/keep.html`.
+
 ## When something goes wrong
 - **The world freezes or looks wrong.** It recovers by itself: each frame is guarded, and an error restores the last snapshot (saved every 3 s). Three errors within 10 s reset only the stage. If it still looks wrong, use menu **1** (reset), then reload the window (Cmd/Ctrl+R).
 - **The camera screen freezes.** Reload it (Cmd/Ctrl+R). As in Version B, it reloads itself if the camera disconnects or the GPU resets.

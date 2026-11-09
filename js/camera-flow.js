@@ -14,7 +14,7 @@ export const FLOW = {
   noticed: 1.4, mission: 3.4, pose: 2.6, count: 3, click: .7, reveal: 9, revealPair: 8, card: 6, cool: 2,
   idleBeforeLoop: 20, loop: 10,      // camera teaser: nobody there this long → the 10 s instruction loop (settings vnew.camTeaserIdleSec)
   askTimeout: 16, askExtend: 6,      // birthday: nothing typed this long → read the clothes instead; no reading yet → wait this much more
-  nameIdle: 20, restAfterIdle: 10,   // name: nothing typed this long → let them go, back to Come closer (Hayeon, 9 Nov); nobody new for a moment
+  nameIdle: 10, restAfterIdle: 10,   // nothing typed at all this long (name, or birthday with no key yet) → let them go, back to Come closer (Hayeon, 9 Nov: 10 s); nobody new for a moment
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
   maxAsk: 2, nameMax: 12,
@@ -80,10 +80,11 @@ export class CameraFlow {
       case 'name': case 'birth': {
         const e = this.session[this.ask]; if (!e || e.done){ this._askNext(); break; }
         e.askT += dt;
-        if (this.state === 'name'){   // the name is never forced: no answer → this person is let go; nobody left → back to Come closer
-          if (e.askT > C.nameIdle){ this.session.splice(this.ask, 1); this.events.push({ type: 'drop', id: e.id, why: 'noName' });
-            if (!this.session.some(x => x.done)){ this.session = []; this.ask = -1; this.idleT = 0; this.restUntil = now + C.restAfterIdle; this.go('idle'); } else this._askNext(); }
+        // nothing typed at all (no key for the name, none for the birthday): this person is let go; nobody left → back to Come closer
+        if ((this.state === 'name' || !e.touched) && e.askT > C.nameIdle){ this.session.splice(this.ask, 1); this.events.push({ type: 'drop', id: e.id, why: 'noName' });
+          if (!this.session.some(x => x.done)){ this.session = []; this.ask = -1; this.idleT = 0; this.restUntil = now + C.restAfterIdle; this.go('idle'); } else this._askNext();
           break; }
+        if (this.state === 'name') break;
         if (e.askT > e.askLimit){ e.askLimit += C.askExtend; this.events.push({ type: 'fallback', id: e.id }); }
         break; }
       case 'pose': if (this.t > C.pose) this.go('count'); break;
@@ -99,11 +100,11 @@ export class CameraFlow {
 
   // ── input from the page ──
   /** any key from the person being asked: their time to answer starts again */
-  typed(){ const e = this.current(); if (e) e.askT = 0; }
+  typed(){ const e = this.current(); if (e){ e.askT = 0; e.touched = true; } }
   /** the name is confirmed (or skipped with ''): on to the birthday */
-  nameDone(name){ const e = this.current(); if (!e || this.state !== 'name') return; e.name = String(name || '').slice(0, this.C.nameMax); e.askT = 0; this.go('birth'); }
+  nameDone(name){ const e = this.current(); if (!e || this.state !== 'name') return; e.name = String(name || '').slice(0, this.C.nameMax); e.askT = 0; e.touched = true; this.go('birth'); }
   /** a digit arrived during the name: skip the name, start the birthday */
-  toBirth(){ if (this.state === 'name'){ const e = this.current(); if (e) e.askT = 0; this.go('birth'); } }
+  toBirth(){ if (this.state === 'name'){ const e = this.current(); if (e){ e.askT = 0; e.touched = true; } this.go('birth'); } }
   /** a whole, real birthday: the chart (SAJU.chart). The date itself is not kept here. */
   birthDone(chart){ const e = this.current(); if (!e) return null; e.chart = chart; e.stem = chart.pillars.day[0]; e.born = true; e.done = true; this._askNext(); return e; }
   /** no birthday: the stem read from their clothes (answer to a 'fallback' event) */

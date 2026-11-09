@@ -79,10 +79,38 @@ const ELEV = 50 * Math.PI / 180, SQ = Math.sin(ELEV), UP = Math.cos(ELEV);
 function dotE(g, c, x, y, rx, ry, a = 1, hard = .25) { if (a <= 0.003 || rx <= 0) return; const k = g.globalAlpha; g.globalAlpha = Math.min(1, a) * k; g.drawImage(sprite(c, Math.min(.3, hard)), x - rx, y - ry, 2 * rx, 2 * ry); g.globalAlpha = k; }   // an ellipse, no save/restore
 function floorDot(g, c, x, y, R, a, hard = .25) { dotE(g, c, x, y, R, R * SQ, a, hard); }
 
+// ─────────────── the floor = the camera's environment (Hayeon, 9 Nov) ───────────────
+// On the camera the solar term fills the whole background, the month branch is the ground and air, the day branch sits on both sides, the
+// year branch above. Here the same colours lie on the floor under each character, so a person who was all red on the camera is red here too.
+// TERM: copied from js/camera-aura.js (24 solar terms × [sky, ground] hsl) — keep the two in step.
+const TERM_COL = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70]], [[140, 42, 70], [110, 34, 62]], [[120, 40, 76], [96, 40, 64]], [[150, 48, 78], [110, 46, 62]], [[100, 40, 72], [48, 44, 62]],
+  [[60, 60, 76], [30, 60, 66]], [[40, 72, 74], [30, 66, 64]], [[20, 78, 70], [36, 70, 62]], [[8, 80, 64], [30, 82, 60]], [[10, 70, 62], [34, 72, 64]], [[4, 70, 57], [34, 80, 72]],
+  [[36, 60, 70], [42, 50, 62]], [[44, 50, 78], [40, 40, 68]], [[48, 20, 90], [40, 20, 78]], [[44, 40, 82], [36, 40, 68]], [[210, 16, 82], [30, 24, 66]], [[214, 18, 86], [26, 18, 62]],
+  [[214, 22, 72], [220, 14, 54]], [[206, 30, 80], [214, 18, 64]], [[214, 40, 56], [220, 30, 40]], [[224, 42, 32], [226, 36, 22]], [[222, 34, 26], [220, 30, 18]], [[220, 30, 18], [160, 30, 24]]];
+/** env: { term: 0…23 | null, month, side, back } (stem keys: the main hidden stem of the month / day / year branch). lod ≥ 1 skips the side and back tints. */
+function envFloor(g, env, x, y, R, a, lod = 0) {
+  if (a <= 0) return;
+  const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
+  if (tc) { floorDot(g, tc[0], x, y, R * 3.1, .44 * a, .08); floorDot(g, mixc(tc[1], mc, .35), x, y, R * 2.2, .52 * a, .12); }
+  else floorDot(g, mc, x, y, R * 2.3, .26 * a, .12);
+  if (!lod && env.back) floorDot(g, P[env.back], x, y - R * .75 * SQ, R * 1.15, .3 * a, .12);   // the year branch: behind (up the floor, like above)
+  if (!lod && env.side) for (const s of [-1, 1]) floorDot(g, P[env.side], x + s * R * 1.25, y, R * .85, .34 * a, .14);   // the day branch: both sides
+  floorDot(g, mc, x, y, R * 1.45, .78 * a, .18);   // the month branch: the ground they stand on
+}
+
 // ─────────────── characters ───────────────
 const YIN = { '乙': 1, '丁': 1, '己': 1, '辛': 1, '癸': 1 };
+const TREE = [[-1, .34, .32, .45, .35], [1, .43, .36, .3, .45], [-1, .57, .26, .55, .5], [1, .66, .22, .25, .7], [-1, .76, .15, .2, .9]];   // 甲's boughs: side, height, length, bend, lift
 const FORM = {   // a point of the body in unit height (feet 0, up negative). Smoothed: no spikes.
-  '甲': r => { if (r() < .32) { const a = r() * TAU, d = Math.sqrt(r()); return [Math.cos(a) * d * .2, -.72 + Math.sin(a) * d * .14]; } const v = r() * .72; return [(r() * 2 - 1) * (.08 + .015 * v), -v]; },
+  // 甲 a tree (Hayeon, 9 Nov: no bulge under the head — branches): a slim trunk with a slight sway, five boughs at uneven heights, each curving out
+  // and up and bending its own way, a twig here and there, leaves gathered at the tips around the head. Points stay soft particles along curves.
+  '甲': r => { const q = r();
+    if (q < .32) { const v = r() * .86, w = .03 + .05 * Math.pow(1 - v, 4); return [(r() * 2 - 1) * w + .025 * Math.sin(v * 5.5), -v]; }
+    const [side, h0, L, bend, lift] = TREE[Math.floor(r() * TREE.length)], u = Math.sqrt(r()), j = (r() * 2 - 1) * .01;
+    const bx = .025 * Math.sin(h0 * 5.5); let x = bx + side * L * u * (1 - .3 * u), y = -(h0 + L * (lift * u + bend * u * u));
+    if (q > .9 && u > .45) { const t = r(); x += side * t * .07 * (.4 + r() * .4); y -= t * .08; }   // a twig, out and up
+    else if (u > .78 && r() < .55) { const a = r() * TAU, d = Math.sqrt(r()) * .065; x += Math.cos(a) * d; y += Math.sin(a) * d * .75; }   // leaves at the tip
+    return [x + j, y + j]; },
   '乙': r => { if (r() < .2) { const s = r() < .5 ? -1 : 1, a = r() * TAU, d = Math.sqrt(r()) * .07; return [s * .12 + Math.cos(a) * d, -(.42 + (s > 0 ? .18 : 0)) + Math.sin(a) * d]; } const v = r() * .8; return [.06 * Math.sin(v * 7) + (r() * 2 - 1) * .055, -v]; },
   '丙': r => { const a = r() * TAU, d = Math.pow(r(), .55) * .25; return [Math.cos(a) * d, -.4 + Math.sin(a) * d * 1.05]; },
   '丁': r => { const v = r() * .82, k = v / .82, w = .15 * Math.sqrt(Math.max(0, k * (1 - k))) * 2 * (1 - k * .4); return [(r() * 2 - 1) * w, -v]; },
@@ -110,5 +138,5 @@ function bodyBitmap(p, kind, RS) {
   p.bmp[key] = c; p.headU = -(TOP[form] * k * sy + .1); return c;
 }
 
-export { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
+export { envFloor, TERM_COL, FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap };

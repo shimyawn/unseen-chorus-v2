@@ -74,8 +74,17 @@ function drawElementFace(g, stem, x, y, r, t, alpha = 1) {
 export { drawElementFace };
 
 const YIN = { '乙': 1, '丁': 1, '己': 1, '辛': 1, '癸': 1 };
+const TREE = [[-1, .34, .32, .45, .35], [1, .43, .36, .3, .45], [-1, .57, .26, .55, .5], [1, .66, .22, .25, .7], [-1, .76, .15, .2, .9]];   // 甲's boughs: side, height, length, bend, lift
 const FORM = {   // a point of the body in unit height (feet 0, up negative). Smoothed: no spikes.
-  '甲': r => { if (r() < .32) { const a = r() * TAU, d = Math.sqrt(r()); return [Math.cos(a) * d * .2, -.72 + Math.sin(a) * d * .14]; } const v = r() * .72; return [(r() * 2 - 1) * (.08 + .015 * v), -v]; },
+  // 甲 a tree (Hayeon, 9 Nov: no bulge under the head — branches): a slim trunk with a slight sway, five boughs at uneven heights, each curving out
+  // and up and bending its own way, a twig here and there, leaves gathered at the tips around the head. Points stay soft particles along curves.
+  '甲': r => { const q = r();
+    if (q < .32) { const v = r() * .86, w = .03 + .05 * Math.pow(1 - v, 4); return [(r() * 2 - 1) * w + .025 * Math.sin(v * 5.5), -v]; }
+    const [side, h0, L, bend, lift] = TREE[Math.floor(r() * TREE.length)], u = Math.sqrt(r()), j = (r() * 2 - 1) * .01;
+    const bx = .025 * Math.sin(h0 * 5.5); let x = bx + side * L * u * (1 - .3 * u), y = -(h0 + L * (lift * u + bend * u * u));
+    if (q > .9 && u > .45) { const t = r(); x += side * t * .07 * (.4 + r() * .4); y -= t * .08; }   // a twig, out and up
+    else if (u > .78 && r() < .55) { const a = r() * TAU, d = Math.sqrt(r()) * .065; x += Math.cos(a) * d; y += Math.sin(a) * d * .75; }   // leaves at the tip
+    return [x + j, y + j]; },
   '乙': r => { if (r() < .2) { const s = r() < .5 ? -1 : 1, a = r() * TAU, d = Math.sqrt(r()) * .07; return [s * .12 + Math.cos(a) * d, -(.42 + (s > 0 ? .18 : 0)) + Math.sin(a) * d]; } const v = r() * .8; return [.06 * Math.sin(v * 7) + (r() * 2 - 1) * .055, -v]; },
   '丙': r => { const a = r() * TAU, d = Math.pow(r(), .55) * .25; return [Math.cos(a) * d, -.4 + Math.sin(a) * d * 1.05]; },
   '丁': r => { const v = r() * .82, k = v / .82, w = .15 * Math.sqrt(Math.max(0, k * (1 - k))) * 2 * (1 - k * .4); return [(r() * 2 - 1) * w, -v]; },
@@ -92,13 +101,33 @@ const PATTERN = { wood: (x, y) => Math.floor(x * 44 + 10) % 2 === 0, fire: (x, y
   metal: (x, y) => (Math.floor(x * 30 + 10) + Math.floor(-y * 30)) % 2 === 0, water: (x, y) => Math.floor((-y + .03 * Math.sin(x * 40)) * 24) % 2 === 0 };
 
 const mainOf = b => SAJU.HIDDEN[b][SAJU.HIDDEN[b].length - 1];
+
+// TERM_COL and envFloor: copied from js/world-new-art.js (itself from js/camera-aura.js TERM) — keep in step.
+const TERM_COL = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70]], [[140, 42, 70], [110, 34, 62]], [[120, 40, 76], [96, 40, 64]], [[150, 48, 78], [110, 46, 62]], [[100, 40, 72], [48, 44, 62]],
+  [[60, 60, 76], [30, 60, 66]], [[40, 72, 74], [30, 66, 64]], [[20, 78, 70], [36, 70, 62]], [[8, 80, 64], [30, 82, 60]], [[10, 70, 62], [34, 72, 64]], [[4, 70, 57], [34, 80, 72]],
+  [[36, 60, 70], [42, 50, 62]], [[44, 50, 78], [40, 40, 68]], [[48, 20, 90], [40, 20, 78]], [[44, 40, 82], [36, 40, 68]], [[210, 16, 82], [30, 24, 66]], [[214, 18, 86], [26, 18, 62]],
+  [[214, 22, 72], [220, 14, 54]], [[206, 30, 80], [214, 18, 64]], [[214, 40, 56], [220, 30, 40]], [[224, 42, 32], [226, 36, 22]], [[222, 34, 26], [220, 30, 18]], [[220, 30, 18], [160, 30, 24]]];
+const mixc = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round);
+function envFloor(g, env, x, y, R, a) {
+  const fd = (c, X, Y, r, al, hd) => dotE(g, c, X, Y, r, r * SQ, al, hd);
+  const tc = env.term != null ? TERM_COL[env.term] : null, mc = P[env.month];
+  if (tc) { fd(tc[0], x, y, R * 3.1, .44 * a, .08); fd(mixc(tc[1], mc, .35), x, y, R * 2.2, .52 * a, .12); } else fd(mc, x, y, R * 2.3, .26 * a, .12);
+  if (env.back) fd(P[env.back], x, y - R * .75 * SQ, R * 1.15, .3 * a, .12);
+  if (env.side) for (const s of [-1, 1]) fd(P[env.side], x + s * R * 1.25, y, R * .85, .34 * a, .14);
+  fd(mc, x, y, R * 1.45, .78 * a, .18);
+}
 /** a person to draw, from the phone's state: { stem } and, with a birthday, { chart } (year/month/day pairs, useful) */
 export function personFrom({ stem = null, chart = null, seed = 7 } = {}) {
-  const full = !!(chart && chart.day && chart.month && chart.year);
-  const day = full ? chart.day[0] : (stem || '甲'), month = full ? mainOf(chart.month[1]) : day;
+  const full = !!(chart && chart.day && chart.month && chart.year && chart.month[1]), kept = !full && !!(chart && chart.kept);   // kept: a permanent link, stems only (js/keep.js)
+  const day = full || kept ? chart.day[0] : (stem || '甲'), month = full ? mainOf(chart.month[1]) : day;
   const tier = !full ? 1 : EL[month] === EL[day] ? 2 : GEN[EL[month]] === EL[day] ? 1 : 0;
   const r = rng(seed * 7919 + 13);
-  return { day, month, mstem: full ? chart.month[0] : day, year: full ? chart.year[0] : day, guard: (chart && chart.useful) || day, tier, seed, wide: r(), tall: r(),
+  // the camera's environment under the feet (as in the world): the solar term, the month branch, the day branch at the sides, the year branch behind.
+  // A kept link carries no branches (js/keep.js): then chart.floor = { month } and only the term and the ground are drawn.
+  const ti = chart && chart.term ? (Number.isInteger(chart.term) ? chart.term : chart.term.i) : null;
+  const env = { term: Number.isInteger(ti) ? ti : null, month: full ? month : (kept && chart.floor) || day,
+    side: full && chart.day[1] ? mainOf(chart.day[1]) : null, back: full && chart.year[1] ? mainOf(chart.year[1]) : null };
+  return { day, month: env.month, env, mstem: full || kept ? chart.month[0] : day, year: full || kept ? chart.year[0] : day, guard: (chart && chart.useful) || day, tier: kept && chart.tier != null ? chart.tier : tier, seed, wide: r(), tall: r(),
     rise: Array.from({ length: 24 }, () => [r() * 2 - 1, r(), r() * 2 + 2, r()]), side: r() < .5 ? -1 : 1, ph: r() * 6 };
 }
 const BU = 120, BW = 90, BH = 140;
@@ -121,8 +150,8 @@ export function drawAvatar(g, p, x, y, size, t, opts = {}) {
   if (el === 'fire') bob = Math.abs(Math.sin(ph * 6)) * .03; if (el === 'metal') bob = Math.pow(Math.abs(Math.sin(ph * 3.2)), 3) * .07;
   if (el === 'earth') { sy = 1 - .05 * Math.abs(Math.sin(ph * 3)); sx = 2 - sy; } if (el === 'wood') skew = Math.sin(ph * 1.8) * .06; if (el === 'water') skew = Math.sin(ph * 3) * .04;
   if (opts.dance) bob += Math.abs(Math.sin(t * 7)) * .12 * opts.dance;
-  // the floor: the month's disc, the self's light at its centre
-  dotE(g, P[p.month], x, y, R * 1.25, R * 1.25 * SQ, .55); dotE(g, light(P[p.day], 10), x, y, R * .55, R * .55 * SQ, .4);
+  // the floor: the camera's environment (the solar term wide, branches around, the month underfoot), the self's light at its centre
+  envFloor(g, p.env || { term: null, month: p.month }, x, y, R * .62, 1); dotE(g, light(P[p.day], 10), x, y, R * .55, R * .55 * SQ, .45);
   // the self's aura around the body, by season
   dotE(g, light(P[p.day], 6), x, y - H * .5, H * (.62 + tier * .16) * (.5 + tier * .08), H * (.62 + tier * .16), .2 + tier * .2);
   // the body

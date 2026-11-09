@@ -35,6 +35,7 @@ const mainOf = b => SAJU.HIDDEN[b][SAJU.HIDDEN[b].length - 1];
 /** how strongly the self shows: 2 the month is its own element (旺), 1 the month feeds it (相), 0 otherwise */
 export function seasonTier(chart){
   if (!chart || !chart.month) return 1;
+  if (!chart.month[1]) return chart.tier ?? 1;   // a kept link (js/keep.js): no branches, the tier travels with it
   const me = SAJU.stemEl(chart.day[0]), m = SAJU.stemEl(mainOf(chart.month[1]));
   return m === me ? 2 : GEN[m] === me ? 1 : 0;
 }
@@ -59,7 +60,7 @@ export function readingFor(chart, { stem = null } = {}){
   const ms = chart.month[0], use = chart.useful;
   lines.push(`In one hand you carry ${stemName(ms)}, ${OBJECT[ms].hand} — what you show others.` + (use ? ` In the other you hold ${stemName(use)}, ${OBJECT[use].hand} — what you need, kept close.` : ''));
   lines.push(`You wear ${OBJECT[chart.year[0]].worn}: ${stemName(chart.year[0])}, from the year you were born.`);
-  lines.push(`Above you, ${BRANCH_IMAGE[chart.year[1]]}. On either side, ${BRANCH_IMAGE[chart.day[1]]}. Underfoot, ${BRANCH_IMAGE[chart.month[1]]}.`);
+  if (chart.year[1] && chart.day[1] && chart.month[1]) lines.push(`Above you, ${BRANCH_IMAGE[chart.year[1]]}. On either side, ${BRANCH_IMAGE[chart.day[1]]}. Underfoot, ${BRANCH_IMAGE[chart.month[1]]}.`);
   return { title: `${stemName(self)} · ${nounOf(self)}`, lines, closing: 'A picture of the day you arrived, not a prediction.' };
 }
 
