@@ -19,6 +19,7 @@ const CFG = {
   meet: 12, meetBusy: 8, queueBusy: 2, queueCap: 6, solo: 7, soloShort: 4, part: 1.4,
   crowdMeet: 10, idleWait: 3, partnerCooldown: 30,
   teaserLen: 10, teaserGap: 300, teaserQuiet: 20,
+  welcomeLen: 5.5, welcomeGap: 20,   // the welcome that covers the wall once a newcomer has entered (Hayeon, 9 Nov); closer together → words only
   snapshotEvery: 3, beat: 60 / 66,
 };
 const MEET = [960, 520], LINE_A = [-40, 1120], LINE_B = [1960, -80], SPOT = 64, STAGE_R = 230;
@@ -81,6 +82,7 @@ function startArrival(a) {   // a grey walks in from the bottom edge (the side o
 function convert(p) {   // the grey person takes on the new aura
   const a = p.pend || {}; p.created = Date.now(); p.born = W.t; p.isNew = true; p.base = 1.2; p.sT = 1.5; p.noteAt = W.t; p.code = a.code || null; p.no = a.no ?? null; p.pairId = a.pairId || null; delete p.pend;
   onEvent('arrived', p);
+  if (!W.teaser.on) { const big = W.t - (W.welcomeLast ?? -99) > CFG.welcomeGap; W.welcome = { t0: W.t, id: p.id, name: p.name || '', day: p.day, x: p.x, y: p.y, big }; W.welcomeLast = W.t; }
   p.state = 'queue'; if (!W.queue.includes(p.id)) W.queue.push(p.id); placeQueue();
   if (SOUND.on && p.branch) AURA_SOUND.call(p.day, p.branch, undefined, { vel: .55 });
 }
@@ -198,7 +200,9 @@ function drawFloor(g, p, t, alpha = 1) {
   if (tz && tz.strip > 0) alpha *= 1 - tz.strip;
   const R = R_OF(p) * (p.fx?.scale || 1), conv = p.state === 'convert' ? 0 : 1, a = alpha * (p.fx ? 1 - (p.fx.pale || 0) * .5 : 1);
   if (p.state === 'wander' && W.lod < 2) { const dx = Math.cos(p.ang), dy = Math.sin(p.ang) * SQ; for (let k = 3; k >= 1; k--) floorDot(g, P[p.year], p.x - dx * k * 12 * p.s, p.y - dy * k * 12 * p.s, (20 - k * 3) * p.s, .08 * a); }
-  floorDot(g, P[p.month], p.x, p.y, R, .62 * a * conv); floorDot(g, light(P[p.day], 10), p.x, p.y, R * .45, .45 * a * conv);
+  // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
+  floorDot(g, P[p.month], p.x, p.y, R * 2.3, .26 * a * conv, .12); floorDot(g, P[p.month], p.x, p.y, R * 1.45, .8 * a * conv, .18);
+  floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);
   if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(P[p.month], 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
   p.gifts.forEach((k, i) => { const an = t * .5 + i * 1.7 + p.ph; dot(g, P[k], p.x + Math.cos(an) * R * .95, p.y + Math.sin(an) * R * .95 * SQ, 1.8 * p.s, .8 * a, .2); });
 }
@@ -220,7 +224,7 @@ function drawFigure(g, p, t, RS, alpha = 1) {
     dotE(g, light(c, 6), p.x, p.y - H * .5, H * .5, H * .95, .5 * k, .2);
     for (let i = 0; i < 10; i++) { const u = ((t * .5 + i / 10 + p.ph) % 1); dot(g, i % 2 ? c : light(c, 14), p.x + Math.sin(i * 2.3 + p.ph) * H * .22, p.y - H * (.2 + u * 1.1), 1.8, .8 * Math.sin(u * Math.PI) * k, .2); } }
   // the self's aura around the body, by season tier (grey: none)
-  if (conv > 0) { const glow = (.2 + tier * .2) * (fx.glow || 1) * conv * (1 - (fx.pale || 0) * .6), gr = H * (.62 + tier * .16) * (fx.glow > 1 ? 1.2 : 1); dotE(g, light(P[p.day], 6), p.x, p.y - H * .5, gr * (.5 + tier * .08), gr, glow, .2); }
+  if (conv > 0) { const glow = (.32 + tier * .2) * (fx.glow || 1) * conv * (1 - (fx.pale || 0) * .6), gr = H * (.78 + tier * .18) * (fx.glow > 1 ? 1.2 : 1);   /* stronger and wider, as on the camera (Hayeon, 9 Nov) */ dotE(g, light(P[p.day], 6), p.x, p.y - H * .5, gr * (.5 + tier * .08), gr, glow, .2); }
   if (p.state === 'convert') { const k = Math.sin(conv * Math.PI); dot(g, [44, 96, 84], p.x, p.y - H * .5, H * (.6 + conv * .8), .55 * k, .2); for (let i = 0; i < 14; i++) { const u = (conv * 2 + i / 14) % 1; dot(g, [44, 92, 78], p.x + Math.sin(i * 2.3) * H * .3, p.y - H * (.2 + u * .9), 1.6, .8 * Math.sin(u * Math.PI) * k, .2); } }
   // the body: one bitmap, moved and shaped by its element
   const draw = (bmp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const k = H / (BU * UP) * UP / 1; const s2 = (92 * sc * UP) / BU; g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore(); };
@@ -345,6 +349,23 @@ function drawTeaser(g, t) {
       if (b === 10) { g.font = '500 17px "IBM Plex Mono"'; g.fillText('2026.12.10. – 2026.12.18. · SHIM YEON 심연', UW / 2, cy + 72); } }
     g.textAlign = 'left'; g.globalAlpha = 1; }
 }
+// the welcome (Hayeon, 9 Nov): once a newcomer has entered, their colour washes over the wall for a moment with three lines —
+// they are in; look into the others' auras and meet one; come back with a friend. When arrivals come close together,
+// only the words show, smaller, so the wall is not covered again and again.
+function drawWelcome(g, t) {
+  const w = W.welcome, e = t - w.t0, L = CFG.welcomeLen; if (e > L) { W.welcome = null; return; }
+  const k = win(e, 0, L, .9), c = P[w.day] || P['甲'];
+  if (w.big) { const grow = Math.min(1, e / 1.6), R = 300 + grow * 1500;
+    dotE(g, light(c, 18), w.x, w.y, R, R * .8, .62 * k, .12); dotE(g, light(c, 30), w.x, w.y, R * .6, R * .5, .5 * k, .12);
+    for (let i = 0; i < 90; i++) { const an = i * 2.39996, d = (.15 + (i % 11) / 11) * R * .9; dot(g, light(c, 8 + (i % 3) * 8), w.x + Math.cos(an + e * .15) * d, w.y + Math.sin(an + e * .15) * d * .8, 1.6 + (i % 4) * .6, .6 * k, .2); } }
+  const cy = w.big ? 430 : 150, s = w.big ? 1 : .62, name = (w.name || '').trim();
+  dotE(g, [44, 30, 96], UW / 2, cy + 40 * s, 820 * s, 170 * s, .8 * k, .2);   // a soft paper glow behind the words
+  g.globalAlpha = k; g.fillStyle = '#141824'; g.textAlign = 'center';
+  g.font = `italic ${Math.round(64 * s)}px "Instrument Serif"`; g.fillText(name ? `${name}, your aura is in the world.` : 'A new aura is in the world.', UW / 2, cy);
+  g.globalAlpha = k * win(e, .8, L, .7); g.font = `italic ${Math.round(42 * s)}px "Instrument Serif"`; g.fillText('Look into the auras around you — meet one.', UW / 2, cy + 62 * s);
+  g.globalAlpha = k * win(e, 1.6, L, .7); g.font = `500 ${Math.round(18 * s)}px "IBM Plex Mono"`; g.fillText('COME BACK WITH A FRIEND · STAND TOGETHER AT THE CAMERA', UW / 2, cy + 112 * s);
+  g.textAlign = 'left'; g.globalAlpha = 1;
+}
 function playTeaser() { if (W.teaser.on) return; W.teaser.on = true; W.teaser.t0 = W.t; const r = W.r; for (const p of W.people) p.tStem = p.kind === 'aura' ? p.day : KEYS[Math.floor(r() * 10)]; onEvent('teaser', true); }
 
 function drawScene(g, t, RS = 1) {
@@ -366,6 +387,7 @@ function drawScene(g, t, RS = 1) {
   for (const p of W.people) { if (p.kind !== 'aura' || !p.name) continue; const age = t - (p.noteAt ?? -99), k = Math.max(win(age, 0, 7), p.findUntil > t ? 1 : 0); if (!k) continue;
     const w = g.measureText(p.name).width; let y = p.y - H_OF(p) * 1.3 - 14; while (notes.some(n => Math.abs(n.x - p.x) < (n.w + w) / 2 + 12 && Math.abs(n.y - y) < 32)) y -= 34; notes.push({ x: p.x, y, w, k, name: p.name }); }
   notes.forEach(n => { g.globalAlpha = .8 * n.k; g.fillStyle = '#141824'; g.textAlign = 'center'; g.fillText(n.name, n.x, n.y); }); g.textAlign = 'left'; g.globalAlpha = 1;
+  if (W.welcome && !W.teaser.on) drawWelcome(g, t);
   if (W.teaser.on) drawTeaser(g, t);
   if (dbg.on) { g.fillStyle = 'rgba(20,24,36,.82)'; g.font = '500 14px "IBM Plex Mono"'; const ev = S.ev, nA = auraHolders().length;
     [`t ${t.toFixed(1)} · ${dbg.fps.toFixed(0)} fps · frame ${dbg.frameMs.toFixed(1)} ms · lod ${W.lod} · grey ${W.people.length - nA} · aura ${nA}/${CFG.auraCap} · queue ${W.queue.length}${W.pending.length ? ' (+' + W.pending.length + ' held)' : ''}`,

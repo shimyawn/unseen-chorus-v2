@@ -13,7 +13,8 @@
 export const FLOW = {
   noticed: 1.4, mission: 3.4, pose: 2.6, count: 3, click: .7, reveal: 9, revealPair: 8, card: 6, cool: 2,
   idleBeforeLoop: 20, loop: 10,      // camera teaser: nobody there this long → the 10 s instruction loop (settings vnew.camTeaserIdleSec)
-  askTimeout: 16, askExtend: 6,      // nothing typed this long → read the clothes instead; no reading yet → wait this much more
+  askTimeout: 16, askExtend: 6,      // birthday: nothing typed this long → read the clothes instead; no reading yet → wait this much more
+  nameIdle: 20, restAfterIdle: 10,   // name: nothing typed this long → let them go, back to Come closer (Hayeon, 9 Nov); nobody new for a moment
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
   maxAsk: 2, nameMax: 12,
@@ -78,7 +79,12 @@ export class CameraFlow {
       case 'mission': if (this.t > C.mission) this._askNext(); break;
       case 'name': case 'birth': {
         const e = this.session[this.ask]; if (!e || e.done){ this._askNext(); break; }
-        e.askT += dt; if (e.askT > e.askLimit){ e.askLimit += C.askExtend; this.events.push({ type: 'fallback', id: e.id }); }
+        e.askT += dt;
+        if (this.state === 'name'){   // the name is never forced: no answer → this person is let go; nobody left → back to Come closer
+          if (e.askT > C.nameIdle){ this.session.splice(this.ask, 1); this.events.push({ type: 'drop', id: e.id, why: 'noName' });
+            if (!this.session.some(x => x.done)){ this.session = []; this.ask = -1; this.idleT = 0; this.restUntil = now + C.restAfterIdle; this.go('idle'); } else this._askNext(); }
+          break; }
+        if (e.askT > e.askLimit){ e.askLimit += C.askExtend; this.events.push({ type: 'fallback', id: e.id }); }
         break; }
       case 'pose': if (this.t > C.pose) this.go('count'); break;
       case 'count': if (this.t > C.count){ for (const e of this.session) e.clickAt = now; this.go('click'); } break;

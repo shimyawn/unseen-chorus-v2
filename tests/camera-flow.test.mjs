@@ -38,9 +38,18 @@ test('two visitors are asked in turn from the left', () => {
   assert.equal(f.state, 'pose');
 });
 
-test('nothing typed → fallback; the clothes stem finishes that person', () => {
+test('no name for a while → let go, back to Come closer, nobody new for a moment', () => {
   const f = new CameraFlow(), c = { now: 0 }, me = [{ id: 1, x: 500 }];
-  run(f, 5.2, me, c);
+  run(f, 5.2, me, c); assert.equal(f.state, 'name');
+  const ev = run(f, 21, me, c);
+  assert.ok(ev.some(x => x.type === 'drop' && x.id === 1 && x.why === 'noName')); assert.equal(f.state, 'idle'); assert.equal(f.session.length, 0);
+  run(f, 5, me, c); assert.equal(f.state, 'idle');            // still resting
+  run(f, 6, me, c); assert.ok(['noticed', 'mission'].includes(f.state));   // then greeted again
+});
+
+test('nothing typed at the birthday → fallback; the clothes stem finishes that person', () => {
+  const f = new CameraFlow(), c = { now: 0 }, me = [{ id: 1, x: 500 }];
+  run(f, 5.2, me, c); f.nameDone('');
   const ev = run(f, 16.5, me, c);
   assert.deepEqual(ev.filter(x => x.type === 'fallback').map(x => x.id), [1]);
   const e = f.useStem(1, '壬'); assert.equal(e.stem, '壬'); assert.equal(e.chart, null); assert.equal(f.state, 'pose');

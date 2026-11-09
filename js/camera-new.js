@@ -37,6 +37,7 @@ const CONFIG = {
   forgetSec: 15,            // someone who entered and is still standing here this long is read as someone new (Version B)
   pairWithinSec: 4,         // connected this recently when leaving = arriving together
   maskEvery: 50,            // ms between rebuilds of the people masks and edges
+  feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
 };
 const STAGES = { veil: [0, .14], above: [.12, .26], sides: [.24, .38], ground: [.36, .5], halo: [.48, .62], hands: [.6, .74], crown: [.7, .82], name: [.78, .95] };
 const CAPS = [['veil', 'the season you were born into'], ['above', 'where you come from'], ['sides', 'what stands closest to you'], ['ground', 'the ground you stand on'], ['halo', 'you'], ['hands', 'what you show  ·  what you need']];
@@ -109,7 +110,10 @@ function rebuildMasks(now){
   labG.putImageData(maskImg, 0, 0);
   maskG.setTransform(1, 0, 0, 1, 0, 0); maskG.clearRect(0, 0, maskQ.width, maskQ.height); maskG.imageSmoothingEnabled = true;
   const k = maskQ.width / W, x0 = view.ox * k, y0 = view.oy * k, ww = vision.fw * view.S * k, hh = vision.fh * view.S * k;
-  maskG.filter = 'blur(1.5px)'; for (const [dx, dy] of [[0, 0], [1.2, 0], [-1.2, 0], [0, -1.6]]) maskG.drawImage(labCv, x0 + dx, y0 + dy, ww, hh); maskG.filter = 'none';   // a little wider than the person: hair and edges stay clean
+  // a soft border: a wide, blurred, slightly grown silhouette first — the aura fades into hair, hats and odd shapes instead of
+  // stopping at a line — then the person's core on top, so nothing is ever drawn over a face or hair
+  const fr = CONFIG.feather; if (fr > 0){ maskG.filter = `blur(${fr}px)`; for (let i = 0; i < 8; i++){ const an = i / 8 * Math.PI * 2; maskG.drawImage(labCv, x0 + Math.cos(an) * fr * .45, y0 + Math.sin(an) * fr * .45 - fr * .25, ww, hh); } }
+  maskG.filter = 'blur(1.5px)'; for (const [dx, dy] of [[0, 0], [1.2, 0], [-1.2, 0], [0, -1.6]]) maskG.drawImage(labCv, x0 + dx, y0 + dy, ww, hh); maskG.filter = 'none';
   // edges, per person slot (slot = index in vision.people + 1, as vision labels them)
   edges.clear(); const cx = vision.fw / w, cy = vision.fh / h;
   vision.people.forEach((p, s) => {
@@ -258,7 +262,10 @@ const X = () => 90 * u, Y = y => H - (1920 - y) * u;
 function drawWords(t, people){
   const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
   mono(g, 'CLOSER', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
-  if (st === 'idle'){ voice(g, 'Come closer.', x, Y(1660), 112 * u, fadeIn(1)); mono(g, 'stand in front of the screen', x + 4 * u, Y(1730), 22 * u, .55 * fadeIn(1.4)); }
+  if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
+    const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
+    const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
+    voice(g, l1, x, Y(1660), (k ? 92 : 112) * u, a); mono(g, sub, x + 4 * u, Y(1730), 22 * u, .55 * a); }
   if (st === 'loop'){ const beats = [['1', 'Tell us your name,', 'and the day you were born.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
@@ -286,9 +293,10 @@ function drawWords(t, people){
   const lift = pairN && (st === 'card' || st === 'walk' || st === 'cool') ? 150 : 0, YL = y => Y(y - lift);   // two QR tiles sit low: the words move up
   if (pairLineOn){ const [l1, l2] = pairState.line || ['', '']; voice(g, l1, x, YL(1560), 66 * u, pairState.k); voice(g, l2, x, YL(1630), 46 * u, pairState.k * .8); }
   if (st === 'card' || st === 'walk' || st === 'cool'){ const a = st === 'card' ? fadeIn(.8) : st === 'walk' ? 1 : 1 - ease(e / flow.C.cool);
-    if (!pairLineOn){ if (st === 'card'){ voice(g, pairN ? 'Your auras are on their way' : 'Your aura is on its way', x, YL(1590), 72 * u, a); voice(g, 'into the world.', x, YL(1670), 72 * u, a); mono(g, 'scan to keep it — and to find yourself there', x + 4 * u, YL(1730), 20 * u, .55 * a); }
-      else voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1700), 104 * u, a); }
+    if (!pairLineOn){ if (st === 'card'){ voice(g, pairN ? 'Your auras are on their way' : 'Your aura is on its way', x, YL(1590), 72 * u, a); voice(g, 'into the world.', x, YL(1670), 72 * u, a); mono(g, 'scan the code  ·  save your aura card  ·  find yourself in the world', x + 4 * u, YL(1730), 20 * u, .6 * a); }
+      else if (st === 'walk') voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1700), 104 * u, a); }
     else if (st === 'walk') voice(g, CONFIG.worldSide === 'left' ? '← Walk this way' : 'Walk this way →', x, YL(1730), 72 * u, a * .9);
+    if (st === 'cool' && !pairLineOn){ voice(g, 'Your aura is in the world now.', x, YL(1620), 64 * u, a); voice(g, 'Come back with a friend.', x, YL(1700), 64 * u, a * .85); }
     const show = flow.session.map(e => rec(e.id)).filter(r => r.stem && !r.sent);
     show.forEach((r, i) => drawCode(r, i, show.length, a));
   }
@@ -300,7 +308,8 @@ function drawCode(r, i, n, a){
   const P = personOf(r.id), G = P && geomOf(P), xc = n > 1 && G ? G.cx : W - 262 * u + size / 2, x = clamp(xc - size / 2, 30 * u, W - size - 30 * u), y = n > 1 ? H - 230 * u : H - 330 * u;
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .92); g.fillRect(x - 18 * u, y - 18 * u, size + 36 * u, size + 58 * u);
   g.drawImage(r.qr.cv, x, y, size, size);
-  g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 28 * u); g.globalAlpha = 1;
+  g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 28 * u);
+  g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = a * .75; g.fillText('SCAN · SAVE YOUR AURA', x - 18 * u, y - 30 * u); g.globalAlpha = 1;   // the save cue sits on the tile
 }
 function revealK(){ const st = flow.state; if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
 const lk = name => { const r = revealK(), [a, b] = STAGES[name]; return ease((r - a) / (b - a)); };

@@ -216,8 +216,9 @@ export class CameraAura {
       dot(g, [40, 60, 92], x, y, (1.6 + (j % 3) * .5) * u, .55 * Math.sin(v * Math.PI) * a * fk(x, y), .25); } }
   _rim(g, P, t, a, u, fk, q){ if (a <= 0 || !P.edge || !P.edge.length) return; const stem = P.stem, c = ST[stem], el = EL(stem), tier = P.layers.tier, E = P.edge, R = P.layers.rim, n = Math.round(R.length * (.45 + tier * .275) * q);
     for (let j = 0; j < n; j++){ const p = R[j], e = E[p.i % E.length], v = (t / p.life + p.ph) % 1;
-      let d = 3 + v * 22, oy = 0; if (el === 'wood') oy = -v * 60; if (el === 'fire') oy = -v * v * 80; if (el === 'water') oy = v * 40; if (el === 'earth'){ d = 3 + Math.sin(v * Math.PI) * 14; oy = v * 10; } if (el === 'metal') d = 12 - v * 9;
-      const x = e[0] + e[2] * d * u, y = e[1] + (e[3] * d + oy) * u; dot(g, p.w < .3 ? c[0] : lt(c[1], 4), x, y, (1.5 + p.w * 1.4) * u, a * Math.sin(v * Math.PI) * .85 * fk(x, y), .22); } }
+      let d = 12 + v * 26, oy = 0; if (el === 'wood') oy = -v * 60; if (el === 'fire') oy = -v * v * 80; if (el === 'water') oy = v * 40; if (el === 'earth'){ d = 12 + Math.sin(v * Math.PI) * 14; oy = v * 10; } if (el === 'metal') d = 22 - v * 9;
+      const near = Math.min(1, Math.max(0, (d - 10) / 14));   // born a little away from the edge and fading in: no dots sitting on stray hair or a hat brim
+      const x = e[0] + e[2] * d * u, y = e[1] + (e[3] * d + oy) * u; dot(g, p.w < .3 ? c[0] : lt(c[1], 4), x, y, (1.5 + p.w * 1.4) * u, a * Math.sin(v * Math.PI) * .8 * near * fk(x, y), .22); } }
   _air(g, P, t, a, u, fk, q){ if (a <= 0) return; const Ly = P.layers.air, cols = Ly.cols, [x0, x1] = P.band, w = x1 - x0, v = this.H / 1920, n = Math.round(Ly.pts.length * q);
     for (let j = 0; j < n; j++){ const p = Ly.pts[j], x = x0 + ((p.u + t * .006 * (1 + p.w)) % 1) * w, y = (380 + ((p.v + Math.sin(t * .2 + p.ph) * .01 + 1) % 1) * 1300) * v, on = P.inside(x, y);
       dot(g, cols[j % cols.length][1], x, y, p.s * u, a * .55 * (on ? .35 : 1) * fk(x, y), .22); } }

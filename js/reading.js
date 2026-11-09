@@ -82,3 +82,21 @@ export function meetLine(met){
   if ((met.extra || []).some(x => x.type === '三合')) s += ' Together you close a circle.';
   return s;
 }
+
+/**
+ * The aura of fate (Hayeon, 9 Nov): who goes well with you, said as an aura you could see.
+ * First the stem that fuses with yours (天干合: 甲己 乙庚 丙辛 丁壬 戊癸 — together a new element),
+ * then, with a chart, the element you need (用神) as a second kind of person to look for.
+ * → { title, lines: [string], partner, need }
+ */
+const FUSE = { 甲: '己', 己: '甲', 乙: '庚', 庚: '乙', 丙: '辛', 辛: '丙', 丁: '壬', 壬: '丁', 戊: '癸', 癸: '戊' };
+const INTO = { 甲: 'Earth', 己: 'Earth', 乙: 'Metal', 庚: 'Metal', 丙: 'Water', 辛: 'Water', 丁: 'Wood', 壬: 'Wood', 戊: 'Fire', 癸: 'Fire' };
+const LOOK = { wood: 'green', fire: 'red', earth: 'golden', metal: 'silver-white', water: 'blue' };
+const ELN = { wood: 'wood', fire: 'fire', earth: 'earth', metal: 'metal', water: 'water' };
+const auraOf = s => `a ${SAJU.stemYang(s) ? 'bright' : 'soft'} ${LOOK[SAJU.stemEl(s)]} aura of ${ELN[SAJU.stemEl(s)]} — ${stemName(s)}, ${nounOf(s)}`;
+export function fateFor(chart, { stem = null } = {}){
+  const self = chart && chart.day ? chart.day[0] : (stem || '甲'), partner = FUSE[self], need = chart && chart.useful ? chart.useful : null;
+  const lines = [`You go well with someone who carries ${auraOf(partner)}. Stand close, and your two auras fuse into ${INTO[self]}.`];
+  if (need && SAJU.stemEl(need) !== SAJU.stemEl(partner)) lines.push(`And look for ${auraOf(need)}: what you need, close by.`);
+  return { title: 'Your aura of fate', lines, partner, need };
+}
