@@ -535,13 +535,16 @@ function captions(P, r, t, a0){
   const rr = P.r, season = rr.chart ? SAJU.TERMS_PLAIN[rr.chart.term.i] : 'today’s season', v = H / 1920, nameK = ease((r - STAGES.name[0]) / .06), A = a0 * (1 - .55 * nameK);
   const fx = P.face ? P.face.x : P.cx, fy = P.face ? P.face.y : P.heart[1] - 300 * u, right = fx < W * .62, sx = right ? 1 : -1, al = right ? 'right' : 'left';   // the captions sit on the open side, flush to the edge
   const hand = (sx > 0 ? P.hands.R : P.hands.L) || P.hands.R || P.hands.L, by = P.band ? (P.band[0] + P.band[1]) / 2 : P.cx;
-  const C = [
+  const C0 = [
     ['veil', 'THE SEASON YOU WERE BORN INTO', season, X(), Y(205), 'left', null],
     ['above', 'ABOVE YOU', 'where you come from', W - 60 * u, Y(330), 'right', [by, 236 * v]],
     ['sides', 'AT YOUR SIDES', 'what stands closest to you', sx > 0 ? W - 60 * u : X(), P.heart[1] - 40 * u, sx > 0 ? 'right' : 'left', null],
     ['ground', 'BENEATH YOU', 'the ground you stand on', X(), Y(1440), 'left', [X() + 120 * u, H - 120 * u]],
     ['halo', 'AROUND YOUR HEAD', 'you — ' + (SPIRIT[rr.stem] || ''), sx > 0 ? W - 60 * u : X(), fy - 60 * u, al, [fx + sx * (P.face ? P.face.rx * 1.25 : 90 * u), fy - 20 * u]],
     ['hands', 'IN YOUR HANDS', 'what you show · what you need', sx > 0 ? W - 60 * u : X(), Math.max(P.heart[1] + 150 * u, hand ? hand[1] + 70 * u : 0), al, hand ? [hand[0] + sx * 30 * u, hand[1]] : null]];
+  // cloud mode: the season, the branches and the self are all orbs around the person — the captions name those, not the screen's edges
+  const C = CONFIG.cloud ? C0.filter(c => ['veil', 'sides', 'halo', 'hands'].includes(c[0])).map(c => c[0] === 'veil' ? [c[0], 'THE COLOURS AROUND YOU — THE SEASON YOU WERE BORN INTO', c[2], c[3], c[4], c[5], [fx - sx * (P.face ? P.face.rx * 2.6 : 200 * u), fy + 40 * u]]
+    : c[0] === 'sides' ? [c[0], 'MIXED IN', 'what stands closest to you', c[3], c[4], c[5], [fx + sx * (P.bw || 300 * u) * .85, P.heart[1] - 60 * u]] : c) : C0;
   g.save(); g.shadowColor = 'rgba(246,244,239,.95)'; g.shadowBlur = 16 * u;
   for (const [k, lab, txt, tx, ty, align, to] of C){ const kk = A * ease((r - STAGES[k][0]) / .05); if (kk <= .01) continue;
     if (to){ g.shadowBlur = 0; g.strokeStyle = `rgba(20,24,36,${.35 * kk})`; g.lineWidth = Math.max(1, 1.4 * u); g.beginPath(); g.moveTo(tx + (align === 'left' ? -10 : 10) * u, ty - 14 * u); g.lineTo(to[0], to[1]); g.stroke(); dot(g, [40, 20, 20], to[0], to[1], 5 * u, .5 * kk, .6); g.shadowBlur = 16 * u; }

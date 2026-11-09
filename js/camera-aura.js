@@ -163,14 +163,14 @@ export class CameraAura {
     const terms = revealed.length ? revealed.map(P => P.layers.term) : [F.todayTerm], splits = revealed.slice(1).map((P, i) => (revealed[i].cx + P.cx) / 2);
     // cloud mode (Hayeon, 9 Nov 14:03): the person mask is too rough for a full background fill — a light tint only, and the aura is
     // drawn as many soft orbs around each person instead (_cloud), which forgive an imprecise outline
-    const veilA = (revealed.length ? .16 + .46 * Math.max(...revealed.map(P => P.k.veil * P.out)) : F.veilA) * (F.cloud ? .32 : 1);
+    const veilA = (revealed.length ? .16 + .46 * Math.max(...revealed.map(P => P.k.veil * P.out)) : F.veilA) * (F.cloud ? 0 : 1);   // 14:07: no fog filling the background at all
     if (veilA > 0){ b.globalAlpha = veilA; b.drawImage(this._veil(terms, splits), 0, 0, W, H); b.globalAlpha = 1; }
     if (F.idle > 0) this._idleOrb(b, t, F.idle, u, F.todayTerm);
     if (F.hum !== false) for (const P of people) if (!P.layers && P.shimmer > 0) this._hum(b, P, t, P.shimmer, u);
     for (const P of people) if (P.layers){
       const k = P.k, o = P.out;
-      if (P.layers.above) this._above(b, P, t, k.above * o, u, q);
-      if (P.layers.sides) this._sides(b, P, t, k.sides * o, u, q);
+      if (P.layers.above && !F.cloud) this._above(b, P, t, k.above * o, u, q);   // cloud mode: only the orbs around each person
+      if (P.layers.sides && !F.cloud) this._sides(b, P, t, k.sides * o, u, q);
       if (P.layers.ground && !F.cloud) this._ground(b, P, t, k.ground * o, u, q);
       if (!F.cloud) this._halo(b, P, t, k.halo * o, u);
       if (P.chart) this._crown(b, P, t, k.crown * o, u);
@@ -268,7 +268,8 @@ export class CameraAura {
       const stage = b.g === 0 ? k.veil : b.g === 1 ? Math.max(k.sides, k.ground) : k.halo, a = stage * o; if (a <= .01) continue;
       const col = b.g === 0 ? (sky ? sky[i % 2] : c[0]) : b.g === 1 ? (i % 2 ? br : gr)[i % (i % 2 ? br : gr).length][0] : c[i % 2];
       const R = (70 + 90 * b.s) * u * (b.g === 2 ? .85 : 1), tw = .8 + .2 * Math.sin(t * .9 + b.ph);
-      dot(g, lt(col, 4), x, y, R, .5 * a * tw * fk(x, y), .02); dot(g, lt(col, 10), x, y, R * .38, .55 * a * tw * fk(x, y), .08); }
+      const vivid = [col[0], Math.min(100, col[1] * 1.15 + 8), Math.min(72, col[2])];   // poster-like, a little deeper than the season's pastel
+      dot(g, vivid, x, y, R, .72 * a * tw * fk(x, y), .02); dot(g, lt(vivid, 8), x, y, R * .4, .7 * a * tw * fk(x, y), .08); }
     for (let i = 0; i < Math.round(60 * q); i++){ const b = L.cloud[i % L.cloud.length], v = (t * .12 + i / 60) % 1, an = b.an + i * .7 + t * .05, rr = 1 + v * .9;   // motes drifting out
       const x = cx + Math.cos(an) * rx * rr, y = cy + Math.sin(an) * ry * rr - v * 60 * u, a = k.halo * o * Math.sin(v * Math.PI); if (a <= .01) continue;
       dot(g, lt(c[1], 12), x, y, (2 + (i % 3)) * u, .8 * a * fk(x, y), .3); } }
