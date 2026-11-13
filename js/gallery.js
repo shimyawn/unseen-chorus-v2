@@ -1,0 +1,108 @@
+// CLOSER — Version NEW: the phone as a small gallery (Hayeon, 13 Nov). Shared by name.html (on the gallery's Wi-Fi) and keep.html (forever).
+// A few plates, one at a time, full screen: tap to turn to the next, swipe back. No bars, no headings — a plate and its label.
+//   I   the aura, a print (js/aura-plate.js)        II  the avatar in the world
+//   III the photo from the camera                  IV  together: my code, their code, our two auras
+import { soloPlate, pairPlate, run, printOf, PW, PH } from './aura-plate.js';
+import { STEM } from './elements.js';
+import { SAJU } from './saju.js';
+import { stemName, fateFor } from './reading.js';
+import { codeRead } from './keep.js';
+
+const ELN = { wood: 'Wood', fire: 'Fire', earth: 'Earth', metal: 'Metal', water: 'Water' };
+
+/** the plates under `root` (.plate elements, some may be hidden), the dots in `dots`. → { go(i), next(), refresh(), current() } */
+export function plates(root, dots, { onChange = () => {} } = {}) {
+  let cur = 0, key = null, touched = false;
+  const all = () => [...root.querySelectorAll('.plate')], vis = () => all().filter(p => !p.hidden);
+  function paint() {
+    const v = vis(); if (!v.length) return; cur = Math.max(0, Math.min(cur, v.length - 1));
+    all().forEach(p => p.classList.toggle('on', p === v[cur]));
+    dots.replaceChildren(...v.map((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'dot' + (i === cur ? ' on' : ''); b.setAttribute('aria-label', p.dataset.label || 'plate ' + (i + 1));
+      b.onclick = e => { e.stopPropagation(); go(i); }; return b; }));
+    const k = v[cur].dataset.k; if (k !== key) { key = k; onChange(k); }
+  }
+  function go(i) { const v = vis(); if (!v.length) return; cur = (i + v.length) % v.length; if (!touched) { touched = true; root.classList.add('touched'); } paint(); }
+  const busy = el => el.closest('button, a, input, textarea, form, label, .stay');
+  root.addEventListener('click', e => { if (busy(e.target) || document.body.classList.contains('sheet-open')) return; go(cur + 1); });
+  let sx = 0, sy = 0, st = 0;
+  root.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); }, { passive: true });
+  root.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && performance.now() - st < 700 && !busy(e.target)) { e.preventDefault(); go(cur + (dx < 0 ? 1 : -1)); } });
+  document.addEventListener('keydown', e => { if (e.target.closest('input, textarea')) return; if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
+  paint();
+  return { go, next: () => go(cur + 1), refresh: paint, current: () => key };
+}
+
+/** size a sheet canvas to the box it sits in (the sheet's own proportions), sharp on the phone's screen */
+export function fit(canvas, ratio = PH / PW) {
+  const box = canvas.parentElement.getBoundingClientRect(), w = Math.max(10, Math.min(box.width, box.height / ratio)), dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.style.width = w + 'px'; canvas.style.height = w * ratio + 'px';
+  const W = Math.round(w * dpr); if (canvas.width !== W) { canvas.width = W; canvas.height = Math.round(W * ratio); }
+}
+
+/** a plate that keeps drawing while it is the one on show. → { set(plate), plate() } */
+export function stage(canvas, isOn) {
+  let pl = null, stop = null;
+  return { set(p) { pl = p; if (stop) stop(); stop = run(canvas, p, () => isOn() && !document.hidden); }, plate: () => pl };
+}
+
+/** what a person's two-word label says: 丙火 · the sun, born in bright spring days */
+export function labelOf(stem, chart) {
+  if (!STEM[stem]) return { spirit: '', season: '' };
+  const ti = chart && chart.term ? (Number.isInteger(chart.term) ? chart.term : chart.term.i) : null;
+  return { spirit: `${stemName(stem)} · ${STEM[stem].en}`, season: Number.isInteger(ti) ? `born in ${SAJU.TERMS_PLAIN[ti]}` : '' };
+}
+
+/** someone's code, read → the person to draw (a kept-style chart: stems only) */
+export function personFromCode(str) {
+  const k = codeRead(str); if (!k) return null;
+  const chart = k.m && k.y ? { day: [k.s, null], month: [k.m, null], year: [k.y, null], floor: k.m, term: null, kept: true } : null;
+  return { stem: k.s, chart };
+}
+/** what our two day stems do together, in a line and a quiet second line */
+export function matchWords(me, them) {
+  const o = SAJU.stemRelation(me.stem, them.stem), f = fateFor(me.chart && me.chart.day ? me.chart : null, { stem: me.stem });
+  let line;
+  if (o.type === '合') line = `Together you fuse into ${ELN[o.into]}.`;
+  else if (o.type === '生') line = o.from === 'A' ? 'You feed their light, and it blooms.' : 'They feed your light, and you bloom.';
+  else if (o.type === '剋') line = o.from === 'A' ? 'Your colour holds theirs.' : 'Their colour holds yours.';
+  else if (o.type === '沖') line = 'You spring apart — and spark.';
+  else line = 'The same element: you pulse as one.';
+  const extra = [];
+  if (f.partner === them.stem) extra.push('the aura of fate');
+  else if (f.need && SAJU.stemEl(f.need) === SAJU.stemEl(them.stem)) extra.push('they carry what you need');
+  return { line, sub: `${stemName(me.stem)} × ${stemName(them.stem)}` + (extra.length ? ' · ' + extra.join(' · ') : ''), rel: o };
+}
+
+/** wire the match plate: their code in, the two auras out */
+export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, words = { idle: 'Two auras, side by side.', ask: 'Ask for their code and type it in.', bad: 'That code doesn’t read — check it with them.' } }) {
+  const st = stage(canvas, isOn); let who = me(), last = '';
+  const show = them => {
+    const m = who && who.stem ? who : { stem: null };
+    st.set(pairPlate(m, them || { stem: null }, mySeed, them ? them.seed : 5));
+    if (them && m.stem) { const w = matchWords(m, them); line.textContent = w.line; sub.textContent = w.sub; }
+    else { line.textContent = words.idle; sub.textContent = words.ask; }
+  };
+  const read = () => {
+    const raw = input.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 5);
+    const shown = raw.length > 3 ? raw.slice(0, 3) + ' ' + raw.slice(3) : raw; if (input.value !== shown) input.value = shown;
+    if (raw === last) return; last = raw;
+    if (raw.length < 5) { if (raw.length === 0) show(null); return; }
+    const p = personFromCode(raw);
+    if (!p) { sub.textContent = words.bad; input.classList.add('bad'); return; }
+    input.classList.remove('bad'); input.blur(); let s = 7; for (const ch of raw) s = (s * 31 + ch.charCodeAt(0)) % 99991; p.seed = s; show(p);
+  };
+  input.addEventListener('input', read);
+  show(null);
+  return { update() { const n = me(); if (n && (!who || n.stem !== who.stem)) { who = n; last = ''; read(); if (!last) show(null); } }, plate: () => st.plate() };
+}
+
+/** share (phones) or download a canvas as a PNG; on iPhones without sharing, show it to press and hold */
+export async function saveImage(cv, name, viewer) {
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'CLOSER' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const url = URL.createObjectURL(blob);
+  if (/iPhone|iPad/.test(navigator.userAgent) && viewer) { viewer.querySelector('img').src = url; viewer.hidden = false; return; }
+  const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 6000);
+}
+export { printOf };

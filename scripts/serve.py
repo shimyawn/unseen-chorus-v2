@@ -38,6 +38,8 @@ import urllib.parse
 PHONE_FILES = {"/name.html", "/js/names.js", "/js/elements.js", "/js/stories.js",
                # Version NEW: the avatar and the reading are drawn on the phone, in the poster's type
                "/js/saju.js", "/js/reading.js", "/js/avatar.js", "/vendor/fonts/fonts.css",
+               # 13 Nov: the gallery of plates (and card.js / keep.js, which the page already needed)
+               "/gallery.css", "/js/gallery.js", "/js/aura-plate.js", "/js/camera-aura.js", "/js/camera-face.js", "/js/card.js", "/js/keep.js",
                "/vendor/fonts/Inter-400-latin.woff2", "/vendor/fonts/Inter-400-latin-ext.woff2", "/vendor/fonts/Inter-600-latin.woff2", "/vendor/fonts/Inter-600-latin-ext.woff2",
                "/vendor/fonts/ibm-plex-mono-latin-400-normal.woff2", "/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2",
                "/vendor/fonts/instrument-serif-latin-400-normal.woff2", "/vendor/fonts/instrument-serif-latin-400-italic.woff2"}

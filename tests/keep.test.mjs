@@ -1,7 +1,7 @@
 // Run: node tests/keep.test.mjs — the permanent link (js/keep.js): round trip, no birthday in it, outside input checked.
 import assert from 'node:assert/strict';
 import { SAJU } from '../js/saju.js';
-import { keepFrom, encodeKeep, decodeKeep, keepLink, chartFromKeep, metFromKeep } from '../js/keep.js';
+import { keepFrom, encodeKeep, decodeKeep, keepLink, chartFromKeep, metFromKeep, codeFrom, codeRead } from '../js/keep.js';
 import { readingFor, meetLine, fateFor } from '../js/reading.js';
 let passed = 0; const test = (n, fn) => { fn(); passed++; console.log('  ok  ' + n); };
 console.log('keep.js');
@@ -37,5 +37,13 @@ test('outside input is checked', () => {
   const bad = decodeKeep(encodeKeep({ v: 1, s: '甲', n: '<img src=x onerror=alert(1)>' + 'a'.repeat(50), m: '乙', y: '丙', f: '丁', r: 9, t: 99, x: [['a', 'Z', 7, 5, 'lava', 9, 1], 'junk'] }));
   assert.ok(!bad.n.includes('<')); assert.ok(bad.n.length <= 24); assert.equal(bad.r, 1); assert.equal(bad.t, undefined);
   assert.deepEqual(bad.x, [['a', '', -1, -1, '', 0, 1]]);
+});
+test('the match code: five characters, every stem combination reads back, typos mostly caught, no branch in it', () => {
+  const S = '甲乙丙丁戊己庚辛壬癸';
+  for (const d of S) for (const mo of [...S, undefined]) for (const y of [...S, undefined]) for (const seed of [0, 77, 2047, 99999]) {
+    const c = codeFrom({ s: d, m: mo, y }, seed); assert.match(c, /^[0-9A-HJKMNP-TV-Z]{5}$/); assert.deepEqual(codeRead(c), { s: d, ...(mo ? { m: mo } : {}), ...(y ? { y } : {}) }); }
+  const c = codeFrom(keepFrom(m), 1234); assert.deepEqual(codeRead(c.toLowerCase().slice(0, 3) + ' ' + c.slice(3)), codeRead(c));
+  let caught = 0, all = 0; for (let i = 0; i < 5; i++) for (const ch of '0123456789ABCDEFGHJKMNPQRSTVWXYZ') if (ch !== c[i]) { all++; if (!codeRead(c.slice(0, i) + ch + c.slice(i + 1))) caught++; }
+  assert.ok(caught / all > .9); assert.equal(codeRead('ABC'), null); assert.equal(codeRead('!!!!!'), null);
 });
 console.log(passed + ' passed');

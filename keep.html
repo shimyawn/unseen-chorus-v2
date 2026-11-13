@@ -2,122 +2,107 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F4EF">
 <meta name="robots" content="noindex">
 <title>CLOSER — an aura, kept</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
-<style>
-  /* The permanent page (Hayeon, 9 Nov): a static page, its whole state in the #hash (js/keep.js). No server, no expiry.
-     Published to GitHub Pages by scripts/publish-keep.sh. Same paper and type as name.html. */
-  * { box-sizing:border-box; }
-  :root { --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.62); --faint:rgba(20,24,36,.4); --line:rgba(20,24,36,.14); --mono:'IBM Plex Mono',ui-monospace,monospace; --voice:'Instrument Serif',Georgia,serif; }
-  html, body { margin:0; min-height:100%; background:var(--paper); color:var(--ink); font:16px/1.5 Inter,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif; }
-  main { max-width:460px; margin:0 auto; padding:18px 20px 40px; }
-  .bar { display:flex; justify-content:space-between; font:500 11px var(--mono); letter-spacing:.06em; color:var(--soft); }
-  h1 { font:italic 400 46px/1.02 var(--voice); margin:22px 0 4px; overflow-wrap:anywhere; letter-spacing:-.01em; }
-  #spirit { font:500 12px var(--mono); color:var(--soft); margin:0; min-height:18px; }
-  section { margin-top:26px; }
-  h2 { font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--soft); margin:0 0 10px; padding-top:14px; border-top:1px solid var(--line); }
-  h3 { font:italic 400 28px/1.1 var(--voice); margin:4px 0 10px; }
-  #avatar { display:block; width:100%; aspect-ratio:1/1; border-radius:14px; background:var(--paper); }
-  #fateCv, #cardImg { display:block; width:100%; height:auto; border-radius:12px; }
-  #cardImg { margin-top:14px; box-shadow:0 2px 18px rgba(20,24,36,.12); }
-  #reading p, #fLines p { margin:0 0 10px; font-size:15.5px; }
-  .closing { font:500 11px var(--mono); color:var(--soft); margin-top:12px; }
-  .note { font-size:13px; color:var(--soft); margin:8px 0 0; }
-  button { display:block; width:100%; margin-top:10px; font:500 12px var(--mono); letter-spacing:.06em; text-transform:uppercase; color:var(--paper); background:var(--ink); border:1px solid var(--ink); border-radius:30px; padding:14px; cursor:pointer; min-height:48px; }
-  button:disabled { opacity:.4; }
-  [hidden] { display:none !important; }
-  .met { display:grid; grid-template-columns:96px 1fr; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
-  .met canvas { width:96px; height:72px; border-radius:10px; background:#fff; }
-  .met .line { font:italic 400 19px/1.25 var(--voice); }
-  .small { font:500 11px/1.6 var(--mono); color:var(--faint); margin:26px 0 0; }
-</style>
+<link href="gallery.css" rel="stylesheet">
+<!-- The permanent page (Hayeon, 9 Nov): a static page, its whole state in the #hash (js/keep.js). No server, no expiry.
+     13 Nov: the same small gallery as name.html (js/gallery.js) — the aura as a print, the avatar, and the match with someone's code. -->
 </head>
 <body>
-<main>
-  <div class="bar"><span>CLOSER</span><span>everybody has their own aura</span></div>
-  <h1 id="title">An aura, kept</h1>
-  <p id="spirit"></p>
+<div class="mark"><span>CLOSER</span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></div>
 
-  <section id="none" hidden>
-    <p>This link is incomplete. Scan the code at the exhibition and choose “Keep forever” to make one.</p>
+<main id="plates">
+  <section class="plate" data-k="aura" data-label="The aura">
+    <div class="art"><canvas id="cvAura" class="sheet"></canvas></div>
+    <div class="cap">
+      <h1 class="title" id="title">An aura, kept</h1>
+      <div class="row"><div><p class="meta" id="spirit"></p><p class="meta faint" id="season"></p></div>
+        <button class="link" id="saveAura" type="button" hidden>Save</button></div>
+    </div>
   </section>
-
-  <section id="sAvatar" hidden>
-    <h2>In the world</h2>
-    <canvas id="avatar" width="720" height="720"></canvas>
+  <section class="plate" data-k="avatar" data-label="In the world" hidden>
+    <div class="art"><canvas id="avatar" class="square" width="900" height="900"></canvas></div>
+    <div class="cap"><p class="line" id="doing">In the world.</p><p class="meta">One of the crowd on the wall, 2026.12.10. – 12.18.</p>
+      <div class="acts"><button class="link" id="saveAvatar" type="button">Save</button></div></div>
   </section>
-
-  <section id="reading" hidden>
-    <h2>Why this aura looks like this</h2>
-    <h3 id="rTitle"></h3>
-    <div id="rLines"></div>
-    <p class="closing" id="rClosing"></p>
+  <section class="plate" data-k="match" data-label="Together" hidden>
+    <div class="art"><canvas id="cvPair" class="sheet"></canvas></div>
+    <div class="cap">
+      <div class="codes stay"><div><span class="lab">this code</span><b id="myCode">·····</b></div>
+        <div><span class="lab">their code</span><input id="their" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="·····" aria-label="Their code"></div></div>
+      <p class="line" id="mLine"></p>
+      <p class="meta" id="mSub"></p>
+    </div>
   </section>
-
-  <section id="sFate" hidden>
-    <h2>The aura of fate</h2>
-    <canvas id="fateCv" width="720" height="300"></canvas>
-    <div id="fLines"></div>
-  </section>
-
-  <section id="sMet" hidden>
-    <h2>Who they met</h2>
-    <div id="metList"></div>
-  </section>
-
-  <section id="sCard" hidden>
-    <h2>Keep it</h2>
-    <button id="saveCard" type="button">Save the aura card</button>
-    <div id="cardOut" hidden><img id="cardImg" alt="The aura card"><p class="note">Press and hold the card to save it to your photos.</p></div>
-  </section>
-
-  <section>
-    <h2>CLOSER</h2>
-    <p>Everyone has an aura of their own. Come closer and you can see it; come together and it becomes a world.</p>
-    <p class="note">Shim Yeon 심연 · 2026.12.10. – 12.18.</p>
-  </section>
-  <p class="small">This page keeps nothing on any server: everything it shows is written in its own link. It holds a name, the spirit and who they met — not a birthday.</p>
 </main>
+<nav id="dots"></nav>
+<div id="hint">tap</div>
+
+<div id="sheet"><div class="in">
+  <div class="grip"></div><button class="close" id="close" type="button">Close</button>
+  <section id="none" hidden><p>This link is incomplete. Scan the code at the exhibition and choose “Keep forever” to make one.</p></section>
+  <section id="reading" hidden><h2>Why this aura looks like this</h2><h3 id="rTitle"></h3><div id="rLines"></div><p class="closing" id="rClosing"></p></section>
+  <section id="sFate" hidden><h2>The aura of fate</h2><div id="fLines"></div></section>
+  <section id="sMet" hidden><h2>Who they met</h2><div id="metList"></div></section>
+  <section id="sCard" hidden><h2>Keep it</h2><button class="btn" id="saveCard" type="button">Save the aura card</button></section>
+  <section><h2>CLOSER</h2><p>Everyone has an aura of their own. Come closer and you can see it; come together and it becomes a world.</p>
+    <p class="note">Shim Yeon 심연 · 2026.12.10. – 12.18. This page keeps nothing on any server: everything it shows is written in its own link — a name, the spirit and who they met, never a birthday.</p></section>
+</div></div>
+<div id="viewer" hidden><img alt=""><p>Press and hold to save it to your photos.</p><button class="link" type="button" id="viewerClose">Close</button></div>
+<p id="msg" role="status"></p>
+
 <script type="module">
 import { STEM } from './js/elements.js';
-import { readingFor, meetLine, stemName, fateFor } from './js/reading.js';
+import { readingFor, meetLine, fateFor } from './js/reading.js';
+import { doingOf } from './js/stories.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
-import { makeCard, saveCard } from './js/card.js';
-import { decodeKeep, chartFromKeep, metFromKeep } from './js/keep.js';
-import { SAJU } from './js/saju.js';
-const $ = id => document.getElementById(id);
+import { makeCard } from './js/card.js';
+import { soloPlate } from './js/aura-plate.js';
+import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf } from './js/gallery.js';
+import { decodeKeep, chartFromKeep, metFromKeep, codeFrom, codeShow } from './js/keep.js';
+const $ = id => document.getElementById(id), P = text => { const e = document.createElement('p'); e.textContent = text; return e; };   // visitor-written strings go in as text, never HTML
 const k = decodeKeep(location.hash);
 const seed = (() => { const s = +(new URLSearchParams(location.hash.slice(1)).get('s')); return Number.isInteger(s) && s > 0 && s < 1e6 ? s : 7; })();
-if (!k) { $('none').hidden = false; }
+const chart = k ? chartFromKeep(k) : null, m = k ? { name: k.n || null, stem: k.s, chart } : null;
+const nav = plates($('plates'), $('dots'), { onChange: key => { if (key === 'match') fit($('cvPair')); if (key === 'aura') fit($('cvAura')); } });
+const aura = stage($('cvAura'), () => nav.current() === 'aura');
+aura.set(soloPlate(m ? { stem: m.stem, chart } : { stem: null }, seed));
+const refit = () => { fit($('cvAura')); fit($('cvPair')); }; addEventListener('resize', refit); refit();
+const openSheet = on => document.body.classList.toggle('sheet-open', on);
+$('more').onclick = e => { e.stopPropagation(); openSheet(true); }; $('close').onclick = () => openSheet(false);
+$('sheet').onclick = e => { if (e.target.id === 'sheet') openSheet(false); }; $('viewerClose').onclick = () => { $('viewer').hidden = true; };
+
+if (!m) { $('none').hidden = false; openSheet(true); }
 else {
-  const chart = chartFromKeep(k), m = { name: k.n || null, stem: k.s, chart };
-  const p = text => { const e = document.createElement('p'); e.textContent = text; return e; };   // every visitor-written string goes in as text, never HTML
-  $('title').textContent = m.name || STEM[m.stem].en;
-  document.title = `CLOSER — ${m.name || STEM[m.stem].en}`;
-  $('spirit').textContent = `${stemName(m.stem)} · ${STEM[m.stem].en}` + (chart && chart.term ? ` · born in ${SAJU.TERMS_PLAIN[chart.term.i]}` : '');
-  animateAvatar($('avatar'), personFrom({ stem: m.stem, chart, seed })); $('sAvatar').hidden = false;
+  const l = labelOf(m.stem, chart), code = codeFrom(k, seed);
+  $('title').textContent = m.name || STEM[m.stem].en; document.title = `CLOSER — ${m.name || STEM[m.stem].en}`;
+  $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
+  $('saveAura').onclick = async () => {
+    if (document.fonts) await Promise.all(['italic 80px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
+    await saveImage(printOf(aura.plate(), { title: m.name || STEM[m.stem].en, sub: l.spirit, foot: l.season, right: 'CLOSER · ' + codeShow(code) + ' · 2026' }), 'closer-aura.png', $('viewer'));
+  };
+  animateAvatar($('avatar'), personFrom({ stem: m.stem, chart, seed })); $('doing').textContent = doingOf(m.stem) + '.';
+  $('saveAvatar').onclick = () => saveImage($('avatar'), 'closer-avatar.png', $('viewer'));
+  $('plates').querySelector('[data-k="avatar"]').hidden = false;
+  $('myCode').textContent = codeShow(code); $('plates').querySelector('[data-k="match"]').hidden = false;
+  matchPlate({ canvas: $('cvPair'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match', me: () => ({ stem: m.stem, chart }) });
+  nav.refresh(); refit();
   const r = readingFor(chart, { stem: m.stem });
-  $('rTitle').textContent = r.title; $('rLines').replaceChildren(...r.lines.map(p)); $('rClosing').textContent = r.closing; $('reading').hidden = false;
-  const f = fateFor(chart, { stem: m.stem });
-  $('fLines').replaceChildren(...f.lines.map(p));
-  const cv = $('fateCv'), g = cv.getContext('2d'); g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, cv.width, cv.height);
-  drawAvatar(g, personFrom({ stem: m.stem, chart, seed }), 250, 270, 230, 1.2); drawAvatar(g, personFrom({ stem: f.partner, chart: null, seed: 11 }), 470, 270, 230, 2.4);
-  if (f.need) { g.globalAlpha = .45; drawAvatar(g, personFrom({ stem: f.need, chart: null, seed: 23 }), 640, 260, 150, 3.1); g.globalAlpha = 1; }
-  $('sFate').hidden = false;
+  $('rTitle').textContent = r.title; $('rLines').replaceChildren(...r.lines.map(P)); $('rClosing').textContent = r.closing; $('reading').hidden = false;
+  $('fLines').replaceChildren(...fateFor(chart, { stem: m.stem }).lines.map(P)); $('sFate').hidden = false;
   const met = metFromKeep(k);
-  if (met.length) {
-    $('sMet').hidden = false;
+  if (met.length) { $('sMet').hidden = false;
     for (const x of met) {
       const row = document.createElement('div'), c = document.createElement('canvas'), line = document.createElement('div');
       row.className = 'met'; c.width = 192; c.height = 144; line.className = 'line'; line.textContent = meetLine(x); row.append(c, line); $('metList').append(row);
       const h = c.getContext('2d'); h.fillStyle = '#fff'; h.fillRect(0, 0, 192, 144);
       drawAvatar(h, personFrom({ stem: m.stem, chart, seed }), 62, 118, 80, 1.3); drawAvatar(h, personFrom({ stem: x.stem || '甲', chart: null, seed: 31 }), 130, 112, 80, 2.1);
-    }
-  }
+    } }
   $('sCard').hidden = false;
-  $('saveCard').onclick = async () => { $('saveCard').disabled = true; try { await saveCard(await makeCard(m, seed), $('cardImg')); $('cardOut').hidden = false; } finally { $('saveCard').disabled = false; } };
+  $('saveCard').onclick = async () => { $('saveCard').disabled = true; try { await saveImage(await makeCard(m, seed), 'closer-aura-card.png', $('viewer')); } finally { $('saveCard').disabled = false; } };
 }
 </script>
 </body>

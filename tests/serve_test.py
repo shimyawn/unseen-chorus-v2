@@ -171,6 +171,18 @@ def phone_files():
     for f in ("/js/saju.js", "/js/reading.js", "/js/avatar.js"):
         assert f in serve.PHONE_FILES, f
     assert not [f for f in serve.PHONE_FILES if "data" in f or f.endswith(".py")], "phones never reach the record or the server"
+    # everything name.html loads, followed through its imports, is reachable from a phone
+    import re
+    seen, todo = set(), ["/name.html"]
+    while todo:
+        f = todo.pop(); seen.add(f)
+        text = open(os.path.join(base, f.lstrip("/")), encoding="utf-8").read()
+        refs = re.findall(r"(?:from|import)\s*['\"](\./[^'\"]+)['\"]|href=\"([^\"#:]+\.css)\"", text)
+        for a, b in refs:
+            r = os.path.normpath(os.path.join(os.path.dirname(f), a or b)).replace(os.sep, "/")
+            assert r in serve.PHONE_FILES, (f, r)
+            if r not in seen and r.endswith((".js", ".html")):
+                todo.append(r)
 
 
 test("Version NEW: every file the phone page needs is reachable, and nothing else", phone_files)

@@ -78,3 +78,30 @@ export function metFromKeep(k) {
     return { name: name || null, stem: stem || null, me: 'A', outer: { type: OUTER[o] || null, from: fromMe === -1 ? undefined : fromMe ? 'A' : 'B', into: into || undefined }, extra };
   });
 }
+
+// ───────── the match code (Hayeon, 13 Nov): five characters on the phone, typed into someone else's phone to see the two auras together ─────────
+// It carries three stems only — the day stem (who you are), the month stem (what you show) and the year stem (what you wear) — plus a salt from
+// the visitor's own code so two people with the same stems still get different codes, and a check digit against typos. Never a branch, never a date.
+const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';   // 32 characters, no I L O U
+const SALT = 2048, CHECK = 13;
+const sIdx = s => STEMS.indexOf(s), chk = (p, salt) => (p * 7 + salt * 3 + 5) % CHECK;
+/** a kept object (keepFrom) and the visitor's seed → 'K7Q2M' */
+export function codeFrom(k, seed = 0) {
+  if (!k || !isStem(k.s)) return null;
+  const p = (sIdx(k.s) * 11 + (isStem(k.m) ? sIdx(k.m) : 10)) * 11 + (isStem(k.y) ? sIdx(k.y) : 10), salt = Math.abs(Math.floor(seed)) % SALT;
+  let n = (p * SALT + salt) * CHECK + chk(p, salt), out = '';
+  for (let i = 0; i < 5; i++) { out = ALPHA[n % 32] + out; n = Math.floor(n / 32); }
+  return out;
+}
+/** what someone typed → { s, m?, y? } or null (wrong length, unknown character or a failed check) */
+export function codeRead(str) {
+  const t = String(str || '').toUpperCase().replace(/[\s·.\-_]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V');
+  if (t.length !== 5) return null;
+  let n = 0; for (const ch of t) { const i = ALPHA.indexOf(ch); if (i < 0) return null; n = n * 32 + i; }
+  const c = n % CHECK, rest = Math.floor(n / CHECK), salt = rest % SALT, p = Math.floor(rest / SALT);
+  if (p >= 1210 || chk(p, salt) !== c) return null;
+  const d = Math.floor(p / 121), m = Math.floor(p / 11) % 11, y = p % 11, out = { s: STEMS[d] };
+  if (m < 10) out.m = STEMS[m]; if (y < 10) out.y = STEMS[y];
+  return out;
+}
+export const codeShow = c => c ? c.slice(0, 3) + ' ' + c.slice(3) : '';
