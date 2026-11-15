@@ -41,7 +41,11 @@ test('outside input is checked', () => {
 test('the match code: five characters, every stem combination reads back, typos mostly caught, no branch in it', () => {
   const S = '甲乙丙丁戊己庚辛壬癸';
   for (const d of S) for (const mo of [...S, undefined]) for (const y of [...S, undefined]) for (const seed of [0, 77, 2047, 99999]) {
-    const c = codeFrom({ s: d, m: mo, y }, seed); assert.match(c, /^[0-9A-HJKMNP-TV-Z]{5}$/); assert.deepEqual(codeRead(c), { s: d, ...(mo ? { m: mo } : {}), ...(y ? { y } : {}) }); }
+    const c = codeFrom({ s: d, m: mo, y }, seed); assert.match(c, /^[0-9A-HJKMNP-TV-Z]{5}$/); const back = codeRead(c); delete back.mi; assert.deepEqual(back, { s: d, ...(mo ? { m: mo } : {}), ...(y ? { y } : {}) }); }
+  // the month comes back for every real birthday (寅…丑), so the other phone knows the season
+  for (const [yy, mm, dd] of [[1995, 1, 10], [1995, 3, 12], [2001, 12, 20], [1988, 2, 2], [1990, 8, 30], [2003, 11, 30]]) {
+    const C2 = SAJU.chart(yy, mm, dd), k2 = keepFrom({ stem: C2.pillars.day[0], chart: { year: C2.pillars.year, month: C2.pillars.month, day: C2.pillars.day, term: C2.term, useful: C2.useful } });
+    const r2 = codeRead(codeFrom(k2, 999)); assert.equal(r2.mi, ('子丑寅卯辰巳午未申酉戌亥'.indexOf(C2.pillars.month[1]) + 10) % 12, `${yy}-${mm}-${dd}`); }
   const c = codeFrom(keepFrom(m), 1234); assert.deepEqual(codeRead(c.toLowerCase().slice(0, 3) + ' ' + c.slice(3)), codeRead(c));
   let caught = 0, all = 0; for (let i = 0; i < 5; i++) for (const ch of '0123456789ABCDEFGHJKMNPQRSTVWXYZ') if (ch !== c[i]) { all++; if (!codeRead(c.slice(0, i) + ch + c.slice(i + 1))) caught++; }
   assert.ok(caught / all > .9); assert.equal(codeRead('ABC'), null); assert.equal(codeRead('!!!!!'), null);

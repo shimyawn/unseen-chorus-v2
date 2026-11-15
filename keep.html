@@ -15,10 +15,12 @@
 <div class="mark"><span>CLOSER</span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></div>
 
 <main id="plates">
-  <section class="plate" data-k="aura" data-label="The aura">
+  <section class="plate aura" data-k="aura" data-label="The aura">
     <div class="art"><canvas id="cvAura" class="sheet"></canvas></div>
     <div class="cap">
       <h1 class="title" id="title">An aura, kept</h1>
+      <p class="line poem" id="poem"></p>
+      <p class="calling" id="calling"></p>
       <div class="row"><div><p class="meta" id="spirit"></p><p class="meta faint" id="season"></p></div>
         <button class="link" id="saveAura" type="button" hidden>Save</button></div>
     </div>
@@ -60,8 +62,7 @@ import { readingFor, meetLine, fateFor } from './js/reading.js';
 import { doingOf } from './js/stories.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
 import { makeCard } from './js/card.js';
-import { soloPlate } from './js/aura-plate.js';
-import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf } from './js/gallery.js';
+import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf } from './js/gallery.js';
 import { decodeKeep, chartFromKeep, metFromKeep, codeFrom, codeShow } from './js/keep.js';
 const $ = id => document.getElementById(id), P = text => { const e = document.createElement('p'); e.textContent = text; return e; };   // visitor-written strings go in as text, never HTML
 const k = decodeKeep(location.hash);
@@ -69,7 +70,7 @@ const seed = (() => { const s = +(new URLSearchParams(location.hash.slice(1)).ge
 const chart = k ? chartFromKeep(k) : null, m = k ? { name: k.n || null, stem: k.s, chart } : null;
 const nav = plates($('plates'), $('dots'), { onChange: key => { if (key === 'match') fit($('cvPair')); if (key === 'aura') fit($('cvAura')); } });
 const aura = stage($('cvAura'), () => nav.current() === 'aura');
-aura.set(soloPlate(m ? { stem: m.stem, chart } : { stem: null }, seed));
+const art = soloArt(m ? { stem: m.stem, chart } : { stem: null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art);
 const refit = () => { fit($('cvAura')); fit($('cvPair')); }; addEventListener('resize', refit); refit();
 const openSheet = on => document.body.classList.toggle('sheet-open', on);
 $('more').onclick = e => { e.stopPropagation(); openSheet(true); }; $('close').onclick = () => openSheet(false);
@@ -79,16 +80,17 @@ if (!m) { $('none').hidden = false; openSheet(true); }
 else {
   const l = labelOf(m.stem, chart), code = codeFrom(k, seed);
   $('title').textContent = m.name || STEM[m.stem].en; document.title = `CLOSER — ${m.name || STEM[m.stem].en}`;
+  const id = identityOf(m.stem, chart); $('poem').textContent = id.title; $('calling').textContent = id.calling;
   $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
   $('saveAura').onclick = async () => {
     if (document.fonts) await Promise.all(['italic 80px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
-    await saveImage(printOf(aura.plate(), { title: m.name || STEM[m.stem].en, sub: l.spirit, foot: l.season, right: 'CLOSER · ' + codeShow(code) + ' · 2026' }), 'closer-aura.png', $('viewer'));
+    await saveImage(printOf(aura.plate(), { title: m.name || STEM[m.stem].en, line: id.title + ' ' + id.calling, sub: l.spirit + (l.season ? ' · ' + l.season : ''), right: 'CLOSER · ' + codeShow(code) + ' · 2026' }), 'closer-aura.png', $('viewer'));
   };
   animateAvatar($('avatar'), personFrom({ stem: m.stem, chart, seed })); $('doing').textContent = doingOf(m.stem) + '.';
   $('saveAvatar').onclick = () => saveImage($('avatar'), 'closer-avatar.png', $('viewer'));
   $('plates').querySelector('[data-k="avatar"]').hidden = false;
   $('myCode').textContent = codeShow(code); $('plates').querySelector('[data-k="match"]').hidden = false;
-  matchPlate({ canvas: $('cvPair'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match', me: () => ({ stem: m.stem, chart }) });
+  matchPlate({ canvas: $('cvPair'), plateEl: $('plates').querySelector('[data-k="match"]'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match', me: () => ({ stem: m.stem, chart }) });
   nav.refresh(); refit();
   const r = readingFor(chart, { stem: m.stem });
   $('rTitle').textContent = r.title; $('rLines').replaceChildren(...r.lines.map(P)); $('rClosing').textContent = r.closing; $('reading').hidden = false;

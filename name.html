@@ -14,10 +14,12 @@
 <div class="mark"><span>CLOSER</span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></div>
 
 <main id="plates">
-  <section class="plate" data-k="aura" data-label="Your aura">
+  <section class="plate aura" data-k="aura" data-label="Your aura">
     <div class="art"><canvas id="cvAura" class="sheet"></canvas></div>
     <div class="cap">
       <h1 class="title" id="title">One moment…</h1>
+      <p class="line poem" id="poem"></p>
+      <p class="calling" id="calling"></p>
       <div class="row"><div><p class="meta" id="spirit"></p><p class="meta faint" id="season"></p></div>
         <button class="link" id="saveAura" type="button" hidden>Save</button></div>
     </div>
@@ -108,8 +110,7 @@ import { storyFor, doingOf } from './js/stories.js';
 import { readingFor, meetLine, fateFor } from './js/reading.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
 import { makeCard } from './js/card.js';
-import { soloPlate } from './js/aura-plate.js';
-import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf } from './js/gallery.js';
+import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf } from './js/gallery.js';
 import { KEEP_BASE, keepFrom, keepLink, codeFrom, codeShow } from './js/keep.js';
 const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
@@ -125,23 +126,24 @@ const seed = seedOf(code);
 // ───────── the plates ─────────
 const nav = plates($('plates'), $('dots'), { onChange: k => { if (k === 'match') fit($('cvPair')); if (k === 'aura') fit($('cvAura')); } });
 const aura = stage($('cvAura'), () => nav.current() === 'aura');
-aura.set(soloPlate({ stem: null }, seed));
-const match = matchPlate({ canvas: $('cvPair'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match',
+aura.set(soloArt({ stem: null }, seed));
+const match = matchPlate({ canvas: $('cvPair'), plateEl: $('plates').querySelector('[data-k="match"]'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match',
   me: () => last && STEM[last.stem] ? { stem: last.stem, chart: last.chart || null } : null });
 const refit = () => { fit($('cvAura')); fit($('cvPair')); };
 addEventListener('resize', refit); refit();
 
 function renderAura(m){
   const key = JSON.stringify([m.stem, m.chart]); if (key === auraKey) return; auraKey = key;
-  aura.set(soloPlate({ stem: m.stem, chart: m.chart || null }, seed));
-  const l = labelOf(m.stem, m.chart); $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
+  const art = soloArt({ stem: m.stem, chart: m.chart || null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art);
+  const l = labelOf(m.stem, m.chart), id = identityOf(m.stem, m.chart || null);
+  $('poem').textContent = id.title; $('calling').textContent = id.calling; $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
   const k = keepFrom(m), c = k && codeFrom(k, seed); $('myCode').textContent = c ? codeShow(c) : '·····';
   $('plates').querySelector('[data-k="match"]').hidden = !c; match.update(); nav.refresh();
 }
 $('saveAura').onclick = async () => {
   if (!last) return; const l = labelOf(last.stem, last.chart), k = keepFrom(last), c = k && codeFrom(k, seed);
   if (document.fonts) await Promise.all(['italic 80px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
-  const cv = printOf(aura.plate(), { title: last.name || STEM[last.stem].en, sub: l.spirit, foot: l.season, right: 'CLOSER · ' + (c ? codeShow(c) : '') + ' · 2026' });
+  const id = identityOf(last.stem, last.chart || null), cv = printOf(aura.plate(), { title: last.name || STEM[last.stem].en, line: id.title + ' ' + id.calling, sub: l.spirit + (l.season ? ' · ' + l.season : ''), right: 'CLOSER · ' + (c ? codeShow(c) : '') + ' · 2026' });
   await saveImage(cv, 'closer-aura.png', $('viewer'));
 };
 

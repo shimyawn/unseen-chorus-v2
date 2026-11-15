@@ -1,11 +1,14 @@
 // CLOSER — Version NEW: the phone as a small gallery (Hayeon, 13 Nov). Shared by name.html (on the gallery's Wi-Fi) and keep.html (forever).
 // A few plates, one at a time, full screen: tap to turn to the next, swipe back. No bars, no headings — a plate and its label.
-//   I   the aura, a print (js/aura-plate.js)        II  the avatar in the world
+//   I   the aura, an artwork of its own (js/aura-art.js) with the words that go with it (js/poems.js)
+//   II  the avatar in the world
 //   III the photo from the camera                  IV  together: my code, their code, our two auras
-import { soloPlate, pairPlate, run, printOf, PW, PH } from './aura-plate.js';
+import { soloArt, pairArt, run, printOf, css, PW, PH } from './aura-art.js';
+import { identityOf, pairPoem, monthBranch } from './poems.js';
 import { STEM } from './elements.js';
 import { SAJU } from './saju.js';
 import { stemName, fateFor } from './reading.js';
+export { soloArt, identityOf, css };
 import { codeRead } from './keep.js';
 
 const ELN = { wood: 'Wood', fire: 'Fire', earth: 'Earth', metal: 'Metal', water: 'Water' };
@@ -56,30 +59,27 @@ export function labelOf(stem, chart) {
 /** someone's code, read → the person to draw (a kept-style chart: stems only) */
 export function personFromCode(str) {
   const k = codeRead(str); if (!k) return null;
-  const chart = k.m && k.y ? { day: [k.s, null], month: [k.m, null], year: [k.y, null], floor: k.m, term: null, kept: true } : null;
+  const chart = k.m && k.y ? { day: [k.s, null], month: [k.m, Number.isInteger(k.mi) ? monthBranch(k.mi) : null], year: [k.y, null], mi: k.mi, floor: k.m, term: null, kept: true } : null;
   return { stem: k.s, chart };
 }
 /** what our two day stems do together, in a line and a quiet second line */
 export function matchWords(me, them) {
-  const o = SAJU.stemRelation(me.stem, them.stem), f = fateFor(me.chart && me.chart.day ? me.chart : null, { stem: me.stem });
-  let line;
-  if (o.type === '合') line = `Together you fuse into ${ELN[o.into]}.`;
-  else if (o.type === '生') line = o.from === 'A' ? 'You feed their light, and it blooms.' : 'They feed your light, and you bloom.';
-  else if (o.type === '剋') line = o.from === 'A' ? 'Your colour holds theirs.' : 'Their colour holds yours.';
-  else if (o.type === '沖') line = 'You spring apart — and spark.';
-  else line = 'The same element: you pulse as one.';
-  const extra = [];
+  const w = pairPoem(me.stem, them.stem), f = fateFor(me.chart && me.chart.day ? me.chart : null, { stem: me.stem }), extra = [];
   if (f.partner === them.stem) extra.push('the aura of fate');
   else if (f.need && SAJU.stemEl(f.need) === SAJU.stemEl(them.stem)) extra.push('they carry what you need');
-  return { line, sub: `${stemName(me.stem)} × ${stemName(them.stem)}` + (extra.length ? ' · ' + extra.join(' · ') : ''), rel: o };
+  return { line: w.line, sub: `${stemName(me.stem)} × ${stemName(them.stem)}` + (extra.length ? ' · ' + extra.join(' · ') : ''), rel: w };
 }
+/** a plate's own background follows its artwork's colours, so the colour fills the whole screen */
+export function paint(plateEl, art) {
+  if (art && art.pa && art.pb) { plateEl.style.background = `linear-gradient(90deg, ${css(art.pa.fill.mid)} 30%, ${css(art.pb.fill.mid)} 70%)`; return; }
+  const f = art && (art.fill || (art.pa || art.pb || {}).fill); plateEl.style.background = f ? `linear-gradient(${css(f.top)} 0%, ${css(f.mid)} 50%, ${css(f.bot)} 100%)` : ''; }
 
 /** wire the match plate: their code in, the two auras out */
-export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, words = { idle: 'Two auras, side by side.', ask: 'Ask for their code and type it in.', bad: 'That code doesn’t read — check it with them.' } }) {
+export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, plateEl = null, words = { idle: 'Two auras, side by side.', ask: 'Ask for their code and type it in.', bad: 'That code doesn’t read — check it with them.' } }) {
   const st = stage(canvas, isOn); let who = me(), last = '';
   const show = them => {
     const m = who && who.stem ? who : { stem: null };
-    st.set(pairPlate(m, them || { stem: null }, mySeed, them ? them.seed : 5));
+    const art = pairArt(m, them || { stem: null }, mySeed, them ? them.seed : 5); st.set(art); if (plateEl) paint(plateEl, art);
     if (them && m.stem) { const w = matchWords(m, them); line.textContent = w.line; sub.textContent = w.sub; }
     else { line.textContent = words.idle; sub.textContent = words.ask; }
   };

@@ -80,28 +80,33 @@ export function metFromKeep(k) {
 }
 
 // ───────── the match code (Hayeon, 13 Nov): five characters on the phone, typed into someone else's phone to see the two auras together ─────────
-// It carries three stems only — the day stem (who you are), the month stem (what you show) and the year stem (what you wear) — plus a salt from
-// the visitor's own code so two people with the same stems still get different codes, and a check digit against typos. Never a branch, never a date.
+// It carries three stems only — the day stem (who you are), the month stem (what you show) and the year stem (what you wear) — and one bit that
+// tells 寅/卯 from 子/丑 (the month stem and the year stem already fix the month up to that), so the other phone can draw the season you were born in.
+// Plus a salt from the visitor's own code (two people with the same stems still get different codes) and a check digit against typos.
+// Never a day branch, never a date: the birthday cannot be worked back out of it.
 const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';   // 32 characters, no I L O U
-const SALT = 2048, CHECK = 13;
+const SALT = 1024, CHECK = 13, START = [2, 4, 6, 8, 0];   // 五虎遁: the month stem of 寅 in a year whose stem is 甲己, 乙庚, 丙辛, 丁壬, 戊癸
 const sIdx = s => STEMS.indexOf(s), chk = (p, salt) => (p * 7 + salt * 3 + 5) % CHECK;
 /** a kept object (keepFrom) and the visitor's seed → 'K7Q2M' */
 export function codeFrom(k, seed = 0) {
   if (!k || !isStem(k.s)) return null;
-  const p = (sIdx(k.s) * 11 + (isStem(k.m) ? sIdx(k.m) : 10)) * 11 + (isStem(k.y) ? sIdx(k.y) : 10), salt = Math.abs(Math.floor(seed)) % SALT;
+  const late = Number.isInteger(k.t) && Math.floor(k.t / 2) >= 10 ? 1 : 0;
+  const p = ((sIdx(k.s) * 11 + (isStem(k.m) ? sIdx(k.m) : 10)) * 11 + (isStem(k.y) ? sIdx(k.y) : 10)) * 2 + late, salt = Math.abs(Math.floor(seed)) % SALT;
   let n = (p * SALT + salt) * CHECK + chk(p, salt), out = '';
   for (let i = 0; i < 5; i++) { out = ALPHA[n % 32] + out; n = Math.floor(n / 32); }
   return out;
 }
-/** what someone typed → { s, m?, y? } or null (wrong length, unknown character or a failed check) */
+/** what someone typed → { s, m?, y?, mi? } or null (wrong length, unknown character or a failed check). mi: the month from 寅 (0) to 丑 (11) */
 export function codeRead(str) {
   const t = String(str || '').toUpperCase().replace(/[\s·.\-_]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/U/g, 'V');
   if (t.length !== 5) return null;
   let n = 0; for (const ch of t) { const i = ALPHA.indexOf(ch); if (i < 0) return null; n = n * 32 + i; }
   const c = n % CHECK, rest = Math.floor(n / CHECK), salt = rest % SALT, p = Math.floor(rest / SALT);
-  if (p >= 1210 || chk(p, salt) !== c) return null;
-  const d = Math.floor(p / 121), m = Math.floor(p / 11) % 11, y = p % 11, out = { s: STEMS[d] };
+  if (p >= 2420 || chk(p, salt) !== c) return null;
+  const late = p % 2, q = Math.floor(p / 2), d = Math.floor(q / 121), m = Math.floor(q / 11) % 11, y = q % 11, out = { s: STEMS[d] };
   if (m < 10) out.m = STEMS[m]; if (y < 10) out.y = STEMS[y];
+  if (m < 10 && y < 10) { const x = (m - START[y % 5] + 10) % 10; if (late && x >= 2) return null; out.mi = x + late * 10; }
+  else if (late) return null;
   return out;
 }
 export const codeShow = c => c ? c.slice(0, 3) + ' ' + c.slice(3) : '';

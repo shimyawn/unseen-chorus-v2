@@ -13,7 +13,7 @@ OUT="${1:-_keep-site}"
 mkdir -p "$OUT/js" "$OUT/vendor/fonts"
 cp keep.html "$OUT/keep.html"
 cp gallery.css "$OUT/gallery.css"
-for f in keep card avatar reading saju stories elements gallery aura-plate camera-aura camera-face; do cp "js/$f.js" "$OUT/js/$f.js"; done
+for f in keep card avatar reading saju stories elements gallery aura-art poems camera-aura camera-face; do cp "js/$f.js" "$OUT/js/$f.js"; done
 cp vendor/fonts/fonts.css "$OUT/vendor/fonts/"
 for f in vendor/fonts/*.woff2; do case "$f" in *Gaegu*) ;; *) cp "$f" "$OUT/vendor/fonts/";; esac; done
 [ -f "$OUT/index.html" ] || printf '<!doctype html><meta charset="utf-8"><title>CLOSER</title><meta name="robots" content="noindex"><p style="font:16px Inter,sans-serif;padding:24px">CLOSER — Shim Yeon, 2026.12.10.–12.18.</p>\n' > "$OUT/index.html"
