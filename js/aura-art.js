@@ -418,8 +418,10 @@ export function printOf(art, label, { w = 1500, t = 7.3 } = {}) {
   const k = w / PW, foot = 260 * k, c = document.createElement('canvas'); c.width = w; c.height = Math.round(PH * k + foot); const g = c.getContext('2d');
   g.fillStyle = DARK ? '#05060a' : `rgb(${PAPER})`; g.fillRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, 0, 0); art.draw(g, t); g.setTransform(1, 0, 0, 1, 0, 0);
   const ink2 = DARK ? '#F3F0E8' : '#141824', L = 80 * k, y0 = PH * k + 30 * k;
-  g.fillStyle = ink2; g.textAlign = 'left'; g.font = `italic ${80 * k}px "Instrument Serif", Georgia, serif`; g.fillText(label.title || '', L, y0 + 70 * k);
-  g.font = `italic ${36 * k}px "Instrument Serif", Georgia, serif`; g.globalAlpha = .8; g.fillText(label.line || '', L, y0 + 122 * k);
+  const serif = label.cjk ? `"Noto Serif TC", "Noto Serif KR", "AppleMyungjo", "Songti TC", serif` : `"Instrument Serif", Georgia, serif`, it = label.cjk ? '' : 'italic ';
+  g.fillStyle = ink2; g.textAlign = 'left'; g.font = `${it}${label.cjk ? 64 : 80}px ${serif}`.replace(/(\d+)px/, (_, n) => n * k + 'px'); g.fillText(label.title || '', L, y0 + 70 * k);
+  let fs = (label.cjk ? 28 : 36) * k; g.font = `${it}${fs}px ${serif}`; while (g.measureText(label.line || '').width > c.width - 2 * L && fs > 14 * k) { fs -= k; g.font = `${it}${fs}px ${serif}`; }
+  g.globalAlpha = .8; g.fillText(label.line || '', L, y0 + 122 * k);
   g.globalAlpha = .6; g.font = `500 ${19 * k}px "IBM Plex Mono", monospace`; g.fillText(label.sub || '', L, y0 + 170 * k);
   g.textAlign = 'right'; g.fillText(label.right || '', c.width - L, y0 + 170 * k); g.globalAlpha = 1;
   return c;

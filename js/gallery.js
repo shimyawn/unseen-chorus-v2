@@ -6,10 +6,21 @@
 import { soloArt, pairArt, run, printOf, css, setTheme, PW, PH } from './aura-art.js';
 import { identityOf, pairPoem, monthBranch } from './poems.js';
 import { storyOf } from './story.js';
+import { W as WD, lang, setLang, LANGS } from './words.js';
 import { STEM } from './elements.js';
 import { SAJU } from './saju.js';
 import { stemName, fateFor } from './reading.js';
 export { soloArt, identityOf, css };
+/** English, 繁體中文 or 한국어 (19 Nov): ?lang=, else what this phone chose last time, else the phone's own language. Fills every [data-t]. */
+export function initLang() {
+  let l = new URLSearchParams(location.search).get('lang'); if (!LANGS.includes(l)) { try { l = localStorage.getItem('closer-lang'); } catch (e) { l = null; } }
+  if (!LANGS.includes(l)) { const n = (navigator.language || 'en').toLowerCase(); l = n.startsWith('ko') ? 'ko' : n.startsWith('zh') ? 'zh' : 'en'; }
+  setLang(l); document.documentElement.lang = l === 'zh' ? 'zh-Hant' : l; document.body.classList.remove('lang-en', 'lang-zh', 'lang-ko'); document.body.classList.add('lang-' + l);
+  const U = WD().UI; document.querySelectorAll('[data-t]').forEach(e => { const v = U[e.dataset.t]; if (typeof v === 'string') e.textContent = v; });
+  document.querySelectorAll('[data-lang]').forEach(b => { b.classList.toggle('on', b.dataset.lang === l); b.onclick = ev => { ev.stopPropagation(); try { localStorage.setItem('closer-lang', b.dataset.lang); } catch (e) {}
+    const u = new URL(location.href); u.searchParams.delete('lang'); location.replace(u.toString()); }; });
+  return l;
+}
 /** light or dark (19 Nov): ?theme=dark, else what this phone chose last time. Call before any artwork is made. → 'light' | 'dark' */
 export function initTheme() {
   let t = new URLSearchParams(location.search).get('theme'); if (t !== 'dark' && t !== 'light') { try { t = localStorage.getItem('closer-theme'); } catch (e) { t = null; } }
@@ -63,7 +74,7 @@ export function stage(canvas, isOn) {
 export function labelOf(stem, chart) {
   if (!STEM[stem]) return { spirit: '', season: '' };
   const ti = chart && chart.term ? (Number.isInteger(chart.term) ? chart.term : chart.term.i) : null;
-  return { spirit: `${stemName(stem)} · ${STEM[stem].en}`, season: Number.isInteger(ti) ? `born in ${SAJU.TERMS_PLAIN[ti]}` : '' };
+  const w = WD(); return { spirit: `${stemName(stem)} · ${w.SPIRIT[stem]}`, season: Number.isInteger(ti) ? w.bornIn(w.TERM[ti]) : '' };
 }
 
 /** someone's code, read → the person to draw (a kept-style chart: stems only) */
@@ -74,9 +85,9 @@ export function personFromCode(str) {
 }
 /** what our two day stems do together, in a line and a quiet second line */
 export function matchWords(me, them) {
-  const w = pairPoem(me.stem, them.stem), f = fateFor(me.chart && me.chart.day ? me.chart : null, { stem: me.stem }), extra = [];
-  if (f.partner === them.stem) extra.push('the aura of fate');
-  else if (f.need && SAJU.stemEl(f.need) === SAJU.stemEl(them.stem)) extra.push('they carry what you need');
+  const w = pairPoem(me.stem, them.stem), f = fateFor(me.chart && me.chart.day ? me.chart : null, { stem: me.stem }), extra = [], wd = WD();
+  if (f.partner === them.stem) extra.push(wd.fate);
+  else if (f.need && SAJU.stemEl(f.need) === SAJU.stemEl(them.stem)) extra.push(wd.carries);
   return { line: w.line, sub: `${stemName(me.stem)} × ${stemName(them.stem)}` + (extra.length ? ' · ' + extra.join(' · ') : ''), rel: w };
 }
 /** a plate's own background follows its artwork's colours, so the colour fills the whole screen */
@@ -85,7 +96,7 @@ export function paint(plateEl, art) {
   const f = art && (art.fill || (art.pa || art.pb || {}).fill); plateEl.style.background = f ? `linear-gradient(${css(f.top)} 0%, ${css(f.mid)} 50%, ${css(f.bot)} 100%)` : ''; }
 
 /** wire the match plate: their code in, the two auras out */
-export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, plateEl = null, words = { idle: 'Two auras, side by side.', ask: 'Ask for their code and type it in.', bad: 'That code doesn’t read — check it with them.' } }) {
+export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, plateEl = null, words = WD().UI }) {
   const st = stage(canvas, isOn); let who = me(), last = '';
   const show = them => {
     const m = who && who.stem ? who : { stem: null };

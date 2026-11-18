@@ -11,17 +11,17 @@
      The page before it (one long scroll) is kept in git history; everything it did is still here, in the plates or in the sheet. -->
 </head>
 <body>
-<div class="mark"><span>CLOSER</span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></div>
+<div class="mark"><span>CLOSER</span><span class="right"><span class="langs"><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中</button><button type="button" data-lang="ko">한</button></span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></span></div>
 
 <main id="plates">
   <section class="plate aura" data-k="aura" data-label="Your aura">
     <div class="art"><canvas id="cvAura" class="sheet"></canvas></div>
     <div class="cap">
-      <h1 class="title" id="title">One moment…</h1>
+      <h1 class="title" id="title" data-t="moment">One moment…</h1>
       <p class="line poem" id="poem"></p>
       <p class="calling" id="calling"></p>
       <div class="row"><div><p class="meta" id="spirit"></p><p class="meta faint" id="season"></p></div>
-        <button class="link" id="saveAura" type="button" hidden>Save</button></div>
+        <button class="link" id="saveAura" type="button" hidden data-t="save">Save</button></div>
     </div>
   </section>
 
@@ -37,43 +37,43 @@
   <section class="plate" data-k="avatar" data-label="You, in the world" hidden>
     <div class="art"><canvas id="avatar" class="square" width="900" height="900"></canvas></div>
     <div class="cap">
-      <p class="line" id="nowWho">You, in the world.</p>
+      <p class="line" id="nowWho" data-t="inWorld">You, in the world.</p>
       <p class="meta" id="nowTxt"></p>
-      <div class="acts"><button class="pill" id="enter" type="button" hidden>Enter the world now</button><button class="pill" id="dance" type="button" hidden>Find me ✦</button>
-        <button class="link" id="saveAvatar" type="button">Save</button></div>
+      <div class="acts"><button class="pill" id="enter" type="button" hidden data-t="enter">Enter the world now</button><button class="pill" id="dance" type="button" hidden data-t="findMe">Find me ✦</button>
+        <button class="link" id="saveAvatar" type="button" data-t="save">Save</button></div>
     </div>
   </section>
 
   <section class="plate" data-k="photo" data-label="Your photo" hidden>
     <div class="art"><img id="photo" class="photo" alt="Your photo with your aura"></div>
     <div class="cap">
-      <p class="line">The moment you were seen.</p>
+      <p class="line" data-t="moment2">The moment you were seen.</p>
       <p class="meta" id="left"></p>
-      <div class="acts"><a class="link" id="save" download="closer-aura.jpg">Save</a><a class="link" href="#" id="forget">Delete</a></div>
+      <div class="acts"><a class="link" id="save" download="closer-aura.jpg" data-t="save">Save</a><a class="link" href="#" id="forget" data-t="del">Delete</a></div>
     </div>
   </section>
 
   <section class="plate" data-k="match" data-label="Together" hidden>
     <div class="art"><canvas id="cvPair" class="sheet"></canvas></div>
     <div class="cap">
-      <div class="codes stay"><div><span class="lab">your code</span><b id="myCode">·····</b></div>
-        <div><span class="lab">their code</span><input id="their" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="·····" aria-label="Their code"></div></div>
+      <div class="codes stay"><div><span class="lab" data-t="yourCode">your code</span><b id="myCode">·····</b></div>
+        <div><span class="lab" data-t="theirCode">their code</span><input id="their" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="·····" aria-label="Their code"></div></div>
       <p class="line" id="mLine"></p>
       <p class="meta" id="mSub"></p>
     </div>
   </section>
 </main>
 <nav id="dots"></nav>
-<div id="hint">tap</div>
+<div id="hint" data-t="tap">tap</div>
 
 <div id="sheet"><div class="in">
-  <div class="grip"></div><button class="close" id="close" type="button">Close</button>
+  <div class="grip"></div><button class="close" id="close" type="button" data-t="close">Close</button>
   <section id="sTalk" hidden>
-    <h2>Your name on the wall</h2>
+    <h2 data-t="nameH">Your name on the wall</h2>
     <form id="f" autocomplete="off">
-      <label for="name">The name others see, up to 12 characters</label>
+      <label for="name" data-t="nameL">The name others see, up to 12 characters</label>
       <input id="name" name="name" type="text" maxlength="24" autocapitalize="words" enterkeyhint="send" required>
-      <button id="send" class="btn quiet" type="submit">Change my name</button>
+      <button id="send" class="btn quiet" type="submit" data-t="nameB">Change my name</button>
     </form>
     <!-- Version B's messages: kept, off by default in Version NEW (MESSAGES below) -->
     <form id="fsay" autocomplete="off" hidden style="margin-top:18px">
@@ -83,44 +83,41 @@
       <button id="sayAll" class="btn quiet" type="button">Send to everyone</button>
     </form>
   </section>
-  <section id="reading" hidden>
-    <h2>Why your aura looks like this</h2>
-    <h3 id="rTitle"></h3>
-    <div id="rLines"></div>
-    <p class="closing" id="rClosing"></p>
-  </section>
   <section id="sFate" hidden>
-    <h2>Your aura of fate</h2>
+    <h2 data-t="fateH">Your aura of fate</h2>
     <div id="fLines"></div>
   </section>
   <section id="sMet" hidden>
-    <h2>Who you met</h2>
+    <h2 data-t="metH">Who you met</h2>
     <div id="metList"></div>
   </section>
   <section id="sCard" hidden>
-    <h2>Keep it</h2>
-    <p class="note">This page lives on the gallery's Wi-Fi only.</p>
-    <button class="btn" id="saveCard" type="button">Save my aura card</button>
-    <button class="btn quiet" id="keepLink" type="button">Keep forever · a link</button>
-    <div id="keepOut" hidden><p class="note"><a id="keepUrl" href="#" target="_blank" rel="noopener"></a></p><p class="note" id="keepHint">A page of your aura that never expires. It holds your name, your spirit and who you met — not your birthday.</p></div>
+    <h2 data-t="keepH">Keep it</h2>
+    <p class="note" data-t="keepNote">This page lives on the gallery's Wi-Fi only.</p>
+    <button class="btn" id="saveCard" type="button" data-t="saveCard">Save my aura card</button>
+    <button class="btn quiet" id="keepLink" type="button" data-t="keepLink">Keep forever · a link</button>
+    <div id="keepOut" hidden><p class="note"><a id="keepUrl" href="#" target="_blank" rel="noopener"></a></p><p class="note" id="keepHint" data-t="keepHint">A page of your aura that never expires. It holds your name, your spirit and who you met — not your birthday.</p></div>
   </section>
   <section>
-    <h2>Your photo and your name</h2>
-    <p class="note">A copy of your photo is kept for the exhibition's record, with your name, your spirit and the season you were born in. Your birthday is never kept. Delete, on the photo, removes the kept copy too. Your photo stays on this page for 15 minutes. A name you send appears on the wall where everyone can see it.</p>
+    <h2 data-t="photoH">Your photo and your name</h2>
+    <p class="note" data-t="photoNote">A copy of your photo is kept for the exhibition's record, with your name, your spirit and the season you were born in. Your birthday is never kept. Delete, on the photo, removes the kept copy too. Your photo stays on this page for 15 minutes. A name you send appears on the wall where everyone can see it.</p>
   </section>
 </div></div>
-<div id="viewer" hidden><img alt=""><p>Press and hold to save it to your photos.</p><button class="link" type="button" id="viewerClose">Close</button></div>
+<div id="viewer" hidden><img alt=""><p data-t="holdSave">Press and hold to save it to your photos.</p><button class="link" type="button" id="viewerClose" data-t="close">Close</button></div>
 <p id="msg" role="status"></p>
 
 <script type="module">
 import { cleanName, NAME_RULES } from './js/names.js';
 import { STEM } from './js/elements.js';
 import { storyFor, doingOf } from './js/stories.js';
-import { readingFor, meetLine, fateFor } from './js/reading.js';
+import { fateFor, stemName } from './js/reading.js';
+import { W as WD, lang } from './js/words.js';
+import { pairPoem } from './js/poems.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
 import { makeCard } from './js/card.js';
-import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf, initTheme, storyPlate } from './js/gallery.js';
-initTheme();
+import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf, initTheme, storyPlate, initLang } from './js/gallery.js';
+initTheme(); initLang();
+const U = WD().UI, EN = lang() === 'en';
 import { KEEP_BASE, keepFrom, keepLink, codeFrom, codeShow } from './js/keep.js';
 const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
@@ -128,7 +125,7 @@ const POLL_MS = 2500, QUIET_MS = 10000, MAX_WAIT_MS = 15000;
 let msgT = 0;
 const say = (text, err) => { const m = $('msg'); clearTimeout(msgT); m.textContent = text; m.classList.toggle('err', !!err); m.classList.toggle('show', !!text); if (text) msgT = setTimeout(() => m.classList.remove('show'), err ? 6000 : 3800); };
 const send = async body => (await fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...body }) })).status;
-const OFFLINE = 'Can\'t reach the screen. Check that your phone is on the gallery Wi-Fi.';
+const OFFLINE = U.offline;
 let timer = null, stopped = false, photoAt = 0, misses = 0, typing = false, readKey = '', avatarKey = '', auraKey = '', anim = null, sayTarget = null, waitMs = POLL_MS, failures = 0, metKey = '', fateKey = '', last = null, offline = false;
 const seedOf = s => { let h = 7; for (const ch of String(s || 'x')) h = (h * 31 + ch.charCodeAt(0)) % 100000; return h; };
 const seed = seedOf(code);
@@ -147,14 +144,14 @@ function renderAura(m){
   const key = JSON.stringify([m.stem, m.chart]); if (key === auraKey) return; auraKey = key;
   const art = soloArt({ stem: m.stem, chart: m.chart || null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art); story.set({ stem: m.stem, chart: m.chart || null }, seed); nav.refresh();
   const l = labelOf(m.stem, m.chart), id = identityOf(m.stem, m.chart || null);
-  $('poem').textContent = id.title; $('calling').textContent = id.calling; $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
+  $('poem').textContent = id.title; $('calling').textContent = [id.surround, id.guard].filter(Boolean).join(EN ? ' ' : (lang() === 'ko' ? ' ' : '')) || id.calling; $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
   const k = keepFrom(m), c = k && codeFrom(k, seed); $('myCode').textContent = c ? codeShow(c) : '·····';
   $('plates').querySelector('[data-k="match"]').hidden = !c; match.update(); nav.refresh();
 }
 $('saveAura').onclick = async () => {
   if (!last) return; const l = labelOf(last.stem, last.chart), k = keepFrom(last), c = k && codeFrom(k, seed);
   if (document.fonts) await Promise.all(['italic 80px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
-  const id = identityOf(last.stem, last.chart || null), cv = printOf(aura.plate(), { title: last.name || STEM[last.stem].en, line: id.title + ' ' + id.calling, sub: l.spirit + (l.season ? ' · ' + l.season : ''), right: 'CLOSER · ' + (c ? codeShow(c) : '') + ' · 2026' });
+  const id = identityOf(last.stem, last.chart || null), cv = printOf(aura.plate(), { title: last.name || WD().SPIRIT[last.stem], line: id.title + (EN ? ' ' : ' ') + (id.surround || id.calling), cjk: !EN, sub: l.spirit + (l.season ? ' · ' + l.season : ''), right: 'CLOSER · ' + (c ? codeShow(c) : '') + ' · 2026' });
   await saveImage(cv, 'closer-aura.png', $('viewer'));
 };
 
@@ -166,16 +163,9 @@ $('sheet').onclick = e => { if (e.target.id === 'sheet') openSheet(false); };
 $('viewerClose').onclick = () => { $('viewer').hidden = true; };
 
 const P = text => { const p = document.createElement('p'); p.textContent = text; return p; };
-function renderReading(m){
-  const key = JSON.stringify([m.stem, m.chart, m.reason]); if (key === readKey) return; readKey = key;
-  const r = readingFor(m.chart || null, { stem: m.stem });
-  $('rTitle').textContent = r.title; $('rLines').replaceChildren(...r.lines.map(P));
-  if (!m.chart && m.reason) $('rLines').prepend(P(storyFor(m.stem, { born: false, reason: m.reason }).how));
-  $('rClosing').textContent = r.closing; $('reading').hidden = false;
-}
 function renderFate(m){
   const key = JSON.stringify([m.stem, m.chart]); if (key === fateKey) return; fateKey = key;
-  $('fLines').replaceChildren(...fateFor(m.chart || null, { stem: m.stem }).lines.map(P));
+  const f = fateFor(m.chart || null, { stem: m.stem }); $('fLines').replaceChildren(...(f.partner ? [P(`${stemName(f.partner)} · ${WD().SPIRIT[f.partner]}`), P(pairPoem(m.stem, f.partner).line)] : []));
   $('sFate').hidden = false; $('sCard').hidden = false;
 }
 $('saveCard').onclick = async () => {
@@ -188,7 +178,7 @@ $('keepLink').onclick = async () => {
   const url = keepLink(k, keepBase) + '&s=' + seed;
   $('keepOut').hidden = false; $('keepUrl').href = url; $('keepUrl').textContent = url.length > 64 ? url.slice(0, 60) + '…' : url;
   if (navigator.share) { try { await navigator.share({ title: 'My aura — CLOSER', url }); return; } catch (e) {} }
-  try { await navigator.clipboard.writeText(url); $('keepHint').textContent = 'Copied. Paste it into your notes or send it to yourself.'; } catch (e) { $('keepHint').textContent = 'Press and hold the link to copy it.'; }
+  try { await navigator.clipboard.writeText(url); $('keepHint').textContent = U.copied; } catch (e) { $('keepHint').textContent = U.holdCopy; }
 };
 function renderMet(m){
   const list = Array.isArray(m.met) ? m.met : []; const key = JSON.stringify(list); if (key === metKey) return; metKey = key;
@@ -196,7 +186,7 @@ function renderMet(m){
   for (const x of list.slice(0, 6)){
     const row = document.createElement('div'), cv = document.createElement('canvas'), right = document.createElement('div'), line = document.createElement('div'), when = document.createElement('div');
     row.className = 'met'; cv.width = 192; cv.height = 144; line.className = 'line'; when.className = 'when';
-    line.textContent = meetLine(x); when.textContent = x.at ? new Date(x.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · at the centre' : 'at the centre';
+    line.textContent = (x.name ? x.name + ' — ' : '') + (x.stem ? pairPoem(m.stem, x.stem).line : ''); when.textContent = x.at ? new Date(x.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + U.atCentre : U.atCentre;
     right.append(line, when); row.append(cv, right); box.append(row);
     const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 192, 144);
     drawAvatar(g, personFrom({ stem: m.stem, chart: m.chart || null, seed }), 62, 118, 80, 1.3); drawAvatar(g, personFrom({ stem: x.stem || '甲', chart: x.chart || null, seed: seedOf(x.name || x.stem) }), 130, 112, 80, 2.1);
@@ -213,15 +203,15 @@ function renderAvatar(m){
 $('saveAvatar').onclick = () => saveImage($('avatar'), 'closer-avatar.png', $('viewer'));
 function renderWorld(m){
   const inWorld = m.state === 'world', live = inWorld && m.liveLeft > 0;
-  let who = 'You, in the world.', txt = 'Walk out of the frame, and you will walk into the world.';
+  let who = U.inWorld, txt = U.walkOut;
   if (inWorld){
-    if (!live){ who = 'You keep walking in the world.'; txt = 'Find yourself on the wall.'; }
-    else if (m.dancing){ who = 'Look at the wall — you are shining.'; txt = 'Your name is above you for a moment.'; }
-    else if (m.arriving){ who = 'You have arrived.'; txt = 'Your aura is lighting up on the wall.'; }
-    else if (m.waiting){ who = 'Waiting for the centre.'; txt = 'You are next in line to meet someone.'; }
-    else if (m.now){ who = m.now.title; txt = m.now.text; }
-    else if (STEM[m.stem]){ who = doingOf(m.stem) + '.'; txt = 'Walking among the others.'; }
-    if (live) txt += ` · live for ${m.liveLeft >= 60 ? Math.ceil(m.liveLeft / 60) + ' more min' : m.liveLeft + ' more sec'}`;
+    if (!live){ who = U.keepWalking; txt = U.findWall; }
+    else if (m.dancing){ who = U.shining; txt = U.nameAbove; }
+    else if (m.arriving){ who = U.arrived; txt = U.lighting; }
+    else if (m.waiting){ who = U.waitingC; txt = U.next; }
+    else if (m.now && EN){ who = m.now.title; txt = m.now.text; }   // the world's own news is written in English
+    else if (STEM[m.stem]){ who = EN ? doingOf(m.stem) + '.' : U.inWorld; txt = U.walking; }
+    if (live) txt += U.live(m.liveLeft >= 60 ? U.min(Math.ceil(m.liveLeft / 60)) : U.sec(m.liveLeft));
   }
   $('nowWho').textContent = who; $('nowTxt').textContent = txt;
   $('enter').hidden = inWorld; $('dance').hidden = !live; $('dance').disabled = !!m.dancing || !!m.chorus || !!m.teaser;
@@ -233,15 +223,15 @@ function renderWorld(m){
 
 function render(m){
   last = m;
-  if (STEM[m.stem]){ renderAura(m); renderAvatar(m); renderReading(m); renderFate(m); }
+  if (STEM[m.stem]){ renderAura(m); renderAvatar(m); renderFate(m); }   // the reading is now the story plate
   renderMet(m);
-  $('title').textContent = m.name || (STEM[m.stem] ? STEM[m.stem].en : 'Your aura');
+  $('title').textContent = m.name || (STEM[m.stem] ? WD().SPIRIT[m.stem] : U.yourAura);
   $('sTalk').hidden = false;
   if (!typing && !$('name').value && m.typedName) $('name').value = m.typedName;
   const ph = $('plates').querySelector('[data-k="photo"]'), had = !ph.hidden; ph.hidden = !m.photo; if (had !== !ph.hidden) nav.refresh();
   if (m.photo){
     if (photoAt !== m.photoAt){ photoAt = m.photoAt; const url = `/api/photo?c=${code}&v=${photoAt}`; $('photo').src = url; $('save').href = url + '&dl=1'; }
-    $('left').textContent = `Save it soon — it leaves this page in ${Math.ceil(m.photoLeft / 60)} min.`;
+    $('left').textContent = U.leaves(Math.ceil(m.photoLeft / 60));
   }
   renderWorld(m);
 }
@@ -250,7 +240,7 @@ async function poll(){
   try {
     const res = await fetch(`/api/me?c=${code}`);
     failures = 0; if (offline){ offline = false; say(''); }
-    if (res.status === 404){ misses++; if (misses > 2) say('This code has ended. Scan the code on the screen again.', true); if (misses > 20) stopped = true; return schedule(); }
+    if (res.status === 404){ misses++; if (misses > 2) say(U.ended, true); if (misses > 20) stopped = true; return schedule(); }
     if (!res.ok) return schedule();
     misses = 0;
     render(await res.json());
@@ -260,26 +250,26 @@ async function poll(){
 function schedule(){ clearTimeout(timer); if (stopped) return; const wait = Math.min(MAX_WAIT_MS, waitMs * 2 ** Math.min(failures, 3)); timer = setTimeout(poll, wait * (.8 + Math.random() * .4)); }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !stopped) poll(); });
 
-if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = 'Your aura'; say('Please scan the code on the screen again.', true); }
+if (!code || !/^[a-z0-9]{4,16}$/.test(code)){ $('title').textContent = U.yourAura; say(U.rescan, true); }
 else poll();
 
 $('name').addEventListener('focus', () => { typing = true; });
 $('f').onsubmit = async e => {
   e.preventDefault();
   const name = cleanName($('name').value);
-  if (!name) return say(`Please try a different name, up to ${NAME_RULES.maxChars} characters.`, true);
-  $('send').disabled = true; say('Sending…');
-  try { const s = await send({ kind: 'name', name }); say(s === 200 ? `“${name}” is on its way. Look for it on the wall.` : s === 429 ? 'One moment, then try again.' : 'That did not work. Please scan the code again.', s !== 200); } catch (_){ say(OFFLINE, true); }
+  if (!name) return say(U.tryName(NAME_RULES.maxChars), true);
+  $('send').disabled = true; say(U.sending);
+  try { const s = await send({ kind: 'name', name }); say(s === 200 ? U.onWay(name) : s === 429 ? U.wait : U.failed, s !== 200); } catch (_){ say(OFFLINE, true); }
   setTimeout(() => { $('send').disabled = false; }, 1600);
 };
 $('enter').onclick = async () => {
-  $('enter').disabled = true; say('Your aura is on its way…');
-  try { const s = await send({ kind: 'enter' }); say(s === 200 ? 'You are entering the world. Look at the wall!' : 'One moment, then try again.', s !== 200); } catch (_){ say(OFFLINE, true); }
+  $('enter').disabled = true; say(U.entering);
+  try { const s = await send({ kind: 'enter' }); say(s === 200 ? U.entered : U.wait, s !== 200); } catch (_){ say(OFFLINE, true); }
   setTimeout(() => { $('enter').disabled = false; }, 3000);
 };
 $('dance').onclick = async () => {
   $('dance').disabled = true;
-  try { const s = await send({ kind: 'dance' }); say(s === 200 ? 'Look at the wall!' : s === 429 ? 'Catch your breath, then shine again.' : 'You can\'t shine right now.', s !== 200); if (s === 200 && anim) anim.dance(5); } catch (_){ say(OFFLINE, true); }
+  try { const s = await send({ kind: 'dance' }); say(s === 200 ? U.lookWall : s === 429 ? U.breath : U.cantShine, s !== 200); if (s === 200 && anim) anim.dance(5); } catch (_){ say(OFFLINE, true); }
 };
 async function sendMessage(to, who){
   const text = cleanName($('say').value, { ...NAME_RULES, maxChars: 24 });
@@ -296,8 +286,8 @@ $('sayAll').onclick = () => sendMessage('all', 'everyone');
 $('sayOne').onclick = () => { if (sayTarget) sendMessage(sayTarget.pid, sayTarget.who); };
 $('forget').onclick = async e => {
   e.preventDefault();
-  if (!confirm('Delete your photo? The kept copy is removed too.')) return;
-  try { await send({ kind: 'forget' }); $('plates').querySelector('[data-k="photo"]').hidden = true; photoAt = 0; nav.refresh(); say('Your photo is deleted.'); } catch (_){ say(OFFLINE, true); }
+  if (!confirm(U.delQ)) return;
+  try { await send({ kind: 'forget' }); $('plates').querySelector('[data-k="photo"]').hidden = true; photoAt = 0; nav.refresh(); say(U.deleted); } catch (_){ say(OFFLINE, true); }
 };
 </script>
 </body>

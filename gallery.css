@@ -24,6 +24,22 @@ a { color:inherit; }
 /* the corner marks: the work's name, and a quiet way into the rest */
 .mark { position:fixed; top:max(14px, env(safe-area-inset-top)); left:20px; right:20px; display:flex; justify-content:space-between; align-items:center; z-index:5; pointer-events:none;
   font:500 10px var(--mono); letter-spacing:.14em; color:var(--faint); }
+.mark .right { display:flex; align-items:center; gap:10px; }
+.langs { display:flex; gap:2px; pointer-events:auto; }
+.mark .langs button { width:auto; height:30px; padding:0 6px; font:500 10px var(--mono); letter-spacing:.06em; color:var(--faint); justify-content:center; }
+.mark .langs button.on { color:var(--ink); }
+/* 中文 and 한국어: no italics (CJK has none), a serif that has the characters, a little more room between lines */
+body.lang-zh, body.lang-ko { --voice:'Instrument Serif','Noto Serif TC','Noto Serif KR','AppleMyungjo','Songti TC','Nanum Myeongjo',serif; }
+body.lang-zh .cap .title, body.lang-ko .cap .title, body.lang-zh .cap .line, body.lang-ko .cap .line, body.lang-zh #sheet h3, body.lang-ko #sheet h3, body.lang-zh .met .line, body.lang-ko .met .line { font-style:normal; letter-spacing:0; }
+body.lang-zh .cap .line, body.lang-ko .cap .line { font-size:20px; line-height:1.4; font-weight:500; }
+body.lang-zh .story .cap .line, body.lang-ko .story .cap .line { font-size:21px; }
+body.lang-zh .cap .calling, body.lang-ko .cap .calling { line-height:1.6; word-break:keep-all; }
+body.lang-ko .cap .line, body.lang-ko .cap .calling { word-break:keep-all; }
+body.lang-zh .meta, body.lang-ko .meta, body.lang-zh .lab, body.lang-ko .lab, body.lang-zh .link, body.lang-ko .link, body.lang-zh .pill, body.lang-ko .pill,
+body.lang-zh #sheet h2, body.lang-ko #sheet h2, body.lang-zh #sheet .note, body.lang-ko #sheet .note, body.lang-zh #sheet label, body.lang-ko #sheet label, body.lang-zh #sheet .btn, body.lang-ko #sheet .btn,
+body.lang-zh #sheet .close, body.lang-ko #sheet .close, body.lang-zh #hint, body.lang-ko #hint, body.lang-zh #msg, body.lang-ko #msg, body.lang-zh .met .when, body.lang-ko .met .when, body.lang-zh #viewer p, body.lang-ko #viewer p
+  { font-family:var(--sans); letter-spacing:.02em; text-transform:none; }
+body.lang-zh .meta, body.lang-ko .meta { font-size:12px; }
 .mark button { pointer-events:auto; width:40px; height:30px; display:flex; align-items:center; justify-content:flex-end; gap:4px; }
 .mark button i { width:3px; height:3px; border-radius:50%; background:var(--soft); }
 
