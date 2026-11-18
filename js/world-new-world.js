@@ -2,7 +2,9 @@
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
 import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor, seasonCol,
-  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap } from './world-new-art.js';
+  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, isDark } from './world-new-art.js';
+// the ink of words and lines: dark on paper, warm white on the dark theme
+const INK = (a = 1) => isDark() ? `rgba(243,240,232,${a})` : `rgba(20,24,36,${a})`;
 
 export function createWorld({ SAJU, sound = null, storage = null, onEvent = () => {}, now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) } = {}) {
 // sound adapter: { on, call(day, branch, opts), noticed(), meeting(S) } — silent if null
@@ -349,7 +351,7 @@ function drawTeaser(g, t) {
   const e = t - W.teaser.t0, L = CFG.teaserLen / 10;
   for (const [a, b, line] of TEASER_LINES) { const k = win(e, a * L, b * L, (b - a < 1.2 ? .25 : .6) * L); if (!k) continue;
     const cy = line === 'slogan' ? 300 : 260; dotE(g, [44, 30, 96], UW / 2, cy - 10, 720, 150, .85 * k, .2);   // a soft paper glow keeps the words legible
-    g.globalAlpha = k; g.fillStyle = '#141824'; g.textAlign = 'center';
+    g.globalAlpha = k; g.fillStyle = INK(); g.textAlign = 'center';
     if (line === 'slogan') { g.font = '600 150px Inter, sans-serif'; g.fillText('CLOSER', UW / 2, cy + 10); g.font = 'italic 52px "Instrument Serif"'; g.fillText('everybody has their own aura', UW / 2, cy + 78); }
     else if (line === 'dates') { g.font = '500 40px "IBM Plex Mono"'; g.fillText('2026.12.10. – 2026.12.18.', UW / 2, cy + 34); }
     else if (line === 'artist') { g.font = '600 64px Inter, sans-serif'; g.fillText('SHIM YEON', UW / 2, cy + 6); g.font = '500 46px Inter, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'; g.fillText('심연', UW / 2, cy + 66); }
@@ -367,7 +369,7 @@ function drawWelcome(g, t) {
     for (let i = 0; i < 90; i++) { const an = i * 2.39996, d = (.15 + (i % 11) / 11) * R * .9; dot(g, light(c, 8 + (i % 3) * 8), w.x + Math.cos(an + e * .15) * d, w.y + Math.sin(an + e * .15) * d * .8, 1.6 + (i % 4) * .6, .6 * k, .2); } }
   const cy = w.big ? 430 : 150, s = w.big ? 1 : .62, name = (w.name || '').trim();
   dotE(g, [44, 30, 96], UW / 2, cy + 40 * s, 820 * s, 170 * s, .8 * k, .2);   // a soft paper glow behind the words
-  g.globalAlpha = k; g.fillStyle = '#141824'; g.textAlign = 'center';
+  g.globalAlpha = k; g.fillStyle = INK(); g.textAlign = 'center';
   g.font = `italic ${Math.round(64 * s)}px "Instrument Serif"`; g.fillText(name ? `${name}, your aura is in the world.` : 'A new aura is in the world.', UW / 2, cy);
   g.globalAlpha = k * win(e, .8, L, .7); g.font = `italic ${Math.round(42 * s)}px "Instrument Serif"`; g.fillText('Look into the auras around you — meet one.', UW / 2, cy + 62 * s);
   g.globalAlpha = k * win(e, 1.6, L, .7); g.font = `500 ${Math.round(18 * s)}px "IBM Plex Mono"`; g.fillText('COME BACK WITH A FRIEND · STAND TOGETHER AT THE CAMERA', UW / 2, cy + 112 * s);
@@ -398,7 +400,7 @@ function drawStageWords(g, t) {
   const S = W.stage; if (!S.a || !S.b || S.mode === 'solo' || (S.state !== 'meet' && S.state !== 'part')) return;
   const e = t - S.since, B = CFG.beat; let k = S.state === 'part' ? Math.max(0, 1 - (t - S.since) / CFG.part) : win(e, B * 1.5, (S.len || 10) + 2, .8); if (k <= 0) return;
   if (S._wordsKey !== S.pick) { S._words = stageWords(S); S._wordsKey = S.pick; } const w = S._words; if (!w) return;
-  g.textAlign = 'center'; g.fillStyle = '#141824';
+  g.textAlign = 'center'; g.fillStyle = INK();
   const [L, Rr] = S.a.x <= S.b.x ? [S.a, S.b] : [S.b, S.a], ny = Math.min(L.y - H_OF(L) * (L.fx?.scale || 1), Rr.y - H_OF(Rr) * (Rr.fx?.scale || 1)) * 1 - 22;
   g.globalAlpha = .85 * k; g.font = 'italic 30px "Instrument Serif"';   // the two names, handwritten, above them — each leaning outward so they never sit on each other
   g.textAlign = 'right'; g.fillText(whoOf(L), L.x + 24, ny); g.textAlign = 'left'; g.fillText(whoOf(Rr), Rr.x - 24, ny); g.textAlign = 'center';
@@ -413,11 +415,11 @@ function drawStageWords(g, t) {
 function drawScene(g, t, RS = 1) {
   // with the projector colour lift on (a CSS filter on the canvas), the paper is left transparent so the page's own #F6F4EF shows through
   // unchanged — the same cream as the poster (10:46); exports and ?grade=0 paint the paper as before
-  if (clearPaper && !W.exportMode) g.clearRect(0, 0, UW, UH); else { g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, UW, UH); }
+  if (clearPaper && !W.exportMode) g.clearRect(0, 0, UW, UH); else { g.fillStyle = isDark() ? '#040508' : '#F6F4EF'; g.fillRect(0, 0, UW, UH); }
   const S = W.stage, on = S.a && S.b && (S.state === 'meet' || S.state === 'part');
   const gap = 150, seg = (p0, p1, c) => { g.strokeStyle = c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.stroke(); };
-  seg(LINE_A, [MEET[0] - DIR[0] * (SPOT + gap), MEET[1] - DIR[1] * (SPOT + gap) * SQ], on ? hsl(P[S.a.day][0], P[S.a.day][1], 42, .5) : 'rgba(20,24,36,.1)');
-  seg([MEET[0] + DIR[0] * (SPOT + gap), MEET[1] + DIR[1] * (SPOT + gap) * SQ], LINE_B, on ? hsl(P[S.b.day][0], P[S.b.day][1], 46, .5) : 'rgba(20,24,36,.1)');
+  seg(LINE_A, [MEET[0] - DIR[0] * (SPOT + gap), MEET[1] - DIR[1] * (SPOT + gap) * SQ], on ? hsl(P[S.a.day][0], P[S.a.day][1], 42, .5) : INK(.14));
+  seg([MEET[0] + DIR[0] * (SPOT + gap), MEET[1] + DIR[1] * (SPOT + gap) * SQ], LINE_B, on ? hsl(P[S.b.day][0], P[S.b.day][1], 46, .5) : INK(.14));
   stageEffects(t);
   for (const p of W.people) if (p.state !== 'stage') drawFloor(g, p, t);
   smallMeetings(g, t);
@@ -430,18 +432,18 @@ function drawScene(g, t, RS = 1) {
   const notes = [], tzN = W.teaser.on ? teaserMix(t).names : 0; g.font = 'italic 30px "Instrument Serif"';   // the teaser's third cut: every visitor's name
   for (const p of W.people) { if (p.kind !== 'aura' || !p.name || ((p === W.stage.a || p === W.stage.b) && (W.stage.state === 'meet' || W.stage.state === 'part'))) continue; const age = t - (p.noteAt ?? -99), k = Math.max(win(age, 0, 7), p.findUntil > t ? 1 : 0, tzN); if (!k) continue;
     const w = g.measureText(p.name).width; let y = p.y - H_OF(p) * 1.3 - 14; while (notes.some(n => Math.abs(n.x - p.x) < (n.w + w) / 2 + 12 && Math.abs(n.y - y) < 32)) y -= 34; notes.push({ x: p.x, y, w, k, name: p.name }); }
-  notes.forEach(n => { g.globalAlpha = .8 * n.k; g.fillStyle = '#141824'; g.textAlign = 'center'; g.fillText(n.name, n.x, n.y); }); g.textAlign = 'left'; g.globalAlpha = 1;
+  notes.forEach(n => { g.globalAlpha = .8 * n.k; g.fillStyle = INK(); g.textAlign = 'center'; g.fillText(n.name, n.x, n.y); }); g.textAlign = 'left'; g.globalAlpha = 1;
   if (!W.teaser.on) drawStageWords(g, t);
   if (W.welcome && !W.teaser.on) drawWelcome(g, t);
   if (W.teaser.on) drawTeaser(g, t);
-  if (dbg.on) { g.fillStyle = 'rgba(20,24,36,.82)'; g.font = '500 14px "IBM Plex Mono"'; const ev = S.ev, nA = auraHolders().length;
+  if (dbg.on) { g.fillStyle = INK(.82); g.font = '500 14px "IBM Plex Mono"'; const ev = S.ev, nA = auraHolders().length;
     [`t ${t.toFixed(1)} · ${dbg.fps.toFixed(0)} fps · frame ${dbg.frameMs.toFixed(1)} ms · lod ${W.lod} · grey ${W.people.length - nA} · aura ${nA}/${CFG.auraCap} · queue ${W.queue.length}${W.pending.length ? ' (+' + W.pending.length + ' held)' : ''}`,
       `stage ${S.state}${S.mode === 'solo' ? ' solo' + (S.short ? ' short' : '') : ''}${S.isNew ? ' · newcomer' : ''}${S.a ? ' · A ' + S.a.day + (S.a.branch || '') : ''}${S.b ? ' · B ' + S.b.day + (S.b.branch || '') : ''}${S.len ? ' · ' + S.len.toFixed(0) + ' s' : ''}`,
       ev ? `outer ${ev.outer.type}${ev.outer.from ? ' (' + ev.outer.from + '→)' : ''} · inner ${ev.inner ? ev.inner.type : '—'} · ${ev.extra.map(x => x.type).join(' ') || 'no extra'}` : '',
       `teaser ${W.teaser.on ? 'playing' : 'next in ' + Math.max(0, CFG.teaserGap - (t - W.teaser.last)).toFixed(0) + ' s if quiet'} · errors ${W.errors.length} · sound ${SOUND.on ? 'on' : 'off'}`,
       'N newcomer · D this panel · S sound · Shift+Alt+O operator'].forEach((l, i) => g.fillText(l, 30, 44 + i * 21)); }
 }
-function drawFooter(g) { g.fillStyle = 'rgba(20,24,36,.7)'; g.font = '500 15px "IBM Plex Mono"'; g.fillText('CLOSER · everybody has their own aura', 40, UH - 36); g.textAlign = 'right'; g.fillText('SHIM YEON 심연', UW - 40, UH - 36); g.textAlign = 'left'; }
+function drawFooter(g) { g.fillStyle = INK(.7); g.font = '500 15px "IBM Plex Mono"'; g.fillText('CLOSER · everybody has their own aura', 40, UH - 36); g.textAlign = 'right'; g.fillText('SHIM YEON 심연', UW - 40, UH - 36); g.textAlign = 'left'; }
 // ─────────────── persistence: a snapshot every few seconds; restore on load ───────────────
 const SNAP_V = 3;
 function snapshotData() { return { v: SNAP_V, savedAt: new Date().toISOString(), t: W.t, seen: [...W.seen].slice(-800),

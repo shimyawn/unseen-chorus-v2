@@ -1,11 +1,24 @@
 // CLOSER · Version NEW — the world's art: palette, soft sprites, element faces, aura-character bodies.
 // Ported from design/version-new/world-proto.html (v2). Pure drawing helpers, no world state.
+// ═══════════════ the dark theme (Hayeon, 19 Nov: "프로젝션 맵핑엔 배경 검은색, 오브젝트만 쨍한 컬러 — 채도 높게, 밝게") ═══════════════
+// world.html?theme=dark. Every soft point goes through vivid() when the sprite is made: colours are pushed to full saturation and lifted, the
+// paper-coloured lights become dark, and the grey crowd sinks back so only the people with an aura glow. Nothing else in the drawing changes.
+let DARK = false;
+export const isDark = () => DARK;
+export function vivid(c) {
+  if (!DARK) return c;
+  const [h, s, l] = c;
+  if (l >= 88 && s <= 34) return [h, Math.min(40, s + 10), 7];          // paper and paper glows → a dark pool
+  if (s < 20) return [h, s, Math.round(l * .42)];                        // the grey crowd steps back into the dark
+  return [h, Math.min(100, Math.round(s * 1.2 + 18)), Math.round(Math.min(78, 40 + l * .42))];
+}
 // ═══════════════ the element face — self-contained, copy verbatim into the camera prototype ═══════════════
 // drawElementFace(g, stem, x, y, r, t, alpha): the day stem's element where a face would be (or as a halo behind a head).
 // Fine, soft particles only. r ≈ the face radius in px.
 const FACE_SPRITES = new Map();
 function faceSprite(h, s, l) {   // a soft round dot, cached per colour; no hard edge
-  const k = h + ',' + s + ',' + l; if (FACE_SPRITES.has(k)) return FACE_SPRITES.get(k);
+  const k = h + ',' + s + ',' + l + (DARK ? 'd' : ''); if (FACE_SPRITES.has(k)) return FACE_SPRITES.get(k);
+  [h, s, l] = vivid([h, s, l]);
   const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d'), gr = x.createRadialGradient(24, 24, 0, 24, 24, 24);
   gr.addColorStop(0, `hsla(${h},${s}%,${l}%,1)`); gr.addColorStop(.28, `hsla(${h},${s}%,${l}%,.75)`); gr.addColorStop(1, `hsla(${h},${s}%,${l}%,0)`);
   x.fillStyle = gr; x.fillRect(0, 0, 48, 48); FACE_SPRITES.set(k, c); return c;
@@ -72,7 +85,7 @@ const dotC = new Map();
 function sprite(c, hard) {   // numeric key, no string building per dot (fewer allocations, steadier frames)
   const h = Math.round(c[0]) % 360, sa = Math.round(c[1] / 2), l = Math.round(c[2] / 2), hd = Math.round(Math.min(.3, hard) * 20), k = ((h * 64 + sa) * 64 + l) * 8 + hd;
   let cv = dotC.get(k); if (cv) return cv;
-  cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24), q = [h, sa * 2, l * 2];
+  cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24), q = vivid([h, sa * 2, l * 2]);
   gr.addColorStop(0, hsl(...q, 1)); gr.addColorStop(hd / 20, hsl(...q, .7)); gr.addColorStop(1, hsl(...q, 0)); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); if (dotC.size > 6000) dotC.clear(); dotC.set(k, cv); return cv; }
 function dot(g, c, x, y, r, a = 1, hard = .25) { if (a <= 0.003 || r <= 0) return; hard = Math.min(.3, hard); const k = g.globalAlpha; g.globalAlpha = Math.min(1, a) * k; g.drawImage(sprite(c, hard), x - r, y - r, 2 * r, 2 * r); g.globalAlpha = k; }
 const ELEV = 50 * Math.PI / 180, SQ = Math.sin(ELEV), UP = Math.cos(ELEV);
@@ -149,5 +162,6 @@ function bodyBitmap(p, kind, RS) {
   p.bmp[key] = c; p.headU = -(TOP[form] * k * sy + .1); return c;
 }
 
+export function setDark(v) { DARK = !!v; dotC.clear(); FACE_SPRITES.clear(); }
 export { envFloor, seasonCol, TERM_COL, FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap };

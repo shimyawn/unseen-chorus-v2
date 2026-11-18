@@ -25,6 +25,15 @@
     </div>
   </section>
 
+  <section class="plate story" data-k="story" data-label="Why it looks like this" hidden>
+    <div class="art"><canvas id="cvStory" class="sheet"></canvas></div>
+    <div class="cap">
+      <p class="meta faint" id="sCount"></p>
+      <p class="line" id="sTitle"></p>
+      <p class="calling" id="sBody"></p>
+      <p class="meta faint" id="sNote"></p>
+    </div>
+  </section>
   <section class="plate" data-k="avatar" data-label="You, in the world" hidden>
     <div class="art"><canvas id="avatar" class="square" width="900" height="900"></canvas></div>
     <div class="cap">
@@ -110,7 +119,8 @@ import { storyFor, doingOf } from './js/stories.js';
 import { readingFor, meetLine, fateFor } from './js/reading.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
 import { makeCard } from './js/card.js';
-import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf } from './js/gallery.js';
+import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf, initTheme, storyPlate } from './js/gallery.js';
+initTheme();
 import { KEEP_BASE, keepFrom, keepLink, codeFrom, codeShow } from './js/keep.js';
 const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
@@ -124,17 +134,18 @@ const seedOf = s => { let h = 7; for (const ch of String(s || 'x')) h = (h * 31 
 const seed = seedOf(code);
 
 // ───────── the plates ─────────
-const nav = plates($('plates'), $('dots'), { onChange: k => { if (k === 'match') fit($('cvPair')); if (k === 'aura') fit($('cvAura')); } });
+const nav = plates($('plates'), $('dots'), { onChange: k => { if (k === 'match') fit($('cvPair')); if (k === 'aura') fit($('cvAura')); if (k === 'story') { fit($('cvStory')); story.reset(); } }, onTap: k => k === 'story' && story.tap() });
+const story = storyPlate({ canvas: $('cvStory'), plateEl: $('plates').querySelector('[data-k="story"]'), count: $('sCount'), title: $('sTitle'), body: $('sBody'), note: $('sNote'), isOn: () => nav.current() === 'story' });
 const aura = stage($('cvAura'), () => nav.current() === 'aura');
 aura.set(soloArt({ stem: null }, seed));
 const match = matchPlate({ canvas: $('cvPair'), plateEl: $('plates').querySelector('[data-k="match"]'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match',
   me: () => last && STEM[last.stem] ? { stem: last.stem, chart: last.chart || null } : null });
-const refit = () => { fit($('cvAura')); fit($('cvPair')); };
+const refit = () => { fit($('cvAura')); fit($('cvPair')); fit($('cvStory')); };
 addEventListener('resize', refit); refit();
 
 function renderAura(m){
   const key = JSON.stringify([m.stem, m.chart]); if (key === auraKey) return; auraKey = key;
-  const art = soloArt({ stem: m.stem, chart: m.chart || null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art);
+  const art = soloArt({ stem: m.stem, chart: m.chart || null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art); story.set({ stem: m.stem, chart: m.chart || null }, seed); nav.refresh();
   const l = labelOf(m.stem, m.chart), id = identityOf(m.stem, m.chart || null);
   $('poem').textContent = id.title; $('calling').textContent = id.calling; $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
   const k = keepFrom(m), c = k && codeFrom(k, seed); $('myCode').textContent = c ? codeShow(c) : '·····';

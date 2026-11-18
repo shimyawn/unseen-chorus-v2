@@ -25,6 +25,15 @@
         <button class="link" id="saveAura" type="button" hidden>Save</button></div>
     </div>
   </section>
+  <section class="plate story" data-k="story" data-label="Why it looks like this" hidden>
+    <div class="art"><canvas id="cvStory" class="sheet"></canvas></div>
+    <div class="cap">
+      <p class="meta faint" id="sCount"></p>
+      <p class="line" id="sTitle"></p>
+      <p class="calling" id="sBody"></p>
+      <p class="meta faint" id="sNote"></p>
+    </div>
+  </section>
   <section class="plate" data-k="avatar" data-label="In the world" hidden>
     <div class="art"><canvas id="avatar" class="square" width="900" height="900"></canvas></div>
     <div class="cap"><p class="line" id="doing">In the world.</p><p class="meta">One of the crowd on the wall, 2026.12.10. – 12.18.</p>
@@ -62,16 +71,18 @@ import { readingFor, meetLine, fateFor } from './js/reading.js';
 import { doingOf } from './js/stories.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
 import { makeCard } from './js/card.js';
-import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf } from './js/gallery.js';
+import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf, initTheme, storyPlate } from './js/gallery.js';
+initTheme();
 import { decodeKeep, chartFromKeep, metFromKeep, codeFrom, codeShow } from './js/keep.js';
 const $ = id => document.getElementById(id), P = text => { const e = document.createElement('p'); e.textContent = text; return e; };   // visitor-written strings go in as text, never HTML
 const k = decodeKeep(location.hash);
 const seed = (() => { const s = +(new URLSearchParams(location.hash.slice(1)).get('s')); return Number.isInteger(s) && s > 0 && s < 1e6 ? s : 7; })();
 const chart = k ? chartFromKeep(k) : null, m = k ? { name: k.n || null, stem: k.s, chart } : null;
-const nav = plates($('plates'), $('dots'), { onChange: key => { if (key === 'match') fit($('cvPair')); if (key === 'aura') fit($('cvAura')); } });
+const nav = plates($('plates'), $('dots'), { onChange: key => { if (key === 'match') fit($('cvPair')); if (key === 'aura') fit($('cvAura')); if (key === 'story') { fit($('cvStory')); story.reset(); } }, onTap: key => key === 'story' && story.tap() });
+const story = storyPlate({ canvas: $('cvStory'), plateEl: $('plates').querySelector('[data-k="story"]'), count: $('sCount'), title: $('sTitle'), body: $('sBody'), note: $('sNote'), isOn: () => nav.current() === 'story' });
 const aura = stage($('cvAura'), () => nav.current() === 'aura');
-const art = soloArt(m ? { stem: m.stem, chart } : { stem: null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art);
-const refit = () => { fit($('cvAura')); fit($('cvPair')); }; addEventListener('resize', refit); refit();
+const art = soloArt(m ? { stem: m.stem, chart } : { stem: null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art); if (m) story.set({ stem: m.stem, chart }, seed);
+const refit = () => { fit($('cvAura')); fit($('cvPair')); fit($('cvStory')); }; addEventListener('resize', refit); refit();
 const openSheet = on => document.body.classList.toggle('sheet-open', on);
 $('more').onclick = e => { e.stopPropagation(); openSheet(true); }; $('close').onclick = () => openSheet(false);
 $('sheet').onclick = e => { if (e.target.id === 'sheet') openSheet(false); }; $('viewerClose').onclick = () => { $('viewer').hidden = true; };

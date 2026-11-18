@@ -3,18 +3,28 @@
 //   I   the aura, an artwork of its own (js/aura-art.js) with the words that go with it (js/poems.js)
 //   II  the avatar in the world
 //   III the photo from the camera                  IV  together: my code, their code, our two auras
-import { soloArt, pairArt, run, printOf, css, PW, PH } from './aura-art.js';
+import { soloArt, pairArt, run, printOf, css, setTheme, PW, PH } from './aura-art.js';
 import { identityOf, pairPoem, monthBranch } from './poems.js';
+import { storyOf } from './story.js';
 import { STEM } from './elements.js';
 import { SAJU } from './saju.js';
 import { stemName, fateFor } from './reading.js';
 export { soloArt, identityOf, css };
+/** light or dark (19 Nov): ?theme=dark, else what this phone chose last time. Call before any artwork is made. → 'light' | 'dark' */
+export function initTheme() {
+  let t = new URLSearchParams(location.search).get('theme'); if (t !== 'dark' && t !== 'light') { try { t = localStorage.getItem('closer-theme'); } catch (e) { t = null; } }
+  t = t === 'dark' ? 'dark' : 'light'; setTheme(t); document.body.classList.toggle('dark', t === 'dark');
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = t === 'dark' ? '#05060a' : '#F6F4EF';
+  document.querySelectorAll('[data-theme]').forEach(b => { b.classList.toggle('on', b.dataset.theme === t); b.onclick = () => { try { localStorage.setItem('closer-theme', b.dataset.theme); } catch (e) {}
+    const u = new URL(location.href); u.searchParams.delete('theme'); location.replace(u.toString()); }; });
+  return t;
+}
 import { codeRead } from './keep.js';
 
 const ELN = { wood: 'Wood', fire: 'Fire', earth: 'Earth', metal: 'Metal', water: 'Water' };
 
 /** the plates under `root` (.plate elements, some may be hidden), the dots in `dots`. → { go(i), next(), refresh(), current() } */
-export function plates(root, dots, { onChange = () => {} } = {}) {
+export function plates(root, dots, { onChange = () => {}, onTap = () => false } = {}) {
   let cur = 0, key = null, touched = false;
   const all = () => [...root.querySelectorAll('.plate')], vis = () => all().filter(p => !p.hidden);
   function paint() {
@@ -26,7 +36,7 @@ export function plates(root, dots, { onChange = () => {} } = {}) {
   }
   function go(i) { const v = vis(); if (!v.length) return; cur = (i + v.length) % v.length; if (!touched) { touched = true; root.classList.add('touched'); } paint(); }
   const busy = el => el.closest('button, a, input, textarea, form, label, .stay');
-  root.addEventListener('click', e => { if (busy(e.target) || document.body.classList.contains('sheet-open')) return; go(cur + 1); });
+  root.addEventListener('click', e => { if (busy(e.target) || document.body.classList.contains('sheet-open')) return; if (!touched) { touched = true; root.classList.add('touched'); } if (onTap(key)) return; go(cur + 1); });
   let sx = 0, sy = 0, st = 0;
   root.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = performance.now(); }, { passive: true });
   root.addEventListener('touchend', e => { const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
@@ -95,6 +105,18 @@ export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, plateEl
   input.addEventListener('input', read);
   show(null);
   return { update() { const n = me(); if (n && (!who || n.stem !== who.stem)) { who = n; last = ''; read(); if (!last) show(null); } }, plate: () => st.plate() };
+}
+
+/**
+ * The story plate (19 Nov): the same artwork, one part lit at a time, with the lines that say why (js/story.js).
+ * A tap shows the next part; after the last one the tap goes on to the next plate. → { set(who, seed), tap() → consumed?, reset() }
+ */
+export function storyPlate({ canvas, plateEl, count, title, body, note, isOn }) {
+  const st = stage(canvas, isOn); let steps = [], i = 0, art = null;
+  const show = () => { const s = steps[i]; if (!s || !art) return; art.focus = s.focus; count.textContent = `${i + 1} / ${steps.length}`;
+    for (const [el, v] of [[title, s.title], [body, s.body], [note, s.note || '']]) { el.classList.remove('in'); void el.offsetWidth; el.textContent = v; el.classList.add('in'); } };
+  return { set(who, seed) { art = soloArt(who, seed); st.set(art); paint(plateEl, art); steps = storyOf(who.stem, who.chart || null); i = 0; plateEl.hidden = !steps.length; show(); },
+    tap() { if (i < steps.length - 1) { i++; show(); return true; } return false; }, reset() { i = 0; show(); } };
 }
 
 /** share (phones) or download a canvas as a PNG; on iPhones without sharing, show it to press and hold */

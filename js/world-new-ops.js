@@ -2,7 +2,7 @@
 // the hidden operator menu, snapshots, the live loop with a watchdog and level of detail, deterministic exports.
 // See docs/WORLD-NEW.md.
 import { createWorld } from './world-new-world.js';
-import { UW, UH } from './world-new-art.js';
+import { UW, UH, setDark } from './world-new-art.js';
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
 import { createChannel } from './channel.js';
@@ -144,7 +144,10 @@ export function startWorld() {
   // ── the live loop: fixed step 30 Hz, draw ≤ 60 fps, watchdog, level of detail ──
   const cv = document.getElementById('kv'); cv.width = UW; cv.height = UH;
   // projectors wash colour out: a little lift, done by the GPU (10:41); ?grade=0 turns it off
-  const grade = QS.get('grade') !== '0'; if (grade) cv.style.filter = 'saturate(1.25) contrast(1.05)'; world.setClearPaper(grade);
+  // the dark theme for projection (19 Nov): black ground, the colours at full strength
+  // (19 Nov 02:18: the world's dark is the point) dark by default; ?theme=light for the paper
+  const dark = QS.get('theme') !== 'light'; setDark(dark); if (dark) { document.documentElement.style.background = document.body.style.background = '#040508'; }
+  const grade = QS.get('grade') !== '0'; if (grade) cv.style.filter = dark ? 'saturate(1.3) contrast(1.08) brightness(1.06)' : 'saturate(1.25) contrast(1.05)'; world.setClearPaper(grade);
   const g0 = cv.getContext('2d'); const started = performance.now();
   if (QS.get('script') === '1') scripted();
   else if (QS.get('fresh') === '1' || !world.restoreSnapshot()) world.reset({ seed: Date.now() % 100000 });

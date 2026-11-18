@@ -28,18 +28,23 @@ export const css = (c, a = 1) => hsl(c[0], c[1], c[2], a);
 const SNOW = [212, 30, 95], FROST = [200, 40, 88], PAPER = [246, 244, 239], GREY = [[220, 8, 72], [220, 6, 84], [216, 10, 58]];
 const MAIN_OF_EL = { wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' }, ELS = ['wood', 'fire', 'earth', 'metal', 'water'];
 const smooth = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+// the dark theme (19 Nov): a black ground, the colours at full strength (name.html / keep.html ?theme=dark, or the switch in the ··· sheet)
+let DARK = false;
+export const isDark = () => DARK;
+export function setTheme(t) { DARK = t === 'dark'; cache.clear(); grain = null; }
+function vivid(c) { if (!DARK) return c; const [h, s, l] = c; if (s < 14) return [h, s, Math.round(l * .8)]; return [h, Math.min(100, Math.round(s * 1.15 + 20)), Math.round(Math.min(80, 42 + l * .42))]; }
 export function rng(seed) { let s = Math.max(1, Math.floor(Math.abs(seed)) % 2147483646); return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 // ───────── soft points and ink ─────────
 const cache = new Map();
 function sprite(c, hard) { const key = c[0] * 1e7 + c[1] * 1e4 + c[2] * 10 + Math.round(hard * 9); let s = cache.get(key); if (s) return s;
-  s = document.createElement('canvas'); s.width = s.height = 48; const g = s.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  s = document.createElement('canvas'); s.width = s.height = 48; const g = s.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24); c = vivid(c);
   gr.addColorStop(0, hsl(c[0], c[1], c[2], 1)); gr.addColorStop(clamp(hard, .02, .9), hsl(c[0], c[1], c[2], .85)); gr.addColorStop(1, hsl(c[0], c[1], c[2], 0));
   g.fillStyle = gr; g.fillRect(0, 0, 48, 48); if (cache.size > 2500) cache.clear(); cache.set(key, s); return s; }
 const q = c => [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])];
 function dot(g, c, x, y, r, a = 1, hard = .3) { if (a <= .006 || r <= .05) return; const k = g.globalAlpha; g.globalAlpha = k * Math.min(1, a); g.drawImage(sprite(q(c), hard), x - r, y - r, 2 * r, 2 * r); g.globalAlpha = k; }
 const INK_K = .35;   // (Hayeon 14:21: more abstract) the ink is a faint pencil line under the colour, never a drawing
-function ink(g, c, a, w) { g.strokeStyle = hsl(c[0], Math.min(55, c[1]), Math.max(16, c[2] - 34), a * INK_K); g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; }
+function ink(g, c, a, w) { g.strokeStyle = DARK ? hsl(c[0], Math.min(90, c[1] + 20), Math.min(80, c[2] + 18), a * INK_K * 1.3) : hsl(c[0], Math.min(55, c[1]), Math.max(16, c[2] - 34), a * INK_K); g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; }
 function seg(g, x1, y1, x2, y2) { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); }
 function dotted(g, c, x1, y1, x2, y2, gap, r, a, hard = .35) { const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / gap)); for (let i = 0; i <= n; i++) { const k = i / n; dot(g, c, x1 + (x2 - x1) * k, y1 + (y2 - y1) * k, r, a, hard); } }
 function star(g, c, x, y, r, a) { if (a < .02) return; ink(g, lt(c, 40), a, Math.max(.6, r * .08)); seg(g, x - r, y, x + r, y); seg(g, x, y - r, x, y + r); dot(g, lt(c, 30), x, y, r * .5, a, .4); }
@@ -69,6 +74,7 @@ export function personOf(who) {
 // (14:25: "각자의 컬러감이 더 진하고 차이 크게 쨍하게 — 그래야 만났을 때 느낌이 확 사니까") — the field is the person's own day-stem colour,
 // saturated, with only a touch of their season in it: two people side by side read as two clearly different colours.
 function fillOf(sea, p) { const S2 = (c, ds, l) => [c[0], Math.min(92, c[1] + ds), l];
+  if (DARK) return { top: [p[1][0], 40, 3], mid: [p[0][0], 50, 6], bot: [p[0][0], 40, 2], dark: true };   // near-black, only a breath of their colour
   return { top: mix(S2(p[1], 22, 78), S2(sea[1], 10, 80), .18), mid: S2(p[1], 26, 84), bot: mix(S2(p[0], 26, 66), S2(sea[0], 10, 70), .15) }; }
 const tint = (pal, col, k) => k <= .01 || !col ? pal : { m: mix(pal.m, col, k), l: mix(pal.l, lt(col, 10), k), d: mix(pal.d, dk(col, 6), k) };
 
@@ -294,15 +300,15 @@ function waiting(seed) { const r = rng(seed + 9), pts = Array.from({ length: 260
   return { draw(g, t, X, Y, S) { dot(g, GREY[1], X, Y, S * .8 * (1 + .05 * Math.sin(t)), .3, .05); for (const [a, d, w, ph] of pts) dot(g, GREY[w < .5 ? 0 : 2], X + Math.cos(a + t * .05) * d * .7 * S, Y + Math.sin(a + t * .05) * d * .7 * S + Math.sin(t + ph) * .02 * S, S * (.008 + w * .014), .5, .3); } }; }
 
 // a small sign of an element (what you show, what you need)
-function emblem(g, stem, x, y, R, t) { const p = ST[stem], el = SAJU.stemEl(stem);
-  dot(g, lt(p[1], 8), x, y, R * 1.6, .35, .05); dot(g, p[0], x, y, R * .55, .55, .2);
+function emblem(g, stem, x, y, R, t, A = 1) { const p = ST[stem], el = SAJU.stemEl(stem); A = Math.min(1, A); if (A < .01) return;
+  dot(g, lt(p[1], 8), x, y, R * 1.6, .35 * A, .05); dot(g, p[0], x, y, R * .55, .55 * A, .2);
   for (let i = 0; i < 9; i++) { const k = i / 8; let dx = 0, dy = 0;
     if (el === 'wood') { dx = Math.sin(k * 6 + t) * R * .15; dy = R * (.6 - k * 1.3); }
     else if (el === 'fire') { const u = (t * .5 + k) % 1; dx = Math.sin(t * 5 + i) * R * .15 * (1 - u); dy = R * (.4 - u * 1.2); }
     else if (el === 'earth') { dx = (k - .5) * R * 1.6; dy = R * .4 - Math.sin(k * Math.PI) * R * .6; }
     else if (el === 'metal') { const a = k * TAU; dx = Math.cos(a) * R * .7 * (i % 2 ? 1 : .5); dy = Math.sin(a) * R * .7 * (i % 2 ? 1 : .5); }
     else { dx = (k - .5) * R * 1.8; dy = Math.sin(k * 7 + t * 1.5) * R * .2; }
-    dot(g, i % 2 ? p[1] : p[2], x + dx, y + dy, R * .14, .9, .4); } }
+    dot(g, i % 2 ? p[1] : p[2], x + dx, y + dy, R * .14, .9 * A, .4); } }
 
 // ───────── the sheet around a motif: light, sky, orbit, ground, signs, the five-colour line ─────────
 function world(p, r) {
@@ -310,32 +316,33 @@ function world(p, r) {
   const orbit = Array.from({ length: 120 }, () => ({ a: r() * TAU, d: .95 + r() * .2, c: p.around[Math.floor(r() * p.around.length)][Math.floor(r() * 3)], rad: 2 + r() * 4, v: (.04 + r() * .05) * (r() < .5 ? 1 : -1) }));
   const ground = Array.from({ length: 300 }, () => ({ x: 60 + r() * 880, y: 1030 + Math.pow(r(), 1.3) * 260, c: p.ground[Math.floor(r() * p.ground.length)][Math.floor(r() * 3)], rad: 2 + r() * 6 + (r() < .05 ? 16 : 0), ph: r() * TAU, a: .45 * (1 - Math.pow(r(), 3)) }));
   const washes = Array.from({ length: 18 }, (_, i) => ({ x: r() * PW, y: i < 9 ? 120 + r() * 300 : 950 + r() * 300, c: (c => c[2] < 45 ? lt(c, 28) : c)(p.sea[i < 9 ? 1 : 0]), rad: 180 + r() * 220, a: (.07 + r() * .06) * (.6 + p.tier * .25), ph: r() * TAU }));
-  return { back(g, t, cx, cy, S, k = 1) {
-      for (const w of washes) dot(g, w.c, w.x + Math.sin(t * .04 + w.ph) * 30, w.y, w.rad, w.a * k, .02);
-      for (const s of sky) dot(g, s.c, (s.x + t * s.v * 3) % PW, s.y + Math.sin(t * .3 + s.ph) * 6, s.rad, .45 * k * (.6 + .4 * Math.sin(t * .8 + s.ph)), .3);
-      for (const q2 of ground) dot(g, q2.c, q2.x + Math.sin(t * .2 + q2.ph) * 3, q2.y, q2.rad, q2.a * k * (1 - (q2.y - 1030) / 300), .25); },
+  return { back(g, t, cx, cy, S, k = 1, w = null) { const kl = k * (w ? w.light : 1), ks = k * (w ? w.sky : 1), kg = k * (w ? w.ground : 1);
+      for (const q2 of washes) dot(g, q2.c, q2.x + Math.sin(t * .04 + q2.ph) * 30, q2.y, q2.rad, q2.a * kl * (DARK ? .3 : 1), .02);
+      if (ks > .01) for (const s of sky) dot(g, s.c, (s.x + t * s.v * 3) % PW, s.y + Math.sin(t * .3 + s.ph) * 6, s.rad * (w && w.sky > 1 ? 1 + (w.sky - 1) * 2.5 : 1), .45 * Math.min(1, ks) * (.6 + .4 * Math.sin(t * .8 + s.ph)), .3);
+      if (kg > .01) for (const q2 of ground) dot(g, q2.c, q2.x + Math.sin(t * .2 + q2.ph) * 3, q2.y, q2.rad, q2.a * Math.min(1, kg) * (1 - (q2.y - 1030) / 300), .25); },
     ring(g, t, cx, cy, S, k = 1) { for (const o of orbit) { const a = o.a + t * o.v; dot(g, o.c, cx + Math.cos(a) * o.d * S, cy + Math.sin(a) * o.d * S * .42, o.rad, (.35 + .3 * Math.sin(a)) * k, .3); } } };
 }
-function signature(g, p, x, y, w) { const tot = p.bal.reduce((a, b) => a + b, 0) || 1; let at = x;
-  p.bal.forEach((v, i) => { const len = w * v / tot, c = ST[MAIN_OF_EL[ELS[i]]][0]; for (let d = 0; d < len; d += 5) dot(g, c, at + d, y, 2.6, .85, .4); at += len; }); }
+function signature(g, p, x, y, w, r = 2.6) { const tot = p.bal.reduce((a, b) => a + b, 0) || 1; let at = x;
+  p.bal.forEach((v, i) => { const len = w * v / tot, c = ST[MAIN_OF_EL[ELS[i]]][0]; for (let d = 0; d < len; d += Math.max(5, r * 1.6)) dot(g, c, at + d, y, r, .85, .4); at += len; }); }
 
 // the abstraction (Hayeon, 14:21: "중앙의 자연물은 더 추상화해도 좋아"): the motif is painted twice — once small and enlarged, so it
 // melts into a field of its own colour, then once fine at partial strength on top. What is left is the image's rhythm, not its outline.
 let off = null;
-function layered(g, draw, fine = .78) {
+function layered(g, draw, fine = .78, a = 1) { if (a <= .01) return;
   const W = g.canvas.width, H = g.canvas.height, sw = Math.max(48, Math.round(W / 5)), sh = Math.round(sw * PH / PW);
   if (!off || off.width !== sw || off.height !== sh) { off = document.createElement('canvas'); off.width = sw; off.height = sh; }
   const o = off.getContext('2d'); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, sw, sh); o.setTransform(sw / PW, 0, 0, sw / PW, 0, 0); draw(o);
-  const m = g.getTransform(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalAlpha = .95;
+  const m = g.getTransform(); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.globalAlpha = .95 * a;
   g.drawImage(off, m.e, m.f, PW * m.a, PH * m.d); g.restore();
-  g.save(); g.globalAlpha = fine; draw(g); g.restore();
+  g.save(); g.globalAlpha = fine * a; draw(g); g.restore();
 }
 let grain = null;
 function paper(g, f = null) {
-  if (f) { const gr = g.createLinearGradient(0, 0, 0, PH); gr.addColorStop(0, css(f.top)); gr.addColorStop(.48, css(f.mid)); gr.addColorStop(1, css(f.bot)); g.fillStyle = gr; } else g.fillStyle = `rgb(${PAPER})`;
-  g.fillRect(0, 0, PW, PH);
+  if (DARK && !f) { g.fillStyle = '#05060a'; g.fillRect(0, 0, PW, PH); }
+  else if (f) { const gr = g.createLinearGradient(0, 0, 0, PH); gr.addColorStop(0, css(f.top)); gr.addColorStop(.48, css(f.mid)); gr.addColorStop(1, css(f.bot)); g.fillStyle = gr; } else g.fillStyle = `rgb(${PAPER})`;
+  if (!(DARK && !f)) g.fillRect(0, 0, PW, PH);
   if (!grain) { const c = document.createElement('canvas'); c.width = c.height = 180; const x = c.getContext('2d'), im = x.createImageData(180, 180);
-    for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() < .5 ? 0 : 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = Math.random() * 9; } x.putImageData(im, 0, 0); grain = c; } }
+    for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() < .5 ? 0 : 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = Math.random() * (DARK ? 6 : 9); } x.putImageData(im, 0, 0); grain = c; } }
 function finish(g) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); }
 
 /** one person's aura as an artwork. who: { stem, chart } (stem null = still waiting). → { person, draw(g, t) } in sheet units */
@@ -343,14 +350,20 @@ export function soloArt(who, seed = 7) {
   const p = personOf(who);
   if (!p) { const w = waiting(seed); return { person: null, draw(g, t) { paper(g); w.draw(g, t, 500, 640, 330); finish(g); } }; }
   const mo = motifOf(p, seed), W = world(p, rng(seed + 77)), S = 410 * (.9 + p.tier * .06) * (p.strong ? 1.04 : 1), cy = 640;
-  return { person: p, fill: p.fill, draw(g, t) {
-    paper(g, p.fill); dot(g, lt(p.fill.mid, 6), 500, cy, S * 1.5, .55, .02); W.back(g, t, 500, cy, S); W.ring(g, t, 500, cy + S * .55, S);
-    layered(g, h => mo.draw(h, t, 500, cy, S, p.pal));
-    if (p.show) emblem(g, p.show, 150, 1010, 26, t);
-    if (p.need) emblem(g, p.need, 860, 250, 22, t + 2);
-    signature(g, p, 380, 1330, 240);
+  // the story (js/story.js): one part lit, the rest dimmed; the weights ease toward the target so a step fades in
+  const wt = { motif: 1, light: 1, sky: 1, orbit: 1, ground: 1, signs: 1, line: 1 }, D = .1;
+  const FOCUS = { motif: { motif: 1, light: .35 }, season: { motif: 1, light: .7, ground: .6 }, light: { light: 1.4, motif: .3 }, sky: { sky: 1.6, motif: .25, light: .3 },
+    orbit: { orbit: 1.6, motif: .3, light: .3 }, ground: { ground: 1.6, motif: .25, light: .3 }, signs: { signs: 1.5, motif: .2, light: .3 }, line: { line: 1.5, motif: .2, light: .3 } };
+  const art = { person: p, fill: p.fill, focus: null, draw(g, t) {
+    const tg = art.focus && FOCUS[art.focus] ? FOCUS[art.focus] : null; for (const k in wt) wt[k] += ((tg ? (tg[k] ?? D) : 1) - wt[k]) * .07;
+    paper(g, p.fill); if (DARK) { dot(g, p.pal.m, 500, cy, S * 1.5, .16, .02); dot(g, p.pal.l, 500, cy, S * .8, .14, .02); } else dot(g, lt(p.fill.mid, 6), 500, cy, S * 1.6, .55 * Math.min(1, wt.light), .02);
+    W.back(g, t, 500, cy, S, 1, wt); if (wt.orbit > .01) W.ring(g, t, 500, cy + S * .55, S * (wt.orbit > 1 ? 1.05 : 1), Math.min(1.6, wt.orbit));
+    layered(g, h => mo.draw(h, t, 500, cy, S, p.pal), .78, Math.min(1, wt.motif));
+    const sg = Math.min(1.6, wt.signs), sk = sg > 1 ? 1 + (sg - 1) * 2.5 : 1; if (p.show) emblem(g, p.show, 150 + 40 * (sk - 1) / 1.5, 1010, 26 * sk, t, sg); if (p.need) emblem(g, p.need, 860 - 40 * (sk - 1) / 1.5, 250, 22 * sk, t + 2, sg);
+    const ln = Math.min(1.6, wt.line); g.save(); g.globalAlpha = Math.min(1, ln); const lk = ln > 1 ? (ln - 1) / .6 : 0; signature(g, p, 380 - 160 * lk, 1330 - 30 * lk, 240 + 320 * lk, 2.6 + 6 * lk); g.restore();
     finish(g);
   } };
+  return art;
 }
 
 /** two people's auras side by side, and what their day stems do (seen from a). → { rel, draw(g, t) } */
@@ -403,8 +416,8 @@ export function run(canvas, art, on = () => true) {
 /** a still of the artwork at print size, with its wall label underneath → canvas */
 export function printOf(art, label, { w = 1500, t = 7.3 } = {}) {
   const k = w / PW, foot = 260 * k, c = document.createElement('canvas'); c.width = w; c.height = Math.round(PH * k + foot); const g = c.getContext('2d');
-  g.fillStyle = `rgb(${PAPER})`; g.fillRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, 0, 0); art.draw(g, t); g.setTransform(1, 0, 0, 1, 0, 0);
-  const ink2 = '#141824', L = 80 * k, y0 = PH * k + 30 * k;
+  g.fillStyle = DARK ? '#05060a' : `rgb(${PAPER})`; g.fillRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, 0, 0); art.draw(g, t); g.setTransform(1, 0, 0, 1, 0, 0);
+  const ink2 = DARK ? '#F3F0E8' : '#141824', L = 80 * k, y0 = PH * k + 30 * k;
   g.fillStyle = ink2; g.textAlign = 'left'; g.font = `italic ${80 * k}px "Instrument Serif", Georgia, serif`; g.fillText(label.title || '', L, y0 + 70 * k);
   g.font = `italic ${36 * k}px "Instrument Serif", Georgia, serif`; g.globalAlpha = .8; g.fillText(label.line || '', L, y0 + 122 * k);
   g.globalAlpha = .6; g.font = `500 ${19 * k}px "IBM Plex Mono", monospace`; g.fillText(label.sub || '', L, y0 + 170 * k);

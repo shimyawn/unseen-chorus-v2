@@ -2,6 +2,20 @@
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 :root { --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.6); --faint:rgba(20,24,36,.36); --line:rgba(20,24,36,.14);
   --mono:'IBM Plex Mono',ui-monospace,monospace; --voice:'Instrument Serif',Georgia,serif; --sans:Inter,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif; }
+/* the dark theme (19 Nov): black ground, the artwork's colour at full strength */
+body.dark { --paper:#05060a; --ink:#F3F0E8; --soft:rgba(243,240,232,.66); --faint:rgba(243,240,232,.4); --line:rgba(243,240,232,.16); }
+body.dark #sheet { background:rgba(0,0,0,.4); }
+body.dark #sheet input { background:#11131a; color:var(--ink); }
+body.dark .met canvas { background:#11131a; }
+.story .cap { min-height:210px; }
+.story .cap .line { font-size:26px; margin-top:2px; }
+.story .cap .calling { font-size:14.5px; color:var(--ink); opacity:.82; margin-top:6px; }
+.story .cap .in { animation:rise .7s cubic-bezier(.2,.7,.2,1) both; }
+.story .cap .calling.in { animation-delay:.08s; } .story .cap #sNote.in { animation-delay:.16s; }
+@keyframes rise { from { opacity:0; transform:translateY(6px); } }
+.themes { display:flex; gap:8px; }
+.themes button { flex:1; font:500 11px var(--mono); letter-spacing:.1em; text-transform:uppercase; border:1px solid var(--line); border-radius:30px; padding:11px; color:var(--soft); }
+.themes button.on { background:var(--ink); color:var(--paper); border-color:var(--ink); }
 html, body { margin:0; height:100%; background:var(--paper); color:var(--ink); font:16px/1.5 var(--sans); overflow:hidden; overscroll-behavior:none; }
 [hidden] { display:none !important; }
 button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
@@ -26,6 +40,7 @@ a { color:inherit; }
 
 /* the label under a plate, like a wall label */
 .cap { padding:6px 26px 0; min-height:118px; }
+.aura .cap { min-height:170px; }
 .cap .title { font:italic 400 36px/1.02 var(--voice); letter-spacing:-.01em; margin:0; overflow-wrap:anywhere; }
 .cap .line { font:italic 400 25px/1.15 var(--voice); margin:0; overflow-wrap:anywhere; }
 .cap .poem { margin-top:6px; font-size:23px; }
