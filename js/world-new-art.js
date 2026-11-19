@@ -87,6 +87,15 @@ function sprite(c, hard) {   // numeric key, no string building per dot (fewer a
   let cv = dotC.get(k); if (cv) return cv;
   cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24), q = vivid([h, sa * 2, l * 2]);
   gr.addColorStop(0, hsl(...q, 1)); gr.addColorStop(hd / 20, hsl(...q, .7)); gr.addColorStop(1, hsl(...q, 0)); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); if (dotC.size > 6000) dotC.clear(); dotC.set(k, cv); return cv; }
+// ─────────────── the crowd's own light, dark theme (Hayeon, 19 Nov 20:32: "아무도 안 들어와 있을 때 화면에 너무 아무것도 없다 — 기본 NPC들은
+// 기본 조명 스포트라이트 같은 걸 받으며 돌아다니는 그림자 실루엣처럼") ───────────────
+// A pale, colourless light that is NOT passed through vivid() (which turns pale colours into dark pools): the pool each grey person walks in.
+const SPOT_C = [42, 16, 84], SHADE = [222, 8, 10];   // the spotlight; the silhouette's cloth (vivid() takes it down to about 4 % lightness)
+const rawC = new Map();
+function rawSprite(c, hard) { const hd = Math.round(Math.min(.3, hard) * 20), k = ((c[0] * 128 + c[1]) * 128 + c[2]) * 8 + hd; let cv = rawC.get(k); if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24);
+  gr.addColorStop(0, hsl(...c, 1)); gr.addColorStop(hd / 20, hsl(...c, .7)); gr.addColorStop(1, hsl(...c, 0)); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); rawC.set(k, cv); return cv; }
+function lightE(g, c, x, y, rx, ry, a = 1, hard = .1) { if (a <= 0.003 || rx <= 0) return; const k = g.globalAlpha; g.globalAlpha = Math.min(1, a) * k; g.drawImage(rawSprite(c, hard), x - rx, y - ry, 2 * rx, 2 * ry); g.globalAlpha = k; }
 function dot(g, c, x, y, r, a = 1, hard = .25) { if (a <= 0.003 || r <= 0) return; hard = Math.min(.3, hard); const k = g.globalAlpha; g.globalAlpha = Math.min(1, a) * k; g.drawImage(sprite(c, hard), x - r, y - r, 2 * r, 2 * r); g.globalAlpha = k; }
 const ELEV = 50 * Math.PI / 180, SQ = Math.sin(ELEV), UP = Math.cos(ELEV);
 function dotE(g, c, x, y, rx, ry, a = 1, hard = .25) { if (a <= 0.003 || rx <= 0) return; const k = g.globalAlpha; g.globalAlpha = Math.min(1, a) * k; g.drawImage(sprite(c, Math.min(.3, hard)), x - rx, y - ry, 2 * rx, 2 * ry); g.globalAlpha = k; }   // an ellipse, no save/restore
@@ -154,14 +163,15 @@ const BU = 120, BW = 90, BH = 140;   // bitmap: unit height in px, size
 function bodyBitmap(p, kind, RS) {
   const key = kind + RS; p.bmp = p.bmp || {}; if (p.bmp[key]) return p.bmp[key];
   const q = RS * .6, c = document.createElement('canvas'); c.width = Math.ceil(BW * q); c.height = Math.ceil(BH * q); const g = c.getContext('2d'); g.scale(q, q);   // about the size it is shown at
-  const r = rng(p.seed + (kind === 'grey' ? 7 : 3)), form = kind === 'grey' ? 'grey' : p.day, f = FORM[form], k = YIN[form] ? .9 : 1, sx = .9 + p.wide * .25, sy = .9 + p.tall * .2;
-  const n = kind === 'grey' ? 140 : (YIN[form] ? 240 : 210), pat = kind === 'grey' ? null : PATTERN[EL[p.year]];
-  const cloth = kind === 'grey' ? GREY_D : deep(P[p.year]), trim = kind === 'grey' ? GREY : light(seasonCol(p.env, P[p.month]), 6);   // the stripes: 月支 as its season
+  const grey = kind !== 'aura', shade = kind === 'shadow';   // 'grey' the paper theme's crowd · 'shadow' the dark theme's silhouette (the same form, the same seed)
+  const r = rng(p.seed + (grey ? 7 : 3)), form = grey ? 'grey' : p.day, f = FORM[form], k = YIN[form] ? .9 : 1, sx = .9 + p.wide * .25, sy = .9 + p.tall * .2;
+  const n = grey ? (shade ? 420 : 140) : (YIN[form] ? 240 : 210), pat = grey ? null : PATTERN[EL[p.year]];
+  const cloth = shade ? SHADE : grey ? GREY_D : deep(P[p.year]), trim = shade ? SHADE : grey ? GREY : light(seasonCol(p.env, P[p.month]), 6);   // the stripes: 月支 as its season
   for (let i = 0; i < n; i++) { const [x, y] = f(r), on = pat ? pat(x, y, r()) : r() < .3;
-    dot(g, on ? trim : cloth, BW / 2 + x * k * sx * BU, BH - 6 + y * k * sy * BU, kind === 'grey' ? 3.6 : 3.9, .9, .22); }
+    dot(g, on ? trim : cloth, BW / 2 + x * k * sx * BU, BH - 6 + y * k * sy * BU, shade ? 5.4 : grey ? 3.6 : 3.9, shade ? 1 : .9, shade ? .3 : .22); }
   p.bmp[key] = c; p.headU = -(TOP[form] * k * sy + .1); return c;
 }
 
 export function setDark(v) { DARK = !!v; dotC.clear(); FACE_SPRITES.clear(); }
 export { envFloor, seasonCol, TERM_COL, FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
-  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap };
+  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, SPOT_C, SHADE, lightE };

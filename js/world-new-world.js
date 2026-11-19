@@ -2,7 +2,7 @@
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
 import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor, seasonCol,
-  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, isDark } from './world-new-art.js';
+  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, isDark, SPOT_C, SHADE, lightE } from './world-new-art.js';
 // the ink of words and lines: dark on paper, warm white on the dark theme
 const INK = (a = 1) => isDark() ? `rgba(243,240,232,${a})` : `rgba(20,24,36,${a})`;
 
@@ -197,10 +197,19 @@ function leave(p) { const opts = [[-80, p.y], [UW + 80, p.y], [p.x, -80], [p.x, 
 
 // ─────────────── drawing ───────────────
 const R_OF = p => 30 * p.s, H_OF = p => 92 * p.s * UP;
+// the dark theme's crowd (19 Nov 20:32): everyone not yet lit by an aura walks in a plain pool of light, a dark figure against it. The pool lies on the
+// floor a little behind the feet (up the picture, in this oblique view), so the standing body is seen against it. Colourless, so an aura still
+// reads at once as "this one has been found".
+function spotFloor(g, p, a) {
+  if (a <= 0) return; const s = p.s, y = p.y - 14 * s;
+  if (W.lod < 2) lightE(g, SPOT_C, p.x, y, 96 * s, 96 * s * SQ, .22 * a, .05);
+  lightE(g, SPOT_C, p.x, y, 54 * s, 54 * s * SQ, .42 * a, .3);
+}
 function drawFloor(g, p, t, alpha = 1) {
   const tz = W.teaser.on ? teaserMix(t) : null;
   if (tz && tz.dress > 0 && p.tStem) { const c = P[p.tStem]; floorDot(g, c, p.x, p.y, 40 * p.s, .62 * tz.dress * alpha); floorDot(g, light(c, 12), p.x, p.y, 16 * p.s, .5 * tz.dress * alpha); }
-  if (p.kind === 'grey') { floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); return; }
+  if (p.kind === 'grey') { if (isDark()) spotFloor(g, p, alpha); else floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); return; }
+  if (isDark() && p.state === 'convert') spotFloor(g, p, alpha * (1 - Math.min(1, (t - p.convAt) / CFG.convert)));   // the plain light gives way as the aura comes
   if (tz && tz.strip > 0) alpha *= 1 - tz.strip;
   const R = R_OF(p) * (p.fx?.scale || 1), conv = p.state === 'convert' ? 0 : 1, a = alpha * (p.fx ? 1 - (p.fx.pale || 0) * .5 : 1);
   if (p.state === 'wander' && W.lod < 2) { const dx = Math.cos(p.ang), dy = Math.sin(p.ang) * SQ; for (let k = 3; k >= 1; k--) floorDot(g, P[p.year], p.x - dx * k * 12 * p.s, p.y - dy * k * 12 * p.s, (20 - k * 3) * p.s, .08 * a); }
@@ -234,11 +243,14 @@ function drawFigure(g, p, t, RS, alpha = 1) {
   if (p.state === 'convert') { const k = Math.sin(conv * Math.PI); dot(g, [44, 96, 84], p.x, p.y - H * .5, H * (.6 + conv * .8), .55 * k, .2); for (let i = 0; i < 14; i++) { const u = (conv * 2 + i / 14) % 1; dot(g, [44, 92, 78], p.x + Math.sin(i * 2.3) * H * .3, p.y - H * (.2 + u * .9), 1.6, .8 * Math.sin(u * Math.PI) * k, .2); } }
   // the body: one bitmap, moved and shaped by its element
   const draw = (bmp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const k = H / (BU * UP) * UP / 1; const s2 = (92 * sc * UP) / BU; g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore(); };
-  if (conv < 1) draw(bodyBitmap(p, 'grey', RS), (1 - conv) * .6);   // the grey crowd steps back so the colours carry the picture (10:41)
+  const dark = isDark();
+  if (conv < 1) draw(bodyBitmap(p, dark ? 'shadow' : 'grey', RS), (1 - conv) * (dark ? .92 : .6));   // the grey crowd steps back so the colours carry the picture (10:41); on the dark theme a silhouette in its pool of light (19 Nov)
   if (conv > 0) { if (fx.pale) g.filter = `saturate(${1 - fx.pale * .85}) brightness(${1 + fx.pale * .18})`; draw(bodyBitmap(p, 'aura', RS), conv); g.filter = 'none'; }
   // the face: the day stem's element (grey: a soft grey blob)
   const hu = p.headU ?? -.88, hx = p.x - hu * (skew + lean) * H, hy = p.y + hu * H * sy - bob * H, fr = H * .1;
-  if (conv < 1) { const dk = tz && p.kind === 'grey' && p.tStem ? tz.dress : 0; dot(g, [222, 8, 74], hx, hy, fr * 1.5, .7 * (1 - conv) * (1 - dk), .2); dot(g, [222, 8, 60], hx, hy, fr, .6 * (1 - conv) * (1 - dk), .2);
+  if (conv < 1) { const dk = tz && p.kind === 'grey' && p.tStem ? tz.dress : 0;
+    if (dark) { dot(g, SHADE, hx, hy, fr * 1.3, .95 * (1 - conv) * (1 - dk), .3); lightE(g, SPOT_C, hx, hy - fr * .8, fr * .75, fr * .4, .34 * (1 - conv) * (1 - dk), .1); }   // a dark head, the light catching the top of it
+    else { dot(g, [222, 8, 74], hx, hy, fr * 1.5, .7 * (1 - conv) * (1 - dk), .2); dot(g, [222, 8, 60], hx, hy, fr, .6 * (1 - conv) * (1 - dk), .2); }
     if (dk > 0) drawElementFace(g, p.tStem, hx, hy, fr, t, dk); }
   if (conv > 0 && W.lod >= 2 && p.state !== 'stage') dot(g, light(P[p.day], 12), hx, hy, fr * 1.4, .8 * conv, .2);
   else if (conv > 0) drawElementFace(g, p.day, hx, hy, fr * (1 + tier * .12) * (1 + (fx.bloom || 0) * .4), t, conv * (.75 + tier * .12) * (1 - (fx.pale || 0) * .55));

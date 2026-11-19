@@ -3,3 +3,8 @@ vendor/models/onnx-community/
 tests/speech-audio/
 data/
 _keep-site/
+
+# TouchDesigner: numbered saves, backups and the parameter probe output
+td/*.[0-9]*.toe
+td/Backup/
+td/probe_out.json
