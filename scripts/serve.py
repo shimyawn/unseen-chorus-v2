@@ -78,6 +78,11 @@ last_from = {}
 last_dance = {}
 photos = {}            # code -> { at, data }
 states = {}            # code -> { at, data }: what the screens say about this visitor
+# 19 Nov (TouchDesigner): the two windows talk by BroadcastChannel, which only works inside one Chrome. When the world runs elsewhere —
+# TouchDesigner's Web Render TOP is its own browser — aura.html's messages also come through here. Memory only, never written, this computer only.
+relay = []             # [{ seq, msg }]
+relay_seq = 0
+MAX_RELAY = 400
 watching = {}          # code -> when a phone last asked
 
 
@@ -459,6 +464,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             except (OSError, ValueError):
                 data = None
             return self.reply(200, data) if data is not None else self.reply(404, {"error": "no backup"})
+        if url.path == "/api/relay":
+            since = query.get("since", ["-1"])[0]
+            since = int(since) if re.fullmatch(r"-?\d+", since) else -1
+            with lock:
+                if since < 0:
+                    return self.reply(200, {"seq": relay_seq, "msgs": []})   # start listening from now, not from the backlog
+                return self.reply(200, {"seq": relay_seq, "msgs": [r["msg"] for r in relay if r["seq"] > since]})
         if url.path == "/api/names":
             since = query.get("since", ["0"])[0]
             since = int(since) if since.isdigit() else 0
@@ -530,6 +542,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(200, {"ok": True, "file": archive.backup(data)})
         if path.path == "/api/state":
             return self.post_state()
+        if path.path == "/api/relay":
+            data = self.read_json()
+            if data is None:
+                return None
+            global relay_seq
+            with lock:
+                relay_seq += 1
+                relay.append({"seq": relay_seq, "msg": data})
+                del relay[:-MAX_RELAY]
+            return self.reply(200, {"seq": relay_seq})
         return self.reply(404, {"error": "not found"})
 
     def post_photo(self, code, stem, keep):

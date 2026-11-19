@@ -11,10 +11,24 @@ export const CHANNEL = 'unseen-chorus';
  * const ch = createChannel({ onMessage: m => … });  ch.post({ type: 'arrival', … })
  * Storage keys: `${name}-msg` (aura → world), `${name}-city` (world → aura hello).
  */
+// 19 Nov (TouchDesigner): every message also goes to scripts/serve.py (/api/relay, this computer only, memory only), and a page
+// opened with ?relay=1 listens there instead of — or as well as — BroadcastChannel. That is how world.html inside TouchDesigner's
+// Web Render TOP (a browser of its own) still hears aura.html running in Chrome.
+const HTTP = typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+const LISTEN_RELAY = HTTP && new URLSearchParams(location.search).get('relay') === '1';
+const ME = Math.random().toString(36).slice(2, 10);
 export function createChannel({ name = CHANNEL, onMessage = null } = {}){
-  let bc = null;
-  try { bc = new BroadcastChannel(name); } catch (e){}
-  const handle = m => { if (m && m.type && onMessage) onMessage(m); };
+  let bc = null, timer = 0, since = -1, seen = new Set();
+  try { if (!LISTEN_RELAY) bc = new BroadcastChannel(name); } catch (e){}
+  const handle = m => { if (!m || !m.type || !onMessage) return; if (m._id) { if (seen.has(m._id)) return; seen.add(m._id); if (seen.size > 500) seen = new Set([...seen].slice(-200)); } onMessage(m); };
+  if (LISTEN_RELAY) {
+    const poll = async () => {
+      try { const r = await fetch(`/api/relay?since=${since}`, { cache: 'no-store' }); if (r.ok) { const d = await r.json();
+        if (since >= 0) for (const m of d.msgs || []) if (m._from !== ME) handle(m); since = d.seq; } } catch (_){}
+      timer = setTimeout(poll, 250);
+    };
+    poll();
+  }
   if (bc) bc.onmessage = e => handle(e.data);
   const onStorage = e => {
     if (e.key !== name + '-msg' && e.key !== name + '-city') return;
@@ -23,12 +37,13 @@ export function createChannel({ name = CHANNEL, onMessage = null } = {}){
   if (typeof addEventListener === 'function') addEventListener('storage', onStorage);
   return {
     post(msg){
-      msg.sentAt = Date.now();
+      msg.sentAt = Date.now(); msg._from = ME; msg._id = ME + '-' + msg.sentAt + '-' + Math.random().toString(36).slice(2, 6);
       if (bc) bc.postMessage(msg);
       try { localStorage.setItem(name + '-msg', JSON.stringify(msg)); } catch (_){}   // fallback via the storage event
+      if (HTTP) fetch('/api/relay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg), keepalive: true }).catch(() => {});
       return msg;
     },
-    close(){ if (bc) bc.close(); if (typeof removeEventListener === 'function') removeEventListener('storage', onStorage); },
+    close(){ clearTimeout(timer); if (bc) bc.close(); if (typeof removeEventListener === 'function') removeEventListener('storage', onStorage); },
   };
 }
 
