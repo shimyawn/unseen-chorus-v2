@@ -204,7 +204,7 @@ const R_OF = p => 30 * p.s, H_OF = p => 92 * p.s * UP;
 // reads at once as "this one has been found".
 function spotFloor(g, p, a) {
   if (a <= 0) return; const s = p.s, y = p.y - 6 * s;
-  if (FIG) { disc(g, discSprite('dusk', [42, 14, 78], [224, 30, 46], 1), p.x, y, 44 * s, .34 * a); return; }   // (16:15) a small quiet disc with one thin ring: the crowd is there, the colours carry the picture
+  if (FIG) { disc(g, discSprite('dusk', [42, 14, 78], [224, 30, 46], 0), p.x, y, 40 * s, .3 * a); if (W.lod < 2) ripple(g, ringSprite('dusk', [225, 22, 78]), p, y, 12 * s, 58 * s, .5 * a, W.t, W.lod ? 1 : 2); return; }   // (16:15) a small quiet disc with one thin ring: the crowd is there, the colours carry the picture
   if (W.lod < 2) lightE(g, SPOT_C, p.x, y, 96 * s, 96 * s * SQ, .22 * a, .05);
   lightE(g, SPOT_C, p.x, y, 54 * s, 54 * s * SQ, .42 * a, .3);
 }
@@ -217,11 +217,15 @@ function discSprite(key, c0, c1, rings) { let c = discC.get(key); if (c) return 
   g.fillStyle = gr; g.fillRect(0, 0, 256, 256); for (let i = 1; i <= rings; i++) { g.strokeStyle = h([c0[0], 50, 96], .55 - i * .07); g.lineWidth = 1.6; g.beginPath(); g.arc(128, 128, 126 * (.26 + i * .12), 0, TAU); g.stroke(); }
   if (discC.size > 400) discC.clear(); discC.set(key, c); return c; }
 const figF = p => { if (!p.figF || p.figFk !== p.day) { const c = p.chart, pl = c && c.pillars; p.figFk = p.day; p.figF = figureOf({ stem: p.day, chart: pl ? { year: pl.year, month: pl.month, day: pl.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : { year: [p.year, null], month: [p.month, null] } }, p.seed % 9973); } return p.figF; };
+// (16:42, Hayeon: "파동 있는 느낌 좋다 — 가만있는 군중들도 무채색 파동 느낌으로") rings that spread from the feet and fade, like a slow wave
+function ringSprite(key, c) { let s = discC.get('r' + key); if (s) return s; s = document.createElement('canvas'); s.width = s.height = 128; const g = s.getContext('2d'); g.strokeStyle = `hsla(${c[0]},${c[1]}%,${c[2]}%,1)`; g.lineWidth = 2.2; g.beginPath(); g.arc(64, 64, 61, 0, TAU); g.stroke();
+  g.globalAlpha = .35; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 59, 0, TAU); g.stroke(); discC.set('r' + key, s); return s; }
+function ripple(g, sp, p, y, r0, r1, a, t, n = 2, speed = .28) { for (let k = 0; k < n; k++) { const u = ((t * speed + p.ph * .37 + k / n) % 1); disc(g, sp, p.x, y, r0 + (r1 - r0) * u, a * Math.sin(u * Math.PI) * (1 - u * .4)); } }
 function disc(g, sp, x, y, r, a) { if (a <= .004) return; const k = g.globalAlpha; g.globalAlpha = k * Math.min(1, a); g.drawImage(sp, x - r, y - r * SQ, 2 * r, 2 * r * SQ); g.globalAlpha = k; }
 function drawFloor(g, p, t, alpha = 1) {
   const tz = W.teaser.on ? teaserMix(t) : null;
   if (tz && tz.dress > 0 && p.tStem) { const c = P[p.tStem]; floorDot(g, c, p.x, p.y, 40 * p.s, .62 * tz.dress * alpha); floorDot(g, light(c, 12), p.x, p.y, 16 * p.s, .5 * tz.dress * alpha); }
-  if (p.kind === 'grey') { if (isDark()) spotFloor(g, p, alpha); else { if (FIG) disc(g, discSprite('paper', [40, 20, 98], [225, 12, 84], 1), p.x, p.y - 4 * p.s, 34 * p.s, .6 * alpha); else floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); } return; }
+  if (p.kind === 'grey') { if (isDark()) spotFloor(g, p, alpha); else { if (FIG) { disc(g, discSprite('paper', [40, 20, 98], [225, 12, 84], 0), p.x, p.y - 4 * p.s, 34 * p.s, .6 * alpha); if (W.lod < 2) ripple(g, ringSprite('paper', [225, 12, 62]), p, p.y - 4 * p.s, 10 * p.s, 48 * p.s, .4 * alpha, W.t, W.lod ? 1 : 2); } else floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); } return; }
   if (isDark() && p.state === 'convert') spotFloor(g, p, alpha * (1 - Math.min(1, (t - p.convAt) / CFG.convert)));   // the plain light gives way as the aura comes
   if (tz && tz.strip > 0) alpha *= 1 - tz.strip;
   const R = R_OF(p) * (p.fx?.scale || 1), conv = p.state === 'convert' ? 0 : 1, a = alpha * (p.fx ? 1 - (p.fx.pale || 0) * .5 : 1);
@@ -229,7 +233,8 @@ function drawFloor(g, p, t, alpha = 1) {
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
   // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
   envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv, W.lod, t + p.ph);
-  if (FIG) { const F = figF(p); disc(g, discSprite('a' + F.pool[0].join() + F.pool[1].join() + F.rings, F.pool[0], F.pool[1], F.rings), p.x, p.y - 3 * p.s, R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)), .9 * a * conv); }   // the poster's disc of light, in their own colours
+  if (FIG) { const F = figF(p); disc(g, discSprite('a' + F.pool[0].join() + F.pool[1].join() + F.rings, F.pool[0], F.pool[1], F.rings), p.x, p.y - 3 * p.s, R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)), .9 * a * conv);
+    if (W.lod < 2) ripple(g, ringSprite('a' + F.pool[0].join(), [F.pool[0][0], 70, 88]), p, p.y - 3 * p.s, R * .5, R * (p.state === 'stage' ? 2.9 : 2.1), .6 * a * conv, t, 2, .22); }   // the poster's disc of light, in their own colours
   if (!p.env || !p.env.side) floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);   // without a day branch (clothes only), the self's light at the feet
   if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(seasonCol(p.env, P[p.month]), 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
   p.gifts.forEach((k, i) => { const an = t * .5 + i * 1.7 + p.ph; dot(g, P[k], p.x + Math.cos(an) * R * .95, p.y + Math.sin(an) * R * .95 * SQ, 1.8 * p.s, .8 * a, .2); });

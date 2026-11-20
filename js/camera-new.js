@@ -20,7 +20,7 @@ import { drawQR } from './qr.js';
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
 import { CameraFlow, NEW_STEPS } from './camera-flow.js';
-import { questOf } from './quest.js';
+import { questOf, fateLine } from './quest.js';
 import { chemistryOf } from './chemistry.js';
 import { identityOf } from './poems.js';
 import { figureOf, drawBody } from './figure.js';
@@ -522,12 +522,14 @@ function drawWords(t, people){
   if (st === 'reading') drawReading(t, e);
   if (st === 'photo') drawPhoto(t, e);
   if (st === 'read') drawRead(t, e);
+  // (16:42, Hayeon) once the QR has appeared it stays, until they enter the world
+  if (st === 'reveal' || st === 'meet' || st === 'read') keepQR(1);
   const revealed = people.filter(P => P.layers), pairLineOn = pairState.on && pairState.k > .5 && (st === 'card' || st === 'walk' || (st === 'reveal' && revealK() > .95));
   if (st === 'reveal'){ const r = revealK();
     if (!LIGHT && !pairLineOn && revealed.length && !(CONFIG.groupOrbs && flow.session.length > 1)) captions(revealed[0], r, t, 1);   // the light aura needs no callouts: the big reading follows
     const nk = ease((r - STAGES.name[0]) / (STAGES.name[1] - STAGES.name[0]));
     if (revealed.length === 1 && !pairLineOn){ const P = revealed[0], nm = displayName(P.r); if (nk > 0){ g.save(); g.beginPath(); g.rect(0, Y(1600), x + nk * 900 * u, 220 * u); g.clip(); g.font = `italic ${132 * u}px "Instrument Serif", Georgia, serif`; voice(g, nm, x, Y(1720), Math.min(132 * u, 132 * u * (W - x - 60 * u) / Math.max(1, g.measureText(nm).width)), 1); g.restore(); }   // a long automatic name shrinks to fit
-      voice(g, whoLine(P.r), x, Y(1800), 44 * u, ease((r - .82) / .08) * .9); }
+      wrapVoice(whoLine(P.r), x, Y(1790), 40 * u, ease((r - .82) / .08) * .9, 'left', W - x - 340 * u); }
     else if (!pairLineOn) revealed.forEach(P => voice(g, displayName(P.r), clamp(P.cx, 160 * u, W - 160 * u), Y(1700), 92 * u, nk, 'center'));
   }
   const lift = (st === 'card' || st === 'walk' || st === 'cool') ? (pairN ? 150 : 360) : 0, YL = y => Y(y - lift);   // two QR tiles sit low: the words move up
@@ -727,6 +729,8 @@ function drawReading(t, e){
     else if (val && done) ss.forEach(r => { mono(g, (ss.length > 1 ? displayName(r) + ' — ' : '') + val(r), x + 4 * u, y, 22 * u, .8 * ease((e - at - .9) / .4)); y += 34 * u; });
     y += 22 * u; });
 }
+const QR_S = () => 200 * u;
+function keepQR(a){ const ss = flow.session.map(s => rec(s.id)).filter(r => r.stem && !r.sent), qs = (ss.length > 1 ? 160 : 200) * u; ss.forEach((r, i) => drawQRAt(r, W - 90 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, a, i ? 'SCAN' : 'SCAN · YOUR PHOTO + MORE')); }
 // right after the click: the photo, developing, beside the QR to keep it
 function drawPhoto(t, e){
   const ss = flow.session.map(s => rec(s.id)).filter(r => r.stem), x = X(), drop = ease(e / .7), dev = ease((e - .3) / 1.4);
@@ -741,23 +745,25 @@ function drawPhoto(t, e){
 function drawRead(t, e){
   const x = X(), ss = flow.session.map(s => rec(s.id)).filter(r => r.stem), out = 1 - ease((e - (ss.length > 1 ? flow.C.readPair : flow.C.read) + .6) / .6), y0 = Y(1050);
   readBand(y0, ease(e / .6) * out); const step = (i, d = 1.1) => ease((e - .3 - i * d) / .6) * out, mw = W - 2 * x;
-  if (ss.length === 1){ const r = ss[0], id = identityOf(r.stem, r.chart || null);
-    mono(g, r.chart ? 'YOUR AURA · READ FROM THE FIVE ELEMENTS OF YOUR BIRTH' : 'YOUR AURA · READ FROM THE COLOURS YOU WEAR', x + 4 * u, y0, 20 * u, .7 * step(0, 0));
-    let y = y0 + 70 * u;
-    y = wrapVoice(r.chart ? `You were born in ${SAJU.TERMS_PLAIN[r.chart.term.i]},` : 'Today we read you from what you wear,', x, y, 46 * u, step(0), 'left', mw) + 92 * u;
-    y = wrapVoice(id.title, x, y, 84 * u, step(1), 'left', mw) + 64 * u;
-    y = wrapVoice(id.calling, x, y, 42 * u, .9 * step(2), 'left', mw) + 92 * u;
-    if (id.surround){ mono(g, 'AROUND YOU', x + 4 * u, y - 34 * u, 18 * u, .6 * step(3)); y = wrapVoice(id.surround, x, y + 6 * u, 42 * u, .9 * step(3), 'left', mw) + 92 * u; }
-    if (id.guard){ mono(g, 'WHO KEEPS YOU', x + 4 * u, y - 34 * u, 18 * u, .6 * step(4)); y = wrapVoice(id.guard, x, y + 6 * u, 42 * u, .9 * step(4), 'left', mw) + 80 * u; }
-    fiveBar(r.chart, r.stem, x, Math.min(y, H - 110 * u), mw, step(5, 1), 1);
+  if (ss.length === 1){ const r = ss[0], id = identityOf(r.stem, r.chart || null), fl = fateLine(r.stem), qu = questOf(r.stem, r.chart, r.code || String(r.id)), nw = mw - QR_S() - 70 * u;   // the last lines keep clear of the QR
+    // (16:42, Hayeon: "내가 나무여서 뭐 어쩌라는 거지?" → you are X · so your nature is Y · find the friend who helps you grow)
+    mono(g, r.chart ? `READ FROM YOUR BIRTHDAY · ${pillarsOf(r.chart)}` : 'READ FROM THE COLOURS YOU WEAR TODAY', x + 4 * u, y0, 20 * u, .7 * step(0, 0));
+    let y = y0 + 96 * u;
+    y = wrapVoice(fl.you, x, y, 84 * u, step(0), 'left', mw) + 70 * u;
+    y = wrapVoice(fl.so, x, y, 48 * u, step(1), 'left', mw) + 84 * u;
+    mono(g, r.chart ? `BORN IN ${SAJU.TERMS_PLAIN[r.chart.term.i].toUpperCase()}` : 'TODAY', x + 4 * u, y - 36 * u, 18 * u, .6 * step(2)); y = wrapVoice(id.title, x, y + 6 * u, 42 * u, .9 * step(2), 'left', mw) + 86 * u;
+    if (id.guard){ mono(g, 'WHO KEEPS YOU', x + 4 * u, y - 36 * u, 18 * u, .6 * step(3)); y = wrapVoice(id.guard, x, y + 6 * u, 42 * u, .9 * step(3), 'left', nw) + 86 * u; }
+    mono(g, 'NOW — IN THE WORLD', x + 4 * u, y - 36 * u, 18 * u, .6 * step(4)); y = wrapVoice(qu.line + ' ' + qu.why, x, y + 6 * u, 46 * u, step(4), 'left', nw) + 70 * u;
+    mono(g, 'scan → your photo and the whole story', x + 4 * u, Math.min(y, H - 70 * u), 19 * u, .65 * step(5, 1));
   } else if (ss.length >= 2){ const [A, B] = ss, ch = chemistryOf({ stem: A.stem, key: A.code }, { stem: B.stem, key: B.code }), ln = meet.line || pairState.line || ['', ''];
     mono(g, 'YOUR CHEMISTRY · READ FROM YOUR TWO BIRTHDAYS', x + 4 * u, y0, 20 * u, .7 * step(0, 0));
     let y = y0 + 90 * u;
     y = wrapVoice(`${ch.name} — ${ln[0]}`, x, y, 72 * u, step(0), 'left', mw) + 60 * u;
     y = wrapVoice(ch.gist, x, y, 42 * u, .9 * step(1), 'left', mw) + 76 * u;
-    mono(g, 'DO THIS TOGETHER', x + 4 * u, y - 34 * u, 18 * u, .6 * step(2)); y = wrapVoice(ch.acts[0], x, y + 6 * u, 42 * u, .9 * step(2), 'left', mw) + 76 * u;
-    mono(g, 'ASK EACH OTHER', x + 4 * u, y - 34 * u, 18 * u, .6 * step(3)); y = wrapVoice(ch.questions[0], x, y + 6 * u, 42 * u, .9 * step(3), 'left', mw) + 70 * u;
+    mono(g, 'DO THIS TOGETHER', x + 4 * u, y - 34 * u, 18 * u, .6 * step(2)); y = wrapVoice(ch.acts[0], x, y + 6 * u, 42 * u, .9 * step(2), 'left', mw - 240 * u) + 76 * u;
+    mono(g, 'ASK EACH OTHER', x + 4 * u, y - 34 * u, 18 * u, .6 * step(3)); y = wrapVoice(ch.questions[0], x, y + 6 * u, 42 * u, .9 * step(3), 'left', mw - 240 * u) + 70 * u;
     mono(g, 'more on your phones — and try your codes with others', x + 4 * u, Math.min(y, H - 90 * u), 20 * u, .65 * step(4)); }
+  void 0;
 }
 
 // ───────── 20 Nov (Hayeon, 15:33): the aura as light, not a fill — a glow around the body, clumps of light particles, a sky of particles,

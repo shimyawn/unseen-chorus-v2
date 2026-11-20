@@ -62,3 +62,18 @@ export function questOf(stem, chart = null, key = '', lang = 'en') {
   else { el = kind === 'grow' ? FEEDS_ME[me] : kind === 'need' ? useful : kind === 'light' ? SAJU.GEN[me] : me; [line, why] = T[L][kind](LOOK[L][el]); }
   return { kind, el, stem: target, head: T[L].head, line, why };
 }
+
+// "내가 나무여서 뭐 어쩌라는 거지?" (Hayeon, 20 Nov 16:42) — say plainly what being this element means: you are X, so your nature is Y.
+const FATE = {
+  en: { you: (el, sp) => `You are ${el} — ${sp}.`, wood: 'So it is your nature to keep growing, and to make your ideals bloom.', fire: 'So it is your nature to light things up, and to warm whoever comes near.',
+    earth: 'So it is your nature to hold steady, and to give others ground to stand on.', metal: 'So it is your nature to cut through to what is true, and to keep your shine.', water: 'So it is your nature to keep moving, and to find a way through anything.',
+    EL: { wood: 'Wood', fire: 'Fire', earth: 'Earth', metal: 'Metal', water: 'Water' }, SP: { 甲: 'a great tree', 乙: 'a vine in blossom', 丙: 'the sun', 丁: 'a candle flame', 戊: 'a mountain', 己: 'a garden', 庚: 'a rock', 辛: 'a jewel', 壬: 'the ocean', 癸: 'rain' } },
+  ko: { you: (el, sp) => `너는 ${el}, ${sp}${josa(sp, '이야', '야')}.`, wood: '그래서 계속 자라나고, 너의 이상을 꽃피우는 게 너의 숙명이야.', fire: '그래서 세상을 밝히고, 곁에 온 사람을 따뜻하게 하는 게 너의 숙명이야.',
+    earth: '그래서 든든히 버티고, 다른 이들이 디딜 땅이 되어 주는 게 너의 숙명이야.', metal: '그래서 진짜인 것을 가려내고, 너의 빛을 지키는 게 너의 숙명이야.', water: '그래서 멈추지 않고 흐르며, 어디서든 길을 찾아내는 게 너의 숙명이야.',
+    EL: { wood: '나무(木)', fire: '불(火)', earth: '흙(土)', metal: '쇠(金)', water: '물(水)' }, SP: { 甲: '큰 나무', 乙: '꽃 피는 덩굴', 丙: '태양', 丁: '촛불', 戊: '산', 己: '정원', 庚: '바위', 辛: '보석', 壬: '바다', 癸: '비' } },
+  zh: { you: (el, sp) => `你是${el}——${sp}。`, wood: '所以不斷生長、讓理想開花，是你的天命。', fire: '所以照亮世界、溫暖靠近你的人，是你的天命。',
+    earth: '所以穩穩站住、成為別人腳下的土地，是你的天命。', metal: '所以辨明真實、守住自己的光，是你的天命。', water: '所以不停流動、在任何地方找到出路，是你的天命。',
+    EL: { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' }, SP: { 甲: '大樹', 乙: '開花的藤', 丙: '太陽', 丁: '燭火', 戊: '高山', 己: '田園', 庚: '岩石', 辛: '寶石', 壬: '大海', 癸: '雨' } },
+};
+/** → { you: 'You are Wood — a great tree.', so: 'So it is your nature to …' } */
+export function fateLine(stem, lang = 'en') { if (!SAJU.STEMS.includes(stem)) return null; const L = FATE[lang] || FATE.en, el = SAJU.stemEl(stem); return { you: L.you(L.EL[el], L.SP[stem]), so: L[el] }; }

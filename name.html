@@ -133,7 +133,7 @@ import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, sol
 initTheme(); initLang();
 const U = WD().UI, EN = lang() === 'en';
 import { KEEP_BASE, keepFrom, keepLink, codeFrom, codeShow } from './js/keep.js';
-import { questOf } from './js/quest.js';
+import { questOf, fateLine } from './js/quest.js';
 import { chemistryOf } from './js/chemistry.js';
 import { giftsOf } from './js/gifts.js';
 import { animateFigure, interactionOf, KIND_WORDS } from './js/figure.js';
@@ -178,7 +178,7 @@ function renderAura(m){
   const key = JSON.stringify([m.stem, m.chart]); if (key === auraKey) return; auraKey = key;
   const art = soloArt({ stem: m.stem, chart: m.chart || null }, seed); aura.set(art); paint($('plates').querySelector('[data-k="aura"]'), art); story.set({ stem: m.stem, chart: m.chart || null }, seed); nav.refresh();
   const l = labelOf(m.stem, m.chart), id = identityOf(m.stem, m.chart || null);
-  $('poem').textContent = id.title; $('calling').textContent = [id.surround, id.guard].filter(Boolean).join(EN ? ' ' : (lang() === 'ko' ? ' ' : '')) || id.calling; $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
+  const fl = fateLine(m.stem, lang()); $('poem').textContent = fl ? fl.you : id.title; $('calling').textContent = [fl && fl.so, id.title, id.guard].filter(Boolean).join(lang() === 'zh' ? '' : ' ') || id.calling; $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
   const k = keepFrom(m), c = k && codeFrom(k, seed); $('myCode').textContent = c ? codeShow(c) : '·····';
   $('plates').querySelector('[data-k="match"]').hidden = !c; match.update(); nav.refresh();
 }
