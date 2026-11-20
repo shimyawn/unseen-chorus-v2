@@ -27,6 +27,7 @@ const BODY = {
   fire(p, t) { const s = Math.sin(t * 1.3) * .05; p.moveTo(-.5, .04); p.bezierCurveTo(-.74, .34, -.3, .56, -.16 + s, .82); p.bezierCurveTo(-.08 + s, .95, s, 1.02, s, 1.08); p.bezierCurveTo(s, 1.02, .08 + s, .95, .16 + s, .82); p.bezierCurveTo(.3, .56, .74, .34, .5, .04); p.bezierCurveTo(.3, -.06, -.3, -.06, -.5, .04); },
   earth(p, t) { p.moveTo(-.62, .02); p.bezierCurveTo(-.7, .3, -.66, .62, -.5, .74); p.bezierCurveTo(-.3, .86, .3, .86, .5, .74); p.bezierCurveTo(.66, .62, .7, .3, .62, .02); p.bezierCurveTo(.4, -.06, -.4, -.06, -.62, .02); },
   metal(p, t) { p.ellipse(0, .46, .48, .48, 0, 0, TAU); },
+  slim(p) { const w = .15; p.moveTo(-w * .8, 0); p.bezierCurveTo(-w * 1.1, .4, -w * 1.25, .8, -w, .92); p.bezierCurveTo(-w, 1.03, w, 1.03, w, .92); p.bezierCurveTo(w * 1.25, .8, w * 1.1, .4, w * .8, 0); p.closePath(); },   // the crowd: one slender body, as on the posters
   water(p, t) { const n = 48; for (let i = 0; i <= n; i++) { const a = i / n * TAU, sy = -Math.sin(a), r = .45 + .05 * Math.sin(a * 3 + t * 1.1) + .03 * Math.sin(a * 5 - t * .8), tip = Math.max(0, sy) ** 4 * .26;   // a drop: the top drawn up to a soft point
       const x = Math.cos(a) * r * (1 - Math.max(0, sy) ** 3 * .45), y = .5 + sy * r * .92 + tip; i ? p.lineTo(x, y) : p.moveTo(x, y); } p.closePath(); },
 };
@@ -39,10 +40,10 @@ const MORE = {
   fire(p, t) { for (let i = 0; i < 7; i++) { if (i === 3) continue; const a = -Math.PI * .08 + i / 6 * Math.PI * 1.16, fl = .5 + .5 * Math.sin(t * 2.3 + i * 1.7), r0 = .44, r1 = .56 + .08 * fl, cx = Math.cos(a), cy = Math.sin(a);
       cap(p, cx * r0, .34 + cy * r0 * .8, cx * r1, .34 + cy * r1 * .9, .055); } },
   earth(p, t) { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + .3, rr = .05 + .035 * ((i * 7) % 5) / 4, d = 1 + .04 * Math.sin(t * .8 + i), x = Math.cos(a) * .7 * d, y = .36 + Math.sin(a) * .42 * d; if (y < .02) continue; p.moveTo(x + rr, y); p.arc(x, y, rr, 0, TAU); } },
-  metal() {},
+  metal() {}, slim() {},
   water(p, t) { for (let i = 1; i <= 3; i++) { const x = -.3 - i * .17, y = .86 + i * .13 + Math.sin(t * 1.2 + i) * .02, r = .085 - i * .018; p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU); } },
 };
-const HEIGHT = { wood: 1.18, fire: 1.0, earth: .82, metal: .92, water: .95 }, HEAD_Y = { wood: 1.2, fire: 1.3, earth: 1.06, metal: 1.16, water: 1.2 };
+const HEIGHT = { slim: 1.12, wood: 1.18, fire: 1.0, earth: .82, metal: .92, water: .95 }, HEAD_Y = { slim: 1.17, wood: 1.2, fire: 1.3, earth: 1.06, metal: 1.16, water: 1.2 };
 
 /** who: { stem, chart } → what to paint with */
 export function figureOf(who, seed = 7) {
@@ -60,8 +61,8 @@ let layer = null;   // made on first use (the tests load this module without a p
 
 /** one figure standing at (cx, feet), S = its size in px. o: { pool, body, core: strengths 0…1.6 · flat: one colour (the form alone) · lean, lift, grow } */
 export function drawBody(g, F, cx, feet, S, t, o = {}) {
-  const W = g.canvas.width, H = g.canvas.height, u = S / 430, A = { pool: 1, body: 1, core: 1, flat: false, lean: 0, lift: 0, grow: 1, squash: 1, alpha: 1, ...o }; S *= A.grow;
-  const bob = Math.sin(t * 1.4 + F.seed) * 8 * u + A.lift, lean = (F.el === 'water' ? .2 : F.yang ? 0 : .07) + Math.sin(t * .8 + F.seed) * .02 + A.lean;
+  const W = g.canvas.width, H = g.canvas.height, u = S / 430, A = { pool: 1, body: 1, core: 1, flat: false, lean: 0, lift: 0, grow: 1, squash: 1, alpha: 1, form: null, ...o }, el = A.form || F.el; S *= A.grow;
+  const bob = Math.sin(t * 1.4 + F.seed) * 8 * u + A.lift, lean = (A.form ? 0 : F.el === 'water' ? .2 : F.yang ? 0 : .07) + Math.sin(t * .8 + F.seed) * .02 + A.lean;
   // the pool of light under the feet
   if (A.pool > .01) { g.save(); g.globalAlpha *= Math.min(1, A.pool) * Math.max(.35, A.alpha); g.translate(cx, feet + 14 * u); g.scale(1, .3); const pr = S * 1.25 * (1 + .04 * Math.sin(t * 1.4)) * (A.pool > 1 ? 1 + (A.pool - 1) * .3 : 1);
     const pg = g.createRadialGradient(0, 0, 0, 0, 0, pr); pg.addColorStop(0, hsl([F.pool[0][0], F.pool[0][1], 92], .95)); pg.addColorStop(.28, hsl(F.pool[0], .85)); pg.addColorStop(.62, hsl(F.pool[1], .5)); pg.addColorStop(1, hsl(F.pool[1], 0));
@@ -70,24 +71,24 @@ export function drawBody(g, F, cx, feet, S, t, o = {}) {
     g.restore(); }
   // the body and head, on their own layer (the blur and the steps stay inside the figure's light)
   if (!layer) layer = document.createElement('canvas'); if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; } const L = layer.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, W, H); L.setTransform(g.getTransform());
-  const hgt = S * HEIGHT[F.el] * A.squash, steps = F.strong && !A.flat ? 5 : 1;
+  const hgt = S * HEIGHT[el] * A.squash, steps = F.strong && !A.flat ? 5 : 1;
   const paint = (scale, alpha, blur) => {
     L.save(); L.translate(cx, feet - bob); L.rotate(lean); L.filter = blur ? `blur(${blur}px)` : 'none'; L.globalAlpha = alpha;
-    const path = new Path2D(), m = new DOMMatrix().scale(S * scale, -hgt * scale), m2 = m.translate(0, (1 - 1 / scale) * .46), raw = new Path2D(); BODY[F.el](raw, t); path.addPath(raw, m2); const ex = new Path2D(); MORE[F.el](ex, t, F.yang); path.addPath(ex, m2);
-    const head = new Path2D(), hy = -hgt * HEAD_Y[F.el], hr = S * .15 * scale; head.arc(Math.sin(t * .9) * 4 * u, hy, hr, 0, TAU);
+    const path = new Path2D(), m = new DOMMatrix().scale(S * scale, -hgt * scale), m2 = m.translate(0, (1 - 1 / scale) * .46), raw = new Path2D(); BODY[el](raw, t); path.addPath(raw, m2); const ex = new Path2D(); MORE[el](ex, t, F.yang); path.addPath(ex, m2);
+    const head = new Path2D(), hy = -hgt * HEAD_Y[el], hr = S * (A.form ? .1 : .15) * scale; head.arc(Math.sin(t * .9) * 4 * u, hy, hr, 0, TAU);
     let gr;
     if (A.flat) gr = A.flatCol || hsl([F.me[0], 30, 78]);
     else if (F.yang) { gr = L.createLinearGradient(0, 0, 0, -hgt * 1.4); gr.addColorStop(0, hsl(F.ground)); gr.addColorStop(.42, hsl(F.me)); gr.addColorStop(.8, hsl(F.light)); gr.addColorStop(1, hsl(F.sky)); }
     else { gr = L.createRadialGradient(0, -hgt * .52, 0, 0, -hgt * .52, hgt * .95); gr.addColorStop(0, hsl(F.light)); gr.addColorStop(.4, hsl(F.me)); gr.addColorStop(.78, hsl(F.ground)); gr.addColorStop(1, hsl(F.sky)); }
     L.fillStyle = gr; L.fill(path); L.fill(head); L.restore(); };
   const k = g.getTransform().a || 1;
-  paint(1.16, .55, 46 * u * k);
+  if (!A.form) paint(1.16, .55, 46 * u * k);
   if (steps > 1) for (let i = steps; i >= 1; i--) paint(.72 + i * .07, .5, 2 * u * k); else paint(1, 1, 9 * u * k);
   paint(steps > 1 ? .72 : .9, steps > 1 ? .9 : .55, (steps > 1 ? 1.5 : 3) * u * k);
   if (A.core > .01 && !A.flat) { L.save(); L.translate(cx, feet - bob); L.rotate(lean); L.globalCompositeOperation = 'lighter'; const cy = -hgt * .56, cr = S * .15 * (1 + .1 * Math.sin(t * 2)) * (A.core > 1 ? 1 + (A.core - 1) * 1.2 : 1);
     const cg = L.createRadialGradient(0, cy, 0, 0, cy, cr); cg.addColorStop(0, hsl([F.need[0], 90, 92], .8 * Math.min(1, A.core))); cg.addColorStop(.3, hsl(F.need, .55 * Math.min(1, A.core))); cg.addColorStop(1, hsl(F.need, 0)); L.fillStyle = cg; L.beginPath(); L.arc(0, cy, cr, 0, TAU); L.fill(); L.restore(); }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.min(1, A.body) * A.alpha; g.drawImage(layer, 0, 0); g.restore();
-  return { core: [cx + Math.sin(lean) * hgt * .56, feet - bob - hgt * .56], head: [cx, feet - bob - hgt * HEAD_Y[F.el]], hgt };
+  return { core: [cx + Math.sin(lean) * hgt * .56, feet - bob - hgt * .56], head: [cx, feet - bob - hgt * HEAD_Y[el]], hgt };
 }
 const mote = (g, c, x, y, r, a) => { if (a <= .01) return; const mg = g.createRadialGradient(x, y, 0, x, y, r * 3); mg.addColorStop(0, hsl([c[0], c[1], 92], a)); mg.addColorStop(.4, hsl(c, a * .6)); mg.addColorStop(1, hsl(c, 0)); g.fillStyle = mg; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); };
 const sheet = (g, W, H, stops, horiz = false) => { const bg = horiz ? g.createLinearGradient(0, 0, W, 0) : g.createLinearGradient(0, 0, 0, H); stops.forEach(([k, c]) => bg.addColorStop(k, css(c))); g.fillStyle = bg; g.fillRect(0, 0, W, H); };
@@ -199,5 +200,6 @@ export function figureSprite(F, q = 1, o = {}) {
 }
 /** the crowd before they are found: the same five forms, one flat tone (paper: soft grey · dark: a near-black silhouette) */
 const crowd = new Map();
-export function crowdSprite(i, q, dark) { const key = (i % 10) + '|' + q + '|' + dark; let s = crowd.get(key); if (s) return s;
-  const stem = '甲乙丙丁戊己庚辛壬癸'[i % 10], F = figureOf({ stem, chart: null }, 3 + i); s = figureSprite(F, q, { flat: true, core: 0, flatCol: dark ? 'hsl(228,22%,9%)' : 'hsl(225,10%,66%)' }); crowd.set(key, s); return s; }
+export function crowdSprite(i, q, dark) { const key = (i % 4) + '|' + q + '|' + dark; let s = crowd.get(key); if (s) return s;
+  // (16:15, Hayeon: the whole picture must not go beyond the posters) one slender figure in four heights; on the dark floor a dusk-blue shade with a paler head, on paper a soft grey
+  const F = figureOf({ stem: '庚', chart: null }, 3 + i); s = figureSprite(F, q, { form: 'slim', flat: true, core: 0, grow: [.9, 1, 1.07, .96][i % 4], flatCol: dark ? 'hsl(226,26%,17%)' : 'hsl(225,10%,68%)' }); crowd.set(key, s); return s; }

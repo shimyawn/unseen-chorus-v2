@@ -1,7 +1,7 @@
 // CLOSER · Version NEW — the world: grey crowd, arrivals, the centre stage and its queue, lifecycle, teaser.
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
-import { figureOf, figureSprite, crowdSprite } from './figure.js';
+import { figureOf, figureSprite, crowdSprite, interactionOf } from './figure.js';
 const FIG = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('people') !== 'dots';   // (20 Nov) the people are the figures of light; world.html?people=dots = the dotted bodies of before
 import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor, seasonCol,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, isDark, SPOT_C, SHADE, lightE } from './world-new-art.js';
@@ -100,7 +100,7 @@ function nearestTo(list, x, y) { return list.slice().sort((a, b) => fdist(a.x, a
 
 // ─────────────── the stage ───────────────
 function begin(a, b, isNew, mode = 'meet') {
-  const S = W.stage; Object.assign(S, { state: 'gather', a, b, isNew, mode, since: W.t, ev: null, played: false });
+  const S = W.stage; Object.assign(S, { state: 'gather', a, b, isNew, mode, since: W.t, ev: null, played: false, gagX: null, gag: null });
   if (mode === 'solo') { a.state = 'go'; a.tx = MEET[0]; a.ty = MEET[1]; a.goSpeed = CFG.stageWalk; a.sT = 2.1; return; }
   [[a, -1], [b, 1]].forEach(([p, k]) => { p.state = 'go'; p.tx = MEET[0] + DIR[0] * SPOT * k; p.ty = MEET[1] + DIR[1] * SPOT * k * SQ; p.goSpeed = CFG.stageWalk; p.sT = 2.1; });
 }
@@ -203,14 +203,25 @@ const R_OF = p => 30 * p.s, H_OF = p => 92 * p.s * UP;
 // floor a little behind the feet (up the picture, in this oblique view), so the standing body is seen against it. Colourless, so an aura still
 // reads at once as "this one has been found".
 function spotFloor(g, p, a) {
-  if (a <= 0) return; const s = p.s, y = p.y - 14 * s;
+  if (a <= 0) return; const s = p.s, y = p.y - 6 * s;
+  if (FIG) { disc(g, discSprite('dusk', [42, 14, 78], [224, 30, 46], 1), p.x, y, 44 * s, .34 * a); return; }   // (16:15) a small quiet disc with one thin ring: the crowd is there, the colours carry the picture
   if (W.lod < 2) lightE(g, SPOT_C, p.x, y, 96 * s, 96 * s * SQ, .22 * a, .05);
   lightE(g, SPOT_C, p.x, y, 54 * s, 54 * s * SQ, .42 * a, .3);
 }
+// the spotlight each person stands in, as on the posters (Hayeon, 20 Nov 16:12: "조명 스포트라이트처럼 비추는 거는 유지 — 포스터 에스테틱처럼"):
+// a disc of light with a clear edge lying on the floor, bright at the feet, in the visitor's own two colours (their figure's pool: the solar term),
+// with a thin ring per element in the chart. The crowd's is plain: white on the dark floor, a pale disc with a grey rim on paper.
+const discC = new Map();
+function discSprite(key, c0, c1, rings) { let c = discC.get(key); if (c) return c; c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), h = (c, a) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`;
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 126); gr.addColorStop(0, h([c0[0], c0[1], 94], .95)); gr.addColorStop(.3, h(c0, .85)); gr.addColorStop(.7, h(c1, .6)); gr.addColorStop(.86, h(c1, .5)); gr.addColorStop(.93, h(c1, .12)); gr.addColorStop(1, h(c1, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256); for (let i = 1; i <= rings; i++) { g.strokeStyle = h([c0[0], 50, 96], .55 - i * .07); g.lineWidth = 1.6; g.beginPath(); g.arc(128, 128, 126 * (.26 + i * .12), 0, TAU); g.stroke(); }
+  if (discC.size > 400) discC.clear(); discC.set(key, c); return c; }
+const figF = p => { if (!p.figF || p.figFk !== p.day) { const c = p.chart, pl = c && c.pillars; p.figFk = p.day; p.figF = figureOf({ stem: p.day, chart: pl ? { year: pl.year, month: pl.month, day: pl.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : { year: [p.year, null], month: [p.month, null] } }, p.seed % 9973); } return p.figF; };
+function disc(g, sp, x, y, r, a) { if (a <= .004) return; const k = g.globalAlpha; g.globalAlpha = k * Math.min(1, a); g.drawImage(sp, x - r, y - r * SQ, 2 * r, 2 * r * SQ); g.globalAlpha = k; }
 function drawFloor(g, p, t, alpha = 1) {
   const tz = W.teaser.on ? teaserMix(t) : null;
   if (tz && tz.dress > 0 && p.tStem) { const c = P[p.tStem]; floorDot(g, c, p.x, p.y, 40 * p.s, .62 * tz.dress * alpha); floorDot(g, light(c, 12), p.x, p.y, 16 * p.s, .5 * tz.dress * alpha); }
-  if (p.kind === 'grey') { if (isDark()) spotFloor(g, p, alpha); else floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); return; }
+  if (p.kind === 'grey') { if (isDark()) spotFloor(g, p, alpha); else { if (FIG) disc(g, discSprite('paper', [40, 20, 98], [225, 12, 84], 1), p.x, p.y - 4 * p.s, 34 * p.s, .6 * alpha); else floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); } return; }
   if (isDark() && p.state === 'convert') spotFloor(g, p, alpha * (1 - Math.min(1, (t - p.convAt) / CFG.convert)));   // the plain light gives way as the aura comes
   if (tz && tz.strip > 0) alpha *= 1 - tz.strip;
   const R = R_OF(p) * (p.fx?.scale || 1), conv = p.state === 'convert' ? 0 : 1, a = alpha * (p.fx ? 1 - (p.fx.pale || 0) * .5 : 1);
@@ -218,6 +229,7 @@ function drawFloor(g, p, t, alpha = 1) {
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
   // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
   envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv, W.lod, t + p.ph);
+  if (FIG) { const F = figF(p); disc(g, discSprite('a' + F.pool[0].join() + F.pool[1].join() + F.rings, F.pool[0], F.pool[1], F.rings), p.x, p.y - 3 * p.s, R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)), .9 * a * conv); }   // the poster's disc of light, in their own colours
   if (!p.env || !p.env.side) floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);   // without a day branch (clothes only), the self's light at the feet
   if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(seasonCol(p.env, P[p.month]), 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
   p.gifts.forEach((k, i) => { const an = t * .5 + i * 1.7 + p.ph; dot(g, P[k], p.x + Math.cos(an) * R * .95, p.y + Math.sin(an) * R * .95 * SQ, 1.8 * p.s, .8 * a, .2); });
@@ -247,10 +259,10 @@ function drawFigure(g, p, t, RS, alpha = 1) {
   const draw = (bmp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const k = H / (BU * UP) * UP / 1; const s2 = (92 * sc * UP) / BU; g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore(); };
   const dark = isDark();
   if (FIG) {   // the figure of light: the body and its head in one bitmap
-    const q = Math.max(.5, Math.min(2, RS * .7)), put = (sp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const s2 = H * 1.12 / 190; g.drawImage(sp.c, -sp.w / 2 * s2, -sp.footY * s2, sp.w * s2, sp.h * s2); g.restore(); };
-    if (conv < 1) put(crowdSprite(p.seed % 10, q, dark), (1 - conv) * (dark ? .95 : .7));
-    if (conv > 0) { if (!p.fig || p.figKey !== p.day + q) { const c = p.chart, pl = c && c.pillars; p.figKey = p.day + q;
-        p.fig = figureSprite(figureOf({ stem: p.day, chart: pl ? { year: pl.year, month: pl.month, day: pl.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : { year: [p.year, null], month: [p.month, null] } }, p.seed % 9973), q); }
+    const q = Math.max(.5, Math.min(2, RS * .7)), put = (sp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a * (fx.alpha ?? 1); g.translate(p.x, p.y - (bob + (fx.lift || 0)) * H); g.transform(sx, 0, -(skew + lean), sy * (fx.squash || 1), 0, 0); const big = p.state === 'stage' || p.state === 'convert' || p.state === 'enterNew' || (p.state === 'go' && p.goSpeed === CFG.stageWalk), s2 = H * (big ? 1.12 : .86) / 190, thin = big ? 1 : .82;   // (16:15) walking among the others they are small and slender; at the centre, full
+      g.drawImage(sp.c, -sp.w / 2 * s2 * thin, -sp.footY * s2, sp.w * s2 * thin, sp.h * s2); g.restore(); };
+    if (conv < 1) put(crowdSprite(p.seed % 4, q, dark), (1 - conv) * (dark ? .9 : .75));
+    if (conv > 0) { if (!p.fig || p.figKey !== p.day + q) { p.figKey = p.day + q; p.fig = figureSprite(figF(p), q); }
       if (fx.pale) g.filter = `saturate(${1 - fx.pale * .85}) brightness(${1 + fx.pale * .18})`; put(p.fig, conv); g.filter = 'none'; }
     p.headU = -1.15;
   } else {
@@ -295,6 +307,38 @@ function stageEffects(t) {   // per-person pose effects for this frame (scale, g
   if (o.type === '剋') { const [w, l] = o.from === 'A' ? [a, b] : [b, a]; w.fx.scale = 1 + .16 * oA; w.fx.glow = 1 + .5 * oA; l.fx.scale = 1 - .16 * oA; l.fx.pale = .7 * oA; l.fx.bow = oA; l.fx.bowDir = l.x < w.x ? -1 : 1; }
   if (o.type === '比和') { const pu = .06 * Math.sin(e / B * TAU) * oA; a.fx.pulse = pu; b.fx.pulse = pu; a.fx.glow = b.fx.glow = 1 + .4 * oA; }
   if (o.type === '合') { a.fx.glow = b.fx.glow = 1 + .5 * oA; }
+  if (FIG) stageGag(S, t, e, partK);
+}
+// (20 Nov 16:12, Hayeon: "월드에도 가급적 같은 연출") the phone's seven scenes, played once on the stage by the two figures (js/figure.js interactionOf):
+// twin hop · lean · feed (above) · fuse · clash: crash + bonk + stars · gulp: swallowed, hehe, popped out · pat: two taps. The stronger one gets a crown of light.
+const sg = (ph, a, b) => ease((ph - a) / (b - a));
+function stageGag(S, t, e, partK) {
+  const a = S.a, b = S.b, X = S.gagX || (S.gagX = interactionOf(a.day, b.day)), gap = Math.abs(b.tx - a.tx) || 120, ph = Math.min(1, e / Math.min(7, Math.max(4, (S.len || 10) - 1.5)));
+  const w = X.strong === 'B' ? b : a, l = w === a ? b : a, dir = Math.sign(l.tx - w.tx) || 1, off = new Map([[a, 0], [b, 0]]), G = S.gag = { kind: X.kind, w: X.strong ? w : null, l, stars: 0, crown: 0, tap: 0, belly: 0, burst: 0 };
+  const toward = (p, d) => off.set(p, off.get(p) + d * (p === w ? dir : -dir));
+  if (X.kind === 'twin') { const hop = Math.abs(Math.sin(e * 2.6)) * .16 * partK; a.fx.lift = b.fx.lift = hop; toward(a, gap * .16 * partK); toward(b, gap * .16 * partK); G.stars = hop > .11 ? .8 : 0; G.mid = true; }
+  if (X.kind === 'lean') { const k = ease(e / 1.6) * partK; toward(l, gap * .42 * k); l.fx.bow = .95 * k; l.fx.bowDir = -dir; l.fx.scale = 1 - .08 * k; w.fx.scale = 1 + .1 * k; G.crown = k; }
+  if (X.kind === 'fuse') { const k = (.5 + .5 * Math.sin(e * .8 - 1.2)) * ease(e / 1.2) * partK; toward(a, gap * .2 * k); toward(b, gap * .2 * k); }
+  if (X.kind === 'feed') G.crown = 0;
+  if (X.kind === 'clash') { const backK = sg(ph, 0, .2) * (1 - sg(ph, .24, .34)), hit = sg(ph, .24, .34) * (1 - sg(ph, .46, .6)), bonk = Math.max(0, Math.sin(sg(ph, .5, .64) * Math.PI)), dizzy = sg(ph, .58, .66) * partK, hehe = sg(ph, .64, .7) * partK;
+    for (const p of [a, b]) toward(p, gap * (-.14 * backK + .3 * hit)); w.fx.bow = (-.3 * backK + .5 * hit + .8 * bonk); w.fx.bowDir = -dir * -1; l.fx.bow = .35 * backK; l.fx.bowDir = -dir;
+    w.fx.lift = bonk * .5 + hehe * Math.abs(Math.sin(t * 9)) * .16; l.fx.squash = 1 - .32 * Math.max(bonk, dizzy * .5); l.fx.pale = .45 * dizzy; l.fx.scale = 1 - .08 * dizzy; w.fx.scale = 1 + .1 * hehe; G.stars = dizzy; G.crown = hehe; G.burst = sg(ph, .32, .37) * (1 - sg(ph, .4, .56)); G.tap = bonk; }
+  if (X.kind === 'gulp') { const open = sg(ph, .08, .26) * (1 - sg(ph, .8, .92)), eat = sg(ph, .24, .42) * (1 - sg(ph, .76, .86)), hehe = sg(ph, .44, .5) * (1 - sg(ph, .72, .78)), pop = Math.max(0, Math.sin(sg(ph, .78, .94) * Math.PI));
+    w.fx.scale = 1 + .32 * open; w.fx.pulse = .04 * hehe * Math.sin(t * 10); toward(w, gap * .22 * open); w.fx.bow = .4 * open * (1 - eat) + hehe * Math.sin(t * 10) * .2; w.fx.bowDir = dir; toward(l, gap * .55 * eat); l.fx.scale = 1 - .7 * eat; l.fx.alpha = 1 - .9 * eat; l.fx.lift = eat * .5 + pop * .4;
+    G.belly = Math.max(eat * .6, hehe); G.crown = Math.max(hehe, sg(ph, .9, 1) * partK); G.stars = pop > .2 ? .7 : 0; }
+  if (X.kind === 'pat') { const over = sg(ph, .1, .28) * (1 - sg(ph, .66, .8)), tap = Math.max(0, Math.sin(sg(ph, .3, .44) * Math.PI)) + Math.max(0, Math.sin(sg(ph, .46, .6) * Math.PI));
+    toward(w, gap * .16 * over); w.fx.bow = .6 * over; w.fx.bowDir = dir; w.fx.scale = 1 + .08 * partK; l.fx.squash = 1 - .12 * tap; l.fx.scale = 1 - .06 * partK; delete l.fx.pale; delete l.fx.bow; G.tap = tap * over; G.hand = over; G.crown = partK; G.stars = tap > .7 ? .6 : 0; }
+  for (const p of [a, b]) p.x = p.tx + off.get(p) * (S.state === 'part' ? partK : 1);
+}
+function drawStageGag(g, t) {
+  const S = W.stage, G = S.gag; if (!FIG || !G || !S.a || !S.b || S.mode === 'solo' || (S.state !== 'meet' && S.state !== 'part')) return;
+  const head = p => { const sc = p.s * (p.fx?.scale || 1), H = 92 * sc * UP; return [p.x, p.y - H * 1.3 * (p.fx?.squash || 1) - (p.fx?.lift || 0) * H, H]; }, gold = [46, 100, 68];
+  if (G.w && G.crown > .05) { const [x, y, H] = head(G.w); for (let i = -1; i <= 1; i++) dot(g, gold, x + i * H * .13, y - H * .1 - (i ? 0 : H * .08) + Math.sin(t * 3 + i) * 2, H * .05, .95 * G.crown, .3); }
+  if (G.stars > .05) { const [x, y, H] = head(G.mid ? { ...S.a, x: (S.a.x + S.b.x) / 2 } : G.l); for (let i = 0; i < 5; i++) { const an = t * 3 + i / 5 * TAU; dot(g, gold, x + Math.cos(an) * H * .3, y + Math.sin(an) * H * .1, H * .04, .95 * G.stars, .3); } }
+  if (G.tap > .05) { const [x, y, H] = head(G.l); dot(g, gold, x, y - H * .05, H * .22 * G.tap, .8 * G.tap, .2); }
+  if (G.hand > .05) { const [x, y, H] = head(G.l); dot(g, light(P[G.w.day], 10), x, y - H * .1 - (1 - Math.min(1, G.tap)) * H * .3 * G.hand, H * .1, .95 * G.hand, .3); }
+  if (G.burst > .02) { const mx = (S.a.x + S.b.x) / 2, [, y, H] = head(S.a), my = y + H * .7, r = rng(7); dot(g, gold, mx, my, H * .5 * G.burst, .5 * G.burst, .1); for (let i = 0; i < 20; i++) { const an = r() * TAU, d = H * (.2 + r() * .9) * G.burst; dot(g, i % 2 ? P[S.a.day] : P[S.b.day], mx + Math.cos(an) * d, my + Math.sin(an) * d * .7, H * .035, G.burst, .3); } }
+  if (G.belly > .05 && G.w) { const sc = G.w.s * (G.w.fx?.scale || 1), H = 92 * sc * UP; for (let i = 0; i < 3; i++) dot(g, light(P[G.l.day], 8), G.w.x + Math.sin(t * 5 + i * 2) * H * .1, G.w.y - H * .42 + Math.cos(t * 4 + i) * H * .07, H * .06, .85 * G.belly, .3); }
 }
 function drawStage(g, t, layer) {
   const S = W.stage; if (!S.a || (S.state !== 'meet' && S.state !== 'part' && S.state !== 'solo')) return;
@@ -412,7 +456,24 @@ const MEANING = {   // short on purpose (Hayeon, 9 Nov 09:48: not too big, not t
   '沖': ['OPPOSITES THAT WAKE EACH OTHER', ['Far apart, and sparking.', 'Each wakes the other.', 'Opposites, wide awake.']],
 };
 const whoOf = p => (p.name && p.name.trim()) || NOUN_W[p.day] || 'someone';
+// (20 Nov 16:12, "더 명확한 상호작용 문장들") with the figures, the words say plainly who does what to whom, and who is stronger
+const EL_W = { wood: 'wood', fire: 'fire', earth: 'earth', metal: 'metal', water: 'water' };
+const GAG_WORDS = {
+  twin: ['THE SAME LIGHT, TWICE', '{A} and {B} are the same {ea} — one beat, two bodies.'],
+  lean: ['ONE LEANS · ONE HOLDS', '{L} leans on {W}. The same {ea}: the smaller rests on the greater.'],
+  vine: ['藤蘿繫甲 · THE VINE ON THE TREE', '{L} climbs {W} like a vine up a great tree — and reaches the light.'],
+  feed: ['ONE FEEDS THE OTHER', '{G}’s {eg} feeds {R}’s {er}: {R} grows.'],
+  fuse: ['TWO BECOME ONE', '{A} and {B} fuse — together they become {I}.'],
+  clash: ['CRASH! · THEN A BONK', '{W}’s {ew} beats {L}’s {el}. {W} wins this round!'],
+  gulp: ['GULP!', '{W}’s {ew} swallows {L}’s {el} whole — then lets go. {W} is the stronger.'],
+  pat: ['A GENTLE TAP ON THE HEAD', '{W}’s {ew} settles {L}’s {el}. {W} leads, gently.'],
+};
 function stageWords(S) {
+  if (FIG && S.a && S.b) { const X = interactionOf(S.a.day, S.b.day), A = whoOf(S.a), B = whoOf(S.b), wn = X.strong === 'B' ? S.b : S.a, ls = wn === S.a ? S.b : S.a, key = X.kind === 'lean' && EL[S.a.day] === 'wood' ? 'vine' : X.kind, [head, line] = GAG_WORDS[key];
+    const giver = X.kind === 'feed' ? ls : wn, recv = X.kind === 'feed' ? wn : ls, o = S.ev && S.ev.outer;
+    const fill = line.replace(/\{A\}/g, A).replace(/\{B\}/g, B).replace(/\{W\}/g, whoOf(wn)).replace(/\{L\}/g, whoOf(ls)).replace(/\{G\}/g, whoOf(giver)).replace(/\{R\}/g, whoOf(recv))
+      .replace(/\{ea\}/g, EL_W[EL[S.a.day]]).replace(/\{ew\}/g, EL_W[EL[wn.day]]).replace(/\{el\}/g, EL_W[EL[ls.day]]).replace(/\{eg\}/g, EL_W[EL[giver.day]]).replace(/\{er\}/g, EL_W[EL[recv.day]]).replace(/\{I\}/g, INTO_W[(o && o.into) || X.into] || 'something new');
+    return { head, line: (fill.charAt(0).toUpperCase() + fill.slice(1)).replace(/([.!] )([a-z])/g, (m, x, y) => x + y.toUpperCase()) }; }
   const o = S.ev && S.ev.outer; if (!o || !MEANING[o.type]) return null;
   const [head, lines] = MEANING[o.type], line = lines[(S.pick || 0) % lines.length];
   const A = whoOf(S.a), B = whoOf(S.b), [G, R] = o.from === 'B' ? [B, A] : [A, B];
@@ -429,9 +490,9 @@ function drawStageWords(g, t) {
   g.textAlign = 'right'; g.fillText(whoOf(L), L.x + 24, ny); g.textAlign = 'left'; g.fillText(whoOf(Rr), Rr.x - 24, ny); g.textAlign = 'center';
   S.wordsA = (S.wordsA ?? 0) + ((W.welcome ? 0 : 1) - (S.wordsA ?? 0)) * .06; k *= S.wordsA;   // after the welcome, never under it
   const cy = MEET[1] - STAGE_R * SQ - 90;   // above the stage: the queue waits below it
-  dotE(g, [44, 30, 96], MEET[0], cy - 10, 460, 80, .75 * k, .2);   // a soft paper glow keeps the words legible
+  dotE(g, [44, 30, 96], MEET[0], cy - 10, 560, 80, .75 * k, .2);   // a soft paper glow keeps the words legible
   g.globalAlpha = k * .6; g.font = '500 13px "IBM Plex Mono"'; g.fillText(w.head, MEET[0], cy - 28);
-  g.globalAlpha = S.state === 'part' ? k : k * win(e, B * 2.5, (S.len || 10) + 2, .9); g.font = 'italic 32px "Instrument Serif"'; let fs = 32; while (g.measureText(w.line).width > 640 && fs > 24) { fs -= 2; g.font = `italic ${fs}px "Instrument Serif"`; } g.fillText(w.line, MEET[0], cy + 16);
+  g.globalAlpha = S.state === 'part' ? k : k * win(e, B * 2.5, (S.len || 10) + 2, .9); g.font = 'italic 32px "Instrument Serif"'; let fs = 32; while (g.measureText(w.line).width > 860 && fs > 22) { fs -= 2; g.font = `italic ${fs}px "Instrument Serif"`; } g.fillText(w.line, MEET[0], cy + 16);
   g.globalAlpha = 1; g.textAlign = 'left';
 }
 
@@ -456,6 +517,7 @@ function drawScene(g, t, RS = 1) {
   for (const p of W.people) { if (p.kind !== 'aura' || !p.name || ((p === W.stage.a || p === W.stage.b) && (W.stage.state === 'meet' || W.stage.state === 'part'))) continue; const age = t - (p.noteAt ?? -99), k = Math.max(win(age, 0, 7), p.findUntil > t ? 1 : 0, tzN); if (!k) continue;
     const w = g.measureText(p.name).width; let y = p.y - H_OF(p) * 1.3 - 14; while (notes.some(n => Math.abs(n.x - p.x) < (n.w + w) / 2 + 12 && Math.abs(n.y - y) < 32)) y -= 34; notes.push({ x: p.x, y, w, k, name: p.name }); }
   notes.forEach(n => { g.globalAlpha = .8 * n.k; g.fillStyle = INK(); g.textAlign = 'center'; g.fillText(n.name, n.x, n.y); }); g.textAlign = 'left'; g.globalAlpha = 1;
+  drawStageGag(g, t);
   if (!W.teaser.on) drawStageWords(g, t);
   if (W.welcome && !W.teaser.on) drawWelcome(g, t);
   if (W.teaser.on) drawTeaser(g, t);
