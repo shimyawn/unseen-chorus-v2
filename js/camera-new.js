@@ -279,7 +279,7 @@ if (CONFIG.model === 'sim'){
 const recentSeen = new Map();
 // everyone seen in the last 1.5 s counts, not only this frame's — the camera can miss someone for a moment (14:03: two people, one read)
 function seenNow(){ const ts = nowSec(), alive = new Set(vision.people.filter(p => !p.nwSent).map(p => p.id)); return [...recentSeen.entries()].filter(([id, v]) => ts - v.t < 1.5 && alive.has(id)).map(([id, v]) => ({ id, x: v.x })); }
-let chooseSel = 'one', needTwoAt = -99, chosenAt = -99;
+let closerK = 0, chooseSel = 'one', needTwoAt = -99, chosenAt = -99;
 function doChoose(mode){ chooseSel = mode; if (flow.choose(mode, nowSec(), seenNow())){ chosenAt = nowSec(); snd(A => A.UI.noticed()); } }
 let sessionNo = 0, meet = { pairs: [], line: null, at: -99 }, endAt = 0, lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
 let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' };
@@ -511,6 +511,13 @@ function drawWords(t, people){
     voice(g, nS > 1 ? 'Everyone into the frame —' : 'Come back into the frame —', x, Y(1620), 80 * u, fadeIn(.4)); mono(g, nS > 1 ? `waiting for ${miss}` : 'waiting for you', x + 4 * u, Y(1690), 22 * u, .6); }
   else if (st === 'pose'){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
   if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
+  // (Hayeon, 16:06) reading two people's chemistry: STAND CLOSER, large, until they do — hoping the two come nearer
+  if (flow.mode === 'two' && flow.session.length === 2 && ['pose', 'count', 'photo', 'reveal', 'meet'].includes(st)){ const two = flow.session.map(s2 => people.find(P => P.id === s2.id)).filter(Boolean);
+    const far = two.length === 2 ? closeness(two[0], two[1]) > PAIR.on : true; closerK = lerp(closerK, far ? 1 : 0, .06);
+    if (closerK > .02){ const br = .72 + .28 * Math.sin(t * 2.6), y = Y(430); g.save(); g.globalAlpha = closerK * br; g.fillStyle = INK; g.textAlign = 'center'; g.shadowColor = 'rgba(246,244,239,.95)'; g.shadowBlur = 26 * u; g.font = `600 ${118 * u}px Inter, sans-serif`; g.letterSpacing = `${2 * u}px`;
+      g.fillText('STAND', W / 2, y); g.fillText('CLOSER', W / 2, y + 122 * u); g.letterSpacing = '0px'; g.restore(); mono(g, '→   ←', W / 2, y + 190 * u, 40 * u, .7 * closerK * br, 'center'); mono(g, 'your auras meet when you do', W / 2, y + 236 * u, 22 * u, .7 * closerK, 'center'); }
+    else if (closerK <= .02 && !far && (st === 'pose' || st === 'count')) mono(g, 'closer ✓', W / 2, Y(430), 26 * u, .6, 'center'); }
+  else closerK = 0;
   if (st === 'choose') drawChoose(t, e);
   if (st === 'reading') drawReading(t, e);
   if (st === 'photo') drawPhoto(t, e);
@@ -817,7 +824,7 @@ function drawLight(P, ts, dt){
       dot(g, [c[0], 70, 92], bx + 28 * u, by, 16 * u, 1, .35); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(nm, bx + 52 * u, by + 1 * u); g.textBaseline = 'alphabetic'; g.restore(); } });
 }
 // the ten auras' names (Hayeon's photo-filter sketches, 20 Nov 15:57: 심연의 씨앗 · 날개 · 불꽃 · 물방울 · 빛살 · 웅진 · 구슬 · 노을 · 파도 · 안개); English on the visitors' screen
-const AURA_NAME = { '甲': 'Aura of the Seed', '乙': 'Aura of Wings', '丙': 'Aura of Flame', '丁': 'Aura of the Droplet', '戊': 'Aura of Sunbeams', '己': 'Aura of the Whirl', '庚': 'Aura of the Bead', '辛': 'Aura of Sunset', '壬': 'Aura of the Wave', '癸': 'Aura of Mist' };
+const AURA_NAME = { '甲': 'Aura of a Great Tree', '乙': 'Aura of a Vine in Blossom', '丙': 'Aura of the Sun', '丁': 'Aura of a Candle Flame', '戊': 'Aura of a Mountain', '己': 'Aura of a Garden', '庚': 'Aura of a Rock', '辛': 'Aura of a Jewel', '壬': 'Aura of the Ocean', '癸': 'Aura of Rain' };   // the concept first (Hayeon, 16:06): the names are the ten spirits', the sketches were for style only
 const tintC = document.createElement("canvas"), tintG = tintC.getContext("2d");
 
 // ───────── frame ─────────
