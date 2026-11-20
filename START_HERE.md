@@ -12,7 +12,8 @@
    - 월드: `world.html?debug=1`. N은 새 관객, D는 디버그, S는 소리.
    - 카메라: `aura.html?sim=2`
    - 휴대폰: QR 스캔 → `name.html`
-4. Version B로 돌아가려면 `git checkout version-b`. 자세한 건 VERSIONS.md에 있어요.
+4. 프로젝터 매핑: 월드 창에서 Shift+Option+M (docs/WEB-MAPPING.md). TouchDesigner(td/)는 기록용이에요.
+5. Version B로 돌아가려면 `git checkout version-b`. 자세한 건 VERSIONS.md에 있어요.
 
 ---
 

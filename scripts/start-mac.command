@@ -27,7 +27,7 @@ fi
 
 # the server: reuse ours, refuse someone else's on the same port
 if lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  if ! curl -fs "$URL/world.html" | grep -q "Unseen Chorus — World"; then
+  if ! curl -fs "$URL/world.html" | grep -qE "(Unseen Chorus|CLOSER) — World"; then
     echo "Port $PORT is used by another program. Close it, or run with PORT=8001 (residents are kept per port)."; read -r; exit 1
   fi
 else

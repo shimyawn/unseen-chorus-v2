@@ -1,3 +1,5 @@
+> 2026-11-20: 웹으로 매핑하기로 했어요 → docs/WEB-MAPPING.md. 이 폴더는 기록으로 남겨 둬요.
+
 # CLOSER — 월드를 TouchDesigner에서 프로젝션 매핑하기
 
 월드(world.html)를 TouchDesigner의 **Web Render TOP**으로 불러와서, 워프(Stoner 또는 Corner Pin)를 거쳐 프로젝터 창으로 내보내는 구성.
