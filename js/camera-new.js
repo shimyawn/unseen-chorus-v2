@@ -533,7 +533,7 @@ function drawWords(t, people){
   const lift = (st === 'card' || st === 'walk' || st === 'cool') ? (pairN ? 150 : 360) : 0, YL = y => Y(y - lift);   // two QR tiles sit low: the words move up
   if (pairLineOn && st === 'reveal'){ const [l1, l2] = pairState.line || ['', '']; voice(g, l1, x, YL(1560), 66 * u, pairState.k); voice(g, l2, x, YL(1630), 46 * u, pairState.k * .8); }
   if (st === 'card' || st === 'walk' || st === 'cool'){ const a = st === 'card' ? fadeIn(.8) : st === 'walk' ? 1 : 1 - ease(e / flow.C.cool);
-    if (!pairN) readBand(YL(1440), .8 * a);
+    if (!pairN) readBand(YL(1440), .4 * a);
     // the end (Hayeon, 9 Nov 12:57): 'who you are' and 'save your QR and walk this way' take turns, so it never reads as over
     // the end (Hayeon, 9 Nov 12:57; 20 Nov): who you are → your quest in the world → save your QR and walk — in turn, so it never reads as over
     if (st !== 'cool'){ const T = nowSec() - endAt, per = 5, side = Math.floor(T / per) % 3, maxW = W - 2 * x;
@@ -767,6 +767,9 @@ const fxCv = document.createElement('canvas'), fxG = fxCv.getContext('2d'), fxOu
 function paletteOf(r){ const c = ST[r.stem], out = [c[0], c[1], c[0], c[2]]; const ch = r.chart;
   if (ch){ const t = TERM[ch.term.i]; out.push(t[0], t[1]); for (const s of [ch.pillars.month[0], ch.pillars.year[0], ch.useful]) if (ST[s]) out.push(ST[s][0]); }
   return out.map(k => [k[0], Math.min(100, k[1] + 26), clamp(k[2], 46, 66)]); }   // light: saturated, never muddy
+// faces stay untouched: a soft hole around each face (and the hair above it) in a layer drawn at scale k
+function clearFaces(c, P, k){ c.save(); c.setTransform(k, 0, 0, k, 0, 0); c.globalCompositeOperation = 'destination-out'; c.globalAlpha = 1; for (const p of P){ const f = p.face; if (!f) continue; const rx = f.rx * 1.7, ry = f.ry * 1.75, gr = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, 1);
+    c.save(); c.translate(f.x, f.y - f.ry * .1); c.scale(rx, ry); const g2 = c.createRadialGradient(0, 0, .55, 0, 0, 1); g2.addColorStop(0, 'rgba(0,0,0,1)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill(); c.restore(); } c.restore(); }
 function drawLight(P, ts, dt){
   const fw = Math.round(W / 2), fh = Math.round(H / 2); if (fxCv.width !== fw || fxCv.height !== fh){ fxCv.width = fxOut.width = fw; fxCv.height = fxOut.height = fh; }
   const rev = P.filter(p => p.layers && p.stem), k0 = clamp(revealK() / .5), f = fxG, s = .5;
@@ -792,7 +795,7 @@ function drawLight(P, ts, dt){
     for (let i = 0; i < 5 && E.length; i++){ const e = E[(Math.random() * E.length) | 0]; sky.push({ x: e[0], y: e[1], vx: e[2] * 30 * u + (Math.random() - .5) * 20 * u, vy: e[3] * 20 * u - (30 + Math.random() * 50) * u, life: 0, max: 1.2 + Math.random() * 1.8, c: pal[(Math.random() * pal.length) | 0], r: (2 + Math.random() * 4) * u, spark: true }); } }
   f.setTransform(1, 0, 0, 1, 0, 0);
   // people stay clear: the light is behind them, and streams out from behind as they move
-  fxOutG.globalCompositeOperation = 'copy'; fxOutG.drawImage(fxCv, 0, 0); fxOutG.globalCompositeOperation = 'destination-out'; fxOutG.drawImage(maskQ, 0, 0, fw, fh); fxOutG.globalCompositeOperation = 'source-over';
+  fxOutG.globalCompositeOperation = 'copy'; fxOutG.drawImage(fxCv, 0, 0); fxOutG.globalCompositeOperation = 'destination-out'; fxOutG.drawImage(maskQ, 0, 0, fw, fh); clearFaces(fxOutG, P, .5); fxOutG.globalCompositeOperation = 'source-over';
   // a faint dusk over the room so the light reads on a bright camera picture
   // the whole picture takes the person's colour, softly (the sketches' pastel wash); people keep most of their own colour
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -801,20 +804,23 @@ function drawLight(P, ts, dt){
     if (srt.length === 1 || !srt.every(p => p.r.fig)){ wg.fillStyle = srt[0].r.fig ? cs(srt[0].r.fig) : hsl(...srt[0].r.pal[1]); }
     else { srt.forEach(p => gr.addColorStop(clamp(p.cx / W, .02, .98), cs(p.r.fig))); wg.fillStyle = gr; }
     wg.fillRect(0, 0, fw, fh); const v = wg.createLinearGradient(0, 0, 0, fh); v.addColorStop(0, 'rgba(255,255,255,.35)'); v.addColorStop(.5, 'rgba(255,255,255,0)'); wg.fillStyle = v; wg.fillRect(0, 0, fw, fh);
-    wg.globalCompositeOperation = 'destination-out'; wg.globalAlpha = .78; wg.drawImage(maskQ, 0, 0, fw, fh); wg.globalAlpha = 1;
-    g.globalAlpha = .62 * lightOn * k0; g.drawImage(tintC, 0, 0, W, H); }
+    wg.globalCompositeOperation = 'destination-out'; wg.globalAlpha = .9; wg.drawImage(maskQ, 0, 0, fw, fh); wg.globalAlpha = 1; clearFaces(wg, P, .5);
+    // (16:34, Hayeon on the real camera: "안 예쁘고 얼굴이 너무 가려짐") a tint, not a fog: soft-light keeps the room's own contrast, and a thin veil of colour on top
+    g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .85 * lightOn * k0; g.drawImage(tintC, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.globalAlpha = .16 * lightOn * k0; g.drawImage(tintC, 0, 0, W, H); }
   g.globalAlpha = 1; g.imageSmoothingQuality = 'high'; g.drawImage(fxOut, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.restore();
   // the sky of particles: the whole background, in the colours of whoever is nearest
   if (rev.length){ const want = Math.round(240 * R.q); while (sky.filter(z => !z.spark).length < want){ const x = Math.random() * W, near = rev.reduce((a, b) => Math.abs(b.cx - x) < Math.abs(a.cx - x) ? b : a), pal = near.r.pal || paletteOf(near.r);
-    sky.push({ x, y: Math.random() * H, vx: (Math.random() - .5) * 10 * u, vy: -(6 + Math.random() * 22) * u, life: Math.random() * 3, max: 4 + Math.random() * 5, c: pal[(Math.random() * pal.length) | 0], r: (1.5 + Math.random() * 5) * u, tw: Math.random() * TAU }); } }
+    sky.push({ x, y: Math.random() * H, vx: (Math.random() - .5) * 10 * u, vy: -(6 + Math.random() * 22) * u, life: Math.random() * 3, max: 4 + Math.random() * 5, c: pal[(Math.random() * pal.length) | 0], r: (2 + Math.random() * 6) * Math.max(u, .6), tw: Math.random() * TAU }); } }
   const faces = P.map(p => p.face).filter(Boolean);
   for (let i = sky.length - 1; i >= 0; i--){ const z = sky[i]; z.life += dt; if (z.life > z.max || (!rev.length && !z.spark && z.life > 1)){ sky.splice(i, 1); continue; }
     z.x += (z.vx + Math.sin(ts * .8 + i) * 8 * u) * dt; z.y += z.vy * dt; if (inFace(z.x, z.y, faces)) continue;
-    const a = Math.sin(Math.min(1, z.life / z.max) * Math.PI) * (z.spark ? .95 : .55 + .35 * Math.sin(ts * 3 + (z.tw || 0))) * k0;
+    const a = Math.sin(Math.min(1, z.life / z.max) * Math.PI) * (z.spark ? 1 : .7 + .3 * Math.sin(ts * 3 + (z.tw || 0))) * k0;
     dot(g, lt(z.c, 8), z.x, z.y, z.r * 2.6, .35 * a, .05); dot(g, lt(z.c, 20), z.x, z.y, z.r, a, .45); }
   // each person's figure of light sits above their head like a crown (the sketches), with its core glowing; bubbles drift around; the ring's front half crosses the chest
   rev.forEach((p, pi) => { const F = p.r.fig, out = (p.out ?? 1) * k0, R0 = p.bw || 220 * u; if (!F) return;
-    if (p.crown){ const hs = clamp(p.face ? p.face.rx * 2.5 : 180 * u, 110 * u, 330 * u), pop = ease(clamp(revealK() / .35)); g.save(); g.globalAlpha = out; drawBody(g, F, p.crown.x, p.crown.y + p.crown.ry * .55, hs * pop, ts, { pool: .7, core: 1.3 }); g.restore(); }
+    if (p.face){ const f = p.face, pop = ease(clamp(revealK() / .35)); let hs = clamp(f.rx * 1.5, 90 * u, 260 * u), fx0 = f.x, fy0 = f.y - f.ry * 1.75;   // its feet rest above the hair, never on the forehead
+      const tall = hs * 1.55; if (fy0 - tall < 70 * u){ const room = fy0 - 70 * u; if (room > hs * .9) hs = room / 1.55; else { const side = f.x < W / 2 ? 1 : -1; hs = clamp(f.rx * 1.1, 80 * u, 200 * u); fx0 = clamp(f.x + side * (f.rx * 1.9 + hs * .5), hs * .6, W - hs * .6); fy0 = Math.max(hs * 1.7 + 60 * u, f.y - f.ry * .5); } }   // no room above: it floats beside the head
+      g.save(); g.globalAlpha = out; drawBody(g, F, fx0, fy0, hs * pop, ts, { pool: .6, core: 1.3 }); g.restore(); }
     const rb = rng((p.id + 5) * 131); for (let j = 0; j < 6; j++){ const an = rb() * TAU + ts * (.12 + rb() * .1) * (j % 2 ? 1 : -1), d = R0 * (1.1 + rb() * .7), bx = p.cx + Math.cos(an) * d, by = p.cy - R0 * .2 + Math.sin(an * .9 + j) * R0 * 1.2, br = (22 + rb() * 34) * u, c = j % 2 ? F.light : F.pool[0]; if (inFace(bx, by, faces)) continue;
       g.save(); g.globalAlpha = .75 * out; const bg = g.createRadialGradient(bx - br * .3, by - br * .35, br * .05, bx, by, br); bg.addColorStop(0, 'rgba(255,255,255,.85)'); bg.addColorStop(.25, hsl(c[0], c[1], 86, .28)); bg.addColorStop(.85, hsl(c[0], c[1], 72, .32)); bg.addColorStop(1, hsl(c[0], c[1], 90, .7)); g.fillStyle = bg; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill(); g.restore(); }
     if (p.heart){ const rc = F.pool, ry0 = R0 * .34, rx0 = R0 * 1.45, yy = p.heart[1] + R0 * .55; for (let j = 0; j < 5; j++) for (let q2 = 0; q2 < 9; q2++){ const an = ts * (1.1 + j * .13) + j * 1.4 - q2 * .07, sy = Math.sin(an); if (sy <= 0) continue;
