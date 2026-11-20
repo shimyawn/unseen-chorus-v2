@@ -3,7 +3,10 @@
 //   I   the aura, an artwork of its own (js/aura-art.js) with the words that go with it (js/poems.js)
 //   II  the avatar in the world
 //   III the photo from the camera                  IV  together: my code, their code, our two auras
-import { soloArt, pairArt, run, printOf, css, setTheme, PW, PH } from './aura-art.js';
+import { run, printOf, css, setTheme, PW, PH } from './aura-art.js';
+// (20 Nov 15:52, Hayeon: "이걸로 아바타 겸 아트웍") the figure of light is the artwork now; the plates of 13–19 Nov stay in js/aura-art.js (soloArt, pairArt)
+import { figureArt as soloArt, pairFigureArt as pairArt } from './figure.js';
+import { figureStory } from './figure-story.js';
 import { identityOf, pairPoem, monthBranch } from './poems.js';
 import { storyOf } from './story.js';
 import { W as WD, lang, setLang, LANGS } from './words.js';
@@ -130,7 +133,7 @@ export function storyPlate({ canvas, plateEl, count, title, body, note, isOn }) 
   const st = stage(canvas, isOn); let steps = [], i = 0, art = null;
   const show = () => { const s = steps[i]; if (!s || !art) return; art.focus = s.focus; count.textContent = `${i + 1} / ${steps.length}`;
     for (const [el, v] of [[title, s.title], [body, s.body], [note, s.note || '']]) { el.classList.remove('in'); void el.offsetWidth; el.textContent = v; el.classList.add('in'); } };
-  return { set(who, seed) { art = soloArt(who, seed); st.set(art); paint(plateEl, art); steps = storyOf(who.stem, who.chart || null); i = 0; plateEl.hidden = !steps.length; show(); },
+  return { set(who, seed) { art = soloArt(who, seed); st.set(art); paint(plateEl, art); steps = figureStory(who.stem, who.chart || null); i = 0; plateEl.hidden = !steps.length; show(); },
     tap() { if (i < steps.length - 1) { i++; show(); return true; } return false; }, reset() { i = 0; show(); } };
 }
 
