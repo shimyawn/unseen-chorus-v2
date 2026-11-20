@@ -23,6 +23,7 @@ import { CameraFlow, NEW_STEPS } from './camera-flow.js';
 import { questOf } from './quest.js';
 import { chemistryOf } from './chemistry.js';
 import { identityOf } from './poems.js';
+import { figureOf, drawBody } from './figure.js';
 import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK, TERM, dot, TAU, rng } from './camera-aura.js';
 
 const q = new URLSearchParams(location.search);
@@ -516,7 +517,7 @@ function drawWords(t, people){
   if (st === 'read') drawRead(t, e);
   const revealed = people.filter(P => P.layers), pairLineOn = pairState.on && pairState.k > .5 && (st === 'card' || st === 'walk' || (st === 'reveal' && revealK() > .95));
   if (st === 'reveal'){ const r = revealK();
-    if (!pairLineOn && revealed.length && !(CONFIG.groupOrbs && flow.session.length > 1)) captions(revealed[0], r, t, 1);
+    if (!LIGHT && !pairLineOn && revealed.length && !(CONFIG.groupOrbs && flow.session.length > 1)) captions(revealed[0], r, t, 1);   // the light aura needs no callouts: the big reading follows
     const nk = ease((r - STAGES.name[0]) / (STAGES.name[1] - STAGES.name[0]));
     if (revealed.length === 1 && !pairLineOn){ const P = revealed[0], nm = displayName(P.r); if (nk > 0){ g.save(); g.beginPath(); g.rect(0, Y(1600), x + nk * 900 * u, 220 * u); g.clip(); g.font = `italic ${132 * u}px "Instrument Serif", Georgia, serif`; voice(g, nm, x, Y(1720), Math.min(132 * u, 132 * u * (W - x - 60 * u) / Math.max(1, g.measureText(nm).width)), 1); g.restore(); }   // a long automatic name shrinks to fit
       voice(g, whoLine(P.r), x, Y(1800), 44 * u, ease((r - .82) / .08) * .9); }
@@ -766,23 +767,35 @@ function drawLight(P, ts, dt){
   // feedback: what was drawn stays, drifts up a little, swells a little and fades
   f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'copy'; f.globalAlpha = Math.pow(.90, dt * 60 / 2.2); f.drawImage(fxCv, -fw * .002, -fh * .002 - .5, fw * 1.004, fh * 1.004);
   f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1; f.setTransform(s, 0, 0, s, 0, 0);   // source-over keeps each colour its own (added light turned everything white)
-  for (const p of rev){ const pal = p.r.pal || (p.r.pal = paletteOf(p.r)), out = (p.out ?? 1) * k0, E = p.edge || [], R0 = p.bw || 220 * u, rnd = rng((p.id + 3) * 977);
+  for (const p of rev){ if (p.r.fig === undefined){ const c = p.r.chart; try { p.r.fig = figureOf({ stem: p.r.stem, chart: c ? { year: c.pillars.year, month: c.pillars.month, day: c.pillars.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : null }, p.id * 13 + 5); } catch (e){ console.warn(e); p.r.fig = null; } }
+    const pal = p.r.pal || (p.r.pal = paletteOf(p.r)), out = (p.out ?? 1) * k0, E = p.edge || [], R0 = p.bw || 220 * u, rnd = rng((p.id + 3) * 977);
     // the glow: light sitting on the body's outline
     const n = Math.min(E.length, 110); for (let i = 0; i < n; i++){ const e = E[(i * 37 + Math.floor(ts * 30) * 13) % E.length], c = pal[i % 3];
       dot(f, c, e[0] + e[2] * 18 * u, e[1] + e[3] * 18 * u, (46 + 24 * Math.sin(ts * 1.3 + i)) * u, .11 * out, .04); }
     if (p.face) dot(f, lt(pal[1], 10), p.face.x, p.face.y - p.face.ry * .2, p.face.ry * 2.6, .1 * out, .02);   // a halo behind the head
     // clumps of light: a few bodies of particles that circle the person, each its own colour (season, roots, what you need)
-    for (let j = 0; j < 7; j++){ const c = pal[(j + 3) % pal.length], sp = (.16 + rnd() * .22) * (j % 2 ? 1 : -1), ph = rnd() * TAU, rx = R0 * (.95 + rnd() * .75), ry = R0 * (1.1 + rnd() * 1.1), size = (34 + rnd() * 46) * u;
+    for (let j = 0; j < 3; j++){ const c = pal[(j + 3) % pal.length], sp = (.16 + rnd() * .22) * (j % 2 ? 1 : -1), ph = rnd() * TAU, rx = R0 * (.95 + rnd() * .75), ry = R0 * (1.1 + rnd() * 1.1), size = (34 + rnd() * 46) * u;
       const an = ts * sp + ph, cx = p.cx + Math.cos(an) * rx, cy = p.cy - R0 * .5 + Math.sin(an * .83 + j) * ry;
       dot(f, c, cx, cy, size * 1.9, .22 * out, .03); dot(f, lt(c, 8), cx, cy, size * .5, .3 * out, .2);
       for (let m = 0; m < 9; m++){ const a2 = rnd() * TAU + ts * (.6 + rnd()), d = size * (.4 + rnd() * 1.5) * (1 + .2 * Math.sin(ts * 2 + m)); dot(f, lt(c, 10), cx + Math.cos(a2) * d, cy + Math.sin(a2) * d, (2.5 + rnd() * 4) * u, .55 * out, .4); } }
+    // the ring of light around the shoulders (Hayeon's filter sketches, 15:57): runners on an ellipse; the feedback turns them into streaks. Back half here, front half over the body below.
+    if (p.heart){ const F = p.r.fig, rc = F ? F.pool : [pal[0], pal[1]], ry0 = R0 * .34, rx0 = R0 * 1.45, yy = p.heart[1] + R0 * .55; for (let j = 0; j < 5; j++){ const an = ts * (1.1 + j * .13) + j * 1.4, sy = Math.sin(an); if (sy > 0) continue;
+        dot(f, j % 2 ? rc[0] : rc[1], p.cx + Math.cos(an) * rx0 * (1 + j * .06), yy + sy * ry0 + j * 10 * u, (16 + 6 * j) * u, .5 * out, .12); dot(f, [rc[0][0], 60, 94], p.cx + Math.cos(an) * rx0 * (1 + j * .06), yy + sy * ry0 + j * 10 * u, 7 * u, .8 * out, .3); } }
     // sparks leaving the outline
     for (let i = 0; i < 5 && E.length; i++){ const e = E[(Math.random() * E.length) | 0]; sky.push({ x: e[0], y: e[1], vx: e[2] * 30 * u + (Math.random() - .5) * 20 * u, vy: e[3] * 20 * u - (30 + Math.random() * 50) * u, life: 0, max: 1.2 + Math.random() * 1.8, c: pal[(Math.random() * pal.length) | 0], r: (2 + Math.random() * 4) * u, spark: true }); } }
   f.setTransform(1, 0, 0, 1, 0, 0);
   // people stay clear: the light is behind them, and streams out from behind as they move
   fxOutG.globalCompositeOperation = 'copy'; fxOutG.drawImage(fxCv, 0, 0); fxOutG.globalCompositeOperation = 'destination-out'; fxOutG.drawImage(maskQ, 0, 0, fw, fh); fxOutG.globalCompositeOperation = 'source-over';
   // a faint dusk over the room so the light reads on a bright camera picture
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .2 * lightOn * k0; g.fillStyle = '#1b1830'; g.fillRect(0, 0, W, H);
+  // the whole picture takes the person's colour, softly (the sketches' pastel wash); people keep most of their own colour
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (rev.length){ const wg = tintG; if (tintC.width !== fw){ tintC.width = fw; tintC.height = fh; } wg.globalCompositeOperation = 'source-over'; wg.clearRect(0, 0, fw, fh);
+    const srt = [...rev].sort((a, b) => a.cx - b.cx), gr = wg.createLinearGradient(0, 0, fw, 0), cs = F => `hsl(${Math.round(F.fill.mid[0])},${Math.round(F.fill.mid[1])}%,${Math.round(F.fill.mid[2])}%)`;
+    if (srt.length === 1 || !srt.every(p => p.r.fig)){ wg.fillStyle = srt[0].r.fig ? cs(srt[0].r.fig) : hsl(...srt[0].r.pal[1]); }
+    else { srt.forEach(p => gr.addColorStop(clamp(p.cx / W, .02, .98), cs(p.r.fig))); wg.fillStyle = gr; }
+    wg.fillRect(0, 0, fw, fh); const v = wg.createLinearGradient(0, 0, 0, fh); v.addColorStop(0, 'rgba(255,255,255,.35)'); v.addColorStop(.5, 'rgba(255,255,255,0)'); wg.fillStyle = v; wg.fillRect(0, 0, fw, fh);
+    wg.globalCompositeOperation = 'destination-out'; wg.globalAlpha = .78; wg.drawImage(maskQ, 0, 0, fw, fh); wg.globalAlpha = 1;
+    g.globalAlpha = .62 * lightOn * k0; g.drawImage(tintC, 0, 0, W, H); }
   g.globalAlpha = 1; g.imageSmoothingQuality = 'high'; g.drawImage(fxOut, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.restore();
   // the sky of particles: the whole background, in the colours of whoever is nearest
   if (rev.length){ const want = Math.round(240 * R.q); while (sky.filter(z => !z.spark).length < want){ const x = Math.random() * W, near = rev.reduce((a, b) => Math.abs(b.cx - x) < Math.abs(a.cx - x) ? b : a), pal = near.r.pal || paletteOf(near.r);
@@ -792,7 +805,20 @@ function drawLight(P, ts, dt){
     z.x += (z.vx + Math.sin(ts * .8 + i) * 8 * u) * dt; z.y += z.vy * dt; if (inFace(z.x, z.y, faces)) continue;
     const a = Math.sin(Math.min(1, z.life / z.max) * Math.PI) * (z.spark ? .95 : .55 + .35 * Math.sin(ts * 3 + (z.tw || 0))) * k0;
     dot(g, lt(z.c, 8), z.x, z.y, z.r * 2.6, .35 * a, .05); dot(g, lt(z.c, 20), z.x, z.y, z.r, a, .45); }
+  // each person's figure of light sits above their head like a crown (the sketches), with its core glowing; bubbles drift around; the ring's front half crosses the chest
+  rev.forEach((p, pi) => { const F = p.r.fig, out = (p.out ?? 1) * k0, R0 = p.bw || 220 * u; if (!F) return;
+    if (p.crown){ const hs = clamp(p.face ? p.face.rx * 2.5 : 180 * u, 110 * u, 330 * u), pop = ease(clamp(revealK() / .35)); g.save(); g.globalAlpha = out; drawBody(g, F, p.crown.x, p.crown.y + p.crown.ry * .55, hs * pop, ts, { pool: .7, core: 1.3 }); g.restore(); }
+    const rb = rng((p.id + 5) * 131); for (let j = 0; j < 6; j++){ const an = rb() * TAU + ts * (.12 + rb() * .1) * (j % 2 ? 1 : -1), d = R0 * (1.1 + rb() * .7), bx = p.cx + Math.cos(an) * d, by = p.cy - R0 * .2 + Math.sin(an * .9 + j) * R0 * 1.2, br = (22 + rb() * 34) * u, c = j % 2 ? F.light : F.pool[0]; if (inFace(bx, by, faces)) continue;
+      g.save(); g.globalAlpha = .75 * out; const bg = g.createRadialGradient(bx - br * .3, by - br * .35, br * .05, bx, by, br); bg.addColorStop(0, 'rgba(255,255,255,.85)'); bg.addColorStop(.25, hsl(c[0], c[1], 86, .28)); bg.addColorStop(.85, hsl(c[0], c[1], 72, .32)); bg.addColorStop(1, hsl(c[0], c[1], 90, .7)); g.fillStyle = bg; g.beginPath(); g.arc(bx, by, br, 0, TAU); g.fill(); g.restore(); }
+    if (p.heart){ const rc = F.pool, ry0 = R0 * .34, rx0 = R0 * 1.45, yy = p.heart[1] + R0 * .55; for (let j = 0; j < 5; j++) for (let q2 = 0; q2 < 9; q2++){ const an = ts * (1.1 + j * .13) + j * 1.4 - q2 * .07, sy = Math.sin(an); if (sy <= 0) continue;
+        dot(g, j % 2 ? rc[0] : [rc[0][0], 70, 90], p.cx + Math.cos(an) * rx0 * (1 + j * .06), yy + sy * ry0 + j * 10 * u, (20 - q2 * 1.4) * u, .8 * out * (1 - q2 / 9), .25); } }
+    // the name of this aura, as on the sketches' badges
+    const nm = AURA_NAME[p.stem]; if (nm){ const bx = 60 * u, by = 150 * u + pi * 70 * u, c = F.me; g.save(); g.globalAlpha = .92 * out; g.font = `600 ${26 * u}px Inter, "Noto Sans KR", sans-serif`; const tw = g.measureText(nm).width + 74 * u; g.fillStyle = hsl(c[0], Math.min(90, c[1]), 62, .85); g.beginPath(); g.roundRect(bx, by - 26 * u, tw, 52 * u, 26 * u); g.fill();
+      dot(g, [c[0], 70, 92], bx + 28 * u, by, 16 * u, 1, .35); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(nm, bx + 52 * u, by + 1 * u); g.textBaseline = 'alphabetic'; g.restore(); } });
 }
+// the ten auras' names (Hayeon's photo-filter sketches, 20 Nov 15:57: 심연의 씨앗 · 날개 · 불꽃 · 물방울 · 빛살 · 웅진 · 구슬 · 노을 · 파도 · 안개); English on the visitors' screen
+const AURA_NAME = { '甲': 'Aura of the Seed', '乙': 'Aura of Wings', '丙': 'Aura of Flame', '丁': 'Aura of the Droplet', '戊': 'Aura of Sunbeams', '己': 'Aura of the Whirl', '庚': 'Aura of the Bead', '辛': 'Aura of Sunset', '壬': 'Aura of the Wave', '癸': 'Aura of Mist' };
+const tintC = document.createElement("canvas"), tintG = tintC.getContext("2d");
 
 // ───────── frame ─────────
 let fps = 60, fpsN = 0, fpsT = 0, workMs = 0, lastNow = performance.now(), hudT = 0, adminT = 0, presence = 0;
