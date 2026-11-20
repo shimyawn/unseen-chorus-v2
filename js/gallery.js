@@ -38,10 +38,13 @@ const ELN = { wood: 'Wood', fire: 'Fire', earth: 'Earth', metal: 'Metal', water:
 export function plates(root, dots, { onChange = () => {}, onTap = () => false } = {}) {
   let cur = 0, key = null, touched = false;
   const all = () => [...root.querySelectorAll('.plate')], vis = () => all().filter(p => !p.hidden);
-  function paint() {
-    const v = vis(); if (!v.length) return; cur = Math.max(0, Math.min(cur, v.length - 1));
+  function paint(keep) {
+    const v = vis(); if (!v.length) return;
+    // (20 Nov) plates may appear later (the photo comes first): stay on the plate being looked at; untouched → the first one
+    if (keep === true && !touched) cur = 0; else if (keep === true && key) { const i = v.findIndex(p => p.dataset.k === key); if (i >= 0) cur = i; }
+    cur = Math.max(0, Math.min(cur, v.length - 1)); const T = (WD().UI.tabs) || {};
     all().forEach(p => p.classList.toggle('on', p === v[cur]));
-    dots.replaceChildren(...v.map((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'dot' + (i === cur ? ' on' : ''); b.setAttribute('aria-label', p.dataset.label || 'plate ' + (i + 1));
+    dots.replaceChildren(...v.map((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'dot' + (i === cur ? ' on' : ''); b.setAttribute('aria-label', p.dataset.label || 'plate ' + (i + 1)); b.textContent = T[p.dataset.k] || '';   // a menu to tap (Hayeon, 20 Nov)
       b.onclick = e => { e.stopPropagation(); go(i); }; return b; }));
     const k = v[cur].dataset.k; if (k !== key) { key = k; onChange(k); }
   }
@@ -54,7 +57,7 @@ export function plates(root, dots, { onChange = () => {}, onTap = () => false } 
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.4 && performance.now() - st < 700 && !busy(e.target)) { e.preventDefault(); go(cur + (dx < 0 ? 1 : -1)); } });
   document.addEventListener('keydown', e => { if (e.target.closest('input, textarea')) return; if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
   paint();
-  return { go, next: () => go(cur + 1), refresh: paint, current: () => key };
+  return { go, next: () => go(cur + 1), refresh: () => paint(true), current: () => key };
 }
 
 /** size a sheet canvas to the box it sits in (the sheet's own proportions), sharp on the phone's screen */
@@ -96,13 +99,14 @@ export function paint(plateEl, art) {
   const f = art && (art.fill || (art.pa || art.pb || {}).fill); plateEl.style.background = f ? `linear-gradient(${css(f.top)} 0%, ${css(f.mid)} 50%, ${css(f.bot)} 100%)` : ''; }
 
 /** wire the match plate: their code in, the two auras out */
-export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, plateEl = null, words = WD().UI }) {
+export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, plateEl = null, words = WD().UI, onShow = () => {} }) {
   const st = stage(canvas, isOn); let who = me(), last = '';
   const show = them => {
     const m = who && who.stem ? who : { stem: null };
     const art = pairArt(m, them || { stem: null }, mySeed, them ? them.seed : 5); st.set(art); if (plateEl) paint(plateEl, art);
     if (them && m.stem) { const w = matchWords(m, them); line.textContent = w.line; sub.textContent = w.sub; }
     else { line.textContent = words.idle; sub.textContent = words.ask; }
+    onShow(them && m.stem ? them : null, m);
   };
   const read = () => {
     const raw = input.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 5);
@@ -111,11 +115,11 @@ export function matchPlate({ canvas, input, line, sub, me, mySeed, isOn, plateEl
     if (raw.length < 5) { if (raw.length === 0) show(null); return; }
     const p = personFromCode(raw);
     if (!p) { sub.textContent = words.bad; input.classList.add('bad'); return; }
-    input.classList.remove('bad'); input.blur(); let s = 7; for (const ch of raw) s = (s * 31 + ch.charCodeAt(0)) % 99991; p.seed = s; show(p);
+    input.classList.remove('bad'); input.blur(); let s = 7; for (const ch of raw) s = (s * 31 + ch.charCodeAt(0)) % 99991; p.seed = s; p.key = raw; show(p);
   };
   input.addEventListener('input', read);
   show(null);
-  return { update() { const n = me(); if (n && (!who || n.stem !== who.stem)) { who = n; last = ''; read(); if (!last) show(null); } }, plate: () => st.plate() };
+  return { clear() { input.value = ''; last = ''; show(null); input.focus(); }, update() { const n = me(); if (n && (!who || n.stem !== who.stem)) { who = n; last = ''; read(); if (!last) show(null); } }, plate: () => st.plate() };
 }
 
 /**

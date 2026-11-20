@@ -14,6 +14,15 @@
 <div class="mark"><span>CLOSER</span><span class="right"><span class="langs"><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中</button><button type="button" data-lang="ko">한</button></span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></span></div>
 
 <main id="plates">
+  <section class="plate" data-k="photo" data-label="Your photo" hidden>
+    <div class="art"><img id="photo" class="photo" alt="Your photo with your aura"></div>
+    <div class="cap">
+      <p class="line" data-t="photoH2">Your photo is saved.</p>
+      <p class="meta" id="left"></p>
+      <div class="acts"><a class="pill" id="save" download="closer-aura.jpg" data-t="save" style="text-decoration:none">Save</a><a class="link" href="#" id="forget" data-t="del">Delete</a></div>
+    </div>
+  </section>
+
   <section class="plate aura" data-k="aura" data-label="Your aura">
     <div class="art"><canvas id="cvAura" class="sheet"></canvas></div>
     <div class="cap">
@@ -39,27 +48,29 @@
     <div class="cap">
       <p class="line" id="nowWho" data-t="inWorld">You, in the world.</p>
       <p class="meta" id="nowTxt"></p>
+      <p class="lab sec" id="qH" hidden></p><p class="line q" id="qLine"></p><p class="calling" id="qWhy"></p>
       <div class="acts"><button class="pill" id="enter" type="button" hidden data-t="enter">Enter the world now</button><button class="pill" id="dance" type="button" hidden data-t="findMe">Find me ✦</button>
         <button class="link" id="saveAvatar" type="button" data-t="save">Save</button></div>
     </div>
   </section>
 
-  <section class="plate" data-k="photo" data-label="Your photo" hidden>
-    <div class="art"><img id="photo" class="photo" alt="Your photo with your aura"></div>
-    <div class="cap">
-      <p class="line" data-t="moment2">The moment you were seen.</p>
-      <p class="meta" id="left"></p>
-      <div class="acts"><a class="link" id="save" download="closer-aura.jpg" data-t="save">Save</a><a class="link" href="#" id="forget" data-t="del">Delete</a></div>
-    </div>
-  </section>
-
-  <section class="plate" data-k="match" data-label="Together" hidden>
+  <section class="plate match" data-k="match" data-label="Chemistry" hidden>
     <div class="art"><canvas id="cvPair" class="sheet"></canvas></div>
-    <div class="cap">
-      <div class="codes stay"><div><span class="lab" data-t="yourCode">your code</span><b id="myCode">·····</b></div>
-        <div><span class="lab" data-t="theirCode">their code</span><input id="their" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="·····" aria-label="Their code"></div></div>
-      <p class="line" id="mLine"></p>
+    <div class="cap stay">
+      <div class="mine"><span class="lab" data-t="yourCode">your code</span><b id="myCode">·····</b><span class="lab hintc" data-t="showCode">show this to them</span></div>
+      <label class="lab" for="their" data-t="typeTheirs">Type their code</label>
+      <input id="their" class="bigcode" maxlength="7" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done" placeholder="·····" aria-label="Their code">
       <p class="meta" id="mSub"></p>
+      <div id="chem" hidden>
+        <p class="lab" id="cName"></p>
+        <p class="line" id="mLine"></p>
+        <p class="calling" id="cGist"></p>
+        <p class="lab sec" id="cDoH"></p>
+        <p class="do" id="cDo1"></p><p class="do" id="cDo2"></p>
+        <p class="lab sec" id="cAskH"></p>
+        <p class="line q" id="cQ"></p>
+        <div class="acts"><button class="pill" id="cMore" type="button"></button><button class="link" id="cAgain" type="button"></button></div>
+      </div>
     </div>
   </section>
 </main>
@@ -119,6 +130,8 @@ import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, sol
 initTheme(); initLang();
 const U = WD().UI, EN = lang() === 'en';
 import { KEEP_BASE, keepFrom, keepLink, codeFrom, codeShow } from './js/keep.js';
+import { questOf } from './js/quest.js';
+import { chemistryOf } from './js/chemistry.js';
 const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
 const POLL_MS = 2500, QUIET_MS = 10000, MAX_WAIT_MS = 15000;
@@ -136,7 +149,19 @@ const story = storyPlate({ canvas: $('cvStory'), plateEl: $('plates').querySelec
 const aura = stage($('cvAura'), () => nav.current() === 'aura');
 aura.set(soloArt({ stem: null }, seed));
 const match = matchPlate({ canvas: $('cvPair'), plateEl: $('plates').querySelector('[data-k="match"]'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match',
-  me: () => last && STEM[last.stem] ? { stem: last.stem, chart: last.chart || null } : null });
+  me: () => last && STEM[last.stem] ? { stem: last.stem, chart: last.chart || null } : null, onShow: showChem });
+// (20 Nov) the chemistry of two codes: what they do together, something to do, something to ask — the same on both phones
+let chem = null, qi = 0;
+function showChem(them, me){
+  $('chem').hidden = !them; if (!them){ $('mLine').textContent = ''; return; }
+  const mine = ($('myCode').textContent || '').replace(/\s/g, '');
+  chem = chemistryOf({ stem: me.stem, key: mine }, { stem: them.stem, key: them.key }, lang()); qi = 0;
+  $('cName').textContent = chem.name; $('cGist').textContent = chem.gist; $('cDoH').textContent = chem.doH; $('cDo1').textContent = chem.acts[0]; $('cDo2').textContent = chem.acts[1];
+  $('cAskH').textContent = chem.askH; $('cQ').textContent = chem.questions[0]; $('cMore').textContent = chem.more; $('cAgain').textContent = chem.again;
+  $('plates').querySelector('[data-k="match"]').scrollTo({ top: 0 });
+}
+$('cMore').onclick = () => { if (!chem) return; qi = (qi + 1) % chem.questions.length; const q = $('cQ'); q.classList.remove('in'); void q.offsetWidth; q.textContent = chem.questions[qi]; q.classList.add('in'); };
+$('cAgain').onclick = () => match.clear();
 const refit = () => { fit($('cvAura')); fit($('cvPair')); fit($('cvStory')); };
 addEventListener('resize', refit); refit();
 
@@ -199,6 +224,7 @@ function renderAvatar(m){
   if (anim) anim.stop();
   anim = animateAvatar($('avatar'), personFrom({ stem: m.stem, chart: m.chart || null, seed }));
   $('plates').querySelector('[data-k="avatar"]').hidden = false; nav.refresh();
+  const qu = questOf(m.stem, m.chart || null, code, lang()); if (qu){ $('qH').hidden = false; $('qH').textContent = qu.head; $('qLine').textContent = qu.line; $('qWhy').textContent = qu.why; }
 }
 $('saveAvatar').onclick = () => saveImage($('avatar'), 'closer-avatar.png', $('viewer'));
 function renderWorld(m){

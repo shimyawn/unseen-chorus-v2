@@ -122,3 +122,33 @@ body.sheet-open #sheet .in { transform:none; }
 #viewer { position:fixed; inset:0; z-index:30; background:var(--paper); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; }
 #viewer img { max-width:100%; max-height:80vh; box-shadow:0 14px 40px -12px rgba(20,24,36,.3); }
 #viewer p { font:500 11px var(--mono); color:var(--soft); margin:16px 0 0; }
+
+/* 20 Nov (Hayeon): a menu to tap in place of the dots; the photo first; the chemistry plate as a tool */
+#dots { gap:0; padding:8px 8px max(8px, env(safe-area-inset-bottom)); bottom:0; background:color-mix(in srgb, var(--paper) 84%, transparent); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border-top:1px solid var(--line); }
+#dots .dot { width:auto; height:38px; flex:1; max-width:92px; font:500 10px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--faint); flex-direction:column; gap:5px; }
+#dots .dot::after { order:-1; width:5px; height:3px; border-radius:2px; }
+#dots .dot.on { color:var(--ink); }
+#dots .dot.on::after { width:22px; }
+body.lang-zh #dots .dot, body.lang-ko #dots .dot { font-family:var(--sans); font-size:12px; letter-spacing:0; }
+#hint { display:none; }
+.plate { padding-bottom:calc(max(16px, env(safe-area-inset-bottom)) + 52px); }
+.lab { display:block; font:500 9.5px var(--mono); letter-spacing:.18em; text-transform:uppercase; color:var(--faint); margin:0 0 3px; }
+body.lang-zh .lab, body.lang-ko .lab { font-size:11.5px; letter-spacing:.04em; }
+.lab.sec { margin-top:16px; }
+.cap .line.q { font-size:22px; }
+.cap .in { animation:rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.plate.match { overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.match .art { flex:none; height:40vh; }
+.match .cap { padding-bottom:40px; }
+.mine { display:flex; align-items:baseline; gap:10px; margin-bottom:14px; }
+.mine b { font:500 17px var(--mono); letter-spacing:.14em; }
+.mine .lab { margin:0; } .mine .hintc { margin-left:auto; }
+.bigcode { width:100%; font:500 40px/1.2 var(--mono); letter-spacing:.2em; text-align:center; text-transform:uppercase; color:var(--ink); background:rgba(255,255,255,.55); border:1.5px solid var(--ink); border-radius:14px; padding:12px 8px; appearance:none; margin-top:4px; }
+body.dark .bigcode { background:rgba(255,255,255,.06); }
+.bigcode::placeholder { color:var(--faint); }
+.bigcode:focus { outline:none; border-width:2.5px; }
+.bigcode.bad { border-color:#a3322a; }
+#chem { margin-top:14px; }
+#chem #cName { font-size:11px; color:var(--ink); }
+.cap .do { font:400 15px/1.5 var(--sans); margin:2px 0 6px; }
+body.lang-ko .cap .do, body.lang-ko .cap .q { word-break:keep-all; }

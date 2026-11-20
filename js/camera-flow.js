@@ -13,6 +13,7 @@
 // falls back to the colour of their clothes ('fallback' event: the page answers with useStem). While the screen
 // returns to Come closer (returnSec), nobody new is taken.
 export const FLOW = {
+  choose: 15, reading: 0, photo: 0, read: 0, readPair: 0,   // 0 = skipped; the page turns them on (NEW_STEPS below)   // 20 Nov (Hayeon): choose one / two · the reading of the birthday · the photo with the QR · the big reading
   noticed: 1.4, mission: 3.4, pose: 2.6, count: 3, click: .7, reveal: 11, revealPair: 10, card: 6, cool: 3.6, meet: 3.6,   // reveal 11 s: the captions pile up and stay to be read (Hayeon, 9 Nov 12:57);   // cool: the exit wash fills the screen and fades (Hayeon, 9 Nov)
   idleBeforeLoop: 20, loop: 10,      // camera teaser: nobody there this long → the 10 s instruction loop (settings vnew.camTeaserIdleSec)
   askTimeout: 16, askExtend: 6,      // birthday: nothing typed this long → read the clothes instead; no reading yet → wait this much more
@@ -24,9 +25,10 @@ export const FLOW = {
   leaveGrace: 2.5, walkMax: 20,     // after the click (Hayeon, 9 Nov 14:14): only once they are asked to walk does leaving count, and only
                                     // after 2.5 s out of sight — a flicker no longer ends it; walkMax s after 'walk this way', it ends anyway       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
 };
-const ASKING = new Set(['noticed', 'mission', 'name', 'birth']);
-const BEFORE_CLICK = new Set(['noticed', 'mission', 'name', 'birth', 'pose', 'count']);
-const AFTER_CLICK = new Set(['click', 'reveal', 'meet', 'card', 'walk']);
+export const NEW_STEPS = { reading: 4.6, photo: 3.6, read: 12, readPair: 11 };   // 20 Nov: the reading of the birthday · the photo with the QR · the big reading
+const ASKING = new Set(['noticed', 'mission', 'name', 'birth', 'reading']);
+const BEFORE_CLICK = new Set(['noticed', 'mission', 'name', 'birth', 'reading', 'pose', 'count']);
+const AFTER_CLICK = new Set(['click', 'photo', 'reveal', 'meet', 'read', 'card', 'walk']);
 
 export class CameraFlow {
   constructor(cfg = {}){ this.C = { ...FLOW, ...cfg }; this.restUntil = -1e9; this.reset(); }
@@ -50,7 +52,7 @@ export class CameraFlow {
   _askNext(){
     // ask in turn from the left, among those not answered yet
     const left = this.session.map((e, i) => [e, i]).filter(([e]) => !e.done).sort((a, b) => a[0].x - b[0].x);
-    if (!left.length){ this.ask = -1; this.go('pose'); return; }
+    if (!left.length){ this.ask = -1; this.go(this.C.reading > 0 ? 'reading' : 'pose'); return; }
     const [e, i] = left[0]; this.ask = i; e.askT = 0; e.askLimit = this.C.askTimeout; this.go('name');
   }
   _send(e, why, now){ if (e.sent) return; e.sent = true; e.sentAt = now; e.why = why; this.events.push({ type: 'send', id: e.id, why }); }
@@ -75,6 +77,11 @@ export class CameraFlow {
       else if (this.t > C.loop || cands.length){ this.idleT = 0; this.go('idle'); }   // the loop gives way as soon as someone is seen
       return this.events;
     }
+    if (st === 'choose'){
+      this.chooseLost = cands.length ? 0 : (this.chooseLost || 0) + dt;
+      if (this.t > C.choose || this.chooseLost > 4){ this.session = []; this.idleT = 0; this.go('idle'); }
+      this.seen = cands.length; return this.events;
+    }
     if (BEFORE_CLICK.has(st)){
       // while asking, a hidden seat is kept (the keypad is the input, not the body); from the pose on, it may be missing at most seatGrace s
       if (!ASKING.has(st)) for (const e of [...this.session]) if (e.missing > C.seatGrace) this._drop(e);
@@ -97,12 +104,15 @@ export class CameraFlow {
         if (this.state === 'name') break;
         if (e.askT > e.askLimit){ e.askLimit += C.askExtend; this.events.push({ type: 'fallback', id: e.id }); }
         break; }
+      case 'reading': if (this.t > C.reading) this.go('pose'); break;
       case 'pose': if (this.t > C.pose && this.session.every(e => e.missing === 0)) this.go('count'); break;   // everyone back in the frame first
       case 'count': if (this.t > C.count){ for (const e of this.session) e.clickAt = now; this.go('click'); } break;
-      case 'click': if (this.t > C.click) this.go('reveal'); break;
-      case 'reveal': if (this.t > (this.session.length > 1 ? C.revealPair : C.reveal)) this.go(this.session.length > 1 ? 'meet' : 'card'); break;
+      case 'click': if (this.t > C.click) this.go(C.photo > 0 ? 'photo' : 'reveal'); break;
+      case 'photo': if (this.t > C.photo) this.go('reveal'); break;
+      case 'reveal': if (this.t > (this.session.length > 1 ? C.revealPair : C.reveal)) this.go(this.session.length > 1 ? 'meet' : C.read > 0 ? 'read' : 'card'); break;
+      case 'read': if (this.t > (this.session.length > 1 ? C.readPair : C.read)) this.go('card'); break;
       // two or more (Hayeon, 9 Nov 13:36): their orbs play their relation, and nothing moves on until it has played (at least 3 s)
-      case 'meet': if (this.t > C.meet) this.go('card'); break;
+      case 'meet': if (this.t > C.meet) this.go(C.readPair > 0 ? 'read' : 'card'); break;
       case 'card': if (this.t > C.card) this.go('walk'); break;
       case 'cool': if (this.t > C.cool){ this.session = []; this.idleT = 0; this.go('idle'); } break;
     }
@@ -112,11 +122,23 @@ export class CameraFlow {
 
   // ── input from the page ──
   /** SPACE (Hayeon, 9 Nov 12:45): start with everyone the camera sees now, numbered from the left. Nobody seen → a 'nobody' event. */
-  start(now, cands){
+  start(now, cands, opts){
     if (this.state !== 'idle' && this.state !== 'loop') return false;
     if (!cands.length){ this.events.push({ type: 'nobody' }); return false; }
+    if (opts && opts.choose){ this.session = []; this.mode = null; this.chooseLost = 0; this.ask = -1; this.idleT = 0; this.go('choose'); return true; }   // the page asks first: one or two (20 Nov)
     this.session = [...cands].sort((a, b) => a.x - b.x).slice(0, this.C.maxAsk).map((c, i) => Object.assign(this._mk(c), { no: i + 1 }));
     this.ask = -1; this.idleT = 0; this.go('noticed'); return true;
+  }
+  /** 20 Nov (Hayeon): 'one' = my aura (only the person nearest the middle, even if two are seen) · 'two' = our chemistry (the two nearest the middle).
+   *  → true, or false with a 'needTwo' event when only one person is seen */
+  choose(mode, now, cands){
+    if (this.state !== 'choose') return false;
+    const mid = (this.C.frameW || 1) / 2, near = [...cands].sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid));
+    if (!near.length) return false;
+    if (mode === 'two' && near.length < 2){ this.events.push({ type: 'needTwo' }); return false; }
+    this.mode = mode;
+    this.session = near.slice(0, mode === 'two' ? 2 : 1).sort((a, b) => a.x - b.x).map((c, i) => Object.assign(this._mk(c), { no: i + 1 }));
+    this.go('noticed'); return true;
   }
   /** any key from the person being asked: their time to answer starts again */
   typed(){ const e = this.current(); if (e){ e.askT = 0; e.touched = true; } }

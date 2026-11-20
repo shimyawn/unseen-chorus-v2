@@ -142,3 +142,18 @@ if (closeness) test('pair: connect under 1.35 shoulder widths, break above 1.75 
 });
 
 console.log(`${passed} passed`);
+
+// 20 Nov: choose one / two, then the new steps (reading, photo, read)
+import { NEW_STEPS } from '../js/camera-flow.js';
+test('choose: one person out of two, and the new steps', () => {
+  const f = new CameraFlow({ ...NEW_STEPS, frameW: 1000 }), two = [{ id: 1, x: 300 }, { id: 2, x: 520 }]; let now = 0; const go = s => { for (let i = 0; i < s * 20; i++) { now += .05; f.update(.05, now, two); } };
+  f.start(now, two, { choose: true }); assert.equal(f.state, 'choose');
+  f.choose('one', now, two); assert.equal(f.state, 'noticed'); assert.equal(f.session.length, 1); assert.equal(f.session[0].id, 2);   // the one nearest the middle
+  go(5.2); assert.equal(f.state, 'name'); f.nameDone('A'); f.useStem(2, '壬'); assert.equal(f.state, 'reading');
+  go(4.8); assert.equal(f.state, 'pose'); go(2.7 + 3.1 + .8); assert.equal(f.state, 'photo'); go(3.7); assert.equal(f.state, 'reveal'); go(11.2); assert.equal(f.state, 'read'); go(12.2); assert.equal(f.state, 'card');
+});
+test('choose: two needs two people', () => {
+  const f = new CameraFlow({ ...NEW_STEPS, frameW: 1000 }), one = [{ id: 1, x: 500 }];
+  f.start(0, one, { choose: true }); assert.equal(f.choose('two', 0, one), false); assert.equal(f.state, 'choose');
+  assert.equal(f.choose('two', 0, [{ id: 1, x: 400 }, { id: 2, x: 600 }, { id: 3, x: 50 }]), true); assert.deepEqual(f.session.map(e => e.id), [1, 2]);
+});
