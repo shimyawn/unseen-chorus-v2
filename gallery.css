@@ -152,3 +152,9 @@ body.dark .bigcode { background:rgba(255,255,255,.06); }
 #chem #cName { font-size:11px; color:var(--ink); }
 .cap .do { font:400 15px/1.5 var(--sans); margin:2px 0 6px; }
 body.lang-ko .cap .do, body.lang-ko .cap .q { word-break:keep-all; }
+
+.art .tall { height:100%; max-width:100%; aspect-ratio:4/5; width:auto; border-radius:6px; box-shadow:0 14px 40px -14px rgba(20,24,36,.35); }
+.askcard { margin-top:12px; padding:12px 14px; border-radius:14px; background:rgba(255,255,255,.5); border:1px solid var(--line); }
+body.dark .askcard { background:rgba(255,255,255,.06); }
+.askcard .line.q { font-size:20px; }
+#cForYou:empty { display:none; } #cForYou { color:var(--ink); font-weight:500; }

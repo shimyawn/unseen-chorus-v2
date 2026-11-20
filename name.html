@@ -44,7 +44,7 @@
     </div>
   </section>
   <section class="plate" data-k="avatar" data-label="You, in the world" hidden>
-    <div class="art"><canvas id="avatar" class="square" width="900" height="900"></canvas></div>
+    <div class="art"><canvas id="avatar" class="tall" width="1000" height="1250"></canvas></div>
     <div class="cap">
       <p class="line" id="nowWho" data-t="inWorld">You, in the world.</p>
       <p class="meta" id="nowTxt"></p>
@@ -65,7 +65,10 @@
         <p class="lab" id="cName"></p>
         <p class="line" id="mLine"></p>
         <p class="calling" id="cGist"></p>
-        <p class="lab sec" id="cDoH"></p>
+        <p class="calling" id="cWhy" style="margin-top:10px"></p><p class="calling" id="cForYou"></p>
+        <div class="askcard"><p class="lab" id="cMineL"></p><p class="line q" id="cMineQ"></p></div>
+        <div class="askcard" id="cTheirBox"><p class="lab" id="cTheirL"></p><p class="line q" id="cTheirQ"></p></div>
+        <p class="lab sec" id="cDoH"></p><p class="do" id="cDo0"></p>
         <p class="do" id="cDo1"></p><p class="do" id="cDo2"></p>
         <p class="lab sec" id="cAskH"></p>
         <p class="line q" id="cQ"></p>
@@ -132,6 +135,8 @@ const U = WD().UI, EN = lang() === 'en';
 import { KEEP_BASE, keepFrom, keepLink, codeFrom, codeShow } from './js/keep.js';
 import { questOf } from './js/quest.js';
 import { chemistryOf } from './js/chemistry.js';
+import { giftsOf } from './js/gifts.js';
+import { animateFigure } from './js/figure.js';
 const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
 const POLL_MS = 2500, QUIET_MS = 10000, MAX_WAIT_MS = 15000;
@@ -156,6 +161,9 @@ function showChem(them, me){
   $('chem').hidden = !them; if (!them){ $('mLine').textContent = ''; return; }
   const mine = ($('myCode').textContent || '').replace(/\s/g, '');
   chem = chemistryOf({ stem: me.stem, key: mine }, { stem: them.stem, key: them.key }, lang()); qi = 0;
+  const gf = giftsOf({ stem: me.stem, key: mine }, { stem: them.stem, key: them.key }, lang(), me.chart && me.chart.useful);
+  $('cWhy').textContent = gf.why; $('cForYou').textContent = gf.forYou; $('cMineL').textContent = `${gf.mine.label} · ${gf.mine.about}`; $('cMineQ').textContent = gf.mine.q; $('cDo0').textContent = gf.doIt;
+  $('cTheirBox').hidden = !gf.theirs; if (gf.theirs){ $('cTheirL').textContent = `${gf.theirs.label} · ${gf.theirs.about}`; $('cTheirQ').textContent = gf.theirs.q; }
   $('cName').textContent = chem.name; $('cGist').textContent = chem.gist; $('cDoH').textContent = chem.doH; $('cDo1').textContent = chem.acts[0]; $('cDo2').textContent = chem.acts[1];
   $('cAskH').textContent = chem.askH; $('cQ').textContent = chem.questions[0]; $('cMore').textContent = chem.more; $('cAgain').textContent = chem.again;
   $('plates').querySelector('[data-k="match"]').scrollTo({ top: 0 });
@@ -222,11 +230,14 @@ function renderMet(m){
 function renderAvatar(m){
   const key = JSON.stringify([m.stem, m.chart]); if (key === avatarKey) return; avatarKey = key;
   if (anim) anim.stop();
-  anim = animateAvatar($('avatar'), personFrom({ stem: m.stem, chart: m.chart || null, seed }));
+  anim = animateFigure($('avatar'), { stem: m.stem, chart: m.chart || null }, seed);   // (20 Nov) the abstract figure of light, in the artwork's own colours
+  paint($('plates').querySelector('[data-k="avatar"]'), soloArt({ stem: m.stem, chart: m.chart || null }, seed));
   $('plates').querySelector('[data-k="avatar"]').hidden = false; nav.refresh();
   const qu = questOf(m.stem, m.chart || null, code, lang()); if (qu){ $('qH').hidden = false; $('qH').textContent = qu.head; $('qLine').textContent = qu.line; $('qWhy').textContent = qu.why; }
 }
-$('saveAvatar').onclick = () => saveImage($('avatar'), 'closer-avatar.png', $('viewer'));
+$('saveAvatar').onclick = async () => { if (!anim || !last) return; const id = identityOf(last.stem, last.chart || null), l = labelOf(last.stem, last.chart);
+  if (document.fonts) await Promise.all(['italic 80px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
+  saveImage(anim.card({ title: last.name || WD().SPIRIT[last.stem], line: id.title, right: l.spirit + ' · 2026', cjk: !EN }), 'closer-postcard.png', $('viewer')); };
 function renderWorld(m){
   const inWorld = m.state === 'world', live = inWorld && m.liveLeft > 0;
   let who = U.inWorld, txt = U.walkOut;

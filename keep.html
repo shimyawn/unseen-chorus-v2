@@ -35,7 +35,7 @@
     </div>
   </section>
   <section class="plate" data-k="avatar" data-label="In the world" hidden>
-    <div class="art"><canvas id="avatar" class="square" width="900" height="900"></canvas></div>
+    <div class="art"><canvas id="avatar" class="tall" width="1000" height="1250"></canvas></div>
     <div class="cap"><p class="line" id="doing">In the world.</p><p class="meta" data-t="worldLine">One of the crowd on the wall, 2026.12.10. – 12.18.</p>
       <div class="acts"><button class="link" id="saveAvatar" type="button" data-t="save">Save</button></div></div>
   </section>
@@ -71,6 +71,7 @@ import { W as WD, lang } from './js/words.js';
 import { pairPoem } from './js/poems.js';
 import { doingOf } from './js/stories.js';
 import { personFrom, drawAvatar, animateAvatar } from './js/avatar.js';
+import { animateFigure } from './js/figure.js';
 import { makeCard } from './js/card.js';
 import { plates, fit, stage, labelOf, matchPlate, saveImage, printOf, paint, soloArt, identityOf, initTheme, storyPlate, initLang } from './js/gallery.js';
 initTheme(); initLang();
@@ -99,8 +100,8 @@ else {
     if (document.fonts) await Promise.all(['italic 80px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
     await saveImage(printOf(aura.plate(), { title: m.name || WD().SPIRIT[m.stem], line: id.title + ' ' + (id.surround || id.calling), cjk: !EN, sub: l.spirit + (l.season ? ' · ' + l.season : ''), right: 'CLOSER · ' + codeShow(code) + ' · 2026' }), 'closer-aura.png', $('viewer'));
   };
-  animateAvatar($('avatar'), personFrom({ stem: m.stem, chart, seed })); $('doing').textContent = EN ? doingOf(m.stem) + '.' : U.inWorld;
-  $('saveAvatar').onclick = () => saveImage($('avatar'), 'closer-avatar.png', $('viewer'));
+  const fig = animateFigure($('avatar'), { stem: m.stem, chart }, seed); $('doing').textContent = EN ? doingOf(m.stem) + '.' : U.inWorld;
+  $('saveAvatar').onclick = () => saveImage(fig.card({ title: m.name || '', line: identityOf(m.stem, chart).title, cjk: !EN }), 'closer-postcard.png', $('viewer'));
   $('plates').querySelector('[data-k="avatar"]').hidden = false;
   $('myCode').textContent = codeShow(code); $('plates').querySelector('[data-k="match"]').hidden = false;
   matchPlate({ canvas: $('cvPair'), plateEl: $('plates').querySelector('[data-k="match"]'), input: $('their'), line: $('mLine'), sub: $('mSub'), mySeed: seed, isOn: () => nav.current() === 'match', me: () => ({ stem: m.stem, chart }) });
