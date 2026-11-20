@@ -136,7 +136,7 @@ import { KEEP_BASE, keepFrom, keepLink, codeFrom, codeShow } from './js/keep.js'
 import { questOf } from './js/quest.js';
 import { chemistryOf } from './js/chemistry.js';
 import { giftsOf } from './js/gifts.js';
-import { animateFigure } from './js/figure.js';
+import { animateFigure, interactionOf, KIND_WORDS } from './js/figure.js';
 const MESSAGES = false;   // Version NEW: messages off by default (Hayeon doubted anyone would use them). true brings Version B's back.
 const code = new URLSearchParams(location.search).get('c'), $ = id => document.getElementById(id);
 const POLL_MS = 2500, QUIET_MS = 10000, MAX_WAIT_MS = 15000;
@@ -164,7 +164,8 @@ function showChem(them, me){
   const gf = giftsOf({ stem: me.stem, key: mine }, { stem: them.stem, key: them.key }, lang(), me.chart && me.chart.useful);
   $('cWhy').textContent = gf.why; $('cForYou').textContent = gf.forYou; $('cMineL').textContent = `${gf.mine.label} · ${gf.mine.about}`; $('cMineQ').textContent = gf.mine.q; $('cDo0').textContent = gf.doIt;
   $('cTheirBox').hidden = !gf.theirs; if (gf.theirs){ $('cTheirL').textContent = `${gf.theirs.label} · ${gf.theirs.about}`; $('cTheirQ').textContent = gf.theirs.q; }
-  $('cName').textContent = chem.name; $('cGist').textContent = chem.gist; $('cDoH').textContent = chem.doH; $('cDo1').textContent = chem.acts[0]; $('cDo2').textContent = chem.acts[1];
+  const ix = interactionOf(me.stem, them.stem), KW = KIND_WORDS[lang()] || KIND_WORDS.en, sName = s => `${s}${{ wood: '木', fire: '火', earth: '土', metal: '金', water: '水' }[STEM[s].element] || ''}`;
+  $('cName').textContent = `${chem.name} · ${KW[ix.kind]} · ${ix.strong ? KW.wins(sName(ix.strong === 'A' ? me.stem : them.stem)) : KW.even}`; $('cGist').textContent = chem.gist; $('cDoH').textContent = chem.doH; $('cDo1').textContent = chem.acts[0]; $('cDo2').textContent = chem.acts[1];
   $('cAskH').textContent = chem.askH; $('cQ').textContent = chem.questions[0]; $('cMore').textContent = chem.more; $('cAgain').textContent = chem.again;
   $('plates').querySelector('[data-k="match"]').scrollTo({ top: 0 });
 }

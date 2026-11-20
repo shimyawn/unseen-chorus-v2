@@ -60,17 +60,17 @@ const layer = document.createElement('canvas');
 
 /** one figure standing at (cx, feet), S = its size in px. o: { pool, body, core: strengths 0…1.6 · flat: one colour (the form alone) · lean, lift, grow } */
 export function drawBody(g, F, cx, feet, S, t, o = {}) {
-  const W = g.canvas.width, H = g.canvas.height, u = S / 430, A = { pool: 1, body: 1, core: 1, flat: false, lean: 0, lift: 0, grow: 1, ...o }; S *= A.grow;
+  const W = g.canvas.width, H = g.canvas.height, u = S / 430, A = { pool: 1, body: 1, core: 1, flat: false, lean: 0, lift: 0, grow: 1, squash: 1, alpha: 1, ...o }; S *= A.grow;
   const bob = Math.sin(t * 1.4 + F.seed) * 8 * u + A.lift, lean = (F.el === 'water' ? .2 : F.yang ? 0 : .07) + Math.sin(t * .8 + F.seed) * .02 + A.lean;
   // the pool of light under the feet
-  if (A.pool > .01) { g.save(); g.globalAlpha *= Math.min(1, A.pool); g.translate(cx, feet + 14 * u); g.scale(1, .3); const pr = S * 1.25 * (1 + .04 * Math.sin(t * 1.4)) * (A.pool > 1 ? 1 + (A.pool - 1) * .3 : 1);
+  if (A.pool > .01) { g.save(); g.globalAlpha *= Math.min(1, A.pool) * Math.max(.35, A.alpha); g.translate(cx, feet + 14 * u); g.scale(1, .3); const pr = S * 1.25 * (1 + .04 * Math.sin(t * 1.4)) * (A.pool > 1 ? 1 + (A.pool - 1) * .3 : 1);
     const pg = g.createRadialGradient(0, 0, 0, 0, 0, pr); pg.addColorStop(0, hsl([F.pool[0][0], F.pool[0][1], 92], .95)); pg.addColorStop(.28, hsl(F.pool[0], .85)); pg.addColorStop(.62, hsl(F.pool[1], .5)); pg.addColorStop(1, hsl(F.pool[1], 0));
     g.fillStyle = pg; g.beginPath(); g.arc(0, 0, pr, 0, TAU); g.fill();
     for (let i = 1; i <= F.rings; i++) { g.strokeStyle = hsl([F.pool[0][0], 60, 96], .5 - i * .07); g.lineWidth = 2.2 * u; g.beginPath(); g.arc(0, 0, pr * (.3 + i * .13) * (1 + .02 * Math.sin(t * 1.4 - i)), 0, TAU); g.stroke(); }
     g.restore(); }
   // the body and head, on their own layer (the blur and the steps stay inside the figure's light)
   if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; } const L = layer.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, W, H); L.setTransform(g.getTransform());
-  const hgt = S * HEIGHT[F.el], steps = F.strong && !A.flat ? 5 : 1;
+  const hgt = S * HEIGHT[F.el] * A.squash, steps = F.strong && !A.flat ? 5 : 1;
   const paint = (scale, alpha, blur) => {
     L.save(); L.translate(cx, feet - bob); L.rotate(lean); L.filter = blur ? `blur(${blur}px)` : 'none'; L.globalAlpha = alpha;
     const path = new Path2D(), m = new DOMMatrix().scale(S * scale, -hgt * scale), m2 = m.translate(0, (1 - 1 / scale) * .46), raw = new Path2D(); BODY[F.el](raw, t); path.addPath(raw, m2); const ex = new Path2D(); MORE[F.el](ex, t, F.yang); path.addPath(ex, m2);
@@ -86,7 +86,7 @@ export function drawBody(g, F, cx, feet, S, t, o = {}) {
   paint(steps > 1 ? .72 : .9, steps > 1 ? .9 : .55, (steps > 1 ? 1.5 : 3) * u * k);
   if (A.core > .01 && !A.flat) { L.save(); L.translate(cx, feet - bob); L.rotate(lean); L.globalCompositeOperation = 'lighter'; const cy = -hgt * .56, cr = S * .15 * (1 + .1 * Math.sin(t * 2)) * (A.core > 1 ? 1 + (A.core - 1) * 1.2 : 1);
     const cg = L.createRadialGradient(0, cy, 0, 0, cy, cr); cg.addColorStop(0, hsl([F.need[0], 90, 92], .8 * Math.min(1, A.core))); cg.addColorStop(.3, hsl(F.need, .55 * Math.min(1, A.core))); cg.addColorStop(1, hsl(F.need, 0)); L.fillStyle = cg; L.beginPath(); L.arc(0, cy, cr, 0, TAU); L.fill(); L.restore(); }
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.min(1, A.body); g.drawImage(layer, 0, 0); g.restore();
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.min(1, A.body) * A.alpha; g.drawImage(layer, 0, 0); g.restore();
   return { core: [cx + Math.sin(lean) * hgt * .56, feet - bob - hgt * .56], head: [cx, feet - bob - hgt * HEAD_Y[F.el]], hgt };
 }
 const mote = (g, c, x, y, r, a) => { if (a <= .01) return; const mg = g.createRadialGradient(x, y, 0, x, y, r * 3); mg.addColorStop(0, hsl([c[0], c[1], 92], a)); mg.addColorStop(.4, hsl(c, a * .6)); mg.addColorStop(1, hsl(c, 0)); g.fillStyle = mg; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); };
@@ -109,36 +109,73 @@ export function figureArt(who, seed = 7) {
   const art = { person: F.p, fill: F.fill, focus: null, F, draw(g, t) { drawFigure(g, F, PW, PH, t, 0, art.focus); } }; return art;
 }
 /**
- * Two figures on one sheet, and what their day stems do together (Hayeon, 20 Nov 15:52: the interactions again, in the figures' own tone):
- *   合 fuse    their pools flow into one; between them a third, small light is born in the colour of what they become
- *   生 feed    light streams from the giver's core to the other's; the one who receives grows
- *   剋 shape   the shaper's ring of light closes around the other, who stands a little straighter inside it
- *   沖 spark   they lean apart, and sparks fly where their lights touch
- *   比和 mirror one shared pool; both breathe in the same beat
+ * What two day stems do to each other, worked out first (Hayeon, 20 Nov 15:56; all 55 pairs: docs/CHEMISTRY-LOGIC.md §6).
+ *   twin  比肩 same stem (10)                    — the same beat, a high-five of light. Nobody is stronger.
+ *   lean  劫財 same element, yin + yang (5)      — the yin one leans on the yang one (乙 on 甲 = 藤蘿繫甲, the vine on the tree). Stronger: the yang.
+ *   feed  生 (20)                                — the giver pours light into the other, who grows; the giver gets a little smaller. Stronger now: the one fed.
+ *   fuse  天干合 (5: 甲己 乙庚 丙辛 丁壬 戊癸)    — they drift together, a third light is born. Nobody wins.
+ *   clash 沖 (4: 甲庚 乙辛 丙壬 丁癸)             — they back off, charge, crash; the one whose element presses the other's bonks it on the head. Stars.
+ *   gulp  剋, same polarity, not 沖 (6: 七殺)     — the stronger one swells, swallows the other whole, wobbles ("hehe"), and lets it pop back out.
+ *   pat   剋, yin + yang, not 合 (5: 正官)        — the stronger one taps the other's head, twice, gently; the other settles inside its ring.
+ * → { kind, strong: 'A' | 'B' | null, from, into }
  */
+export function interactionOf(a, b) {
+  const ea = SAJU.stemEl(a), eb = SAJU.stemEl(b), ya = SAJU.stemYang(a), yb = SAJU.stemYang(b), rel = SAJU.stemRelation(a, b);
+  if (a === b) return { kind: 'twin', strong: null };
+  if (ea === eb) return { kind: 'lean', strong: ya ? 'A' : 'B' };
+  if (rel.type === '合') return { kind: 'fuse', strong: null, into: rel.into };
+  if (SAJU.GEN[ea] === eb) return { kind: 'feed', strong: 'B', from: 'A' };
+  if (SAJU.GEN[eb] === ea) return { kind: 'feed', strong: 'A', from: 'B' };
+  const win = SAJU.CTRL[ea] === eb ? 'A' : 'B';
+  return { kind: rel.type === '沖' ? 'clash' : ya === yb ? 'gulp' : 'pat', strong: win, from: win };
+}
+export const KIND_WORDS = {
+  en: { twin: 'Twins — the same beat', lean: 'One leans on the other', feed: 'One feeds the other', fuse: 'Fused — a third colour', clash: 'Crash! — and a bonk', gulp: 'Gulp — swallowed whole (and let go)', pat: 'A gentle tap on the head', wins: n => `${n} is stronger here`, even: 'Evenly matched' },
+  ko: { twin: '쌍둥이 — 같은 박자', lean: '한 사람이 기대는 사이', feed: '한 사람이 채워 주는 사이', fuse: '섞임 — 세 번째 색', clash: '쾅! 그리고 꽁', gulp: '왕 — 한입에 꿀꺽 (그리고 다시 퉤)', pat: '머리를 톡톡', wins: n => `여기선 ${n} 쪽이 더 세`, even: '막상막하' },
+  zh: { twin: '雙生——同一個節拍', lean: '一個靠著另一個', feed: '一個滋養另一個', fuse: '相融——第三種顏色', clash: '砰！——再敲一下頭', gulp: '啊嗚——一口吞下（再吐出來）', pat: '輕輕拍拍頭', wins: n => `這裡是${n}比較強`, even: '勢均力敵' },
+};
+const ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, seg = (ph, a, b) => ez((ph - a) / (b - a));
+/** Two figures on one sheet, playing what interactionOf says, in a loop. */
 export function pairFigureArt(a, b, seedA = 3, seedB = 5) {
   const FA = figureOf(a, seedA), FB = figureOf(b, seedB);
-  if (!FA || !FB) { const one = FA || FB; return { rel: null, pa: one && one.p, pb: null, fill: one && one.fill, draw(g, t) { if (one) { sheet(g, PW, PH, [[0, one.fill.top], [.55, one.fill.mid], [1, one.fill.bot]]); g.save(); g.globalAlpha = .9; drawBody(g, one, PW * .3, PH * .66, 300, t); g.restore(); mote(g, [0, 0, 80], PW * .7, PH * .5, 26 + 6 * Math.sin(t * 2), .6); }
+  if (!FA || !FB) { const one = FA || FB; return { rel: null, pa: one && one.p, pb: null, fill: one && one.fill, draw(g, t) { if (one) { sheet(g, PW, PH, [[0, one.fill.top], [.55, one.fill.mid], [1, one.fill.bot]]); drawBody(g, one, PW * .3, PH * .66, 300, t); mote(g, [0, 0, 80], PW * .7, PH * .5, 26 + 6 * Math.sin(t * 2), .6); }
       else { g.fillStyle = '#EDEAE3'; g.fillRect(0, 0, PW, PH); mote(g, [40, 20, 70], PW * .35, PH * .5, 30, .5); mote(g, [40, 20, 70], PW * .65, PH * .5, 30, .5); } grain(g, PW, PH, .14); } }; }
-  const rel = SAJU.stemRelation(a.stem, b.stem), INTO = { wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' };
-  return { rel, pa: FA.p, pb: FB.p, fill: FA.fill, draw(g, t) {
+  const rel = SAJU.stemRelation(a.stem, b.stem), X = interactionOf(a.stem, b.stem), INTO = { wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' };
+  const stars = (g, x, y, t, n, r, c) => { for (let i = 0; i < n; i++) { const an = t * 3 + i / n * TAU; mote(g, c, x + Math.cos(an) * r, y + Math.sin(an) * r * .35, 5, .95); } };
+  const crown = (g, H, t, c) => { for (let i = -1; i <= 1; i++) mote(g, c, H.head[0] + i * 20, H.head[1] - 52 - (i ? 0 : 12) + Math.sin(t * 3 + i) * 3, 6, .95); };
+  return { rel, kind: X.kind, strong: X.strong, pa: FA.p, pb: FB.p, fill: FA.fill, draw(g, t) {
     sheet(g, PW, PH, [[0, FA.fill.mid], [.3, FA.fill.mid], [.7, FB.fill.mid], [1, FB.fill.mid]], true);
     const sh = g.createLinearGradient(0, 0, 0, PH); sh.addColorStop(0, 'rgba(255,255,255,.28)'); sh.addColorStop(.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.06)'); g.fillStyle = sh; g.fillRect(0, 0, PW, PH);
-    const feet = PH * .68, S = 285, beat = .5 + .5 * Math.sin(t * 1.6), ty = rel.type; let xa = PW * .29, xb = PW * .71, oa = {}, ob = {};
-    if (ty === '合') { const k = .5 + .5 * Math.sin(t * .7); xa += 50 * k; xb -= 50 * k; oa.pool = ob.pool = 1.3; }
-    if (ty === '生') { (rel.from === 'A' ? ob : oa).grow = 1 + .1 * beat; (rel.from === 'A' ? oa : ob).core = 1.4; }
-    if (ty === '剋') { (rel.from === 'A' ? ob : oa).lean = -(F => F.yang ? 0 : .07)(rel.from === 'A' ? FB : FA); }
-    if (ty === '沖') { oa.lean = -.1 - .04 * beat; ob.lean = .1 + .04 * beat; xa -= 14; xb += 14; }
-    if (ty === '比和') { oa.grow = ob.grow = 1 + .05 * beat; xa += 40; xb -= 40; }
-    const A = drawBody(g, FA, xa, feet, S, t, oa), B = drawBody(g, FB, xb, feet, S, t, ob), mx = (A.core[0] + B.core[0]) / 2, my = (A.core[1] + B.core[1]) / 2;
-    if (ty === '合') { const c = sat(ST[INTO[rel.into] || a.stem][0]), k = .6 + .4 * Math.sin(t * .7); mote(g, c, mx, my - 120 - 20 * k, 34 * k, .9); mote(g, sat(ST[INTO[rel.into] || a.stem][1], 10, 70, 86), mx, my - 120 - 20 * k, 70 * k, .35);
-      for (let i = 0; i < 14; i++) { const v = (t * .3 + i / 14) % 1, from = i % 2 ? A : B, F = i % 2 ? FA : FB; mote(g, v > .6 ? c : F.me, from.core[0] + (mx - from.core[0]) * v, from.core[1] + (my - 130 - from.core[1]) * v - Math.sin(v * Math.PI) * 30, 5, Math.sin(v * Math.PI) * .9); } }
-    if (ty === '生') { const G = rel.from === 'A' ? A : B, R = rel.from === 'A' ? B : A, FG = rel.from === 'A' ? FA : FB; for (let i = 0; i < 22; i++) { const v = (t * .35 + i / 22) % 1; mote(g, i % 3 ? FG.me : FG.light, G.core[0] + (R.core[0] - G.core[0]) * v, G.core[1] + (R.core[1] - G.core[1]) * v - Math.sin(v * Math.PI) * 70 + Math.sin(t * 2 + i) * 6, 4 + 3 * Math.sin(v * Math.PI), Math.sin(v * Math.PI) * .95); } }
-    if (ty === '剋') { const Fs = rel.from === 'A' ? FA : FB, x = rel.from === 'A' ? xb : xa; g.save(); g.translate(x, feet + 14); g.scale(1, .3); for (let i = 0; i < 3; i++) { const rr = S * (1.05 + i * .16) * (1 + .03 * Math.sin(t * 1.5 - i)); g.strokeStyle = hsl(Fs.me, .75 - i * .2); g.lineWidth = 7 - i * 2; g.beginPath(); g.arc(0, 0, rr, 0, TAU); g.stroke(); } g.restore();
-      const T = rel.from === 'A' ? B : A; g.save(); g.strokeStyle = hsl(Fs.light, .5); g.lineWidth = 3; g.beginPath(); g.ellipse(T.core[0], T.core[1] + T.hgt * .1, S * .62, T.hgt * .78, 0, 0, TAU); g.stroke(); g.restore(); }
-    if (ty === '沖') { const r = rng(Math.floor(t * 8) + 5); for (let i = 0; i < 16; i++) { const an = r() * TAU, d = r() * 110 * (.4 + beat); mote(g, [i % 2 ? FA.me : FB.me, [48, 100, 70]][i % 3 ? 0 : 1], mx + Math.cos(an) * d, my + Math.sin(an) * d * 1.3, 3 + r() * 5, .9 * r()); } mote(g, [48, 100, 80], mx, my, 22 + 20 * beat, .5); }
-    if (ty === '比和') { g.save(); g.translate(mx, feet + 14); g.scale(1, .3); g.strokeStyle = hsl(FA.light, .7); g.lineWidth = 6; g.beginPath(); g.arc(0, 0, S * 1.9 * (1 + .05 * beat), 0, TAU); g.stroke(); g.restore(); for (let i = 0; i < 12; i++) { const v = i / 11; mote(g, FA.light, A.core[0] + (B.core[0] - A.core[0]) * v, my - Math.sin(v * Math.PI) * 26, 4, .5 + .4 * beat); } }
-    grain(g, PW, PH, .16);
+    const feet = PH * .64, S = 330, beat = .5 + .5 * Math.sin(t * 1.6), P = 6.5, ph = (t % P) / P, gold = [46, 100, 68];
+    const wA = X.strong === 'A', W_ = wA ? FA : FB, L_ = wA ? FB : FA, dir = wA ? 1 : -1;   // the winner, the other, and which way the winner faces
+    let xa = PW * .29, xb = PW * .71; const oa = {}, ob = {}, ow = wA ? oa : ob, ol = wA ? ob : oa; let after = () => {};
+    const mv = (who, dx) => { if (who === ow) { if (wA) xa += dx * dir; else xb += dx * dir; } else { if (wA) xb -= dx * dir; else xa -= dx * dir; } };   // dx > 0 = toward the other
+    if (X.kind === 'twin') { const hop = Math.abs(Math.sin(t * 2.4)) * 26; oa.lift = ob.lift = hop; xa += 46; xb -= 46; after = (A, B) => { const mx = (A.core[0] + B.core[0]) / 2, my = Math.min(A.core[1], B.core[1]) - 40; if (hop > 18) stars(g, mx, my, t, 6, 40, FA.light); for (let i = 0; i < 12; i++) { const v = i / 11; mote(g, FA.light, A.core[0] + (B.core[0] - A.core[0]) * v, my + 40 - Math.sin(v * Math.PI) * 26, 4, .4 + .5 * beat); } }; }
+    if (X.kind === 'lean') { const k = .75 + .25 * Math.sin(t * .9); mv(ol, 92); ol.lean = -dir * .34 * k; ol.grow = .9; ow.grow = 1.08; ow.lean = dir * .03;
+      after = (A, B) => { const Wn = wA ? A : B, Ls = wA ? B : A; crown(g, Wn, t, gold); const wood = FA.el === 'wood';
+        for (let i = 0; i < (wood ? 26 : 12); i++) { const v = i / (wood ? 25 : 11), wind = wood ? Math.sin(v * TAU * 2.5 + t) * S * .3 * (1 - v * .3) : 0; mote(g, L_.me, Ls.head[0] + (Wn.head[0] - Ls.head[0]) * v * (wood ? 1 : .8) + wind * (wood ? v : 0), Ls.head[1] + 30 + (wood ? (Wn.core[1] - 40 - Ls.head[1]) * (1 - v) * .0 - v * 10 + (1 - v) * 60 : Math.sin(v * Math.PI) * -24), wood ? 5 : 4, .85); } }; }   // the vine winds up the tree (藤蘿繫甲)
+    if (X.kind === 'feed') { ow.grow = 1 + .12 * beat; ol.grow = .93; ol.core = 1.5; after = (A, B) => { const G = wA ? B : A, R = wA ? A : B; for (let i = 0; i < 22; i++) { const v = (t * .35 + i / 22) % 1; mote(g, i % 3 ? L_.me : L_.light, G.core[0] + (R.core[0] - G.core[0]) * v, G.core[1] + (R.core[1] - G.core[1]) * v - Math.sin(v * Math.PI) * 70 + Math.sin(t * 2 + i) * 6, 5 + 3 * Math.sin(v * Math.PI), Math.sin(v * Math.PI) * .95); } }; }
+    if (X.kind === 'fuse') { const k = .5 + .5 * Math.sin(t * .7); xa += 50 * k; xb -= 50 * k; oa.pool = ob.pool = 1.3; after = (A, B) => { const mx = (A.core[0] + B.core[0]) / 2, my = (A.core[1] + B.core[1]) / 2, c = sat(ST[INTO[X.into] || a.stem][0]), kk = .6 + .4 * k; mote(g, c, mx, my - 130 - 20 * kk, 36 * kk, .9); mote(g, sat(ST[INTO[X.into] || a.stem][1], 10, 70, 86), mx, my - 130 - 20 * kk, 74 * kk, .35);
+        for (let i = 0; i < 14; i++) { const v = (t * .3 + i / 14) % 1, from = i % 2 ? A : B, F = i % 2 ? FA : FB; mote(g, v > .6 ? c : F.me, from.core[0] + (mx - from.core[0]) * v, from.core[1] + (my - 140 - from.core[1]) * v - Math.sin(v * Math.PI) * 30, 5, Math.sin(v * Math.PI) * .9); } }; }
+    if (X.kind === 'clash') {   // back off → charge → crash → bonk → hehe
+      const back = seg(ph, 0, .22) * (1 - seg(ph, .26, .36)), hit = seg(ph, .26, .36) * (1 - seg(ph, .46, .6)), bonk = Math.max(0, Math.sin(seg(ph, .5, .64) * Math.PI)), dizzy = seg(ph, .58, .66) * (1 - seg(ph, .9, 1)), hehe = seg(ph, .64, .7) * (1 - seg(ph, .9, 1));
+      mv(ow, -34 * back + 74 * hit); mv(ol, -34 * back + 74 * hit); ow.lean = -dir * .1 * back + dir * .16 * hit + dir * .3 * bonk; ol.lean = dir * .1 * back - dir * .12 * hit; ow.lift = bonk * 46 + hehe * Math.abs(Math.sin(t * 9)) * 22; ol.squash = 1 - .3 * Math.max(bonk, dizzy * .55); ow.grow = 1 + .08 * hehe; ol.grow = 1 - .06 * dizzy;
+      after = (A, B) => { const Wn = wA ? A : B, Ls = wA ? B : A, mx = (A.core[0] + B.core[0]) / 2, my = (A.core[1] + B.core[1]) / 2, burst = seg(ph, .33, .38) * (1 - seg(ph, .4, .56));
+        if (burst > .02) { const r = rng(7); for (let i = 0; i < 22; i++) { const an = r() * TAU, d = (40 + r() * 150) * seg(ph, .33, .5); mote(g, i % 3 ? (i % 2 ? FA.me : FB.me) : gold, mx + Math.cos(an) * d, my + Math.sin(an) * d * .8, 4 + r() * 6, burst); } mote(g, gold, mx, my, 60 * burst, .5 * burst); }
+        if (bonk > .05) mote(g, gold, Ls.head[0], Ls.head[1] - 30, 30 * bonk, .9 * bonk); if (dizzy > .05) stars(g, Ls.head[0], Ls.head[1] - 34, t, 5, 44, gold); if (hehe > .05) crown(g, Wn, t, gold); }; }
+    if (X.kind === 'gulp') {   // swell → swallow → hehe → pop back out
+      const open = seg(ph, .08, .26) * (1 - seg(ph, .78, .9)), eat = seg(ph, .24, .42) * (1 - seg(ph, .76, .86)), hehe = seg(ph, .44, .5) * (1 - seg(ph, .72, .78)), pop = Math.max(0, Math.sin(seg(ph, .78, .94) * Math.PI));
+      ow.grow = 1 + .3 * open + .05 * hehe * Math.sin(t * 10); mv(ow, 70 * open); ow.lean = dir * .14 * open * (1 - eat) + hehe * Math.sin(t * 10) * .07; mv(ol, 150 * eat); ol.grow = 1 - .7 * eat; ol.alpha = 1 - .85 * eat; ol.lift = eat * 90 + pop * 50; ol.pool = 1 - eat; ow.core = 1 + .6 * eat;
+      after = (A, B) => { const Wn = wA ? A : B; if (hehe > .05) { crown(g, Wn, t, gold); for (let i = 0; i < 3; i++) mote(g, L_.me, Wn.core[0] + Math.sin(t * 5 + i * 2) * 20, Wn.core[1] + 20 + Math.cos(t * 4 + i) * 14, 7, .8 * hehe); }   // the swallowed colour, still glowing in the belly
+        if (pop > .1) stars(g, (wA ? B : A).head[0], (wA ? B : A).head[1] - 20, t, 4, 30 + 20 * pop, L_.light); }; }
+    if (X.kind === 'pat') {   // lean over → tap, tap → the other settles
+      const over = seg(ph, .1, .28) * (1 - seg(ph, .66, .8)), tap = Math.max(0, Math.sin(seg(ph, .3, .44) * Math.PI)) + Math.max(0, Math.sin(seg(ph, .46, .6) * Math.PI)), calm = seg(ph, .6, .7) * (1 - seg(ph, .92, 1));
+      mv(ow, 40 * over); ow.lean = dir * .2 * over; ow.grow = 1.06; ol.squash = 1 - .1 * tap; ol.grow = .94; ol.lean = -(L_.yang ? 0 : .07) * calm;
+      after = (A, B) => { const Wn = wA ? A : B, Ls = wA ? B : A; crown(g, Wn, t, gold); const hx = Ls.head[0] - dir * 6, hy = Ls.head[1] - 46 - (1 - tap) * 46 * over; if (over > .05) { mote(g, W_.me, hx, hy, 15, .95 * over); mote(g, W_.light, hx, hy, 30, .4 * over); } if (tap > .6) stars(g, Ls.head[0], Ls.head[1] - 20, t, 3, 26, gold);
+        if (calm > .05) { g.save(); g.globalAlpha = calm; g.translate(Ls.core[0], feet + 14); g.scale(1, .3); g.strokeStyle = hsl(W_.me, .8); g.lineWidth = 6; g.beginPath(); g.arc(0, 0, S * 1.1, 0, TAU); g.stroke(); g.restore(); } }; }
+    // the stronger one is drawn last (in front), so a gulp reads
+    let A, B; if (wA) { B = drawBody(g, FB, xb, feet, S, t, ob); A = drawBody(g, FA, xa, feet, S, t, oa); } else { A = drawBody(g, FA, xa, feet, S, t, oa); B = drawBody(g, FB, xb, feet, S, t, ob); }
+    after(A, B); grain(g, PW, PH, .16);
   } };
 }
 /** keep a canvas animated. → { stop(), dance(sec), card(label) → a postcard canvas } */
