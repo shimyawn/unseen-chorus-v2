@@ -1,6 +1,8 @@
 // CLOSER · Version NEW — the world: grey crowd, arrivals, the centre stage and its queue, lifecycle, teaser.
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
+import { figureOf, figureSprite, crowdSprite } from './figure.js';
+const FIG = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('people') !== 'dots';   // (20 Nov) the people are the figures of light; world.html?people=dots = the dotted bodies of before
 import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor, seasonCol,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, isDark, SPOT_C, SHADE, lightE } from './world-new-art.js';
 // the ink of words and lines: dark on paper, warm white on the dark theme
@@ -244,6 +246,14 @@ function drawFigure(g, p, t, RS, alpha = 1) {
   // the body: one bitmap, moved and shaped by its element
   const draw = (bmp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const k = H / (BU * UP) * UP / 1; const s2 = (92 * sc * UP) / BU; g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore(); };
   const dark = isDark();
+  if (FIG) {   // the figure of light: the body and its head in one bitmap
+    const q = Math.max(.5, Math.min(2, RS * .7)), put = (sp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const s2 = H * 1.12 / 190; g.drawImage(sp.c, -sp.w / 2 * s2, -sp.footY * s2, sp.w * s2, sp.h * s2); g.restore(); };
+    if (conv < 1) put(crowdSprite(p.seed % 10, q, dark), (1 - conv) * (dark ? .95 : .7));
+    if (conv > 0) { if (!p.fig || p.figKey !== p.day + q) { const c = p.chart, pl = c && c.pillars; p.figKey = p.day + q;
+        p.fig = figureSprite(figureOf({ stem: p.day, chart: pl ? { year: pl.year, month: pl.month, day: pl.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : { year: [p.year, null], month: [p.month, null] } }, p.seed % 9973), q); }
+      if (fx.pale) g.filter = `saturate(${1 - fx.pale * .85}) brightness(${1 + fx.pale * .18})`; put(p.fig, conv); g.filter = 'none'; }
+    p.headU = -1.15;
+  } else {
   if (conv < 1) draw(bodyBitmap(p, dark ? 'shadow' : 'grey', RS), (1 - conv) * (dark ? .92 : .6));   // the grey crowd steps back so the colours carry the picture (10:41); on the dark theme a silhouette in its pool of light (19 Nov)
   if (conv > 0) { if (fx.pale) g.filter = `saturate(${1 - fx.pale * .85}) brightness(${1 + fx.pale * .18})`; draw(bodyBitmap(p, 'aura', RS), conv); g.filter = 'none'; }
   // the face: the day stem's element (grey: a soft grey blob)
@@ -254,6 +264,7 @@ function drawFigure(g, p, t, RS, alpha = 1) {
     if (dk > 0) drawElementFace(g, p.tStem, hx, hy, fr, t, dk); }
   if (conv > 0 && W.lod >= 2 && p.state !== 'stage') dot(g, light(P[p.day], 12), hx, hy, fr * 1.4, .8 * conv, .2);
   else if (conv > 0) drawElementFace(g, p.day, hx, hy, fr * (1 + tier * .12) * (1 + (fx.bloom || 0) * .4), t, conv * (.75 + tier * .12) * (1 - (fx.pale || 0) * .55));
+  }
   if (p.kind === 'aura' && conv >= 1) {
     // rising particles of the self (more in season, doubled in a bloom)
     const nRise = W.lod >= 2 ? 0 : Math.min(18, Math.round((4 + tier * 4) * (fx.glow || 1) * (W.lod ? .5 : 1)));

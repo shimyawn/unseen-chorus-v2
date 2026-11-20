@@ -56,7 +56,7 @@ export function figureOf(who, seed = 7) {
 let grainCv = null;
 function grain(g, W, H, a) { if (!grainCv) { grainCv = document.createElement('canvas'); grainCv.width = grainCv.height = 220; const x = grainCv.getContext('2d'), d = x.createImageData(220, 220); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (Math.random() - .5) * 150; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); }
   g.save(); g.globalAlpha = a; g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(grainCv, 'repeat'); g.fillRect(0, 0, W, H); g.restore(); }
-const layer = document.createElement('canvas');
+let layer = null;   // made on first use (the tests load this module without a page)
 
 /** one figure standing at (cx, feet), S = its size in px. o: { pool, body, core: strengths 0…1.6 · flat: one colour (the form alone) · lean, lift, grow } */
 export function drawBody(g, F, cx, feet, S, t, o = {}) {
@@ -69,14 +69,14 @@ export function drawBody(g, F, cx, feet, S, t, o = {}) {
     for (let i = 1; i <= F.rings; i++) { g.strokeStyle = hsl([F.pool[0][0], 60, 96], .5 - i * .07); g.lineWidth = 2.2 * u; g.beginPath(); g.arc(0, 0, pr * (.3 + i * .13) * (1 + .02 * Math.sin(t * 1.4 - i)), 0, TAU); g.stroke(); }
     g.restore(); }
   // the body and head, on their own layer (the blur and the steps stay inside the figure's light)
-  if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; } const L = layer.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, W, H); L.setTransform(g.getTransform());
+  if (!layer) layer = document.createElement('canvas'); if (layer.width !== W || layer.height !== H) { layer.width = W; layer.height = H; } const L = layer.getContext('2d'); L.setTransform(1, 0, 0, 1, 0, 0); L.clearRect(0, 0, W, H); L.setTransform(g.getTransform());
   const hgt = S * HEIGHT[F.el] * A.squash, steps = F.strong && !A.flat ? 5 : 1;
   const paint = (scale, alpha, blur) => {
     L.save(); L.translate(cx, feet - bob); L.rotate(lean); L.filter = blur ? `blur(${blur}px)` : 'none'; L.globalAlpha = alpha;
     const path = new Path2D(), m = new DOMMatrix().scale(S * scale, -hgt * scale), m2 = m.translate(0, (1 - 1 / scale) * .46), raw = new Path2D(); BODY[F.el](raw, t); path.addPath(raw, m2); const ex = new Path2D(); MORE[F.el](ex, t, F.yang); path.addPath(ex, m2);
     const head = new Path2D(), hy = -hgt * HEAD_Y[F.el], hr = S * .15 * scale; head.arc(Math.sin(t * .9) * 4 * u, hy, hr, 0, TAU);
     let gr;
-    if (A.flat) gr = hsl([F.me[0], 30, 78]);
+    if (A.flat) gr = A.flatCol || hsl([F.me[0], 30, 78]);
     else if (F.yang) { gr = L.createLinearGradient(0, 0, 0, -hgt * 1.4); gr.addColorStop(0, hsl(F.ground)); gr.addColorStop(.42, hsl(F.me)); gr.addColorStop(.8, hsl(F.light)); gr.addColorStop(1, hsl(F.sky)); }
     else { gr = L.createRadialGradient(0, -hgt * .52, 0, 0, -hgt * .52, hgt * .95); gr.addColorStop(0, hsl(F.light)); gr.addColorStop(.4, hsl(F.me)); gr.addColorStop(.78, hsl(F.ground)); gr.addColorStop(1, hsl(F.sky)); }
     L.fillStyle = gr; L.fill(path); L.fill(head); L.restore(); };
@@ -189,3 +189,15 @@ export function animateFigure(canvas, who, seed = 7) {
       const ink = 'rgba(20,24,36,.9)'; x.fillStyle = ink; x.textBaseline = 'alphabetic'; x.font = `${cjk ? '500' : 'italic 400'} 78px "Instrument Serif", "Noto Serif KR", Georgia, serif`; x.fillText(title, 90, c.height - 210);
       x.font = `${cjk ? '400' : 'italic 400'} 40px "Instrument Serif", "Noto Serif KR", Georgia, serif`; x.globalAlpha = .85; x.fillText(line, 92, c.height - 146); x.globalAlpha = .7; x.font = '500 24px "IBM Plex Mono", monospace'; x.fillText('CLOSER — everybody has their own aura', 92, 110); x.textAlign = 'right'; x.fillText(right, c.width - 90, 110); return c; } };
 }
+
+// ───────── the world's people (20 Nov 16:09, Hayeon: "world 속 캐릭터에도 아바타 적용") ─────────
+// One small bitmap per person, painted once (the blur is paid for once; a frame is one drawImage each). Feet at (w / 2, footY).
+const SP = { w: 230, h: 300, footY: 268, S: 150 };
+export function figureSprite(F, q = 1, o = {}) {
+  const c = document.createElement('canvas'); c.width = Math.ceil(SP.w * q); c.height = Math.ceil(SP.h * q); const g = c.getContext('2d'); g.setTransform(q, 0, 0, q, 0, 0);
+  drawBody(g, F, SP.w / 2, SP.footY, SP.S, F.seed * 1.7, { pool: 0, ...o }); return { c, ...SP, top: HEIGHT[F.el] * (HEAD_Y[F.el] + .1) * SP.S * (F.yang ? 1 : 1) };
+}
+/** the crowd before they are found: the same five forms, one flat tone (paper: soft grey · dark: a near-black silhouette) */
+const crowd = new Map();
+export function crowdSprite(i, q, dark) { const key = (i % 10) + '|' + q + '|' + dark; let s = crowd.get(key); if (s) return s;
+  const stem = '甲乙丙丁戊己庚辛壬癸'[i % 10], F = figureOf({ stem, chart: null }, 3 + i); s = figureSprite(F, q, { flat: true, core: 0, flatCol: dark ? 'hsl(228,22%,9%)' : 'hsl(225,10%,66%)' }); crowd.set(key, s); return s; }
