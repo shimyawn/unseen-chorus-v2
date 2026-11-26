@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>CLOSER — poster H (figures of light)</title>
+<html lang="en"><head><meta charset="utf-8"><title>CLOSER — poster I (figures of light)</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>html,body{margin:0;background:#111}canvas{display:block;height:100vh;margin:auto}</style></head>
 <body><canvas id="c" width="2160" height="3054"></canvas>
@@ -18,27 +18,37 @@ const chartFor = (want, k) => { for (let d = 1; d < 500; d++) { const c = SAJU.c
 const STEMS = '甲乙丙丁戊己庚辛壬癸', BOX = { w: 430, h: 480, footY: 395, S: 150 }, FIG = [...STEMS].map((s, i) => figureOf({ stem: s, chart: chartFor(s, i) }, 11 + i * 7)), SPR = FIG.map(F => figureSprite(F, 4, { sp: BOX }));
 await Promise.all(['600 300px Inter', '500 30px "IBM Plex Mono"', '400 60px Inter'].map(f => document.fonts.load(f).catch(() => {})));
 g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
-// (27 Nov 03:46, Hayeon on G: "전반적으로 + 중앙에 부딪히는 친구들 너무 크다 · 원래 포스터는 검정도 들어가있고 해서 균형있었는데 깨졌어 · 핀터레스트 보고 분발")
-// H: back to the balance of poster F. Her board (gradient blobs with a dark heart, flat paper grounds, much empty space) says the same thing F did:
-// a wide flat field of colour needs a small dark weight in it. So each aura is a round, flat, soft disc seen from above, and the person in it is
-// a small INK figure in one of the five forms, with only its heart alight. The two at the centre are a little larger than the rest, no more.
-const INKFIG = FIG.map(F => figureSprite(F, 3, { sp: BOX, flat: true, core: 0, flatCol: DARK ? 'hsl(228,34%,7%)' : 'hsl(228,30%,15%)' }));
-function aura(x, y, R, F, a = 1) { const q = g.createRadialGradient(x, y, 0, x, y, R), me = F.me, c1 = F.pool[1], L = DARK ? 56 : 66;
-  q.addColorStop(0, hsl([me[0], Math.min(96, me[1] + 8), L], .96 * a)); q.addColorStop(.42, hsl([me[0], Math.min(96, me[1] + 4), L + 3], .86 * a)); q.addColorStop(.68, hsl([c1[0], c1[1], L + 8], .5 * a)); q.addColorStop(.88, hsl([c1[0], c1[1], L + 10], .12 * a)); q.addColorStop(1, hsl(c1, 0));
-  g.fillStyle = q; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); }
-function fig(k, x, y, h) { const sp = INKFIG[k], s = h / 190, F = FIG[k]; g.drawImage(sp.c, x - sp.w / 2 * s, y + h * .45 - sp.footY * s, sp.w * s, sp.h * s);
-  const cy = y + h * .45 - h * .42, cr = h * .2, q = g.createRadialGradient(x, cy, 0, x, cy, cr); q.addColorStop(0, hsl([F.need[0], 90, 94], 1)); q.addColorStop(.35, hsl([F.need[0], 92, 74], .9)); q.addColorStop(1, hsl(F.need, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, cy, cr, 0, TAU); g.fill(); }
-const CX = 1040, CY = 1250, people = []; let n = 0;
-while (people.length < 24 && n++ < 9000) { const x = -60 + r() * (W + 120), y = 300 + r() * 1900, R = 130 + r() * 60; if (Math.hypot(x - CX, y - CY) < 520 || people.some(p => Math.hypot(p.x - x, p.y - y) < (p.R + R) * .9)) continue; people.push({ x, y, R, k: (people.length * 3 + 1) % 10 }); }
-const A = { x: CX - 105, y: CY + 70, k: 0, R: 300 }, B = { x: CX + 120, y: CY - 60, k: 2, R: 270 };
-g.lineWidth = 2.5; g.strokeStyle = hsl([FIG[B.k].me[0], 70, 55], .75); g.beginPath(); g.moveTo(B.x, B.y); g.lineTo(W + 20, 300); g.stroke(); g.strokeStyle = hsl([FIG[A.k].me[0], 60, 45], .75); g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(-20, 2190); g.stroke();
-for (const p of people) aura(p.x, p.y, p.R, FIG[p.k], .95);
-aura(A.x, A.y, A.R, FIG[A.k], 1); g.save(); g.globalCompositeOperation = DARK ? 'screen' : 'multiply'; aura(B.x, B.y, B.R, FIG[B.k], 1); g.restore();
-// where the two auras meet, light gathers; a few motes drift off
-for (let i = 0; i < 110; i++) { const an = r() * TAU, d = Math.pow(r(), .75) * 150, x = (A.x + B.x) / 2 + Math.cos(an) * d, y = (A.y + B.y) / 2 + Math.sin(an) * d * .9, rr = 3 + r() * 7; g.fillStyle = hsl([47 + r() * 8, 96, DARK ? 64 : 58], .55 + r() * .45); g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); }
-for (let i = 0; i < 16; i++) { const an = r() * TAU, d = 330 + r() * 230, c = i % 2 ? FIG[A.k].me : FIG[B.k].me; g.fillStyle = hsl([c[0], c[1], 55], .7); g.beginPath(); g.arc(CX + Math.cos(an) * d, CY + Math.sin(an) * d, 4 + r() * 6, 0, TAU); g.fill(); }
-for (const p of people) fig(p.k, p.x, p.y, p.R * .5);
-fig(B.k, B.x, B.y, 120); fig(A.k, A.x, A.y, 128);
+// (27 Nov 03:56, Hayeon on H: "애매하네, 원본포스터같은 맛이 왜 없지?") Put side by side with poster F, what F does and G/H did not:
+//   · one colour to a disc — flat, airbrushed, a soft but definite edge; never a ring of a second colour
+//   · the person is tone on tone: a small dark mark in the disc's OWN hue, tilted as if walking — not a black icon
+//   · discs touch and overlap in little groups, and differ in size and strength; a faint ghost beside each says it moves
+//   · grain over everything; a narrow palette (cyan, coral, lavender, mustard, leaf, emerald, orange, a pale pink)
+//   · the centre: two wide thin halos with ordinary cores, yellow motes scattered wide, a loose ring of coloured dots
+// I: all of that kept, and the mark in each disc is now the work's figure (five forms) in that same dark tone, its heart a small light.
+const PAL = { wood: [[150, 52, 62], [100, 52, 68]], fire: [[6, 78, 68], [24, 88, 70]], earth: [[46, 80, 68], [22, 78, 76]], metal: [[222, 48, 76], [350, 52, 86]], water: [[186, 70, 70], [212, 62, 72]] };
+const tint = (c, k) => DARK ? [c[0], Math.min(96, c[1] + 10), c[2] - 12] : c;
+const TONE = new Map(); function tone(k, c) { const key = k + '|' + c[0]; if (!TONE.has(key)) TONE.set(key, figureSprite(FIG[k], 3, { sp: BOX, flat: true, core: 0, flatCol: hsl([c[0], Math.min(70, c[1] + 6), DARK ? 14 : 24]) })); return TONE.get(key); }
+function disc(x, y, R, c, a = 1) { const q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, hsl(c, .94 * a)); q.addColorStop(.56, hsl(c, .9 * a)); q.addColorStop(.8, hsl(c, .5 * a)); q.addColorStop(.93, hsl(c, .1 * a)); q.addColorStop(1, hsl(c, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); }
+function halo(x, y, R, c, a) { const q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, hsl(c, a)); q.addColorStop(.45, hsl(c, a * .8)); q.addColorStop(.8, hsl(c, a * .28)); q.addColorStop(1, hsl(c, 0)); g.fillStyle = q; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill(); }
+function mark(k, c, x, y, h, rot) { const sp = tone(k, c), s = h / 190; g.save(); g.translate(x, y); g.rotate(rot); g.globalAlpha = .82; g.drawImage(sp.c, -sp.w / 2 * s, h * .48 - sp.footY * s, sp.w * s, sp.h * s); g.globalAlpha = 1;
+  const cy = h * .48 - h * .44, cr = h * .13, q = g.createRadialGradient(0, cy, 0, 0, cy, cr); q.addColorStop(0, 'rgba(255,252,240,.95)'); q.addColorStop(.5, hsl([c[0], 90, 86], .6)); q.addColorStop(1, hsl(c, 0)); g.fillStyle = q; g.beginPath(); g.arc(0, cy, cr, 0, TAU); g.fill(); g.restore(); }
+const CX = 1060, CY = 1280, people = []; let n = 0;
+const place = (x, y, R) => { const k = (people.length * 3 + 1) % 10, c = tint(PAL[FIG[k].el][FIG[k].yang ? 0 : 1]); people.push({ x, y, R, k, c, a: r() < .14 ? .5 : .96, rot: -.5 + r() * .35 + (r() < .3 ? 1 : 0) * .6 }); };
+while (people.length < 30 && n++ < 9000) { const near = people.length && r() < .34 ? people[Math.floor(r() * people.length)] : null, R = 118 + r() * 46;
+  const an = r() * TAU, x = near ? near.x + Math.cos(an) * (near.R + R) * .78 : -80 + r() * (W + 160), y = near ? near.y + Math.sin(an) * (near.R + R) * .78 : 220 + r() * 2000;
+  if (y < 180 || y > 2260 || Math.hypot(x - CX, y - CY) < 560 || people.some(p => p !== near && Math.hypot(p.x - x, p.y - y) < (p.R + R) * .98)) continue; place(x, y, R); }
+const A = { x: CX - 95, y: CY + 80, k: 0, c: tint(PAL.wood[0]), R: 150 }, B = { x: CX + 95, y: CY - 70, k: 2, c: tint(PAL.fire[0]), R: 150 };
+g.lineWidth = 2.5; g.strokeStyle = hsl([B.c[0], 62, 56], .85); g.beginPath(); g.moveTo(B.x + 150, B.y - 120); g.lineTo(W + 20, 330); g.stroke(); g.strokeStyle = hsl([A.c[0], 40, 46], .85); g.beginPath(); g.moveTo(A.x - 150, A.y + 120); g.lineTo(-20, 2200); g.stroke();
+g.save(); g.globalCompositeOperation = DARK ? 'screen' : 'multiply';
+for (const p of people) { disc(p.x + p.R * .5, p.y - p.R * .28, p.R * .9, p.c, .1); disc(p.x, p.y, p.R, p.c, p.a); }
+halo(A.x - 40, A.y + 40, 430, A.c, DARK ? .5 : .42); halo(B.x + 40, B.y - 40, 430, B.c, DARK ? .5 : .42); disc(A.x, A.y, A.R, A.c, .95); disc(B.x, B.y, B.R, B.c, .95);
+g.restore();
+for (let i = 0; i < 170; i++) { const an = r() * TAU, d = 40 + Math.pow(r(), .6) * 230, x = CX + Math.cos(an) * d, y = CY + Math.sin(an) * d, rr = 3 + r() * 6.5; g.fillStyle = hsl([48 + r() * 6, 94, DARK ? 62 : 60], .6 + r() * .4); g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); }
+const ALL = Object.values(PAL).flat(); for (let i = 0; i < 15; i++) { const an = i / 15 * TAU + r() * .3, d = 330 + r() * 90, c = tint(ALL[Math.floor(r() * ALL.length)]); g.fillStyle = hsl([c[0], c[1], c[2] - 8], .85); g.beginPath(); g.arc(CX + Math.cos(an) * d, CY + Math.sin(an) * d, 7 + r() * 4, 0, TAU); g.fill(); }
+for (const p of people) { g.save(); g.globalAlpha = p.a > .6 ? 1 : .6; mark(p.k, p.c, p.x, p.y, p.R * .52, p.rot); g.restore(); }
+mark(B.k, B.c, B.x, B.y, 84, -.4); mark(A.k, A.c, A.x, A.y, 84, -.4);
+// grain, as on F
+{ const n = document.createElement('canvas'); n.width = n.height = 512; const x = n.getContext('2d'), d = x.createImageData(512, 512), rr = rng(5); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (rr() - .5) * 190; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); g.save(); g.globalAlpha = DARK ? .16 : .2; g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(n, 'repeat'); g.fillRect(0, 0, W, 2540); g.restore(); }
 // the words: as on posters E and F
 const fade = g.createLinearGradient(0, 2180, 0, 2520); fade.addColorStop(0, DARK ? 'rgba(5,7,13,0)' : 'rgba(243,239,230,0)'); fade.addColorStop(1, PAPER); g.fillStyle = fade; g.fillRect(0, 2180, W, 340); g.fillStyle = PAPER; g.fillRect(0, 2520, W, H - 2520);
 g.fillStyle = INK; g.textBaseline = 'alphabetic';
