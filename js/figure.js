@@ -34,15 +34,16 @@ const BODY = {
 // (20 Nov 15:48, Hayeon: "부드러운 느낌 유지하는 선에서 사알짝만 더 형태") a little more form, added to each body in the same unit box:
 //   木 two or three blunt arms reaching out like boughs · 火 small tongues flickering out on every side · 土 a gathering of grains around the mound
 //   水 a drop with a direction — it leans, a tail of smaller drops behind it · 金 stays a pure round
-const cap = (p, x0, y0, x1, y1, r) => { const n = 7; for (let i = 0; i <= n; i++) { const k = i / n, rr = r * (1 - k * .25), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; p.moveTo(x + rr, y); p.arc(x, y, rr, 0, TAU); } };
+const cap = (p, x0, y0, x1, y1, r) => { const n = 7; for (let i = 0; i <= n; i++) { const k = i / n, rr = r * (1 - k * .25), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; p.moveTo(x + rr, y); p.arc(x, y, rr, 0, TAU, true); } };   // wound the same way as the bodies, so an overlap never cuts a hole
 const MORE = {
   wood(p, t, yang) { const s = Math.sin(t * .9) * .015; cap(p, -.26, .62, -.6, .86 + s, .085); cap(p, .28, .5, .62, .7 - s, .08); if (yang) cap(p, .22, .82, .46, 1.04 + s, .07); },
   fire(p, t) { for (let i = 0; i < 7; i++) { if (i === 3) continue; const a = -Math.PI * .08 + i / 6 * Math.PI * 1.16, fl = .5 + .5 * Math.sin(t * 2.3 + i * 1.7), r0 = .44, r1 = .56 + .08 * fl, cx = Math.cos(a), cy = Math.sin(a);
       cap(p, cx * r0, .34 + cy * r0 * .8, cx * r1, .34 + cy * r1 * .9, .055); } },
-  earth(p, t) { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + .3, rr = .05 + .035 * ((i * 7) % 5) / 4, d = 1 + .04 * Math.sin(t * .8 + i), x = Math.cos(a) * .7 * d, y = .36 + Math.sin(a) * .42 * d; if (y < .02) continue; p.moveTo(x + rr, y); p.arc(x, y, rr, 0, TAU); } },
+  earth(p, t) { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + .3, rr = .05 + .035 * ((i * 7) % 5) / 4, d = 1 + .04 * Math.sin(t * .8 + i), x = Math.cos(a) * .7 * d, y = .36 + Math.sin(a) * .42 * d; if (y < .02) continue; p.moveTo(x + rr, y); p.arc(x, y, rr, 0, TAU, true); } },
   metal() {}, slim() {},
   water(p, t) { for (let i = 1; i <= 3; i++) { const x = -.3 - i * .17, y = .86 + i * .13 + Math.sin(t * 1.2 + i) * .02, r = .085 - i * .018; p.moveTo(x + r, y); p.arc(x, y, r, 0, TAU); } },
 };
+const SLIMMER = .88;   // the bodies were a touch plump (27 Nov)
 const HEIGHT = { slim: 1.12, wood: 1.18, fire: 1.0, earth: .82, metal: .92, water: .95 }, HEAD_Y = { slim: 1.17, wood: 1.2, fire: 1.3, earth: 1.06, metal: 1.16, water: 1.2 };
 
 /** who: { stem, chart } → what to paint with */
@@ -74,17 +75,29 @@ export function drawBody(g, F, cx, feet, S, t, o = {}) {
   const hgt = S * HEIGHT[el] * A.squash, steps = F.strong && !A.flat ? 5 : 1;
   const paint = (scale, alpha, blur) => {
     L.save(); L.translate(cx, feet - bob); L.rotate(lean); L.filter = blur ? `blur(${blur}px)` : 'none'; L.globalAlpha = alpha;
-    const path = new Path2D(), m = new DOMMatrix().scale(S * scale, -hgt * scale), m2 = m.translate(0, (1 - 1 / scale) * .46), raw = new Path2D(); BODY[el](raw, t); path.addPath(raw, m2); const ex = new Path2D(); MORE[el](ex, t, F.yang); path.addPath(ex, m2);
+    const path = new Path2D(), m = new DOMMatrix().scale(S * scale * (A.flat ? 1 : SLIMMER), -hgt * scale), m2 = m.translate(0, (1 - 1 / scale) * .46), raw = new Path2D(); BODY[el](raw, t); path.addPath(raw, m2); const ex = new Path2D(); MORE[el](ex, t, F.yang); path.addPath(ex, m2);
     const head = new Path2D(), hy = -hgt * HEAD_Y[el], hr = S * (A.form ? .1 : .15) * scale; head.arc(Math.sin(t * .9) * 4 * u, hy, hr, 0, TAU);
     let gr;
     if (A.flat) gr = A.flatCol || hsl([F.me[0], 30, 78]);
     else if (F.yang) { gr = L.createLinearGradient(0, 0, 0, -hgt * 1.4); gr.addColorStop(0, hsl(F.ground)); gr.addColorStop(.42, hsl(F.me)); gr.addColorStop(.8, hsl(F.light)); gr.addColorStop(1, hsl(F.sky)); }
     else { gr = L.createRadialGradient(0, -hgt * .52, 0, 0, -hgt * .52, hgt * .95); gr.addColorStop(0, hsl(F.light)); gr.addColorStop(.4, hsl(F.me)); gr.addColorStop(.78, hsl(F.ground)); gr.addColorStop(1, hsl(F.sky)); }
-    L.fillStyle = gr; L.fill(path); L.fill(head); L.restore(); };
+    L.fillStyle = gr; L.fill(path); L.fill(head); L.restore(); const only = new Path2D(); only.addPath(raw, m2); return [path, only]; };
   const k = g.getTransform().a || 1;
   if (!A.form) paint(1.16, .55, 46 * u * k);
-  if (steps > 1) for (let i = steps; i >= 1; i--) paint(.72 + i * .07, .5, 2 * u * k); else paint(1, 1, 9 * u * k);
+  let outline, rim;
+  if (steps > 1) for (let i = steps; i >= 1; i--) { const q = paint(.72 + i * .07, A.flat ? .5 : .42, 2 * u * k); if (i === steps) [outline, rim] = q; } else [outline, rim] = paint(1, A.flat ? 1 : .8, (A.flat ? 9 : 6) * u * k);
   paint(steps > 1 ? .72 : .9, steps > 1 ? .9 : .55, (steps > 1 ? 1.5 : 3) * u * k);
+  // (27 Nov 02:31, feedback: "젤리에서 빛의 조각으로 — 반투명한 유리 프리즘이나 번지는 빛의 안개처럼 날렵하게") a piece of light, not a jelly:
+  // a little narrower (SLIMMER) and more see-through; two planes of light cross the body like the faces of a prism; a thin bright edge on the lit side;
+  // and the foot of the body thins into mist so it stands in its pool instead of sitting on it
+  if (!A.flat && !A.form) { L.save(); L.translate(cx, feet - bob); L.rotate(lean);
+    L.save(); L.clip(outline); L.globalCompositeOperation = 'lighter'; const R = hgt * 1.3;
+    for (const [ang, at, wd, al] of [[-.42, .38, .2, .3], [.5, .7, .11, .2]]) { const dx = Math.cos(ang), dy = Math.sin(ang), fg = L.createLinearGradient(-dx * R, -hgt * .55 - dy * R, dx * R, -hgt * .55 + dy * R);
+      fg.addColorStop(Math.max(0, at - wd), hsl([F.sky[0], 70, 90], 0)); fg.addColorStop(at, hsl([F.sky[0], 70, 92], al)); fg.addColorStop(Math.min(1, at + .004), hsl([F.light[0], 80, 88], al * .12)); fg.addColorStop(1, hsl(F.light, 0)); L.fillStyle = fg; L.fillRect(-R, -hgt * 1.6, R * 2, hgt * 1.9); }
+    L.restore();
+    L.save(); L.filter = `blur(${.8 * u * k}px)`; L.globalCompositeOperation = 'lighter'; const eg = L.createLinearGradient(-S * .5, -hgt, S * .5, 0); eg.addColorStop(0, hsl([F.sky[0], 60, 95], .6)); eg.addColorStop(.45, hsl([F.light[0], 70, 90], .14)); eg.addColorStop(1, hsl(F.light, 0)); L.strokeStyle = eg; L.lineWidth = 1.6 * u; L.stroke(rim); L.restore();
+    L.globalCompositeOperation = 'destination-out'; const mg = L.createLinearGradient(0, S * .12, 0, -hgt * .34); mg.addColorStop(0, 'rgba(0,0,0,.72)'); mg.addColorStop(.35, 'rgba(0,0,0,.5)'); mg.addColorStop(1, 'rgba(0,0,0,0)'); L.fillStyle = mg; L.fillRect(-S * 1.4, -hgt * .34, S * 2.8, hgt * .34 + S * .3);
+    L.restore(); }
   if (A.core > .01 && !A.flat) { L.save(); L.translate(cx, feet - bob); L.rotate(lean); L.globalCompositeOperation = 'lighter'; const cy = -hgt * .56, cr = S * .15 * (1 + .1 * Math.sin(t * 2)) * (A.core > 1 ? 1 + (A.core - 1) * 1.2 : 1);
     const cg = L.createRadialGradient(0, cy, 0, 0, cy, cr); cg.addColorStop(0, hsl([F.need[0], 90, 92], .8 * Math.min(1, A.core))); cg.addColorStop(.3, hsl(F.need, .55 * Math.min(1, A.core))); cg.addColorStop(1, hsl(F.need, 0)); L.fillStyle = cg; L.beginPath(); L.arc(0, cy, cr, 0, TAU); L.fill(); L.restore(); }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.min(1, A.body) * A.alpha; g.drawImage(layer, 0, 0); g.restore();
@@ -195,8 +208,9 @@ export function animateFigure(canvas, who, seed = 7) {
 // One small bitmap per person, painted once (the blur is paid for once; a frame is one drawImage each). Feet at (w / 2, footY).
 const SP = { w: 230, h: 300, footY: 268, S: 150 };
 export function figureSprite(F, q = 1, o = {}) {
-  const c = document.createElement('canvas'); c.width = Math.ceil(SP.w * q); c.height = Math.ceil(SP.h * q); const g = c.getContext('2d'); g.setTransform(q, 0, 0, q, 0, 0);
-  drawBody(g, F, SP.w / 2, SP.footY, SP.S, F.seed * 1.7, { pool: 0, ...o }); return { c, ...SP, top: HEIGHT[F.el] * (HEAD_Y[F.el] + .1) * SP.S * (F.yang ? 1 : 1) };
+  const P = o.sp || SP;   // o.sp: a roomier box, so that a close-up never cuts the halo (the pre-show)
+  const c = document.createElement('canvas'); c.width = Math.ceil(P.w * q); c.height = Math.ceil(P.h * q); const g = c.getContext('2d'); g.setTransform(q, 0, 0, q, 0, 0);
+  drawBody(g, F, P.w / 2, P.footY, P.S, F.seed * 1.7, { pool: 0, ...o }); return { c, ...P, top: HEIGHT[F.el] * (HEAD_Y[F.el] + .1) * P.S * (F.yang ? 1 : 1) };
 }
 /** the crowd before they are found: the same five forms, one flat tone (paper: soft grey · dark: a near-black silhouette) */
 const crowd = new Map();

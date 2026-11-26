@@ -34,3 +34,8 @@
 
 ## 아직 없는 것
 소리(오행 음: 켜질 때 宮商角徵羽, 꺼질 때 무음), 내레이션, 한국어·중국어 자막판.
+
+## Third cut — 27 Nov 02:40
+- Picture: every sprite has a roomier box and is painted at the size of its closest shot, so no halo is cut and nothing is stretched. The jewel moved out of the hero's close-up; "You are Wood" sits beside the tree instead of across it.
+- Sound: `scripts/preshow-sound.py` synthesizes the effects and a quiet bed in C pentatonic (each character jumps on its element's note) and mixes the narration → `assets/preshow-sound.m4a`. `scripts/render-preshow.py` puts it on the film; in the browser, click once to start with sound.
+- Narration: a synthetic voice (Kokoro, `bf_emma`) reading the eleven lines in `NARRATION`. Replace the n*.wav files with a recording to use a real voice.

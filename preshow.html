@@ -21,8 +21,10 @@ const spring = k => k <= 0 ? 0 : 1 - Math.exp(-6 * k) * Math.cos(k * 15);
 const hsl = (c, a = 1) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`;
 // ── the cast: real charts, so each figure is the one the work draws ──
 const chartFor = (want, k) => { for (let d = 1; d < 500; d++) { const c = SAJU.chart(1970 + (d * 7 + k * 3) % 35, 1 + (d * 5 + k) % 12, 1 + (d + k * 2) % 27); if (c.pillars.day[0] === want) return { year: c.pillars.year, month: c.pillars.month, day: c.pillars.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance }; } };
-const STEMS = '甲乙丙丁戊己庚辛壬癸', FIG = [...STEMS].map((s, i) => figureOf({ stem: s, chart: chartFor(s, i) }, 11 + i * 7)), SPR = FIG.map(F => figureSprite(F, 2)),
-  GREY = FIG.map(F => figureSprite(F, 2, { flat: true, core: 0, flatCol: 'hsl(226,22%,24%)' })), SLIM = [0, 1, 2, 3].map(i => crowdSprite(i, 2, true));
+const STEMS = '甲乙丙丁戊己庚辛壬癸', FIG = [...STEMS].map((s, i) => figureOf({ stem: s, chart: chartFor(s, i) }, 11 + i * 7)), // (27 Nov 02:27, Hayeon: "아우라 살짝 잘려보이거나 깨져보이거나 해상도 낮아보이는 부분") every sprite gets a roomier box (BOX) so no halo meets an edge, and is painted
+  // at the size of its closest shot (QOF: sprite pixels per unit — the leads 4, the close-up cast 3, the rest 2) so it is never stretched
+  BOX = { w: 430, h: 480, footY: 395, S: 150 }, QOF = [4, 2, 4, 3, 3, 2, 3, 3, 4, 2], SPR = FIG.map((F, i) => figureSprite(F, QOF[i], { sp: BOX })),
+  GREY = FIG.map((F, i) => figureSprite(F, Math.min(3, QOF[i]), { sp: BOX, flat: true, core: 0, flatCol: 'hsl(226,22%,24%)' })), SLIM = [0, 1, 2, 3].map(i => crowdSprite(i, 4, true));
 const TREE = 0, SUN = 2, CANDLE = 3, MOUNT = 4, ROCK = 6, JEWEL = 7, SEA = 8;
 
 // ── jelly motion ──
@@ -67,13 +69,13 @@ function streaks(a, dir = 1) { if (a <= .01) return; const r = rng(31); g.save()
 
 const LINES = {
   a1: ['Everybody is born', 'with an aura.'], a2: ['It arrived with you,', 'on the day you came into the world.'], a3: ['Then, somewhere along the way,', 'we stopped seeing it.'], a4: ['We forgot how to see it.', 'How to hear it.'],
-  b1: ['An instrument for finding it again.'], c1: ['Stand in front of it.'], c2: ['Tell it the day you were born.'], c3: ['You are Wood — a great tree.'], c4: ['It is your nature to keep growing.'],
+  b1: ['An instrument for finding it again.'], c1: ['Stand in front of it.'], c2: ['Tell it the day you were born.'], c3: ['You are Wood —', 'a great tree.'], c4: ['It is your nature to keep growing.'],
   d1: ['Come with someone,'], d2: ['and it shows what you are', 'to each other.'], e1: ['Come closer.'],
 };
 export const DUR = 66;
 
 // ═════ ACT 1 · 2 — born with it, and losing it (0 – 23) · one world, a camera that moves ═════
-const rA = rng(77), CAST_A = [{ k: SUN, x: 0, y: 0 }, { k: TREE, x: -330, y: 40 }, { k: SEA, x: 320, y: 50 }, { k: JEWEL, x: 120, y: -150 }]
+const rA = rng(77), CAST_A = [{ k: SUN, x: 0, y: 0 }, { k: TREE, x: -330, y: 40 }, { k: SEA, x: 320, y: 50 }, { k: JEWEL, x: 440, y: -170 }]
   .concat(Array.from({ length: 13 }, (_, i) => { const an = i / 13 * TAU + .4, R = 620 + (i % 3) * 190; return { k: [1, 3, 4, 5, 6, 9, 0, 8, 7, 2, 5, 3, 1][i], x: Math.cos(an) * R * 1.25, y: Math.sin(an) * R * .5 + 20 }; }));
 CAST_A.forEach((p, i) => { p.ph = rA() * TAU; p.i = i; p.d = Math.hypot(p.x, p.y * 2); p.an = Math.atan2(p.y, p.x); });
 const candle = CAST_A.findIndex((p, i) => i > 3 && p.k === CANDLE);
@@ -107,7 +109,7 @@ function glass(t) { const w = 330, h = 560, x = -w / 2, y = -h - 20, draw = lin(
   return { x, y, w, h }; }
 function scan(G, t, t0, t1) { const k = (t - t0) / (t1 - t0); if (k < 0 || k > 1) return; const sy = G.y + G.h * k, lg = g.createLinearGradient(0, sy - 60, 0, sy + 6); lg.addColorStop(0, 'rgba(255,245,220,0)'); lg.addColorStop(1, 'rgba(255,245,220,.5)'); g.fillStyle = lg; g.fillRect(G.x + 4, sy - 60, G.w - 8, 66); g.fillStyle = 'rgba(255,250,235,.95)'; g.fillRect(G.x - 14, sy, G.w + 28, 3); }
 function actB(t) {
-  const c = cam(t, [[23, 23, 0, -330, 1.55], [28, 28.8, -210, -250, 1.12], [32.3, 33, -30, -280, 1.5], [35.05, 35.5, 10, -250, 2.05], [39.9, 40.7, 190, -250, 1.08], [45.95, 46.6, 130, -270, 1.62]]);
+  const c = cam(t, [[23, 23, 0, -330, 1.55], [28, 28.8, -210, -250, 1.12], [32.3, 33, -30, -280, 1.5], [35.05, 35.5, 185, -250, 2.05], [39.9, 40.7, 190, -250, 1.08], [45.95, 46.6, 130, -270, 1.62]]);
   const warm = seg(t, 35.6, 36.2), cool = seg(t, 45.2, 45.8); floor('40,150,110', .5 * warm * (1 - cool * .5)); floor('40,110,220', .35 * cool);
   g.save(); look(c);
   const G = glass(t);
@@ -135,7 +137,7 @@ function actB(t) {
   g.restore();
   if (t > 42.3 && t < 45.2) { const k = pop(t, 42.35, .5), out = ez((t - 44.9) / .25), br = 1 + .05 * Math.sin(t * 9); g.save(); g.translate(W / 2 + 60, 930); g.scale(k * br * (1 - out), k * br * (1 - out)); g.fillStyle = PAPER; g.textAlign = 'center'; g.shadowColor = 'rgba(2,3,6,.9)'; g.shadowBlur = 24; g.font = '600 120px Inter, sans-serif'; g.letterSpacing = '6px'; g.fillText('STAND CLOSER', 0, 0); g.font = '500 40px "IBM Plex Mono", monospace'; g.fillText('→   ←', 0, 70); g.restore(); }
   say(LINES.b1, t, 26.6, 28.2, 990, 54);
-  say(LINES.c1, t, 29.4, 32.3, 960, 70); say(LINES.c2, t, 32.7, 35, 990, 60); say(LINES.c3, t, 36.1, 39.6, 930, 76); say(LINES.c4, t, 37.5, 39.6, 1010, 50);
+  say(LINES.c1, t, 29.4, 32.3, 960, 70); say(LINES.c2, t, 32.7, 35, 990, 60); say(LINES.c3, t, 36.1, 39.6, 450, 92, { cx: 1400 }); say(LINES.c4, t, 37.9, 39.6, 690, 44, { cx: 1400 });   // beside the tree, not across it
   say(LINES.d1, t, 40.9, 42.2, 960, 70); say(LINES.d2, t, 46.5, 50.6, 920, 66); say(['WATER FEEDS WOOD  ·  水生木'], t, 47.6, 50.6, 80, 26, { font: '500', face: '"IBM Plex Mono", monospace', sp: 5, step: .05 });
 }
 
@@ -197,5 +199,8 @@ function frame(t) {
 window.renderPre = frame; window.DUR = DUR;
 await Promise.all(['italic 64px "Instrument Serif"', '600 92px Inter', '500 22px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
 window.ready = true;
-if (!QS.has('still')) { const t0 = performance.now() - (+QS.get('t') || 0) * 1000; (function loop(now) { frame(((now - t0) / 1000) % DUR); requestAnimationFrame(loop); })(performance.now()); }
+// sound (scripts/preshow-sound.py → assets/preshow-sound.m4a): a browser plays it only after a click, so a click starts the film again with its sound
+if (!QS.has('still')) { let t0 = performance.now() - (+QS.get('t') || 0) * 1000; const au = new Audio('assets/preshow-sound.m4a'); au.loop = true;
+  addEventListener('click', () => { t0 = performance.now(); au.currentTime = 0; au.play().catch(() => {}); });
+  (function loop(now) { const t = ((now - t0) / 1000) % DUR; if (!au.paused && Math.abs(au.currentTime - t) > .25) au.currentTime = t; frame(t); requestAnimationFrame(loop); })(performance.now()); }
 </script></body></html>

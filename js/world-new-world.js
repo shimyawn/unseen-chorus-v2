@@ -492,7 +492,8 @@ function drawStageWords(g, t) {
   g.textAlign = 'center'; g.fillStyle = INK();
   const [L, Rr] = S.a.x <= S.b.x ? [S.a, S.b] : [S.b, S.a], ny = Math.min(L.y - H_OF(L) * (L.fx?.scale || 1), Rr.y - H_OF(Rr) * (Rr.fx?.scale || 1)) * 1 - 22;
   g.globalAlpha = .85 * k; g.font = 'italic 30px "Instrument Serif"';   // the two names, handwritten, above them — each leaning outward so they never sit on each other
-  g.textAlign = 'right'; g.fillText(whoOf(L), L.x + 24, ny); g.textAlign = 'left'; g.fillText(whoOf(Rr), Rr.x - 24, ny); g.textAlign = 'center';
+  { const mid = (L.x + Rr.x) / 2, gap = 16;   // (27 Nov) the two names never run together ("a candlejewel"): each keeps to its own side of the middle
+    g.textAlign = 'right'; g.fillText(whoOf(L), Math.min(L.x + 24, mid - gap), ny); g.textAlign = 'left'; g.fillText(whoOf(Rr), Math.max(Rr.x - 24, mid + gap), ny); } g.textAlign = 'center';
   S.wordsA = (S.wordsA ?? 0) + ((W.welcome ? 0 : 1) - (S.wordsA ?? 0)) * .06; k *= S.wordsA;   // after the welcome, never under it
   const cy = MEET[1] - STAGE_R * SQ - 90;   // above the stage: the queue waits below it
   dotE(g, [44, 30, 96], MEET[0], cy - 10, 560, 80, .75 * k, .2);   // a soft paper glow keeps the words legible
