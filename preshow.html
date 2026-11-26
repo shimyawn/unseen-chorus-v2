@@ -68,9 +68,9 @@ function floor(c1, a) { if (a <= 0) return; const q = g.createRadialGradient(W /
 function streaks(a, dir = 1) { if (a <= .01) return; const r = rng(31); g.save(); g.globalAlpha = a; g.strokeStyle = PAPER; for (let i = 0; i < 26; i++) { const y = r() * H, x = r() * W, l = 200 + r() * 700; g.lineWidth = 1 + r() * 3; g.globalAlpha = a * (.2 + r() * .5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * dir, y); g.stroke(); } g.restore(); }
 
 const LINES = {
-  a1: ['Everybody is born', 'with an aura.'], a2: ['It arrived with you,', 'on the day you came into the world.'], a3: ['Then, somewhere along the way,', 'we stopped seeing it.'], a4: ['We forgot how to see it.', 'How to hear it.'],
-  b1: ['An instrument for finding it again.'], c1: ['Stand in front of it.'], c2: ['Tell it the day you were born.'], c3: ['You are Wood —', 'a great tree.'], c4: ['It is your nature to keep growing.'],
-  d1: ['Come with someone,'], d2: ['and it shows what you are', 'to each other.'], e1: ['Come closer.'],
+  a1: ['Everybody is born', 'with an aura.'], a2: ['A colour of your own,', 'set on the day you were born.'], a3: ['Somewhere along the way,', 'we stopped seeing it.'], a4: ['CLOSER is an installation', 'that shows it to you again.'],
+  b1: ['It works like a mirror: a camera and a keypad.'], c1: ['Step up.'], c2: ['Type in your birthday.'], c3: ['You are Wood —', 'a great tree.'], c4: ['Your aura, painted from your birth chart.'],
+  d1: ['Bring someone with you,'], d2: ['and it shows what you are', 'to each other.'], e1: ['Come closer.'],
 };
 export const DUR = 66;
 

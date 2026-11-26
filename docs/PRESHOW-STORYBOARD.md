@@ -39,3 +39,6 @@
 - Picture: every sprite has a roomier box and is painted at the size of its closest shot, so no halo is cut and nothing is stretched. The jewel moved out of the hero's close-up; "You are Wood" sits beside the tree instead of across it.
 - Sound: `scripts/preshow-sound.py` synthesizes the effects and a quiet bed in C pentatonic (each character jumps on its element's note) and mixes the narration → `assets/preshow-sound.m4a`. `scripts/render-preshow.py` puts it on the film; in the browser, click once to start with sound.
 - Narration: a synthetic voice (Kokoro, `bf_emma`) reading the eleven lines in `NARRATION`. Replace the n*.wav files with a recording to use a real voice.
+
+## Fourth cut — 27 Nov 03:25
+Narration and captions rewritten as a teaser (Hayeon: "이게 뭐하는건지를 보여주는 티저"): what it is (an installation, a mirror with a camera and a keypad), what you do (step up, type your birthday, bring someone), what you get (your aura in light, what you are to each other, a world of everyone who came), and the dates.

@@ -8,9 +8,11 @@ import sys, os, numpy as np, wave
 SR = 44100; DUR = 66.0; N = int(SR * DUR); L = np.zeros(N + SR * 3); R = np.zeros(N + SR * 3); rnd = np.random.default_rng(7)
 C, D, E, G, A = 261.63, 293.66, 329.63, 392.0, 440.0; PENTA = [C, D, E, G, A]
 EL = {'earth': C, 'metal': D, 'wood': E, 'fire': G, 'water': A}
-NARRATION = [(0.7, "Everybody is born with an aura."), (5.2, "It arrived with you, on the day you came into the world."), (13.9, "Then, somewhere along the way, we stopped seeing it."),
-             (18.9, "We forgot how to see it. How to hear it."), (25.9, "This is an instrument for finding it again."), (29.5, "Stand in front of it."), (32.6, "Tell it the day you were born."),
-             (36.3, "You are Wood. A great tree. It is your nature to keep growing."), (41.0, "Come with someone,"), (46.6, "and it shows what you are to each other."), (59.6, "Come closer.")]
+NARRATION = [   # (27 Nov 03:13, Hayeon: "이게 뭐하는건지를 보여주는 티저라고 생각하고 내레이션 대본을 다시") a teaser: what it is, what you do, what you get
+    (0.7, "Everybody is born with an aura."), (5.2, "A colour of your own, set on the day you were born."), (13.9, "Somewhere along the way, we stopped seeing it."),
+    (18.9, "Closer is an installation that shows it to you again."), (25.9, "It works like a mirror. A camera, and a keypad."), (29.6, "Step up."), (32.6, "Type in your birthday."),
+    (36.2, "It reads your birth chart, and paints your aura in light. You are Wood. A great tree."), (41.5, "Bring someone with you,"), (46.4, "and it shows what you are to each other."),
+    (50.9, "Fifty-five pairs. Some clash. Some feed. Some are twins."), (55.5, "Then your aura walks into a world, made of everyone who came."), (59.7, "Come closer."), (61.6, "The tenth to the eighteenth of December.")]
 
 def put(sig, t, pan=0.0, gain=1.0):
     i = int(t * SR); n = len(sig)
