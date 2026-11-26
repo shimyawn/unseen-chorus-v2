@@ -4,7 +4,7 @@
 import sys, os, subprocess, tempfile
 from playwright.sync_api import sync_playwright
 out = sys.argv[1] if len(sys.argv) > 1 else 'CLOSER_preshow.mp4'; port = sys.argv[2] if len(sys.argv) > 2 else '8080'; FPS = 30
-SCENES = [(0, 13), (13, 24), (24, 40), (40, 50), (50, 62)]; tmp = tempfile.mkdtemp()
+SCENES = [(0, 13), (13, 23), (23, 35), (35, 46), (46, 54.6), (54.6, 66)]; tmp = tempfile.mkdtemp()
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1920, 'height': 1080}); pg.goto(f'http://localhost:{port}/preshow.html?still=1'); pg.wait_for_function('window.ready === true')
     parts = []

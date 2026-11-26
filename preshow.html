@@ -4,86 +4,198 @@
 <style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh;margin:auto}</style></head>
 <body><canvas id="c" width="1920" height="1080"></canvas>
 <script type="module">
-// CLOSER — the pre-show (Hayeon, 27 Nov): a short animation that introduces the work with its own characters.
-// "모든 사람에게 아우라가 있다. 그런데 잃어버렸다… 그걸 보는 법을, 듣는 법을" → the instrument → alone → with someone → come closer.
-// Deterministic: window.renderPre(t) draws second t. Plays live in a browser; scripts/render-preshow.py films it (frames → ffmpeg).
-// The words are in LINES below (one place to change them, or translate). The instrument's name is NAME.
+// CLOSER — the pre-show, second cut (Hayeon, 27 Nov 02:10: "밀도가 낮다 — 제대로 애니메이션. 정석 모션, 몰랑몰랑한 젤리 점프, 단순 페이드 금지,
+// 스토리보드부터, 풀샷으로 때우지 말고"). Storyboard: docs/PRESHOW-STORYBOARD.md. 66 s, 14 shots.
+// Motion: every move is a jelly jump — anticipation (squash), launch (stretch), arc, landing (squash), settle (a damped wobble); volume is kept (sx = 1/√sy).
+// Transitions: iris, snap zooms with overshoot, a whip, a blackout cut, a ring wipe, a shockwave — never a plain fade.
+// Deterministic: window.renderPre(t). scripts/render-preshow.py films it. Words: LINES. The instrument's name: NAME (?name=…).
 import { figureOf, figureSprite, crowdSprite } from './js/figure.js';
 import { SAJU } from './js/saju.js';
-import { rng } from './js/aura-art.js';
-const NAME = new URLSearchParams(location.search).get('name') || 'AURASCOPE';
-const W = 1920, H = 1080, cv = document.getElementById('c'), g = cv.getContext('2d'), TAU = Math.PI * 2;
-const ez = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, seg = (t, a, b) => ez((t - a) / (b - a)), win = (t, a, b, r = .8) => seg(t, a, a + r) * (1 - seg(t, b - r, b));
+import { rng, css } from './js/aura-art.js';
+const QS = new URLSearchParams(location.search), NAME = QS.get('name') || 'AURASCOPE';
+const W = 1920, H = 1080, cv = document.getElementById('c'), g = cv.getContext('2d'), TAU = Math.PI * 2, PAPER = '#F4EFE6', NIGHT = '#040508';
+const cl = k => Math.max(0, Math.min(1, k)), ez = k => { k = cl(k); return k * k * (3 - 2 * k); }, seg = (t, a, b) => ez((t - a) / (b - a)), lin = (t, a, b) => cl((t - a) / (b - a));
+const back = k => { k = cl(k); const c = 2.2; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };            // overshoots, then settles
+const elastic = k => k <= 0 ? 0 : k >= 1 ? 1 : 1 + Math.pow(2, -9 * k) * Math.sin((k * 8 - .75) * TAU / 3.2) * -1 * 1 + 0 * k;  // a spring from 0 to 1
+const spring = k => k <= 0 ? 0 : 1 - Math.exp(-6 * k) * Math.cos(k * 15);
 const hsl = (c, a = 1) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`;
-// ── the cast: real charts, so each figure is the one the work would draw ──
+// ── the cast: real charts, so each figure is the one the work draws ──
 const chartFor = (want, k) => { for (let d = 1; d < 500; d++) { const c = SAJU.chart(1970 + (d * 7 + k * 3) % 35, 1 + (d * 5 + k) % 12, 1 + (d + k * 2) % 27); if (c.pillars.day[0] === want) return { year: c.pillars.year, month: c.pillars.month, day: c.pillars.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance }; } };
-const STEMS = '甲乙丙丁戊己庚辛壬癸', FIG = [...STEMS].map((s, i) => figureOf({ stem: s, chart: chartFor(s, i) }, 11 + i * 7)), SPR = FIG.map(F => figureSprite(F, 2));
-const r0 = rng(2026), CROWD = (() => { const out = []; let tries = 0; while (out.length < 46 && tries++ < 4000) { const x = 110 + r0() * 1700, y = 410 + r0() * 600; if (out.some(p => Math.hypot(p.x - x, (p.y - y) * 2.2) < 150)) continue; out.push({ x, y, k: out.length % 10, ph: r0() * TAU, lit: r0() }); } return out.sort((a, b) => a.y - b.y); })();   // spread out, so no two stand on each other
-const sc = y => .5 + (y - 400) / 610 * .75;
-function disc(x, y, r, c0, c1, a) { if (a <= .003) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(1, .34); const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, hsl([c0[0], c0[1], 94], .95)); q.addColorStop(.3, hsl(c0, .85)); q.addColorStop(.72, hsl(c1, .55)); q.addColorStop(.9, hsl(c1, .12)); q.addColorStop(1, hsl(c1, 0)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); }
-function ripples(x, y, r0_, r1, c, a, t, ph) { for (let k = 0; k < 2; k++) { const u = ((t * .26 + ph + k / 2) % 1); g.save(); g.globalAlpha = a * Math.sin(u * Math.PI) * .8; g.translate(x, y); g.scale(1, .34); g.strokeStyle = hsl(c); g.lineWidth = 2.2; g.beginPath(); g.arc(0, 0, r0_ + (r1 - r0_) * u, 0, TAU); g.stroke(); g.restore(); } }
-function put(sp, x, y, s, a, lean = 0, thin = 1) { if (a <= .003) return; g.save(); g.globalAlpha = a; g.translate(x, y); g.rotate(lean); const k = s / 190; g.drawImage(sp.c, -sp.w / 2 * k * thin, -sp.footY * k, sp.w * k * thin, sp.h * k); g.restore(); }
-const mote = (c, x, y, r, a) => { if (a <= .01) return; const q = g.createRadialGradient(x, y, 0, x, y, r * 3); q.addColorStop(0, hsl([c[0], c[1], 92], a)); q.addColorStop(.4, hsl(c, a * .6)); q.addColorStop(1, hsl(c, 0)); g.fillStyle = q; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); };
-// one person of the world: grey and slender (lit 0) → their own figure of light (lit 1)
-function person(p, t, lit, dim = 1) { const s = sc(p.y), F = FIG[p.k], bob = Math.sin(t * 1.3 + p.ph) * 3 * s;
-  disc(p.x, p.y, 62 * s, [42, 14, 78], [224, 30, 46], .3 * (1 - lit) * dim); ripples(p.x, p.y, 14 * s, 76 * s, [225, 22, 78], .42 * (1 - lit) * dim, t, p.ph);
-  disc(p.x, p.y, 118 * s, F.pool[0], F.pool[1], .92 * lit); ripples(p.x, p.y, 30 * s, 170 * s, [F.pool[0][0], 70, 88], .6 * lit, t, p.ph);
-  put(crowdSprite(p.k % 4, 2, true), p.x, p.y - bob, 140 * s, (1 - lit) * .92 * dim, 0); put(SPR[p.k], p.x, p.y - bob, 132 * s * (1 + .12 * lit), lit); }
-function words(lines, a, y = 150, size = 64) { if (a <= .003) return; g.save(); g.globalAlpha = a; g.fillStyle = '#F4EFE6'; g.textAlign = 'center'; g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; lines.forEach((l, i) => g.fillText(l, W / 2, y + i * size * 1.18)); g.restore(); }
-function small(text, a, y, size = 22, sp = 4) { if (a <= .003) return; g.save(); g.globalAlpha = a; g.fillStyle = '#F4EFE6'; g.textAlign = 'center'; g.font = `500 ${size}px "IBM Plex Mono", monospace`; g.letterSpacing = sp + 'px'; g.fillText(text, W / 2, y); g.restore(); }
-let grain = null; function grainOn(a) { if (!grain) { grain = document.createElement('canvas'); grain.width = grain.height = 256; const x = grain.getContext('2d'), d = x.createImageData(256, 256), r = rng(9); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (r() - .5) * 150; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); } g.save(); g.globalAlpha = a; g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(grain, 'repeat'); g.fillRect(0, 0, W, H); g.restore(); }
-// the instrument: a tall glass with a small eye above it — the camera screen of the work
-function instrument(t, a, glow, scan = -1) { if (a <= .003) return; const w = 430, h = 700, x = W / 2 - w / 2, y = 250; g.save(); g.globalAlpha = a;
-  const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, `rgba(255,250,240,${.05 + .1 * glow})`); q.addColorStop(1, `rgba(255,250,240,${.015 + .04 * glow})`); g.fillStyle = q; g.beginPath(); g.roundRect(x, y, w, h, 22); g.fill();
-  g.strokeStyle = `rgba(250,244,232,${.5 + .4 * glow})`; g.lineWidth = 2.5; g.shadowColor = 'rgba(255,240,210,.9)'; g.shadowBlur = 30 * glow; g.stroke(); g.shadowBlur = 0;
-  mote([44, 90, 80], W / 2, y - 30, 7 + 2 * Math.sin(t * 3), .5 + .5 * glow); g.strokeStyle = 'rgba(250,244,232,.6)'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, y - 30, 15, 0, TAU); g.stroke();
-  if (scan >= 0 && scan <= 1) { const sy = y + h * scan, lg = g.createLinearGradient(0, sy - 40, 0, sy + 6); lg.addColorStop(0, 'rgba(255,245,220,0)'); lg.addColorStop(1, 'rgba(255,245,220,.55)'); g.fillStyle = lg; g.fillRect(x + 4, sy - 40, w - 8, 46); g.fillStyle = 'rgba(255,250,235,.95)'; g.fillRect(x + 4, sy, w - 8, 2.5); }
-  g.restore(); }
+const STEMS = '甲乙丙丁戊己庚辛壬癸', FIG = [...STEMS].map((s, i) => figureOf({ stem: s, chart: chartFor(s, i) }, 11 + i * 7)), SPR = FIG.map(F => figureSprite(F, 2)),
+  GREY = FIG.map(F => figureSprite(F, 2, { flat: true, core: 0, flatCol: 'hsl(226,22%,24%)' })), SLIM = [0, 1, 2, 3].map(i => crowdSprite(i, 2, true));
+const TREE = 0, SUN = 2, CANDLE = 3, MOUNT = 4, ROCK = 6, JEWEL = 7, SEA = 8;
+
+// ── jelly motion ──
+/** one jump starting at t0: → { y (0…h), sy } ; before and after: rest */
+function jump(t, t0, dur = .8, h = 120, power = 1) { const p = (t - t0) / dur; if (p <= 0 || p > 1.9) return { y: 0, sy: 1, air: 0 };
+  if (p < .2) return { y: 0, sy: 1 - .32 * power * ez(p / .2), air: 0 };                                           // anticipation: squash
+  if (p < .78) { const q = (p - .2) / .58; return { y: h * 4 * q * (1 - q), sy: 1 + .26 * power * Math.abs(Math.cos(Math.PI * q)), air: q }; }   // launch stretch · arc · stretch again
+  const q = (p - .78) / .5; return { y: 0, sy: 1 - .36 * power * Math.exp(-4.2 * q) * Math.cos(q * 13), air: 1 }; }   // landing squash, then the wobble
+/** many jumps: js = [[t0, dur, h, power?, x0?, x1?]…] → { y, sy, x } (x moves only in the air) */
+function jumps(t, js, x = 0) { let y = 0, sy = 1; for (const [t0, dur, h, power = 1, x0, x1] of js) { const j = jump(t, t0, dur, h, power); y += j.y; sy *= j.sy;
+    if (x1 !== undefined) { if (t >= t0 + dur * .78) x = x1; else if (t > t0 + dur * .2) x = x0 + (x1 - x0) * ez(j.air); else if (t >= t0) x = x0; } } return { y, sy, x }; }
+const idle = (t, ph = 0) => 1 + .028 * Math.sin(t * 3.1 + ph);
+const pop = (t, t0, d = .55) => t < t0 ? 0 : spring((t - t0) / d);
+
+// ── drawing ──
+function disc(x, y, r, c0, c1, a) { if (a <= .003 || r <= 1) return; g.save(); g.globalAlpha *= cl(a); g.translate(x, y); g.scale(1, .34); const q = g.createRadialGradient(0, 0, 0, 0, 0, r); q.addColorStop(0, hsl([c0[0], c0[1], 94], .95)); q.addColorStop(.3, hsl(c0, .85)); q.addColorStop(.72, hsl(c1, .55)); q.addColorStop(.9, hsl(c1, .12)); q.addColorStop(1, hsl(c1, 0)); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore(); }
+function ring(x, y, r, c, a, lw = 3) { if (a <= .003 || r <= 0) return; g.save(); g.globalAlpha *= cl(a); g.translate(x, y); g.scale(1, .34); g.strokeStyle = hsl(c); g.lineWidth = lw; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.stroke(); g.restore(); }
+function ripples(x, y, r0, r1, c, a, t, ph) { for (let k = 0; k < 2; k++) { const u = ((t * .3 + ph + k / 2) % 1); ring(x, y, r0 + (r1 - r0) * u, c, a * Math.sin(u * Math.PI) * .8, 2.2); } }
+const mote = (c, x, y, r, a) => { if (a <= .01 || r <= .2) return; const q = g.createRadialGradient(x, y, 0, x, y, r * 3); q.addColorStop(0, hsl([c[0], c[1], 92], cl(a))); q.addColorStop(.4, hsl(c, cl(a) * .6)); q.addColorStop(1, hsl(c, 0)); g.fillStyle = q; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); };
+function sprite(sp, x, y, h, a, rot = 0, sx = 1, sy = 1) { if (a <= .003 || h <= 1) return; g.save(); g.globalAlpha *= cl(a); g.translate(x, y); g.rotate(rot); g.scale(sx, sy); const k = h / 190; g.drawImage(sp.c, -sp.w / 2 * k, -sp.footY * k, sp.w * k, sp.h * k); g.restore(); }
+/** a character. o: { k (cast index), x, y (feet), h (height), m: { y, sy } from jumps, rot, lit 0…1, drain 0…1 (colour leaves from the feet up), scale, grey: 'same' | slim index, spot 0…1, t, ph } */
+function char(o) { const F = FIG[o.k], sc = o.scale ?? 1; if (sc <= .01) return; const m = o.m || { y: 0, sy: 1 }, sy = m.sy * idle(o.t, o.ph || 0), sx = 1 / Math.sqrt(sy), h = o.h * sc, lit = o.lit ?? 1, fy = o.y - m.y, spot = (o.spot ?? lit) * sc;
+  const shade = 1 - cl(m.y / (o.h * 1.2)) * .5;   // the pool of light shrinks while they are in the air
+  disc(o.x, o.y, h * .78 * shade, F.pool[0], F.pool[1], .95 * spot * (1 - (o.drain || 0))); ripples(o.x, o.y, h * .2, h * 1.15, [F.pool[0][0], 70, 88], .55 * spot * (1 - (o.drain || 0)), o.t, o.ph || 0);
+  if (lit < 1 || o.drain) { const gs = o.grey === undefined || o.grey === 'same' ? GREY[o.k] : SLIM[o.grey]; disc(o.x, o.y, h * .42, [42, 14, 78], [224, 30, 46], .3 * (1 - lit + (o.drain || 0)) * (o.dim ?? 1));
+    if (o.drain) { g.save(); g.beginPath(); g.rect(o.x - h, fy - h * 1.75 * o.drain * sy, h * 2, h * 2); g.clip(); sprite(gs, o.x, fy, h, 1, o.rot || 0, sx, sy); g.restore(); }
+    else sprite(gs, o.x, fy, h * (o.grey === undefined || o.grey === 'same' ? 1 : .95), (1 - lit) * (o.dim ?? 1), o.rot || 0, sx, sy); }
+  if (lit > 0) { if (o.drain) { g.save(); g.beginPath(); g.rect(o.x - h, fy - h * 3, h * 2, h * 3 - h * 1.75 * o.drain * sy); g.clip(); sprite(SPR[o.k], o.x, fy, h, lit, o.rot || 0, sx, sy); g.restore(); } else sprite(SPR[o.k], o.x, fy, h, lit, o.rot || 0, sx, sy); }
+  return { x: o.x, y: fy, top: fy - h * 1.35 * sy, core: fy - h * .62 * sy, h }; }
+function burst(c, c2, x, y, t, t0, n = 34, R = 420, seed = 3) { const k = (t - t0) / .9; if (k <= 0 || k >= 1) return; const r = rng(seed), e = 1 - Math.pow(1 - k, 3); for (let i = 0; i < n; i++) { const an = r() * TAU, d = R * (.35 + r() * .65) * e; mote(i % 3 ? c : c2, x + Math.cos(an) * d, y + Math.sin(an) * d * .8 + 120 * k * k, 4 + r() * 8, (1 - k) * 1.2); } }
+// words that pop in one by one, each with its own little bounce; they drop out the same way
+function say(lines, t, t0, t1, y, size = 66, o = {}) { if (t < t0 || t > t1 + .5) return; g.save(); g.fillStyle = o.col || PAPER; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(2,3,6,.9)'; g.shadowBlur = 22; g.font = `${o.font || 'italic'} ${size}px ${o.face || '"Instrument Serif", Georgia, serif'}`; if (o.sp) g.letterSpacing = o.sp + 'px';
+  let n = 0; lines.forEach((line, li) => { const ws = line.split(' '), sw = g.measureText(' ').width, tw = ws.reduce((s, w) => s + g.measureText(w).width, 0) + sw * (ws.length - 1); let x = (o.cx ?? W / 2) - tw / 2;
+    for (const w of ws) { const ww = g.measureText(w).width, a0 = t0 + n * (o.step ?? .085), k = pop(t, a0, .5), out = ez((t - t1 - n * .02) / .28), s = k * (1 - out); n++;
+      if (s > .01) { g.save(); g.translate(x + ww / 2, y + li * size * 1.2 + out * 30); g.scale(s > 1 ? 1 + (s - 1) * .7 : s, s); g.globalAlpha = cl(k * 2) * (1 - out); g.fillText(w, -ww / 2, 0); g.restore(); } x += ww + sw; } }); g.restore(); }
+let grainC = null; function grain(a) { if (!grainC) { grainC = document.createElement('canvas'); grainC.width = grainC.height = 256; const x = grainC.getContext('2d'), d = x.createImageData(256, 256), r = rng(9); for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (r() - .5) * 150; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } x.putImageData(d, 0, 0); } g.save(); g.globalAlpha = a; g.globalCompositeOperation = 'overlay'; g.fillStyle = g.createPattern(grainC, 'repeat'); g.fillRect(0, 0, W, H); g.restore(); }
+// the camera: keys [t0, t1, cx, cy, zoom, ease?] — from the state before to this one between t0 and t1 ('back' overshoots: a snap zoom)
+function cam(t, keys) { let c = { x: keys[0][2], y: keys[0][3], z: keys[0][4] }; for (const [t0, t1, x, y, z, e = 'back'] of keys) { if (t >= t1) { c = { x, y, z }; continue; } if (t > t0) { const k = (t - t0) / (t1 - t0), kp = ez(k), kz = e === 'back' ? back(k) : ez(k); c = { x: c.x + (x - c.x) * kp, y: c.y + (y - c.y) * kp, z: c.z + (z - c.z) * kz }; } break; } return c; }
+const look = c => { g.translate(W / 2, H / 2); g.scale(c.z, c.z); g.translate(-c.x, -c.y); };
+function floor(c1, a) { if (a <= 0) return; const q = g.createRadialGradient(W / 2, H * .72, 0, W / 2, H * .72, W * .7); q.addColorStop(0, `rgba(${c1},${.5 * a})`); q.addColorStop(1, `rgba(${c1},0)`); g.fillStyle = q; g.fillRect(0, 0, W, H); }
+function streaks(a, dir = 1) { if (a <= .01) return; const r = rng(31); g.save(); g.globalAlpha = a; g.strokeStyle = PAPER; for (let i = 0; i < 26; i++) { const y = r() * H, x = r() * W, l = 200 + r() * 700; g.lineWidth = 1 + r() * 3; g.globalAlpha = a * (.2 + r() * .5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * dir, y); g.stroke(); } g.restore(); }
+
 const LINES = {
-  a1: ['Everybody is born with an aura.'], a2: ['It arrived with you,', 'on the day you came into the world.'], a3: ['Somewhere along the way,', 'we stopped seeing it.'], a4: ['We forgot how to see it.', 'How to hear it.'],
-  b1: ['An instrument for finding it again.'], c1: ['Stand in front of it.', 'Tell it the day you were born.'], c2: ['You are Wood — a great tree.', 'It is your nature to keep growing.'],
-  d1: ['Come with someone,'], d2: ['and it shows what you are to each other.'], d3: ['Water feeds Wood: one of you helps the other grow.'], e1: ['Come closer.'],
+  a1: ['Everybody is born', 'with an aura.'], a2: ['It arrived with you,', 'on the day you came into the world.'], a3: ['Then, somewhere along the way,', 'we stopped seeing it.'], a4: ['We forgot how to see it.', 'How to hear it.'],
+  b1: ['An instrument for finding it again.'], c1: ['Stand in front of it.'], c2: ['Tell it the day you were born.'], c3: ['You are Wood — a great tree.'], c4: ['It is your nature to keep growing.'],
+  d1: ['Come with someone,'], d2: ['and it shows what you are', 'to each other.'], e1: ['Come closer.'],
 };
-export const DUR = 62;
+export const DUR = 66;
+
+// ═════ ACT 1 · 2 — born with it, and losing it (0 – 23) · one world, a camera that moves ═════
+const rA = rng(77), CAST_A = [{ k: SUN, x: 0, y: 0 }, { k: TREE, x: -330, y: 40 }, { k: SEA, x: 320, y: 50 }, { k: JEWEL, x: 120, y: -150 }]
+  .concat(Array.from({ length: 13 }, (_, i) => { const an = i / 13 * TAU + .4, R = 620 + (i % 3) * 190; return { k: [1, 3, 4, 5, 6, 9, 0, 8, 7, 2, 5, 3, 1][i], x: Math.cos(an) * R * 1.25, y: Math.sin(an) * R * .5 + 20 }; }));
+CAST_A.forEach((p, i) => { p.ph = rA() * TAU; p.i = i; p.d = Math.hypot(p.x, p.y * 2); p.an = Math.atan2(p.y, p.x); });
+const candle = CAST_A.findIndex((p, i) => i > 3 && p.k === CANDLE);
+function actA(t) {
+  const c = cam(t, [[0, 0, 0, -130, 2.5], [4.2, 5, 0, -120, 1.45], [8.5, 9.2, 0, -100, .66], [13, 13.5, 0, -130, 2.3], [17.9, 18.6, 0, -60, .74], [20.2, 20.9, CAST_A[candle].x, CAST_A[candle].y - 120, 1.9]]);
+  floor('60,50,90', .5 * seg(t, 3, 5) * (1 - seg(t, 15, 21)));
+  g.save(); look(c);
+  for (const p of [...CAST_A].sort((a, b) => a.y - b.y)) { const i = p.i, hero = i === 0; let t0 = hero ? 2.75 : i < 4 ? 4.5 + i * .28 : 8.7 + (i - 4) * .11, js = [], x = p.x;
+    if (hero) js.push([3.5, .8, 150], [6.3, .75, 130], [7.15, .75, 150], [10.1, .8, 170], [11.5, .8, 170], [13.8, .8, 70, .7], [14.9, .8, 34, .5], [15.9, .8, 12, .35]);
+    else if (i < 4) { const from = p.x + Math.sign(p.x || 1) * 620; js.push([t0, .62, 110, 1, from, from + (p.x - from) * .5], [t0 + .6, .62, 120, 1, from + (p.x - from) * .5, p.x], [6.3 + i * .0, .75, 130], [7.15, .75, 150], [10.1 + p.d / 2400, .8, 150], [11.5 + p.d / 2400, .8, 150]); x = from; }
+    else js.push([10.1 + p.d / 2400, .8, 150], [11.5 + p.d / 2400, .8, 150]);
+    const m = jumps(t, js, x), born = i < 4 && !hero ? cl((t - t0) * 20) : pop(t, t0, .6);
+    // losing it: the hero drains from the feet up; the others go out like dominoes, the candle last
+    let lit = 1, drain = 0, rot = 0, sag = 1, dim = 1;
+    if (hero) { drain = seg(t, 15.2, 17.4); sag = 1 - .14 * seg(t, 15.6, 17.6); rot = .07 * seg(t, 16, 17.6); if (drain >= 1) { lit = 0; drain = 0; } }
+    else { const off = i === candle ? 21.75 : 18.7 + (p.d / 1500) * 1.5 + (i % 3) * .08; lit = 1 - lin(t, off, off + .22); sag = 1 - .3 * Math.max(0, Math.sin(lin(t, off - .05, off + .5) * Math.PI)) - .08 * seg(t, off, off + .6);
+      if (i === candle) rot = .16 * (seg(t, 20.5, 20.75) - 2 * seg(t, 20.95, 21.25) + seg(t, 21.4, 21.6)); }
+    dim = 1 - .55 * seg(t, 21.9, 22.5);
+    char({ k: p.k, x: m.x, y: p.y, h: 250, m: { y: m.y, sy: m.sy * sag }, rot, lit, drain, scale: born, t, ph: p.ph, dim }); }
+  // little sparks when the friends land, and the heartbeat before anyone is there
+  g.restore();
+}
+
+// ═════ ACT 3 · 4 — the instrument, alone, together (23 – 51) ═════
+function glass(t) { const w = 330, h = 560, x = -w / 2, y = -h - 20, draw = lin(t, 24.2, 25.5), glow = .3 + .7 * seg(t, 25.2, 26.4) + .12 * Math.sin(t * 2), per = 2 * (w + h);
+  // the eye opens first
+  const eye = lin(t, 23.2, 24), blink = 1 - .9 * Math.max(0, Math.sin(lin(t, 24.05, 24.3) * Math.PI)); g.save(); g.translate(0, y - 46); g.scale(1, blink); g.strokeStyle = PAPER; g.lineWidth = 3; g.globalAlpha = .9; g.beginPath(); g.arc(0, 0, 20, -Math.PI / 2, -Math.PI / 2 + TAU * eye); g.stroke(); g.restore();
+  mote([44, 90, 80], 0, y - 46, (5 + 2 * Math.sin(t * 3)) * pop(t, 23.9, .4), .9);
+  if (draw > 0) { g.save(); const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, `rgba(255,250,240,${.11 * glow * draw})`); q.addColorStop(1, `rgba(255,250,240,${.03 * glow * draw})`); g.fillStyle = q; g.beginPath(); g.roundRect(x, y, w, h, 20); g.fill();
+    g.setLineDash([per * draw, per]); g.strokeStyle = `rgba(250,244,232,${.55 + .4 * glow})`; g.lineWidth = 3; g.shadowColor = 'rgba(255,240,210,.9)'; g.shadowBlur = 26 * glow; g.stroke(); g.restore(); }
+  return { x, y, w, h }; }
+function scan(G, t, t0, t1) { const k = (t - t0) / (t1 - t0); if (k < 0 || k > 1) return; const sy = G.y + G.h * k, lg = g.createLinearGradient(0, sy - 60, 0, sy + 6); lg.addColorStop(0, 'rgba(255,245,220,0)'); lg.addColorStop(1, 'rgba(255,245,220,.5)'); g.fillStyle = lg; g.fillRect(G.x + 4, sy - 60, G.w - 8, 66); g.fillStyle = 'rgba(255,250,235,.95)'; g.fillRect(G.x - 14, sy, G.w + 28, 3); }
+function actB(t) {
+  const c = cam(t, [[23, 23, 0, -330, 1.55], [28, 28.8, -210, -250, 1.12], [32.3, 33, -30, -280, 1.5], [35.05, 35.5, 10, -250, 2.05], [39.9, 40.7, 190, -250, 1.08], [45.95, 46.6, 130, -270, 1.62]]);
+  const warm = seg(t, 35.6, 36.2), cool = seg(t, 45.2, 45.8); floor('40,150,110', .5 * warm * (1 - cool * .5)); floor('40,110,220', .35 * cool);
+  g.save(); look(c);
+  const G = glass(t);
+  // the title: letters that land one by one
+  if (t > 25.4 && t < 28.6) { g.save(); g.fillStyle = PAPER; g.font = '600 62px Inter, sans-serif'; g.textAlign = 'center'; const L = [...NAME], gap = 52, x0 = -(L.length - 1) * gap / 2; L.forEach((ch, i) => { const a0 = 25.5 + i * .075, j = jump(t, a0 - .45, .55, 60), k = cl((t - a0 + .34) * 8), out = ez((t - 28.1 - i * .02) / .25); if (k <= 0) return;
+      g.save(); g.translate(x0 + i * gap, -280 - j.y * (t < a0 + .3 ? 1 : 0) + out * 60); g.scale(1 / Math.sqrt(j.sy), j.sy * (1 - out)); g.globalAlpha = k * (1 - out); g.fillText(ch, 0, 0); g.restore(); }); g.restore(); }
+  // the first visitor: tired little hops → notices → two big hops → the scan → squash … and bursts into a great tree
+  const A = { k: TREE }, aj = [[28.9, .5, 30, .6, -1000, -850], [29.45, .5, 30, .6, -850, -700], [30.0, .5, 30, .6, -700, -560], [30.55, .5, 26, .5, -560, -450], [31.55, .62, 120, 1, -450, -230], [32.15, .62, 130, 1, -230, 0],
+    [35.2, .62, 0, 1.5], [36.7, .78, 190, 1.1], [37.55, .78, 210, 1.1], [40.55, .62, 110, 1, 0, -150], [41.75, .6, 90], [43.2, .6, 100, 1, -150, -95], [47.6, .78, 170, 1.05], [48.5, .78, 190, 1.05], [49.4, .78, 210, 1.05]];
+  const am = jumps(t, aj, -1000), litA = t >= 35.6 ? 1 : 0, notice = seg(t, 30.95, 31.2) * (1 - seg(t, 31.45, 31.6)), wave = Math.sin((t - 41.4) * 16) * .12 * seg(t, 41.4, 41.6) * (1 - seg(t, 42.3, 42.6));
+  const burstA = t >= 35.6 ? 1 + .55 * Math.exp(-(t - 35.6) * 5) * Math.cos((t - 35.6) * 16) : 1, grow = 1 + .1 * seg(t, 46.4, 49.6) + .03 * Math.sin(t * 6) * seg(t, 46.4, 47);
+  // the second: timid hops from the right → STAND CLOSER → two hops in → the scan → a drop of the sea
+  const bj = [[40.9, .5, 30, .6, 1150, 1010], [41.45, .5, 28, .6, 1010, 880], [42.0, .5, 26, .5, 880, 760], [43.5, .62, 110, 1, 760, 520], [44.15, .62, 120, 1, 520, 290], [44.95, .6, 0, 1.5], [47.6, .78, 170, 1.05], [48.5, .78, 190, 1.05], [49.4, .78, 210, 1.05]];
+  const bm = jumps(t, bj, 1150), litB = t >= 45.3 ? 1 : 0, burstB = t >= 45.3 ? 1 + .55 * Math.exp(-(t - 45.3) * 5) * Math.cos((t - 45.3) * 16) : 1, shy = -.08 * seg(t, 42.5, 42.8) * (1 - seg(t, 43.4, 43.6));
+  const drawA = () => char({ k: TREE, x: am.x, y: 0, h: 330 * grow, m: { y: am.y, sy: am.sy * burstA }, rot: -.13 * notice + wave + (t < 28.9 ? 0 : 0), lit: litA, grey: 1, spot: litA * pop(t, 35.6, .5), t, ph: 0 });
+  const drawB = () => t > 40.8 ? char({ k: SEA, x: bm.x, y: 0, h: 310, m: { y: bm.y, sy: bm.sy * burstB }, rot: shy, lit: litB, grey: 2, spot: litB * pop(t, 45.3, .5), t, ph: 2 }) : null;
+  const a = t > 28.8 ? drawA() : null, b = drawB();
+  if (t > 33.5 && t < 35.1) scan(G, t, 33.55, 35.05); if (t > 44.1 && t < 45) { g.save(); g.translate(bm.x, 0); scan({ x: -165, y: G.y, w: 330, h: G.h }, t, 44.2, 44.95); g.restore(); }
+  if (a) { burst(FIG[TREE].me, FIG[TREE].light, a.x, a.core, t, 35.6, 44, 460, 5); const k = (t - 35.6) / .7; if (k > 0 && k < 1) ring(a.x, 0, 900 * (1 - Math.pow(1 - k, 3)), [FIG[TREE].pool[0][0], 80, 85], 1 - k, 6);
+    if (notice > 0) { g.save(); g.fillStyle = PAPER; g.font = '600 70px Inter, sans-serif'; g.textAlign = 'center'; g.translate(a.x + 70, a.top - 10); g.scale(spring(notice * 1.4), spring(notice * 1.4)); g.rotate(.2); g.fillText('!', 0, 0); g.restore(); } }
+  if (b) { burst(FIG[SEA].me, FIG[SEA].light, b.x, b.core, t, 45.3, 44, 460, 6); const k = (t - 45.3) / .7; if (k > 0 && k < 1) ring(b.x, 0, 900 * (1 - Math.pow(1 - k, 3)), [FIG[SEA].pool[0][0], 80, 85], 1 - k, 6);
+    const flow = seg(t, 46.1, 46.8); if (flow > 0 && a) for (let i = 0; i < 30; i++) { const v = (t * .34 + i / 30) % 1; mote(i % 3 ? FIG[SEA].me : FIG[SEA].light, b.x - 30 + (a.x + 30 - b.x) * v, b.core + (a.core - b.core) * v - Math.sin(v * Math.PI) * 120 + Math.sin(t * 2 + i) * 8, 7 + 5 * Math.sin(v * Math.PI), Math.sin(v * Math.PI) * flow); } }
+  // the birthday, ticking in above the glass
+  if (t > 32.9 && t < 35.4) { const s = '1995 · 03 · 12', n = Math.floor(cl((t - 33) / 1.3) * s.length), out = seg(t, 35.05, 35.3); g.save(); g.globalAlpha = 1 - out; g.fillStyle = PAPER; g.font = '500 44px "IBM Plex Mono", monospace'; g.textAlign = 'left'; const tw = g.measureText(s).width, last = pop(t, 33 + (n - 1) * 1.3 / s.length, .2); g.fillText(s.slice(0, Math.max(0, n - 1)), -tw / 2, G.y - 110); if (n > 0) { const px = -tw / 2 + g.measureText(s.slice(0, n - 1)).width; g.save(); g.translate(px, G.y - 110); g.scale(1, last); g.fillText(s[n - 1], 0, 0); g.restore(); } g.restore(); }
+  g.restore();
+  if (t > 42.3 && t < 45.2) { const k = pop(t, 42.35, .5), out = ez((t - 44.9) / .25), br = 1 + .05 * Math.sin(t * 9); g.save(); g.translate(W / 2 + 60, 930); g.scale(k * br * (1 - out), k * br * (1 - out)); g.fillStyle = PAPER; g.textAlign = 'center'; g.shadowColor = 'rgba(2,3,6,.9)'; g.shadowBlur = 24; g.font = '600 120px Inter, sans-serif'; g.letterSpacing = '6px'; g.fillText('STAND CLOSER', 0, 0); g.font = '500 40px "IBM Plex Mono", monospace'; g.fillText('→   ←', 0, 70); g.restore(); }
+  say(LINES.b1, t, 26.6, 28.2, 990, 54);
+  say(LINES.c1, t, 29.4, 32.3, 960, 70); say(LINES.c2, t, 32.7, 35, 990, 60); say(LINES.c3, t, 36.1, 39.6, 930, 76); say(LINES.c4, t, 37.5, 39.6, 1010, 50);
+  say(LINES.d1, t, 40.9, 42.2, 960, 70); say(LINES.d2, t, 46.5, 50.6, 920, 66); say(['WATER FEEDS WOOD  ·  水生木'], t, 47.6, 50.6, 80, 26, { font: '500', face: '"IBM Plex Mono", monospace', sp: 5, step: .05 });
+}
+
+// ═════ ACT 4b — three other pairs, fast (51 – 54.6): each on its own field of colour ═════
+function mini(u, kind) { const feet = 780, h = 400; let A, B, label, bg;
+  if (kind === 0) { A = ROCK; B = TREE; label = 'CRASH!'; } else if (kind === 1) { A = MOUNT; B = SEA; label = 'GULP!'; } else { A = SUN; B = SUN; label = 'TWINS!'; }
+  const FA = FIG[A], FB = FIG[B]; const q = g.createLinearGradient(0, 0, W, 0); q.addColorStop(0, css(FA.fill.mid)); q.addColorStop(1, css(kind === 2 ? FA.fill.bot : FB.fill.mid)); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  let xa = 700, xb = 1220, ma = { y: 0, sy: 1 }, mb = { y: 0, sy: 1 }, ra = 0, rb = 0, sa = 1, sb = 1, ab = 1;
+  if (kind === 0) { const backK = seg(u, 0, .22) * (1 - seg(u, .26, .36)), hit = seg(u, .26, .38) * (1 - seg(u, .6, .8)), bonk = jump(u, .5, .42, 190); xa += -90 * backK + 190 * hit; xb -= -90 * backK + 190 * hit; ra = -.14 * backK + .2 * hit + .35 * Math.sin(lin(u, .56, .82) * Math.PI); rb = .14 * backK - .16 * hit;
+    ma = bonk; mb = { y: 0, sy: 1 - .42 * Math.exp(-(u - .82) * 5) * (u > .82 ? Math.cos((u - .82) * 18) : 0) - (u > .82 ? .1 : 0) }; }
+  if (kind === 1) { const open = seg(u, .05, .3), eat = seg(u, .28, .5), hehe = seg(u, .52, .6); sa = 1 + .4 * open; xa += 150 * open; xb -= 330 * eat; sb = 1 - .75 * eat; ab = 1 - eat; ra = .16 * open * (1 - eat) + hehe * Math.sin(u * 60) * .07; ma = { y: 0, sy: 1 + hehe * .06 * Math.sin(u * 60) }; mb = { y: eat * 160, sy: 1 }; }
+  if (kind === 2) { ma = jumps(u, [[.05, .42, 200], [.5, .42, 230]]); mb = ma; xa += 60; xb -= 60; }
+  const drawB_ = () => { g.save(); g.globalAlpha = ab; char({ k: B, x: xb, y: feet, h: h * sb, m: mb, rot: rb, t: u * 3, ph: 1 }); g.restore(); }, drawA_ = () => char({ k: A, x: xa, y: feet, h: h * sa, m: ma, rot: ra, t: u * 3, ph: 0 });
+  drawB_(); const a = drawA_();
+  if (kind === 0) { burst([46, 100, 68], FA.light, (xa + xb) / 2, feet - 260, u, .36, 30, 380, 8); if (u > .82) for (let i = 0; i < 5; i++) { const an = u * 14 + i / 5 * TAU; mote([46, 100, 68], xb + Math.cos(an) * 120, feet - h * 1.25 + Math.sin(an) * 34, 9, 1); } }
+  if (kind === 1 && u > .5) for (let i = 0; i < 3; i++) mote(FB.light, xa + Math.sin(u * 30 + i * 2) * 40, feet - 240 + Math.cos(u * 24 + i) * 30, 14, .9);
+  const k = pop(u, kind === 0 ? .38 : kind === 1 ? .48 : .1, .3); g.save(); g.translate(W / 2, 250); g.rotate(-.04); g.scale(k, k); g.fillStyle = 'rgba(20,24,36,.92)'; g.textAlign = 'center'; g.font = '600 170px Inter, sans-serif'; g.fillText(label, 0, 0); g.restore(); }
+// a ring wipe: the next shot opens inside a circle that lands like a drop
+function ringWipe(k, cx, cy, draw) { if (k <= 0) return; const r = Math.hypot(W, H) * .62 * (k >= 1 ? 1 : back(k) * .98); g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip(); draw(); g.restore(); if (k < 1) { g.save(); g.strokeStyle = PAPER; g.lineWidth = 10 * (1 - k); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); g.restore(); } }
+
+// ═════ ACT 5 — the world (54.6 – 66) ═════
+const rW = rng(404), CROWD = (() => { const out = []; let n = 0; while (out.length < 40 && n++ < 5000) { const x = (rW() - .5) * 3300, y = (rW() - .5) * 1400; if (Math.hypot(x, y * 2) < 330 || out.some(p => Math.hypot(p.x - x, (p.y - y) * 2.2) < 250)) continue; out.push({ x, y, k: out.length % 10, ph: rW() * TAU, d: Math.hypot(x, y * 2) }); } return out; })();
+function actW(t) {
+  const c = cam(t, [[54.6, 54.6, 0, -180, 1.75], [56.15, 57.6, 0, -40, .56], [60.2, 66, 0, -40, .5, 'ez']]), wave0 = 56.12, speed = 1500;
+  floor('70,60,110', .5 * seg(t, 56.2, 58.5));
+  g.save(); look(c);
+  const hero = jumps(t, [[55.1, 1.3, 560, 1.25], [57.9, .8, 170], [58.8, .8, 190], [61, .8, 180], [62.4, .8, 180]]);
+  const all = CROWD.map(p => ({ p, hero: false })).concat([{ p: { x: 0, y: 0, k: TREE, ph: 0, d: 0 }, hero: true }]).sort((a, b) => a.p.y - b.p.y);
+  for (const { p, hero: isH } of all) { if (isH) { char({ k: TREE, x: 0, y: 0, h: 300, m: hero, t, ph: 0 }); continue; }
+    const at = wave0 + p.d / speed, lit = t >= at ? 1 : 0, m = jumps(t, [[at - .16, .7, 150, 1.1], [57.9 + p.d / 2600, .8, 150], [58.8 + p.d / 2600, .8, 170], [61 + p.d / 2600, .8, 160], [62.4 + p.d / 2600, .8, 160]]), b = t >= at ? 1 + .4 * Math.exp(-(t - at) * 5) * Math.cos((t - at) * 16) : 1;
+    char({ k: p.k, x: p.x, y: p.y, h: 250, m: { y: m.y, sy: m.sy * b }, lit, grey: p.k % 4, spot: lit * pop(t, at, .4), t, ph: p.ph }); }
+  // the shockwave of the landing: where it passes, auras come back
+  const k = (t - wave0); if (k > 0 && k < 1.6) { ring(0, 0, k * speed, [FIG[TREE].pool[0][0], 70, 90], (1 - k / 1.6), 9); ring(0, 0, k * speed * .86, [44, 60, 92], .5 * (1 - k / 1.6), 4); }
+  burst(FIG[TREE].me, FIG[TREE].light, 0, -160, t, wave0, 40, 520, 12);
+  g.restore();
+  if (t > 59.2) { g.save(); g.globalAlpha = .5 * seg(t, 59.2, 60); g.fillStyle = NIGHT; g.fillRect(0, 300, W, 480); g.restore(); }
+  say(LINES.e1, t, 59.4, 65, 500, 150, { step: .16 });
+  say([NAME], t, 60.6, 65, 610, 44, { font: '600', face: 'Inter, sans-serif', sp: 16 }); say(['CLOSER — everybody has their own aura'], t, 61.2, 65, 676, 26, { font: '500', face: '"IBM Plex Mono", monospace', sp: 3, step: .05 }); say(['SHIM YEON 심연  ·  10–18 DEC 2026'], t, 61.8, 65, 722, 22, { font: '500', face: '"IBM Plex Mono", "Noto Sans KR", monospace', sp: 3, step: .05 });
+}
+
 function frame(t) {
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#040508'; g.fillRect(0, 0, W, H);
-  // ── A · the world, forgotten (0–24) and E · the world, found (50–62) ──
-  const worldA = 1 - seg(t, 22.5, 24.5), worldE = seg(t, 49.5, 51.5), world = Math.max(worldA, worldE);
-  if (world > 0) { g.save(); g.globalAlpha = world; const zoom = t < 30 ? 1.06 - .06 * seg(t, 0, 24) : 1.1 - .1 * seg(t, 49.5, 62); g.translate(W / 2, H / 2); g.scale(zoom, zoom); g.translate(-W / 2, -H / 2);
-    for (const p of CROWD) { let lit = 0, dim = seg(t, .3 + p.lit * 2.5, 2.5 + p.lit * 2.5);
-      if (t < 30) { const at = 6.2 + p.lit * 5.5; lit = p.lit < .62 ? win(t, at, at + 4.2 + p.lit * 2, 1.2) : 0; lit *= 1 - seg(t, 13.5, 16.5); dim *= 1 - .45 * seg(t, 16.5, 20); }
-      else { lit = p.lit < .78 ? seg(t, 50.2 + p.lit * 5, 51.6 + p.lit * 5) : 0; dim = 1; }
-      g.globalAlpha = world; person(p, t, lit, dim); }
-    g.restore(); }
-  words(LINES.a1, win(t, 1.4, 6.2)); words(LINES.a2, win(t, 6.8, 12.6), 130); words(LINES.a3, win(t, 13.4, 18.4), 130); words(LINES.a4, win(t, 18.9, 23.6), 130);
-  // ── B · the instrument (24–30) · C · alone (30–40) · D · together (40–50) ──
-  const close = seg(t, 24, 25.6) * (1 - seg(t, 48.8, 50.2));
-  if (close > 0) { const glow = .25 + .75 * seg(t, 25, 27.5) + .25 * Math.sin(t * 1.7) * seg(t, 27, 28), feet = 870, shift = seg(t, 40, 42.2);
-    instrument(t, close, Math.min(1.2, glow), t > 33.4 && t < 35.4 ? (t - 33.4) / 2 : -1);
-    // the first visitor: walks in grey, is read, becomes a great tree (甲)
-    const inA = seg(t, 30.2, 33), xa = -200 + (W / 2 + 200) * inA - 120 * shift, litA = seg(t, 34.6, 36.2), wk = (1 - inA) > .01 && inA > 0 ? Math.sin(t * 9) * .03 : 0, FA = FIG[0];
-    if (t > 30) { disc(xa, feet, 250, FA.pool[0], FA.pool[1], .95 * litA * close); ripples(xa, feet, 60, 360, [FA.pool[0][0], 70, 88], .6 * litA * close, t, 0);
-      put(crowdSprite(1, 2, true), xa, feet, 470, (1 - litA) * close, wk); put(SPR[0], xa, feet - Math.sin(t * 1.4) * 5, 500 * (1 + .04 * Math.sin(t * 1.6)), litA * close);
-      const rm = rng(5); for (let i = 0; i < 30; i++) { const ph = (t * (.07 + rm() * .1) + rm()) % 1; mote([FA.me, FA.light, FA.need][i % 3], xa + (rm() - .5) * 420, feet - ph * 620, 3 + rm() * 5, Math.sin(ph * Math.PI) * .85 * litA * close); } }
-    // the second: a river (壬) — and the light that runs from water to wood
-    const inB = seg(t, 40.4, 43), xb = W + 200 - (W / 2 + 200 - 150) * inB, litB = seg(t, 43.6, 45), FB = FIG[8];
-    if (t > 40.2) { disc(xb, feet, 240, FB.pool[0], FB.pool[1], .95 * litB * close); ripples(xb, feet, 60, 350, [FB.pool[0][0], 70, 88], .6 * litB * close, t, .4);
-      put(crowdSprite(2, 2, true), xb, feet, 470, (1 - litB) * close, (1 - inB) > .01 ? Math.sin(t * 9) * .03 : 0); put(SPR[8], xb, feet - Math.sin(t * 1.4 + 1) * 5, 480, litB * close);
-      const flow = seg(t, 45, 46) * close; for (let i = 0; i < 26; i++) { const v = (t * .32 + i / 26) % 1; mote(i % 3 ? FB.me : FB.light, xb - 20 + (xa + 20 - xb) * v, feet - 290 - Math.sin(v * Math.PI) * 90 + Math.sin(t * 2 + i) * 7, 6 + 4 * Math.sin(v * Math.PI), Math.sin(v * Math.PI) * .95 * flow); } }
-    // the name of the instrument
-    const nm = win(t, 25.6, 29.8, 1); if (nm > 0) { g.save(); g.globalAlpha = nm; g.fillStyle = '#F4EFE6'; g.textAlign = 'center'; g.font = '600 92px Inter, sans-serif'; g.letterSpacing = '14px'; g.fillText(NAME, W / 2 + 7, 600); g.restore(); words(LINES.b1, nm * seg(t, 26.6, 27.6), 680, 46); }
-    words(LINES.c1, win(t, 30.6, 34.4), 78, 54); words(LINES.c2, win(t, 35.6, 39.8), 78, 54);
-    words(LINES.d1, win(t, 40.6, 44.6), 78, 54); words(LINES.d2, win(t, 42.2, 44.6), 78 + 64, 54); words(LINES.d3, win(t, 45.2, 49), 110, 50); }
-  // ── E · the title ──
-  const ti = seg(t, 55, 57); if (ti > 0) { g.save(); g.globalAlpha = ti * .62; g.fillStyle = '#040508'; g.fillRect(0, 0, W, H); g.restore();
-    words(LINES.e1, ti * (1 - seg(t, 60.6, 62)) , 420, 120); small(NAME, ti * seg(t, 56.4, 57.4) * (1 - seg(t, 60.6, 62)), 540, 34, 12);
-    small('CLOSER — everybody has their own aura', ti * seg(t, 57, 58) * (1 - seg(t, 60.6, 62)), 610, 22, 3); small('SHIM YEON 심연  ·  10–18 DEC 2026', ti * seg(t, 57.6, 58.6) * (1 - seg(t, 60.6, 62)), 660, 20, 3); }
-  else words(LINES.e1, 0);
-  const fade = seg(t, 0, 1.2) * (1 - seg(t, 61, 62)); if (fade < 1) { g.save(); g.globalAlpha = 1 - fade; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.restore(); }
-  grainOn(.12);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.setLineDash([]); g.fillStyle = NIGHT; g.fillRect(0, 0, W, H);
+  if (t < 23) {
+    // shot 1: a heartbeat in the dark, then the iris opens on someone newly born
+    const iris = t < 2.6 ? 0 : back((t - 2.6) / .8);
+    if (iris < 1.6) { const hb = Math.max(0, Math.sin((t % 1.1) / 1.1 * TAU * 2)) * (t % 1.1 < .55 ? 1 : 0); mote([44, 96, 78], W / 2, H / 2 + 40, (9 + 9 * hb) * (1 - cl(iris)), 1); mote([20, 90, 70], W / 2, H / 2 + 40, (30 + 34 * hb) * (1 - cl(iris)), .35); }
+    if (iris > 0) { g.save(); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.clip(); actA(t); g.restore(); if (iris < 1.25) { g.save(); g.strokeStyle = PAPER; g.lineWidth = 8 * (1.25 - iris); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.stroke(); g.restore(); } }
+    streaks(Math.sin(lin(t, 12.95, 13.5) * Math.PI) * .7); streaks(Math.sin(lin(t, 8.45, 9) * Math.PI) * .35, -1);
+    say(LINES.a1, t, .5, 4.1, 250, 84); say(LINES.a2, t, 5.1, 8.3, 900, 62); say(LINES.a3, t, 13.9, 17.6, 900, 62); say(LINES.a4, t, 18.9, 22.3, 900, 66);
+    if (t > 22.72) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }   // the last light goes out: a cut to black
+  } else if (t < 51) actB(t);
+  else if (t < 54.6) { const i = Math.min(2, Math.floor((t - 51) / 1.2)), u = (t - 51 - i * 1.2) / 1.2;
+    if (i === 0) { actB(50.99); ringWipe(lin(u, 0, .22), W / 2, H * .6, () => mini(u, 0)); } else { mini(1, i - 1); ringWipe(lin(u, 0, .2), i === 1 ? 500 : 1400, H * .6, () => mini(u, i)); } }
+  else { mini(1, 2); ringWipe(lin(t, 54.6, 55), W / 2, H * .62, () => { g.fillStyle = NIGHT; g.fillRect(0, 0, W, H); actW(t); }); }
+  // the last frame closes like an eye, onto one light
+  if (t > 65.1) { const k = back(lin(t, 65.1, 65.8)), r = Math.max(0, 1 - k) * 1150; g.save(); g.fillStyle = '#000'; g.beginPath(); g.rect(0, 0, W, H); g.arc(W / 2, H / 2, r, 0, TAU, true); g.fill('evenodd'); g.restore(); mote([44, 96, 78], W / 2, H / 2, 10 * cl(k), cl(k) * (1 - lin(t, 65.8, 66))); }
+  grain(.11);
 }
 window.renderPre = frame; window.DUR = DUR;
 await Promise.all(['italic 64px "Instrument Serif"', '600 92px Inter', '500 22px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
 window.ready = true;
-if (!new URLSearchParams(location.search).has('still')) { const t0 = performance.now(); (function loop(now) { frame(((now - t0) / 1000) % DUR); requestAnimationFrame(loop); })(t0); }
+if (!QS.has('still')) { const t0 = performance.now() - (+QS.get('t') || 0) * 1000; (function loop(now) { frame(((now - t0) / 1000) % DUR); requestAnimationFrame(loop); })(performance.now()); }
 </script></body></html>
