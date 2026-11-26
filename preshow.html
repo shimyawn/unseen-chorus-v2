@@ -19,16 +19,16 @@ function frame(t) {
     // shot 1: a heartbeat in the dark, then the iris opens on someone newly born
     const iris = t < 2.6 ? 0 : back((t - 2.6) / .8);
     if (iris < 1.6) { const hb = Math.max(0, Math.sin((t % 1.1) / 1.1 * TAU * 2)) * (t % 1.1 < .55 ? 1 : 0); mote([44, 96, 78], W / 2, H / 2 + 40, (9 + 9 * hb) * (1 - cl(iris)), 1); mote([20, 90, 70], W / 2, H / 2 + 40, (30 + 34 * hb) * (1 - cl(iris)), .35); }
-    if (iris > 0) { g.save(); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.clip(); actA(t); g.restore(); if (iris < 1.25) { g.save(); g.strokeStyle = PAPER; g.lineWidth = 8 * (1.25 - iris); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.stroke(); g.restore(); } }
+    if (iris <= 0) actA(t); else { g.save(); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.clip(); actA(t); g.restore(); if (iris < 1.25) { g.save(); g.strokeStyle = PAPER; g.lineWidth = 8 * (1.25 - iris); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.stroke(); g.restore(); } }
     streaks(Math.sin(lin(t, 12.95, 13.5) * Math.PI) * .7); streaks(Math.sin(lin(t, 8.45, 9) * Math.PI) * .35, -1);
-    say(LINES.a1, t, .5, 4.1, 250, 84); say(LINES.a2, t, 5.1, 8.3, 900, 62); say(LINES.a3, t, 13.9, 17.6, 900, 62); say(LINES.a4, t, 18.9, 22.3, 900, 66);
+    say(LINES.a1, t, .5, 4.1, 500, 76, { cx: 330 }); say(LINES.a2, t, 5.1, 8.3, 900, 62); say(LINES.a3, t, 13.9, 17.6, 122, 62); say(LINES.a4, t, 18.9, 22.3, 928, 60);
     if (t > 22.72) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }   // the last light goes out: a cut to black
   } else if (t < 51) actB(t);
   else if (t < 54.6) { const i = Math.min(2, Math.floor((t - 51) / 1.2)), u = (t - 51 - i * 1.2) / 1.2;
-    if (i === 0) { actB(50.99); ringWipe(lin(u, 0, .22), W / 2, H * .6, () => mini(u, 0)); } else { mini(1, i - 1); ringWipe(lin(u, 0, .2), i === 1 ? 500 : 1400, H * .6, () => mini(u, i)); } }
-  else { mini(1, 2); ringWipe(lin(t, 54.6, 55), W / 2, H * .62, () => { g.fillStyle = NIGHT; g.fillRect(0, 0, W, H); actW(t); }); }
+    if (i === 0) { actB(50.99); ringWipe(lin(u, 0, .22), W / 2, H * .6, () => mini(u, 0)); } else if (u < .2) { mini(1, i - 1); ringWipe(lin(u, 0, .2), i === 1 ? 700 : 1220, H * .6, () => mini(u, i)); } else mini(u, i); }   // once the ring has opened the scene is drawn whole (the ring alone did not reach the far corners)
+  else { if (t < 55) mini(1, 2); ringWipe(lin(t, 54.6, 55), W / 2, H * .62, () => { g.fillStyle = NIGHT; g.fillRect(0, 0, W, H); actW(t); }); }
   // the last frame closes like an eye, onto one light
-  if (t > 65.1) { const k = back(lin(t, 65.1, 65.8)), r = Math.max(0, 1 - k) * 1150; g.save(); g.fillStyle = '#000'; g.beginPath(); g.rect(0, 0, W, H); g.arc(W / 2, H / 2, r, 0, TAU, true); g.fill('evenodd'); g.restore(); mote([44, 96, 78], W / 2, H / 2, 10 * cl(k), cl(k) * (1 - lin(t, 65.8, 66))); }
+  if (t > 65.1) { actW.iris(t); }   // the iris closes on the tree's heart-light, wherever the camera has left it (js/preshow/act-c.js)
   post(t, t >= 51 && t < 54.6 ? { bloom: .1, vignette: .2 } : {});   // the three colour-field cuts are bright already
 }
 window.renderPre = frame; window.DUR = DUR;

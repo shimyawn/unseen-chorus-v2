@@ -64,7 +64,7 @@ export const LINES = {
   d1: ['Bring someone with you,'], d2: ['and it shows what you are', 'to each other.'], e1: ['Come closer.'],
 };
 export const DUR = 66;
-export function ringWipe(k, cx, cy, draw) { if (k <= 0) return; const r = Math.hypot(W, H) * .62 * (k >= 1 ? 1 : back(k) * .98); g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip(); draw(); g.restore(); if (k < 1) { g.save(); g.strokeStyle = PAPER; g.lineWidth = 10 * (1 - k); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); g.restore(); } }
+export function ringWipe(k, cx, cy, draw) { if (k <= 0) return; if (k >= 1) { draw(); return; } const r = Math.hypot(W, H) * .62 * (k >= 1 ? 1 : back(k) * .98); g.save(); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.clip(); draw(); g.restore(); if (k < 1) { g.save(); g.strokeStyle = PAPER; g.lineWidth = 10 * (1 - k); g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); g.restore(); } }
 // ── the lens (27 Nov 05:36, Hayeon: "훨씬 정교하고 한 프레임 한 프레임이 밀도 있게"): every frame ends here — bloom, a vignette, grain ──
 let bloomC = null;
 export function post(t, o = {}) { const A = { bloom: .3, vignette: .42, grain: .11, ...o };
