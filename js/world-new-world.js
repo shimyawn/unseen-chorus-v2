@@ -424,7 +424,7 @@ function drawTeaser(g, t) {
   for (const [a, b, line] of TEASER_LINES) { const k = win(e, a * L, b * L, (b - a < 1.2 ? .25 : .6) * L); if (!k) continue;
     const cy = line === 'slogan' ? 300 : 260; dotE(g, [44, 30, 96], UW / 2, cy - 10, 720, 150, .85 * k, .2);   // a soft paper glow keeps the words legible
     g.globalAlpha = k; g.fillStyle = INK(); g.textAlign = 'center';
-    if (line === 'slogan') { g.font = '600 150px Inter, sans-serif'; g.fillText('CLOSER', UW / 2, cy + 10); g.font = 'italic 52px "Instrument Serif"'; g.fillText('everybody has their own aura', UW / 2, cy + 78); }
+    if (line === 'slogan') { g.font = '700 150px "Qi Title", "Noto Serif KR", serif'; g.fillText('氣色', UW / 2, cy - 14); g.font = '600 32px Inter, "Qi Title", sans-serif'; g.fillText('기색 · The Colour of Qi', UW / 2, cy + 38); g.font = 'italic 46px "Instrument Serif"'; g.fillText('everybody has their own aura', UW / 2, cy + 96); }
     else if (line === 'dates') { g.font = '500 40px "IBM Plex Mono"'; g.fillText('2026.12.10. – 2026.12.18.', UW / 2, cy + 34); }
     else if (line === 'artist') { g.font = '600 64px Inter, sans-serif'; g.fillText('SHIM YEON', UW / 2, cy + 6); g.font = '500 46px Inter, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'; g.fillText('심연', UW / 2, cy + 66); }
     else { g.font = 'italic 56px "Instrument Serif"'; g.fillText(line, UW / 2, cy + 20); }
@@ -534,7 +534,7 @@ function drawScene(g, t, RS = 1) {
       `teaser ${W.teaser.on ? 'playing' : 'next in ' + Math.max(0, CFG.teaserGap - (t - W.teaser.last)).toFixed(0) + ' s if quiet'} · errors ${W.errors.length} · sound ${SOUND.on ? 'on' : 'off'}`,
       'N newcomer · D this panel · S sound · Shift+Alt+O operator'].forEach((l, i) => g.fillText(l, 30, 44 + i * 21)); }
 }
-function drawFooter(g) { g.fillStyle = INK(.7); g.font = '500 15px "IBM Plex Mono"'; g.fillText('CLOSER · everybody has their own aura', 40, UH - 36); g.textAlign = 'right'; g.fillText('SHIM YEON 심연', UW - 40, UH - 36); g.textAlign = 'left'; }
+function drawFooter(g) { g.fillStyle = INK(.7); g.font = '500 15px "IBM Plex Mono", "Qi Title"'; g.fillText('氣色 THE COLOUR OF QI · everybody has their own aura', 40, UH - 36); g.textAlign = 'right'; g.fillText('SHIM YEON 심연', UW - 40, UH - 36); g.textAlign = 'left'; }
 // ─────────────── persistence: a snapshot every few seconds; restore on load ───────────────
 const SNAP_V = 3;
 function snapshotData() { return { v: SNAP_V, savedAt: new Date().toISOString(), t: W.t, seen: [...W.seen].slice(-800),

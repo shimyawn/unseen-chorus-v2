@@ -13,7 +13,7 @@ export async function makeCard(m, seed) {
   const ink = '#141824', mono = (t, x, y, px, a = .7, al = 'left') => { g.globalAlpha = a; g.fillStyle = ink; g.font = `500 ${px}px "IBM Plex Mono", monospace`; g.textAlign = al; g.fillText(t, x, y); g.globalAlpha = 1; };
   const serif = (t, x, y, px, a = 1, al = 'left') => { g.globalAlpha = a; g.fillStyle = ink; g.font = `italic ${px}px "Instrument Serif", Georgia, serif`; g.textAlign = al; g.fillText(t, x, y); g.globalAlpha = 1; };
   const wrap = (t, x, y, px, maxW, lh, font) => { g.font = font; g.fillStyle = ink; g.textAlign = 'left'; const words = t.split(' '); let line = ''; for (const w of words) { const test = line ? line + ' ' + w : w; if (g.measureText(test).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; } else line = test; } if (line) { g.fillText(line, x, y); y += lh; } return y; };
-  mono('CLOSER', 80, 110, 30, .85); mono('everybody has their own aura', W - 80, 110, 26, .6, 'right');
+  mono('THE COLOUR OF QI', 80, 110, 30, .85); mono('everybody has their own aura', W - 80, 110, 26, .6, 'right');
   const me = personFrom({ stem: m.stem, chart: m.chart || null, seed });
   drawAvatar(g, me, W / 2, 900, 760, 1.6);
   serif(m.name || STEM[m.stem].en, 80, 1060, 112);
@@ -30,7 +30,7 @@ export async function makeCard(m, seed) {
 /** share (phones) or download the card; shows it in `img` for press-and-hold */
 export async function saveCard(cv, img) {
   const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], 'closer-aura-card.png', { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My aura — CLOSER' }); } catch (e) {} }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'My aura — 氣色 The Colour of Qi' }); } catch (e) {} }
   img.src = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href = img.src; a.download = 'closer-aura-card.png'; if (!/iPhone|iPad/.test(navigator.userAgent)) a.click();
 }

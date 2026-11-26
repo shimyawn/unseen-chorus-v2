@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F4EF">
-<title>CLOSER — your aura</title>
+<title>氣色 The Colour of Qi — your aura</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
 <link href="gallery.css" rel="stylesheet">
 <!-- Version NEW, 13 Nov (Hayeon: "아트 소장 감성"): the phone as a small gallery of plates (js/gallery.js, gallery.css).
      The page before it (one long scroll) is kept in git history; everything it did is still here, in the plates or in the sheet. -->
 </head>
 <body>
-<div class="mark"><span>CLOSER</span><span class="right"><span class="langs"><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中</button><button type="button" data-lang="ko">한</button></span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></span></div>
+<div class="mark"><span><span style="font-family:'Qi Title','Noto Serif KR',serif;font-weight:700;font-size:1.3em;letter-spacing:.1em">氣色</span> THE COLOUR OF QI</span><span class="right"><span class="langs"><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中</button><button type="button" data-lang="ko">한</button></span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></span></div>
 
 <main id="plates">
   <section class="plate" data-k="photo" data-label="Your photo" hidden>
@@ -211,7 +211,7 @@ $('keepLink').onclick = async () => {
   const k = last && keepFrom(last); if (!k) return;
   const url = keepLink(k, keepBase) + '&s=' + seed;
   $('keepOut').hidden = false; $('keepUrl').href = url; $('keepUrl').textContent = url.length > 64 ? url.slice(0, 60) + '…' : url;
-  if (navigator.share) { try { await navigator.share({ title: 'My aura — CLOSER', url }); return; } catch (e) {} }
+  if (navigator.share) { try { await navigator.share({ title: 'My aura — 氣色 The Colour of Qi', url }); return; } catch (e) {} }
   try { await navigator.clipboard.writeText(url); $('keepHint').textContent = U.copied; } catch (e) { $('keepHint').textContent = U.holdCopy; }
 };
 function renderMet(m){

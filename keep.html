@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F4EF">
 <meta name="robots" content="noindex">
-<title>CLOSER — an aura, kept</title>
+<title>氣色 The Colour of Qi — an aura, kept</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
 <link href="gallery.css" rel="stylesheet">
 <!-- The permanent page (Hayeon, 9 Nov): a static page, its whole state in the #hash (js/keep.js). No server, no expiry.
      13 Nov: the same small gallery as name.html (js/gallery.js) — the aura as a print, the avatar, and the match with someone's code. -->
 </head>
 <body>
-<div class="mark"><span>CLOSER</span><span class="right"><span class="langs"><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中</button><button type="button" data-lang="ko">한</button></span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></span></div>
+<div class="mark"><span><span style="font-family:'Qi Title','Noto Serif KR',serif;font-weight:700;font-size:1.3em;letter-spacing:.1em">氣色</span> THE COLOUR OF QI</span><span class="right"><span class="langs"><button type="button" data-lang="en">EN</button><button type="button" data-lang="zh">中</button><button type="button" data-lang="ko">한</button></span><button id="more" type="button" aria-label="More"><i></i><i></i><i></i></button></span></div>
 
 <main id="plates">
   <section class="plate aura" data-k="aura" data-label="The aura">
@@ -58,7 +58,7 @@
   <section id="sFate" hidden><h2 data-t="fateH">The aura of fate</h2><div id="fLines"></div></section>
   <section id="sMet" hidden><h2 data-t="metH">Who they met</h2><div id="metList"></div></section>
   <section id="sCard" hidden><h2 data-t="keepH">Keep it</h2><button class="btn" id="saveCard" type="button" data-t="saveTheCard">Save the aura card</button></section>
-  <section><h2>CLOSER</h2><p data-t="about">Everyone has an aura of their own. Come closer and you can see it; come together and it becomes a world.</p>
+  <section><h2>氣色 · 기색 · The Colour of Qi</h2><p data-t="about">Everyone has an aura of their own. Come closer and you can see it; come together and it becomes a world.</p>
     <p class="note" data-t="aboutNote">Shim Yeon 심연 · 2026.12.10. – 12.18. This page keeps nothing on any server: everything it shows is written in its own link — a name, the spirit and who they met, never a birthday.</p></section>
 </div></div>
 <div id="viewer" hidden><img alt=""><p data-t="holdSave">Press and hold to save it to your photos.</p><button class="link" type="button" id="viewerClose" data-t="close">Close</button></div>
@@ -93,7 +93,7 @@ $('sheet').onclick = e => { if (e.target.id === 'sheet') openSheet(false); }; $(
 if (!m) { $('none').hidden = false; openSheet(true); }
 else {
   const l = labelOf(m.stem, chart), code = codeFrom(k, seed);
-  $('title').textContent = m.name || WD().SPIRIT[m.stem]; document.title = `CLOSER — ${m.name || WD().SPIRIT[m.stem]}`;
+  $('title').textContent = m.name || WD().SPIRIT[m.stem]; document.title = `氣色 — ${m.name || WD().SPIRIT[m.stem]}`;
   const id = identityOf(m.stem, chart); $('poem').textContent = id.title; $('calling').textContent = [id.surround, id.guard].filter(Boolean).join(lang() === 'zh' ? '' : ' ') || id.calling;
   $('spirit').textContent = l.spirit; $('season').textContent = l.season; $('saveAura').hidden = false;
   $('saveAura').onclick = async () => {

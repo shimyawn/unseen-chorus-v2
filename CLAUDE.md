@@ -1,5 +1,7 @@
 # Unseen Chorus v2 — rules for this project
 
+**Title (27 Nov): 氣色 · 기색 · The Colour of Qi — everybody has their own aura.** (was CLOSER.) The tools: Aurascope (the camera screen), Auravatar (the figure of light), Auradex (the phone page), World of Auravatars (the projection). The window titles of aura.html and world.html stay "CLOSER — …" because scripts/start-mac.command finds the windows by them.
+
 Current build: **Version NEW** (branch version-new), built on Version B. VERSIONS.md lists what changed and how to go back to B (branch version-b).
 
 Read PLAN.md before any work. It is the source of truth; this file is the short version.

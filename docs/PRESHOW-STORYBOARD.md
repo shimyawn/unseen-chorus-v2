@@ -46,3 +46,6 @@ Narration and captions rewritten as a teaser (Hayeon: "이게 뭐하는건지를
 ## Fifth cut — 27 Nov 03:40
 - Losing the aura now takes the form too: each figure becomes a dark, slender human silhouette and trudges off (small slow steps, a lean, soft footfalls) instead of standing as a grey copy of itself.
 - "You are Wood. A great tree." is spoken by a second voice (`bm_george`): the instrument's own. The narrator follows with what it did.
+
+## Sixth cut — 27 Nov 04:35
+The title is now 氣色 · 기색 · The Colour of Qi. Captions, narration ("The Colour of Qi is an installation…", "This is the Aurascope…") and the end card follow; AURASCOPE stays as the instrument's name.

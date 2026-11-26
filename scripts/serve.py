@@ -42,7 +42,7 @@ PHONE_FILES = {"/name.html", "/js/names.js", "/js/elements.js", "/js/stories.js"
                "/gallery.css", "/js/gallery.js", "/js/aura-art.js", "/js/poems.js", "/js/story.js", "/js/words.js", "/js/camera-aura.js", "/js/camera-face.js", "/js/card.js", "/js/keep.js", "/js/quest.js", "/js/chemistry.js", "/js/gifts.js", "/js/figure.js", "/js/figure-story.js",
                "/vendor/fonts/Inter-400-latin.woff2", "/vendor/fonts/Inter-400-latin-ext.woff2", "/vendor/fonts/Inter-600-latin.woff2", "/vendor/fonts/Inter-600-latin-ext.woff2",
                "/vendor/fonts/ibm-plex-mono-latin-400-normal.woff2", "/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2",
-               "/vendor/fonts/instrument-serif-latin-400-normal.woff2", "/vendor/fonts/instrument-serif-latin-400-italic.woff2"}
+               "/vendor/fonts/instrument-serif-latin-400-normal.woff2", "/vendor/fonts/instrument-serif-latin-400-italic.woff2", "/vendor/fonts/qi-title.woff2"}
 MAX_BODY = 2048
 MAX_PHOTO = 4 * 1024 * 1024
 MAX_NAME = 40          # rough limit here; js/names.js applies the real rules

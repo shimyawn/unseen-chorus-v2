@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>CLOSER — poster J (figures of light)</title>
+<html lang="en"><head><meta charset="utf-8"><title>氣色 The Colour of Qi — poster J (figures of light)</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>html,body{margin:0;background:#111}canvas{display:block;height:100vh;margin:auto}</style></head>
 <body><canvas id="c" width="2160" height="3054"></canvas>
@@ -16,7 +16,7 @@ const PAPER = DARK ? '#05070D' : '#F3EFE6', INK = DARK ? '#F3EFE6' : '#1A1E2B', 
 const hsl = (c, a = 1) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`;
 const chartFor = (want, k) => { for (let d = 1; d < 500; d++) { const c = SAJU.chart(1970 + (d * 7 + k * 3) % 35, 1 + (d * 5 + k) % 12, 1 + (d + k * 2) % 27); if (c.pillars.day[0] === want) return { year: c.pillars.year, month: c.pillars.month, day: c.pillars.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance }; } };
 const STEMS = '甲乙丙丁戊己庚辛壬癸', BOX = { w: 430, h: 480, footY: 395, S: 150 }, FIG = [...STEMS].map((s, i) => figureOf({ stem: s, chart: chartFor(s, i) }, 11 + i * 7)), SPR = FIG.map(F => figureSprite(F, 4, { sp: BOX }));
-await Promise.all(['600 300px Inter', '500 30px "IBM Plex Mono"', '400 60px Inter'].map(f => document.fonts.load(f).catch(() => {})));
+await Promise.all(['600 300px Inter', '500 30px "IBM Plex Mono"', '400 60px Inter', '700 300px "Qi Title"', '600 96px "Qi Title"'].map(f => document.fonts.load(f).catch(() => {})));
 g.fillStyle = PAPER; g.fillRect(0, 0, W, H);
 // (27 Nov 03:56, Hayeon on H: "애매하네, 원본포스터같은 맛이 왜 없지?") Put side by side with poster F, what F does and G/H did not:
 //   · one colour to a disc — flat, airbrushed, a soft but definite edge; never a ring of a second colour
@@ -62,7 +62,8 @@ mark(B.k, B.c, B.x, B.y, 128, 0); mark(A.k, A.c, A.x, A.y, 136, 0);
 const fade = g.createLinearGradient(0, 2180, 0, 2520); fade.addColorStop(0, DARK ? 'rgba(5,7,13,0)' : 'rgba(243,239,230,0)'); fade.addColorStop(1, PAPER); g.fillStyle = fade; g.fillRect(0, 2180, W, 340); g.fillStyle = PAPER; g.fillRect(0, 2520, W, H - 2520);
 g.fillStyle = INK; g.textBaseline = 'alphabetic';
 g.font = '500 30px "IBM Plex Mono", monospace'; g.textAlign = 'right'; g.letterSpacing = '2px'; g.fillText('2026.12.10. – 2026.12.18.', W - 132, 170);
-g.textAlign = 'left'; g.font = '600 318px Inter, sans-serif'; g.letterSpacing = '-10px'; g.fillText('CLOSER', 118, 2618);
+g.textAlign = 'left'; g.font = '700 300px "Qi Title", "Noto Serif KR", serif'; g.letterSpacing = '14px'; g.fillText('氣色', 120, 2612); const tw = g.measureText('氣色').width;
+g.letterSpacing = '0px'; g.font = '600 96px Inter, "Qi Title", sans-serif'; g.fillText('기색', 120 + tw + 56, 2486); g.fillText('The Colour of Qi', 120 + tw + 56, 2606);
 g.letterSpacing = '0px'; g.font = '400 64px Inter, sans-serif'; g.fillText('Everybody has their own aura.', 132, 2730);
 g.fillStyle = SOFT; g.textAlign = 'right'; g.font = '400 30px Inter, sans-serif'; g.fillText('Come closer and you can see it;', W - 132, 2832); g.fillText('come together and it becomes a world.', W - 132, 2874);
 g.fillStyle = INK; g.font = '500 28px "IBM Plex Mono", "Noto Sans KR", monospace'; g.letterSpacing = '2px'; g.fillText('SHIM YEON  심연', W - 132, 2936); g.textAlign = 'left'; g.fillStyle = SOFT; g.fillText('Interactive installation', 132, 2936);

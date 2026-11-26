@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>CLOSER — pre-show</title>
+<html lang="en"><head><meta charset="utf-8"><title>氣色 The Colour of Qi — pre-show</title>
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh;margin:auto}</style></head>
 <body><canvas id="c" width="1920" height="1080"></canvas>
@@ -56,7 +56,7 @@ function char(o) { const F = FIG[o.k], sc = o.scale ?? 1; if (sc <= .01) return;
   return { x: o.x, y: fy, top: fy - h * 1.35 * sy, core: fy - h * .62 * sy, h }; }
 function burst(c, c2, x, y, t, t0, n = 34, R = 420, seed = 3) { const k = (t - t0) / .9; if (k <= 0 || k >= 1) return; const r = rng(seed), e = 1 - Math.pow(1 - k, 3); for (let i = 0; i < n; i++) { const an = r() * TAU, d = R * (.35 + r() * .65) * e; mote(i % 3 ? c : c2, x + Math.cos(an) * d, y + Math.sin(an) * d * .8 + 120 * k * k, 4 + r() * 8, (1 - k) * 1.2); } }
 // words that pop in one by one, each with its own little bounce; they drop out the same way
-function say(lines, t, t0, t1, y, size = 66, o = {}) { if (t < t0 || t > t1 + .5) return; g.save(); g.fillStyle = o.col || PAPER; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(2,3,6,.9)'; g.shadowBlur = 22; g.font = `${o.font || 'italic'} ${size}px ${o.face || '"Instrument Serif", Georgia, serif'}`; if (o.sp) g.letterSpacing = o.sp + 'px';
+function say(lines, t, t0, t1, y, size = 66, o = {}) { if (t < t0 || t > t1 + .5) return; g.save(); g.fillStyle = o.col || PAPER; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.shadowColor = 'rgba(2,3,6,.9)'; g.shadowBlur = 22; g.font = `${o.font || 'italic'} ${size}px ${o.face || '"Instrument Serif", "Qi Title", Georgia, serif'}`; if (o.sp) g.letterSpacing = o.sp + 'px';
   let n = 0; lines.forEach((line, li) => { const ws = line.split(' '), sw = g.measureText(' ').width, tw = ws.reduce((s, w) => s + g.measureText(w).width, 0) + sw * (ws.length - 1); let x = (o.cx ?? W / 2) - tw / 2;
     for (const w of ws) { const ww = g.measureText(w).width, a0 = t0 + n * (o.step ?? .085), k = pop(t, a0, .5), out = ez((t - t1 - n * .02) / .28), s = k * (1 - out); n++;
       if (s > .01) { g.save(); g.translate(x + ww / 2, y + li * size * 1.2 + out * 30); g.scale(s > 1 ? 1 + (s - 1) * .7 : s, s); g.globalAlpha = cl(k * 2) * (1 - out); g.fillText(w, -ww / 2, 0); g.restore(); } x += ww + sw; } }); g.restore(); }
@@ -68,8 +68,8 @@ function floor(c1, a) { if (a <= 0) return; const q = g.createRadialGradient(W /
 function streaks(a, dir = 1) { if (a <= .01) return; const r = rng(31); g.save(); g.globalAlpha = a; g.strokeStyle = PAPER; for (let i = 0; i < 26; i++) { const y = r() * H, x = r() * W, l = 200 + r() * 700; g.lineWidth = 1 + r() * 3; g.globalAlpha = a * (.2 + r() * .5); g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * dir, y); g.stroke(); } g.restore(); }
 
 const LINES = {
-  a1: ['Everybody is born', 'with an aura.'], a2: ['A colour of your own,', 'set on the day you were born.'], a3: ['Somewhere along the way,', 'we stopped seeing it.'], a4: ['CLOSER is an installation', 'that shows it to you again.'],
-  b1: ['It works like a mirror: a camera and a keypad.'], c1: ['Step up.'], c2: ['Type in your birthday.'], c3: ['You are Wood —', 'a great tree.'], c4: ['Your aura, painted from your birth chart.'],
+  a1: ['Everybody is born', 'with an aura.'], a2: ['A colour of your own,', 'set on the day you were born.'], a3: ['Somewhere along the way,', 'we stopped seeing it.'], a4: ['氣色 The Colour of Qi', 'is an installation that shows it to you again.'],
+  b1: ['The Aurascope: a mirror, a camera, a keypad.'], c1: ['Step up.'], c2: ['Type in your birthday.'], c3: ['You are Wood —', 'a great tree.'], c4: ['Your aura, painted from your birth chart.'],
   d1: ['Bring someone with you,'], d2: ['and it shows what you are', 'to each other.'], e1: ['Come closer.'],
 };
 export const DUR = 66;
@@ -180,7 +180,7 @@ function actW(t) {
   g.restore();
   if (t > 59.2) { g.save(); g.globalAlpha = .5 * seg(t, 59.2, 60); g.fillStyle = NIGHT; g.fillRect(0, 300, W, 480); g.restore(); }
   say(LINES.e1, t, 59.4, 65, 500, 150, { step: .16 });
-  say([NAME], t, 60.6, 65, 610, 44, { font: '600', face: 'Inter, sans-serif', sp: 16 }); say(['CLOSER — everybody has their own aura'], t, 61.2, 65, 676, 26, { font: '500', face: '"IBM Plex Mono", monospace', sp: 3, step: .05 }); say(['SHIM YEON 심연  ·  10–18 DEC 2026'], t, 61.8, 65, 722, 22, { font: '500', face: '"IBM Plex Mono", "Noto Sans KR", monospace', sp: 3, step: .05 });
+  say(['氣色  기색  The Colour of Qi'], t, 60.6, 65, 612, 50, { font: '700', face: '"Qi Title", Inter, sans-serif', sp: 4 }); say(['everybody has their own aura'], t, 61.2, 65, 676, 26, { font: '500', face: '"IBM Plex Mono", monospace', sp: 3, step: .05 }); say(['SHIM YEON 심연  ·  10–18 DEC 2026'], t, 61.8, 65, 722, 22, { font: '500', face: '"IBM Plex Mono", "Noto Sans KR", monospace', sp: 3, step: .05 });
 }
 
 function frame(t) {
@@ -202,7 +202,7 @@ function frame(t) {
   grain(.11);
 }
 window.renderPre = frame; window.DUR = DUR;
-await Promise.all(['italic 64px "Instrument Serif"', '600 92px Inter', '500 22px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {})));
+await Promise.all(['italic 64px "Instrument Serif"', '600 92px Inter', '500 22px "IBM Plex Mono"', '700 50px "Qi Title"'].map(f => document.fonts.load(f).catch(() => {})));
 window.ready = true;
 // sound (scripts/preshow-sound.py → assets/preshow-sound.m4a): a browser plays it only after a click, so a click starts the film again with its sound
 if (!QS.has('still')) { let t0 = performance.now() - (+QS.get('t') || 0) * 1000; const au = new Audio('assets/preshow-sound.m4a'); au.loop = true;

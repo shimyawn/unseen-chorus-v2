@@ -199,7 +199,7 @@ export function animateFigure(canvas, who, seed = 7) {
   raf = requestAnimationFrame(frame);
   return { stop() { alive = false; cancelAnimationFrame(raf); }, dance(sec = 4) { danceUntil = performance.now() / 1000 + sec; },
     /** a postcard, 1000 × 1414 with a quiet caption: { title, line, right } */
-    card({ title = '', line = '', right = 'CLOSER · 2026', cjk = false } = {}) { const c = document.createElement('canvas'); c.width = 1500; c.height = Math.round(1500 * PH / PW); const x = c.getContext('2d'); drawFigure(x, F, c.width, c.height, 7.3, 0);
+    card({ title = '', line = '', right = 'THE COLOUR OF QI · 2026', cjk = false } = {}) { const c = document.createElement('canvas'); c.width = 1500; c.height = Math.round(1500 * PH / PW); const x = c.getContext('2d'); drawFigure(x, F, c.width, c.height, 7.3, 0);
       const ink = 'rgba(20,24,36,.9)'; x.fillStyle = ink; x.textBaseline = 'alphabetic'; x.font = `${cjk ? '500' : 'italic 400'} 78px "Instrument Serif", "Noto Serif KR", Georgia, serif`; x.fillText(title, 90, c.height - 210);
       x.font = `${cjk ? '400' : 'italic 400'} 40px "Instrument Serif", "Noto Serif KR", Georgia, serif`; x.globalAlpha = .85; x.fillText(line, 92, c.height - 146); x.globalAlpha = .7; x.font = '500 24px "IBM Plex Mono", monospace'; x.fillText('CLOSER — everybody has their own aura', 92, 110); x.textAlign = 'right'; x.fillText(right, c.width - 90, 110); return c; } };
 }

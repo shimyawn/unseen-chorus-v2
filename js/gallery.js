@@ -140,7 +140,7 @@ export function storyPlate({ canvas, plateEl, count, title, body, note, isOn }) 
 /** share (phones) or download a canvas as a PNG; on iPhones without sharing, show it to press and hold */
 export async function saveImage(cv, name, viewer) {
   const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], name, { type: 'image/png' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: 'CLOSER' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: '氣色 The Colour of Qi' }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   const url = URL.createObjectURL(blob);
   if (/iPhone|iPad/.test(navigator.userAgent) && viewer) { viewer.querySelector('img').src = url; viewer.hidden = false; return; }
   const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 6000);

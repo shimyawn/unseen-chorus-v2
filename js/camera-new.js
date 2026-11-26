@@ -451,7 +451,7 @@ function sendPhoto(){
   shotCv.width = w; shotCv.height = h + strip; const s = shotCv.getContext('2d');
   if (CONFIG.grade) s.filter = GRADE; s.drawImage(cv, 0, 0, w, h); s.filter = 'none'; s.fillStyle = '#F6F4EF'; s.fillRect(0, h, w, strip);
   s.textBaseline = 'middle'; s.fillStyle = INK; s.font = `italic ${strip * .5}px "Instrument Serif", Georgia, serif`; s.fillText(people.map(r => displayName(r)).join('  ·  '), strip * .4, h + strip / 2);
-  s.textAlign = 'right'; s.font = `500 ${strip * .26}px "IBM Plex Mono", monospace`; s.fillText('CLOSER · ' + people.map(r => STEM[r.stem].hanja).join(' '), w - strip * .4, h + strip / 2);
+  s.textAlign = 'right'; s.font = `500 ${strip * .26}px "IBM Plex Mono", "Qi Title", monospace`; s.fillText('氣色 · ' + people.map(r => STEM[r.stem].hanja).join(' '), w - strip * .4, h + strip / 2);
   const keep = CONFIG.keepPhotos ? '&keep=1' : '';
   shotCv.toBlob(blob => { if (blob) for (const r of people) fetch(`/api/photo?c=${r.code}&stem=${encodeURIComponent(r.stem)}${keep}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob }).catch(() => {}); }, 'image/jpeg', .86);
 }
@@ -480,7 +480,7 @@ function drawGhosts(g, ce, cyc, two, a){
 }
 function drawWords(t, people){
   const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
-  if (st !== 'idle'){ mono(g, 'CLOSER', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); } if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
+  if (st !== 'idle'){ mono(g, 'THE COLOUR OF QI', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); } if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
@@ -602,10 +602,12 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, y + 150 * u, 22 * u, .75); }
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
 function titleCard(t, a){ const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
-  g.save(); g.globalAlpha = a; g.fillStyle = INK; g.font = `600 ${190 * u}px Inter, sans-serif`; g.letterSpacing = `${-8 * u}px`; g.fillText('CLOSER', x - 6 * u, y);
+  g.save(); g.globalAlpha = a; g.fillStyle = INK; // (27 Nov 04:25, Hayeon: "氣色 · 기색 · The Colour of Qi 로 가자") the title is 氣色 — the colour of one's qi; the tools are the Aurascope (this screen), the Auravatar, the Auradex
+  g.font = `700 ${168 * u}px "Qi Title", "Noto Serif KR", serif`; g.letterSpacing = `${6 * u}px`; g.fillText('氣色', x - 4 * u, y - 58 * u);
+  g.letterSpacing = '0px'; g.font = `600 ${40 * u}px Inter, "Qi Title", sans-serif`; g.fillText('기색 · The Colour of Qi', x, y + 6 * u);
   g.letterSpacing = '0px'; g.font = `400 ${44 * u}px Inter, sans-serif`; g.fillText('Everybody has their own aura.', x, y + 74 * u);
   // 20 Nov (Hayeon): say what the work does — an aura reader: your birthday, read through the five elements of saju, painted as an artwork for you alone
-  g.font = `500 ${24 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${3 * u}px`; g.globalAlpha = a * .9; g.fillText('AN AURA READER', x + 2 * u, y + 150 * u);
+  g.font = `500 ${24 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${3 * u}px`; g.globalAlpha = a * .9; g.fillText('AURASCOPE · AN AURA READER', x + 2 * u, y + 150 * u);
   g.letterSpacing = '0px'; g.globalAlpha = a * .8; g.font = `italic ${36 * u}px "Instrument Serif", Georgia, serif`;
   g.fillText('We read the day you were born through the five elements', x, y + 200 * u); g.fillText('of saju (四柱 · 五行), and paint the aura it shows —', x, y + 242 * u); g.fillText('an artwork made for you alone. Yours to keep.', x, y + 284 * u);
   g.globalAlpha = a * .6; g.font = `500 ${20 * u}px "IBM Plex Mono", "Noto Sans KR", monospace`; g.letterSpacing = `${2 * u}px`; g.fillText('SHIM YEON  심연', x + 2 * u, y + 336 * u); g.restore(); }
