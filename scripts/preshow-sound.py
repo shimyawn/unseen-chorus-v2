@@ -11,7 +11,8 @@ EL = {'earth': C, 'metal': D, 'wood': E, 'fire': G, 'water': A}
 NARRATION = [   # (27 Nov 03:13, Hayeon: "이게 뭐하는건지를 보여주는 티저라고 생각하고 내레이션 대본을 다시") a teaser: what it is, what you do, what you get
     (0.7, "Everybody is born with an aura."), (5.2, "A colour of your own, set on the day you were born."), (13.9, "Somewhere along the way, we stopped seeing it."),
     (18.9, "Closer is an installation that shows it to you again."), (25.9, "It works like a mirror. A camera, and a keypad."), (29.6, "Step up."), (32.6, "Type in your birthday."),
-    (36.2, "It reads your birth chart, and paints your aura in light. You are Wood. A great tree."), (41.5, "Bring someone with you,"), (46.4, "and it shows what you are to each other."),
+    (35.9, "You are Wood. A great tree.", "bm_george"),   # the instrument speaks in its own voice
+    (38.4, "It reads your birth chart, and paints your aura in light."), (41.7, "Bring someone with you,"), (46.4, "and it shows what you are to each other."),
     (50.9, "Fifty-five pairs. Some clash. Some feed. Some are twins."), (55.5, "Then your aura walks into a world, made of everyone who came."), (59.7, "Come closer."), (61.6, "The tenth to the eighteenth of December.")]
 
 def put(sig, t, pan=0.0, gain=1.0):
@@ -66,6 +67,7 @@ n = int(2.6 * SR); t = np.arange(n) / SR; fr = G * (1 - .55 * (t / 2.6) ** 1.4);
 put(whoosh(.7, 300, 1800), 17.85, 0, .35)
 for i in range(15): t0 = 18.75 + i * .1 + (i % 3) * .03; put(pop(PENTA[(14 - i) % 5] * (2 if i < 6 else 1) * .5 ** (i // 10), .16), t0, np.sin(i * 2.1) * .8, .2); put(thud(48, .2), t0 + .02, 0, .12)
 pad(15.0, 22.7, [C / 2, G / 2 * .985, E * .5], .05, 2.5)
+for k in range(11): put(thud(44, .22), 17.8 + k * .44, np.sin(k * 2.2) * .6, .1 + .008 * k)   # the trudge of those who lost it
 for t0 in (20.6, 21.05, 21.45): put(pop(G * 1.5, .1), t0, .2, .1)
 put(whoosh(.5, 1500, 200), 21.6, 0, .3); put(tone(G / 2, .5, .12), 21.75, 0, .14)
 # ── act 3 · the instrument, alone (23 – 40) ──
@@ -127,13 +129,13 @@ def read_wav(p):
 if len(sys.argv) > 2 and sys.argv[1] == '--voice':
     from kokoro_onnx import Kokoro; import soundfile as sf
     d = sys.argv[2]; k = Kokoro(os.path.join(d, 'kokoro.onnx'), os.path.join(d, 'voices.bin')); voice = os.environ.get('VOICE', 'bf_emma'); speed = float(os.environ.get('SPEED', '.92'))
-    for i, (t0, text) in enumerate(NARRATION): s, sr = k.create(text, voice=voice, speed=speed, lang='en-gb' if voice[0] == 'b' else 'en-us'); sf.write(os.path.join(d, f'n{i}.wav'), s, sr, subtype='PCM_16'); print(i, t0, round(len(s) / sr, 2), text)
+    for i, (t0, text, *v) in enumerate(NARRATION): vv = v[0] if v else voice; s, sr = k.create(text, voice=vv, speed=speed, lang='en-gb' if vv[0] == 'b' else 'en-us'); sf.write(os.path.join(d, f'n{i}.wav'), s, sr, subtype='PCM_16'); print(i, t0, round(len(s) / sr, 2), text)
     sys.exit()
 out = sys.argv[1] if len(sys.argv) > 1 else 'preshow-sound.wav'; nd = os.environ.get('NARR_DIR')
 mix = np.stack([L[:N], R[:N]], 1); mix = np.tanh(mix * 1.5) * .8
 if nd and os.path.exists(os.path.join(nd, 'n0.wav')):
     duck = np.ones(N); voice = np.zeros(N)
-    for i, (t0, _) in enumerate(NARRATION):
+    for i, (t0, *_) in enumerate(NARRATION):
         x = read_wav(os.path.join(nd, f'n{i}.wav')); a = int(t0 * SR); x = x[:N - a]; voice[a:a + len(x)] += x; duck[max(0, a - 4000):a + len(x) + 8000] = .5
     k = np.ones(6000) / 6000; duck = np.convolve(duck, k, 'same'); mix = mix * duck[:, None] + (voice * 1.25)[:, None]
 fade = int(.4 * SR); mix[-fade:] *= np.linspace(1, 0, fade)[:, None]; mix = np.clip(mix / max(1, np.abs(mix).max() / .97), -1, 1)

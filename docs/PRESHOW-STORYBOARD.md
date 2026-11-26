@@ -42,3 +42,7 @@
 
 ## Fourth cut — 27 Nov 03:25
 Narration and captions rewritten as a teaser (Hayeon: "이게 뭐하는건지를 보여주는 티저"): what it is (an installation, a mirror with a camera and a keypad), what you do (step up, type your birthday, bring someone), what you get (your aura in light, what you are to each other, a world of everyone who came), and the dates.
+
+## Fifth cut — 27 Nov 03:40
+- Losing the aura now takes the form too: each figure becomes a dark, slender human silhouette and trudges off (small slow steps, a lean, soft footfalls) instead of standing as a grey copy of itself.
+- "You are Wood. A great tree." is spoken by a second voice (`bm_george`): the instrument's own. The narrator follows with what it did.
