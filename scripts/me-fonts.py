@@ -8,7 +8,9 @@ root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); src = '/u
 text = ''.join(open(os.path.join(root, f), encoding='utf-8').read() for f in ['me.html', 'js/roles.js', 'js/quest.js', 'js/saju.js', 'js/pass.js', 'docs/GLOSSARY.md'])
 chars = sorted(set(re.findall(r'[⺀-鿿豈-﫿　-〿＀-￯—…·]', text)) | set('「」『』，。、；：？！（）—…·％０１２３４５６７８９'))
 open('/tmp/me-zh.txt', 'w', encoding='utf-8').write(''.join(chars))
-for w, name in [('Regular', 400), ('Bold', 700)]:
-    out = os.path.join(root, 'vendor', 'fonts', f'qi-hk-{name}.woff2')
-    subprocess.check_call([sys.executable, '-m', 'fontTools.subset', os.path.join(src, f'NotoSerifCJK-{w}.ttc'), '--font-number=4', '--text-file=/tmp/me-zh.txt', '--flavor=woff2', f'--output-file={out}'])
-    print(out, os.path.getsize(out) // 1024, 'KB', len(chars), 'characters')
+# Traditional uses the Hong Kong forms (face 4), Simplified the mainland forms (face 2); both are cut to every Han character the page holds
+for face, tag in [(4, 'hk'), (2, 'sc')]:
+    for w, name in [('Regular', 400), ('Bold', 700)]:
+        out = os.path.join(root, 'vendor', 'fonts', f'qi-{tag}-{name}.woff2')
+        subprocess.check_call([sys.executable, '-m', 'fontTools.subset', os.path.join(src, f'NotoSerifCJK-{w}.ttc'), f'--font-number={face}', '--text-file=/tmp/me-zh.txt', '--flavor=woff2', f'--output-file={out}'])
+        print(os.path.basename(out), os.path.getsize(out) // 1024, 'KB', len(chars), 'characters')

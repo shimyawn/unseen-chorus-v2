@@ -1,12 +1,78 @@
-# Unseen Chorus v2 — Aura & World
+# 氣色 · 기색 · The Colour of Qi
 
-> Everyone has an aura of their own. Come closer and you can see it; come together and it becomes a world.
+> Everybody has their own aura. Come closer and you can see it; come together and it becomes a world.
 
-Two screens, one PC, one Chrome. **Step 1 · Aura** (portrait monitor + webcam): come closer, your clothes are read as one of ten spirits (天干 = five elements × yin/yang), your aura blooms around you, and standing next to someone shows what your two spirits make together. An arrow fills up and shows the way; walk away and your aura flies into **Step 2 · World** (projector): a hand-drawn city where one of the grey people becomes you, in your clothes, with a name made from what you did, doing what you did. Neighbours gather and answer your song, anyone you meet is joined to you by a line of light that acts out your relation, and every few minutes the whole city falls to night for a 15-second song.
+An installation by Shim Yeon (심연) · MFA Creative Media, CityU · CMC, 10 – 18 December 2026. Until 27 Nov the title was CLOSER; before that, Unseen Chorus.
+Folder and window names still say CLOSER on purpose (`scripts/start-mac.command` finds the windows by title).
 
-**This is Version NEW** (branch `version-new`), built on Version B. [VERSIONS.md](VERSIONS.md) says what changed and how to go back to B.
+*This page was brought up to date on 27 Nov 2026, after the mid-term presentation. The day-by-day record is `PROCESS-LOG.md` (one folder up, in `02_design/`).*
 
-## Version NEW in short
+## The four things
+
+| Name | What it is | File |
+|---|---|---|
+| **Aurascope** | The portrait screen with a camera. It shows you your aura and, at the end, your Auravatar. | `aura.html` · `js/camera-new.js`, `js/camera-flow.js`, `js/camera-aura.js` |
+| **Auravatar** | The figure of light your chart gives: one of ten forms, coloured by the whole chart. | `js/figure.js` |
+| **World of Auravatars** | The projection. Grey people become Auravatars as visitors enter; each makes an entrance, meets others at the centre. | `world.html` · `js/world-new-world.js`, `js/roles.js` |
+| **Auradex** | The phone. Before the visit: your Auravatar and your pass. After: your photo and who you met. | `me.html` (before) · `name.html`, `keep.html` (after) |
+
+Words, in English, Korean and Chinese: `docs/GLOSSARY.md`.
+
+## Where it stands (27 Nov)
+
+Decided at and after the mid-term:
+- **Bright by default.** `world.html` opens on paper; `?theme=dark` is the black ground. The Aurascope was already light.
+- **QR first.** Visitors make their Auravatar on their own phone and bring a **pass** — a QR that carries the chart, never the birthday. No network is needed between phone and exhibition PC. Plan: `docs/QR-FIRST.md`.
+- **The venue is open**: a dark room, or the lobby with two TVs (the professor's preference).
+
+Built and working:
+- `me.html` — two lights open the page; English, 繁體, 简体, 한국어; consent before the birthday; the result as an almanac card (name and number, the moving Auravatar, three words, what you do in the world, five elements, who to look for, the Auradex with one of ten filled) ending in the pass. Type is set per language: `docs/TYPE.md`.
+- The Aurascope's reveal: the aura arrives in order inside a round field around the person (own colour, light on the outline, the other energies as blur balls), a few dots of your own colour on the cheeks, the reading two thirds down the screen, then the Auravatar is born from the heart and goes toward the world. While waiting, the camera picture is shown as it is.
+- The world: each newcomer's entrance shows what their stem does and the crowd answers (`js/roles.js`: 癸 darts and parts the crowd, 丙 throws beads of light to sixteen people…). `world.html?demo=30` opens with sample Auravatars.
+- The pre-show film, eighth cut (`preshow.html`, `scripts/render-preshow.py`), the poster (`poster.html`), the title as a transparent logo (`logo.html`).
+
+Not built yet:
+- **The Aurascope does not read a pass.** It still starts with the space bar and the keypad (below). This is the next step of `docs/QR-FIRST.md`.
+- The Auradex does not collect the other nine. The empty places on `me.html` are a promise.
+- The printed notice for visitors; a consent line for people who come without a pass; a date on which the record is deleted.
+- The world's backup still keeps each visitor's three pillars (enough to narrow a birthday to a few days). To change, or to say plainly.
+- `me.html` is not on the internet yet (planned: shimhayeon.com, with a visitor count).
+
+Never seen on real hardware since these changes: a real face at the Aurascope, a real phone on `me.html`, the exhibition PC's frame time.
+
+## Run
+
+```bash
+python3 scripts/serve.py 8080         # in this folder
+```
+
+| Page | What |
+|---|---|
+| `http://localhost:8080/aura.html` | Aurascope — portrait monitor + webcam (`?sim=1&pad=1` for a simulated person and the keyboard as keypad) |
+| `http://localhost:8080/world.html` | World of Auravatars — projector (`?demo=30` sample crowd · `?theme=dark` · N = a random arrival) |
+| `http://localhost:8080/me.html` | the phone page before the visit |
+| `http://localhost:8080/admin.html` | operator page (never shown to visitors) |
+| `http://localhost:8080/preshow.html` · `poster.html` · `logo.html` | the film (click for sound), the poster, the title lockup |
+
+Both exhibition windows must be in the **same** Chrome profile. Operator keys: `docs/OPERATOR-KEYS.md`. Running a day: `docs/OPERATIONS-NEW.md`.
+
+## Privacy
+
+- No video, skin tone or voice is written to disk or leaves the computer. The birthday is used to work out the chart and is not kept; with a pass it never leaves the visitor's phone.
+- One photo per visitor is kept in the exhibition's record (`data/`, never in git, never reachable from phones) and can be deleted from the phone. `admin.html` can turn the keeping off.
+- `data/` is not to be opened, copied or shared when working on the code.
+
+## Documents
+
+`docs/QR-FIRST.md` the new way in · `docs/GLOSSARY.md` the words · `docs/TYPE.md` type on the phone page · `docs/CAMERA-NEW.md`, `docs/WORLD-NEW.md` how the two screens work · `docs/CHEMISTRY-LOGIC.md` pairs · `docs/PRESHOW-CRAFT.md`, `docs/PRESHOW-STORYBOARD.md` the film · `docs/WEB-MAPPING.md` projection mapping in the browser · `VERSIONS.md` how to go back · `CLAUDE.md` working rules.
+
+Tests: `node tests/pass.test.mjs`, `node tests/world-new.test.mjs`, and the others in `tests/`.
+
+---
+
+*What follows describes the build before 27 Nov (Version NEW with the keypad). It is still how the Aurascope starts today.*
+
+## Version NEW in short (9 – 20 Nov)
 
 - **The poster's world.** Paper `#F6F4EF`, fine soft particles, one palette for the ten spirits. Type: Instrument Serif italic for the voice, IBM Plex Mono for small labels, Inter.
 - **A birthday becomes three pillars.** Year, month and day, plus the solar term of birth (`js/saju.js`). The hour is not asked. Stems are the person and what they carry: the self, one hand (month stem), the other hand (the useful element), something worn (year stem). Branches are the surroundings, and the solar term is the ground. On the camera screen the face is always clear.

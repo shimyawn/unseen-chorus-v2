@@ -73,7 +73,9 @@ const FATE = {
     EL: { wood: '나무(木)', fire: '불(火)', earth: '흙(土)', metal: '쇠(金)', water: '물(水)' }, SP: { 甲: '큰 나무', 乙: '꽃 피는 덩굴', 丙: '태양', 丁: '촛불', 戊: '산', 己: '정원', 庚: '바위', 辛: '보석', 壬: '바다', 癸: '비' } },
   zh: { you: (el, sp) => `你是${el}——${sp}。`, wood: '所以不斷生長、讓理想開花，是你的天命。', fire: '所以照亮世界、溫暖靠近你的人，是你的天命。',
     earth: '所以穩穩站住、成為別人腳下的土地，是你的天命。', metal: '所以辨明真實、守住自己的光，是你的天命。', water: '所以不停流動、在任何地方找到出路，是你的天命。',
-    EL: { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' }, SP: { 甲: '大樹', 乙: '開花的藤', 丙: '太陽', 丁: '燭火', 戊: '高山', 己: '田園', 庚: '岩石', 辛: '寶石', 壬: '大海', 癸: '雨' } },
+    EL: { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' }, SP: { 甲: '大樹', 乙: '開花的藤', 丙: '太陽', 丁: '燭火', 戊: '高山', 己: '田園', 庚: '岩石', 辛: '寶石', 壬: '大海', 癸: '雨' } },  cn: { you: (el, sp) => `你是${el}——${sp}。`, wood: '所以不断生长、让理想开花，是你的天命。', fire: '所以照亮世界、温暖靠近你的人，是你的天命。',
+    earth: '所以稳稳站住、成为别人脚下的土地，是你的天命。', metal: '所以辨明真实、守住自己的光，是你的天命。', water: '所以不停流动、在任何地方找到出路，是你的天命。',
+    EL: { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' }, SP: { 甲: '大树', 乙: '开花的藤', 丙: '太阳', 丁: '烛火', 戊: '高山', 己: '田园', 庚: '岩石', 辛: '宝石', 壬: '大海', 癸: '雨' } },   // 27 Nov: Simplified, for readers from the mainland (me.html)
 };
 /** → { you: 'You are Wood — a great tree.', so: 'So it is your nature to …' } */
 export function fateLine(stem, lang = 'en') { if (!SAJU.STEMS.includes(stem)) return null; const L = FATE[lang] || FATE.en, el = SAJU.stemEl(stem); return { you: L.you(L.EL[el], L.SP[stem]), so: L[el] }; }

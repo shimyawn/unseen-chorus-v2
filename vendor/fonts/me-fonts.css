@@ -9,3 +9,5 @@
 @font-face{ font-family:"Gowun Batang"; font-style:normal; font-weight:700; font-display:swap; src:url(gowun-batang-korean-700-normal.woff2) format("woff2"); unicode-range:U+1100-11FF,U+3130-318F,U+A960-A97F,U+AC00-D7AF; }
 @font-face{ font-family:"Qi HK"; font-style:normal; font-weight:400; font-display:swap; src:url(qi-hk-400.woff2) format("woff2"); unicode-range:U+2E80-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF; }
 @font-face{ font-family:"Qi HK"; font-style:normal; font-weight:700; font-display:swap; src:url(qi-hk-700.woff2) format("woff2"); unicode-range:U+2E80-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF; }
+@font-face{ font-family:"Qi SC"; font-style:normal; font-weight:400; font-display:swap; src:url(qi-sc-400.woff2) format("woff2"); unicode-range:U+2E80-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF; }
+@font-face{ font-family:"Qi SC"; font-style:normal; font-weight:700; font-display:swap; src:url(qi-sc-700.woff2) format("woff2"); unicode-range:U+2E80-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF; }
