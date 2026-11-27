@@ -790,11 +790,14 @@ const E0 = .34, EG = .15, eK = i => ease(clamp((revealK() - E0 - i * EG) / .1));
 function blush(c, x, y, r, a){ if (a <= .01) return; g.save(); g.globalCompositeOperation = 'soft-light'; dot(g, c, x, y, r, a, .05); g.globalCompositeOperation = 'source-over'; dot(g, lt(c, 6), x, y, r, a * .62, .04); g.restore(); }
 function drawBlush(p, F, ts, out, faces){ const E = energiesOf(p.r), R0 = p.bw || 220 * u, f = p.face, hy = p.heart ? p.heart[1] : p.cy, w = (i, m) => Math.sin(ts * (.5 + m * .13) + i * 2.1 + m) * 14 * u;
   E.forEach((e, i) => { const a = eK(i) * out; if (a <= .01) return; const A = [];
-    if (i === 0 && f) A.push([f.x - f.rx * .62, f.y + f.ry * .3, f.rx * .6, .75], [f.x + f.rx * .62, f.y + f.ry * .3, f.rx * .6, .75], [p.cx - R0 * 1.25, hy + R0 * .9, R0 * .55, .8]);
-    else if (i === 1 || (i === 0 && !f)) A.push([p.cx - R0 * .66, hy - R0 * .42, R0 * .46, .8], [p.cx + R0 * .66, hy - R0 * .42, R0 * .46, .8]);
+    if (i === 0) A.push([p.cx - R0 * 1.25, hy + R0 * .9, R0 * .55, .8], [p.cx + R0 * 1.3, hy - R0 * .2, R0 * .42, .75]);
+    else if (i === 1) A.push([p.cx - R0 * .66, hy - R0 * .42, R0 * .46, .8], [p.cx + R0 * .66, hy - R0 * .42, R0 * .46, .8]);
     else if (i === 2) A.push([p.cx - R0 * 1.12, hy + R0 * .25, R0 * .56, .85], [p.cx + R0 * 1.12, hy + R0 * .1, R0 * .5, .85]);
     else A.push([p.cx + R0 * 1.3, hy - R0 * 1.05, R0 * .5, .85], [p.cx - R0 * 1.35, hy - R0 * .55, R0 * .42, .8], [p.cx + R0 * 1.2, hy + R0 * 1.0, R0 * .5, .75]);   // off to the sides, never a pair above the head
-    A.forEach(([x, y, r, k], m) => { const cheek = i === 0 && f && m < 2; blush(e.c, x + (cheek ? 0 : w(i, m)), y + (cheek ? 0 : w(i + 3, m)), r * (.7 + .3 * eK(i)) * (1 + .05 * Math.sin(ts * 1.1 + i + m)), a * k); }); });
+    A.forEach(([x, y, r, k], m) => { const cheek = false; blush(e.c, x + (cheek ? 0 : w(i, m)), y + (cheek ? 0 : w(i + 3, m)), r * (.7 + .3 * eK(i)) * (1 + .05 * Math.sin(ts * 1.1 + i + m)), a * k); }); });
+  // (27 Nov 15:20, Hayeon: "왜 화장같아졌어? 내 아우라 컬러로 블러셔 점이 여러 개 볼에 찍히는 감성 좋았는데") the cheeks: a few small twinkling dots in the person's own colour, as on 9 Nov — no patch of colour
+  if (f){ const kS = ease(clamp((revealK() - .14) / .2)) * out, c = ST[p.r.stem], col = lt(c[1], 4), r = rng((p.id + 2) * 77); for (const sd of [-1, 1]){ const bx = f.x + sd * f.rx * .52, by = f.y + f.ry * .22;
+      for (let i = 0; i < 5; i++){ const ox = (r() - .5) * f.rx * .38, oy = (r() - .5) * f.ry * .16, tw = .75 + .25 * Math.sin(ts * 1.6 + i * 2 + sd); dot(g, col, bx + ox, by + oy, f.rx * (.06 + r() * .045), .8 * kS * tw, .18); } } }
   // what is arriving, in one small line at the foot: the screen stays the person's
   if (flow.state === 'reveal'){ const rK = revealK(), names = [['your own colour', ST[p.r.stem][0]], ...E.map(e => [e.label, e.c])], starts = [0, ...E.map((_, i) => E0 + i * EG)], n = Math.max(0, starts.filter(v => rK >= v).length - 1), t0 = starts[n], t1 = starts[n + 1] ?? 1, k = ease(clamp((rK - t0) / .04)) * (1 - ease(clamp((rK - t1 + .03) / .03)));
     if (k > .01 && flow.session.length === 1){ const x = X(), y = Y(1720); dot(g, names[n][1], x + 22 * u, y - 16 * u, 34 * u, k, .1); mono(g, `${n + 1} / ${names.length}`, x + 70 * u, y - 44 * u, 18 * u, .6 * k); voice(g, names[n][0], x + 68 * u, y, 54 * u, k); } } }
