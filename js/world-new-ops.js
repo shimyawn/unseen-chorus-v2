@@ -147,7 +147,8 @@ export function startWorld() {
   // projectors wash colour out: a little lift, done by the GPU (10:41); ?grade=0 turns it off
   // the dark theme for projection (19 Nov): black ground, the colours at full strength
   // (19 Nov 02:18: the world's dark is the point) dark by default; ?theme=light for the paper
-  const dark = QS.get('theme') !== 'light'; setDark(dark); if (dark) { document.documentElement.style.background = document.body.style.background = '#040508'; }
+  // (27 Nov 16:55, Hayeon after the mid-term: most of the room preferred the bright picture, in the dark too) bright paper by default; ?theme=dark for the black ground
+  const dark = QS.get('theme') === 'dark'; setDark(dark); if (dark) { document.documentElement.style.background = document.body.style.background = '#040508'; }
   initWebMap(cv);   // projection mapping in the browser (Shift+Option+M) — js/web-map.js, 20 Nov
   const grade = QS.get('grade') !== '0'; if (grade) cv.style.filter = dark ? 'saturate(1.3) contrast(1.08) brightness(1.06)' : 'saturate(1.25) contrast(1.05)'; world.setClearPaper(grade);
   const g0 = cv.getContext('2d'); const started = performance.now();
