@@ -811,6 +811,13 @@ function auravatar(p, F, ts, out){ const st = flow.state; if (!['card', 'walk', 
     x = lerp(sx, edge, go * go * (3 - 2 * go)); lift = moving ? Math.sin(ph * Math.PI) * hs * .3 : Math.abs(Math.sin(wt * 3)) * hs * .1; squash = moving ? 1 + .14 * Math.sin(ph * Math.PI) - .1 * (ph < .12 ? 1 : 0) : 1; lean = side * (moving ? .16 : .1 * Math.sin(wt * 2.4));
     if (st === 'cool'){ const k = ease(clamp(flow.t / 1.2)); x += side * hs * 1.6 * k; al *= 1 - k * .3; } }
   g.save(); g.globalAlpha = al; drawBody(g, F, x, y, S, ts, { pool: .7 * e, core: 1.25, lean, lift, squash }); g.restore(); }
+// (27 Nov 15:27, Hayeon: "사람 윤곽 주변 경계선이 더 풀어져서 멀멀한 블러 느낌 … 네모가 아닌 원형으로") the person's outline is cut out of the light with a blurred
+// mask, so colour melts into the edge instead of stopping at a line; and the colour is a big round aura around each person, fading out, not the whole screen
+const softC = document.createElement('canvas'), softG = softC.getContext('2d'), roundC = document.createElement('canvas'), roundG = roundC.getContext('2d'); let softAt = -1;
+function softMask(fw, fh, ts){ if (softC.width !== fw || softC.height !== fh){ softC.width = fw; softC.height = fh; softAt = -1; } if (ts - softAt < .07) return softC; softAt = ts;
+  softG.setTransform(1, 0, 0, 1, 0, 0); softG.globalCompositeOperation = 'copy'; softG.filter = `blur(${Math.round(4 + 13 * u)}px)`; softG.drawImage(maskQ, 0, 0, fw, fh); softG.filter = 'none'; softG.globalCompositeOperation = 'source-over'; return softC; }
+const auraBox = (p, grow = 1) => { const R0 = p.bw || 220 * u; return [p.cx, p.cy - R0 * .2, R0 * 2.35 * grow, R0 * 2.95 * grow]; };
+const auraK = (x, y, rev) => { let k = 0; for (const p of rev){ const [cx, cy, rx, ry] = auraBox(p), d = Math.hypot((x - cx) / rx, (y - cy) / ry); k = Math.max(k, clamp((1.02 - d) / .5)); } return k; };
 function drawLight(P, ts, dt){
   const fw = Math.round(W / 2), fh = Math.round(H / 2); if (fxCv.width !== fw || fxCv.height !== fh){ fxCv.width = fxOut.width = fw; fxCv.height = fxOut.height = fh; }
   const rev = P.filter(p => p.layers && p.stem), k0 = clamp(revealK() / .5), f = fxG, s = .5;
@@ -838,7 +845,8 @@ function drawLight(P, ts, dt){
     for (let i = 0; i < 5 && E.length; i++){ const e = E[(Math.random() * E.length) | 0]; sky.push({ x: e[0], y: e[1], vx: e[2] * 30 * u + (Math.random() - .5) * 20 * u, vy: e[3] * 20 * u - (30 + Math.random() * 50) * u, life: 0, max: 1.2 + Math.random() * 1.8, c: pal[(Math.random() * pal.length) | 0], r: (2 + Math.random() * 4) * u, spark: true }); } }
   f.setTransform(1, 0, 0, 1, 0, 0);
   // people stay clear: the light is behind them, and streams out from behind as they move
-  fxOutG.globalCompositeOperation = 'copy'; fxOutG.drawImage(fxCv, 0, 0); fxOutG.globalCompositeOperation = 'destination-out'; fxOutG.drawImage(maskQ, 0, 0, fw, fh); clearFaces(fxOutG, P, .5); fxOutG.globalCompositeOperation = 'source-over';
+  const sm = softMask(fw, fh, ts);
+  fxOutG.globalCompositeOperation = 'copy'; fxOutG.drawImage(fxCv, 0, 0); fxOutG.globalCompositeOperation = 'destination-out'; fxOutG.drawImage(sm, 0, 0, fw, fh); clearFaces(fxOutG, P, .5); fxOutG.globalCompositeOperation = 'source-over';
   // a faint dusk over the room so the light reads on a bright camera picture
   // the whole picture takes the person's colour, softly (the sketches' pastel wash); people keep most of their own colour
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -847,7 +855,11 @@ function drawLight(P, ts, dt){
     if (srt.length === 1 || !srt.every(p => p.r.fig)){ wg.fillStyle = srt[0].r.fig ? cs(srt[0].r.fig) : hsl(...srt[0].r.pal[1]); }
     else { srt.forEach(p => gr.addColorStop(clamp(p.cx / W, .02, .98), cs(p.r.fig))); wg.fillStyle = gr; }
     wg.fillRect(0, 0, fw, fh); const v = wg.createLinearGradient(0, 0, 0, fh); v.addColorStop(0, 'rgba(255,255,255,.35)'); v.addColorStop(.5, 'rgba(255,255,255,0)'); wg.fillStyle = v; wg.fillRect(0, 0, fw, fh);
-    wg.globalCompositeOperation = 'destination-out'; wg.globalAlpha = .9; wg.drawImage(maskQ, 0, 0, fw, fh); wg.globalAlpha = 1; clearFaces(wg, P, .5);
+    // the round aura: the colour lives inside a soft ellipse around each person and opens outward as it arrives
+    if (roundC.width !== fw || roundC.height !== fh){ roundC.width = fw; roundC.height = fh; } roundG.setTransform(1, 0, 0, 1, 0, 0); roundG.clearRect(0, 0, fw, fh);
+    for (const p of srt){ const [cx, cy, rx, ry] = auraBox(p, (.4 + .6 * kWash) * (1 + .03 * Math.sin(ts * .9 + p.id))); roundG.save(); roundG.translate(cx * .5, cy * .5); roundG.scale(rx * .5, ry * .5); const rg = roundG.createRadialGradient(0, 0, 0, 0, 0, 1); rg.addColorStop(0, 'rgba(0,0,0,1)'); rg.addColorStop(.5, 'rgba(0,0,0,.95)'); rg.addColorStop(.78, 'rgba(0,0,0,.45)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); roundG.fillStyle = rg; roundG.beginPath(); roundG.arc(0, 0, 1, 0, TAU); roundG.fill(); roundG.restore(); }
+    wg.globalCompositeOperation = 'destination-in'; wg.drawImage(roundC, 0, 0);
+    wg.globalCompositeOperation = 'destination-out'; wg.globalAlpha = .9; wg.drawImage(sm, 0, 0, fw, fh); wg.globalAlpha = 1; clearFaces(wg, P, .5);
     // (16:34, Hayeon on the real camera: "안 예쁘고 얼굴이 너무 가려짐") a tint, not a fog: soft-light keeps the room's own contrast, and a thin veil of colour on top
     g.globalCompositeOperation = 'soft-light'; g.globalAlpha = .85 * lightOn * kWash; g.drawImage(tintC, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.globalAlpha = .16 * lightOn * kWash; g.drawImage(tintC, 0, 0, W, H); }
   g.globalAlpha = 1; g.imageSmoothingQuality = 'high'; g.drawImage(fxOut, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.restore();
@@ -858,7 +870,8 @@ function drawLight(P, ts, dt){
   for (let i = sky.length - 1; i >= 0; i--){ const z = sky[i]; z.life += dt; if (z.life > z.max || (!rev.length && !z.spark && z.life > 1)){ sky.splice(i, 1); continue; }
     z.x += (z.vx + Math.sin(ts * .8 + i) * 8 * u) * dt; z.y += z.vy * dt; if (inFace(z.x, z.y, faces)) continue;
     const a = Math.sin(Math.min(1, z.life / z.max) * Math.PI) * (z.spark ? 1 : .7 + .3 * Math.sin(ts * 3 + (z.tw || 0))) * k0;
-    dot(g, lt(z.c, 8), z.x, z.y, z.r * 2.6, .35 * a, .05); dot(g, lt(z.c, 20), z.x, z.y, z.r, a, .45); }
+    const ak = z.spark ? 1 : auraK(z.x, z.y, rev); if (ak <= .01) continue;   // the drifting lights belong to the round aura too
+    dot(g, lt(z.c, 8), z.x, z.y, z.r * 2.6, .35 * a * ak, .05); dot(g, lt(z.c, 20), z.x, z.y, z.r, a * ak, .45); }
   // each person's figure of light sits above their head like a crown (the sketches), with its core glowing; bubbles drift around; the ring's front half crosses the chest
   rev.forEach((p, pi) => { const F = p.r.fig, out = (p.out ?? 1) * k0, R0 = p.bw || 220 * u; if (!F) return;
     drawBlush(p, F, ts, out, faces); auravatar(p, F, ts, p.out ?? 1);
