@@ -152,6 +152,8 @@ export function startWorld() {
   const grade = QS.get('grade') !== '0'; if (grade) cv.style.filter = dark ? 'saturate(1.3) contrast(1.08) brightness(1.06)' : 'saturate(1.25) contrast(1.05)'; world.setClearPaper(grade);
   const g0 = cv.getContext('2d'); const started = performance.now();
   if (QS.get('script') === '1') scripted();
+  // (27 Nov 14:04, Hayeon: "아무도 없을 때의 작품이 안 예뻐") ?demo=N opens the world with N sample Auravatars made from generated charts — no visitor data — so an empty room can be shown full
+  else if (+QS.get('demo') > 0) world.reset({ seed: Date.now() % 100000, residents: Math.min(60, +QS.get('demo')) });
   else if (QS.get('fresh') === '1' || !world.restoreSnapshot()) world.reset({ seed: Date.now() % 100000 });
   if (QS.has('debug')) world.dbg.on = true;
   const fpsCap = QS.get('fps') === '0' ? 0 : 1000 / 61;
