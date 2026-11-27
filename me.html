@@ -5,82 +5,107 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F4EF">
 <title>氣色 The Colour of Qi — meet your Auravatar</title>
+<meta property="og:title" content="氣色 The Colour of Qi — everybody has their own aura">
+<meta property="og:description" content="Your birthday, read through the five elements, becomes an Auravatar. Meet yours, then bring it to the Aurascope — CMC, CityU, 10–18 Dec 2026.">
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
-<!-- 27 Nov (Hayeon, after the mid-term: "QR 먼저 … 생년월일을 입력하면 내 아우라바타가 나오는 웹사이트를 만들어서 사전 배포할 수도 있고 전시 현장에
-     배너로 QR 둘 수도 있으니까"). docs/QR-FIRST.md. This page stands alone: it works out the chart in the browser (js/saju.js), draws the
-     Auravatar (js/figure.js) and a pass (js/pass.js) that the Aurascope's camera reads. The birthday is used once and never stored or sent. -->
+<!-- 27 Nov (Hayeon, after the mid-term): QR first — docs/QR-FIRST.md. This page stands alone: it works out the chart in the browser (js/saju.js),
+     draws the Auravatar (js/figure.js) and a pass (js/pass.js) that the Aurascope's camera reads. The birthday is used once, never stored or sent.
+     Second pass, 17:06 (Hayeon: "딱 접속하면 두 개의 그라데이션 빛이 샤르르 열리면서 Everybody has their own aura … 영어/중국어/한국어 … 유형테스트나
+     감성 사주사이트도 참고"): two lights open the page; EN · 中文 · 한국어; the result reads like a type card — a name, three words, what you do in the
+     world (js/roles.js, the same act the wall plays), who feeds you, your place in the Auradex — and ends in the pass. -->
 <style>
-  :root{ --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.62); --line:rgba(20,24,36,.16); }
-  *{ box-sizing:border-box; } html,body{ margin:0; background:var(--paper); color:var(--ink); font-family:Inter,"Noto Sans KR",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
-  main{ max-width:520px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top)) 22px calc(40px + env(safe-area-inset-bottom)); }
-  .mark{ display:flex; align-items:baseline; gap:12px; font:500 11px "IBM Plex Mono",monospace; letter-spacing:.16em; }
-  .mark b{ font:700 26px "Qi Title","Noto Serif KR",serif; letter-spacing:.08em; }
-  h1{ font:italic 400 44px/1.05 "Instrument Serif",Georgia,serif; margin:34px 0 14px; } h2{ font:italic 400 30px/1.12 "Instrument Serif",Georgia,serif; margin:0 0 10px; }
-  p{ font-size:16px; line-height:1.5; margin:0 0 12px; } .soft{ color:var(--soft); } .mono{ font:500 11px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); }
-  ul.notice{ list-style:none; padding:16px 0 4px; margin:18px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); } ul.notice li{ font-size:14.5px; line-height:1.45; padding:0 0 12px 18px; position:relative; }
-  ul.notice li::before{ content:""; position:absolute; left:2px; top:.55em; width:6px; height:6px; border-radius:50%; background:var(--ink); opacity:.5; }
-  button,.btn{ appearance:none; border:0; font:600 16px Inter,sans-serif; border-radius:999px; padding:15px 26px; background:var(--ink); color:var(--paper); cursor:pointer; }
-  button.ghost{ background:none; color:var(--ink); border:1px solid var(--line); } button.link{ background:none; color:var(--soft); padding:10px 0; font-weight:400; font-size:14px; text-decoration:underline; }
-  .acts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
-  .date{ display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:10px; margin:18px 0 6px; } label{ display:block; }
-  label span{ display:block; font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); margin-bottom:6px; }
-  input,select{ width:100%; font:500 22px "IBM Plex Mono",monospace; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:12px; padding:13px 12px; -webkit-appearance:none; appearance:none; }
-  input.name{ font:italic 22px "Instrument Serif",Georgia,serif; } .err{ color:#b3261e; font-size:14px; min-height:20px; }
-  canvas#fig{ width:100%; height:auto; display:block; border-radius:6px; box-shadow:0 1px 0 rgba(20,24,36,.06), 0 18px 40px -22px rgba(20,24,36,.35); }
-  .bar{ display:flex; height:10px; border-radius:5px; overflow:hidden; margin:16px 0 6px; } .bar i{ display:block; height:100%; transition:flex-grow 1.2s cubic-bezier(.2,.8,.2,1); flex:0 0 auto; flex-grow:0; }
-  .els{ display:grid; grid-template-columns:repeat(5,1fr); font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.08em; color:var(--soft); }
-  .pass{ margin:30px 0 8px; padding:22px; border:1px solid var(--line); border-radius:22px; background:#fff; text-align:center; } .pass canvas{ display:block; margin:14px auto 12px; image-rendering:pixelated; }
-  .pass h2{ margin-bottom:4px; } [hidden]{ display:none !important; } .rise{ animation:rise .7s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(14px); } }
+  :root{ --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.6); --line:rgba(20,24,36,.14); --a:hsl(16 96% 70%); --b:hsl(172 78% 62%); }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; } html,body{ margin:0; background:var(--paper); color:var(--ink); font-family:Inter,"Noto Sans KR","PingFang TC","Noto Sans TC",system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  .lights{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; } .lights i{ position:absolute; left:50%; top:42%; width:92vmin; height:92vmin; margin:-46vmin 0 0 -46vmin; border-radius:50%; filter:blur(46px); mix-blend-mode:multiply; opacity:0; transition:background 1.6s ease, transform 1.8s cubic-bezier(.2,.8,.2,1), opacity 1.2s ease; }
+  .lights .la{ background:radial-gradient(closest-side, var(--a), transparent 72%); transform:scale(.18); } .lights .lb{ background:radial-gradient(closest-side, var(--b), transparent 72%); transform:scale(.18); }
+  body.open .lights i{ opacity:.9; } body.open .lights .la{ transform:translate(-24vmin,-13vmin) scale(1); animation:fa 9s ease-in-out 1.8s infinite alternate; } body.open .lights .lb{ transform:translate(24vmin,14vmin) scale(1); animation:fb 11s ease-in-out 1.8s infinite alternate; }
+  body.calm .lights i{ opacity:.42; } body.calm .lights .la{ transform:translate(-34vmin,-48vmin) scale(1.1); animation:none; } body.calm .lights .lb{ transform:translate(36vmin,40vmin) scale(1.2); animation:none; }
+  body.merge .lights .la, body.merge .lights .lb{ transform:translate(0,0) scale(.8); opacity:1; animation:none; }
+  @keyframes fa{ to{ transform:translate(-18vmin,-20vmin) scale(1.12); } } @keyframes fb{ to{ transform:translate(18vmin,20vmin) scale(.92); } }
+  .grain{ position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.22; mix-blend-mode:multiply; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+  main{ position:relative; z-index:2; max-width:520px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) 22px calc(44px + env(safe-area-inset-bottom)); min-height:100svh; display:flex; flex-direction:column; }
+  header{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; } .mark{ display:flex; align-items:baseline; gap:10px; font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.16em; }
+  .mark b{ font:700 24px "Qi Title","Noto Serif KR",serif; letter-spacing:.08em; } .langs{ display:flex; gap:2px; } .langs button{ background:none; border:0; padding:6px 7px; font:500 11px "IBM Plex Mono","Noto Sans KR",monospace; color:var(--soft); border-radius:8px; cursor:pointer; } .langs button.on{ color:var(--ink); background:rgba(20,24,36,.07); }
+  section{ flex:1; display:flex; flex-direction:column; } section[hidden]{ display:none !important; }
+  .serif{ font-family:"Instrument Serif","Noto Serif KR","Songti TC",Georgia,serif; font-style:italic; font-weight:400; } html[lang=ko] .serif, html[lang=zh-Hant] .serif{ font-style:normal; font-family:"Noto Serif KR","Songti TC","Noto Serif TC",serif; letter-spacing:-.01em; }
+  h1{ font-size:46px; line-height:1.04; margin:0 0 14px; } html[lang=ko] h1, html[lang=zh-Hant] h1{ font-size:36px; line-height:1.22; }
+  p{ font-size:16px; line-height:1.55; margin:0 0 12px; } .soft{ color:var(--soft); } .mono{ font:500 10.5px "IBM Plex Mono","Noto Sans KR",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); margin:0; }
+  .hero{ margin-top:auto; padding-top:34vh; } .hero h1 span{ display:inline-block; opacity:0; transform:translateY(16px); filter:blur(6px); transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1), filter .9s ease; } body.open .hero h1 span{ opacity:1; transform:none; filter:none; }
+  .late{ opacity:0; transform:translateY(10px); transition:opacity .8s ease 2.1s, transform .8s ease 2.1s; } body.open .late{ opacity:1; transform:none; }
+  button.go,.go{ appearance:none; border:0; font:600 16px Inter,"Noto Sans KR",sans-serif; border-radius:999px; padding:16px 28px; background:var(--ink); color:var(--paper); cursor:pointer; } button.ghost{ appearance:none; background:rgba(255,255,255,.55); color:var(--ink); border:1px solid var(--line); font:600 15px Inter,"Noto Sans KR",sans-serif; border-radius:999px; padding:14px 22px; cursor:pointer; }
+  button.link{ background:none; border:0; color:var(--soft); padding:12px 0; font:400 13.5px Inter,"Noto Sans KR",sans-serif; text-decoration:underline; cursor:pointer; text-align:left; } .acts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; align-items:center; }
+  .sheet{ background:rgba(255,255,255,.66); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid var(--line); border-radius:24px; padding:22px 20px; margin-top:22px; }
+  ul.notice{ list-style:none; padding:0; margin:14px 0 4px; } ul.notice li{ font-size:14.5px; line-height:1.45; padding:0 0 11px 18px; position:relative; } ul.notice li::before{ content:""; position:absolute; left:2px; top:.55em; width:6px; height:6px; border-radius:50%; background:var(--ink); opacity:.45; }
+  details{ font-size:13.5px; color:var(--soft); } details summary{ cursor:pointer; padding:6px 0; } details p{ font-size:13.5px; }
+  .date{ display:grid; grid-template-columns:1.25fr 1.2fr .9fr; gap:10px; margin:22px 0 6px; } label{ display:block; } label span{ display:block; font:500 10px "IBM Plex Mono","Noto Sans KR",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); margin-bottom:6px; }
+  input,select{ width:100%; font:500 21px "IBM Plex Mono","Noto Sans KR",monospace; color:var(--ink); background:rgba(255,255,255,.8); border:1px solid var(--line); border-radius:14px; padding:14px 12px; -webkit-appearance:none; appearance:none; outline:none; } input:focus,select:focus{ border-color:var(--ink); }
+  input.name{ font:italic 22px "Instrument Serif","Noto Serif KR",Georgia,serif; } .err{ color:#b3261e; font-size:14px; min-height:20px; margin-top:8px; }
+  #s3{ justify-content:center; text-align:center; } #s3 p{ font-size:26px; line-height:1.25; margin:0 0 10px; opacity:0; transform:translateY(8px); transition:opacity .6s ease, transform .6s ease; } #s3 p.on{ opacity:1; transform:none; } #s3 p.done{ opacity:.35; }
+  .no{ display:flex; justify-content:space-between; align-items:baseline; margin-top:26px; } canvas#fig{ width:100%; height:auto; display:block; border-radius:8px; box-shadow:0 1px 0 rgba(20,24,36,.06), 0 22px 44px -24px rgba(20,24,36,.4); margin-top:12px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px; } .chips span{ font:500 13px Inter,"Noto Sans KR",sans-serif; padding:7px 13px; border-radius:999px; background:rgba(255,255,255,.7); border:1px solid var(--line); }
+  .blk{ margin-top:30px; padding-top:18px; border-top:1px solid var(--line); } .blk h2{ font-size:28px; line-height:1.14; margin:8px 0 8px; } html[lang=ko] .blk h2, html[lang=zh-Hant] .blk h2{ font-size:23px; line-height:1.34; }
+  .bar{ display:flex; height:10px; border-radius:5px; overflow:hidden; margin:14px 0 8px; background:rgba(20,24,36,.06); } .bar i{ display:block; height:100%; flex:0 0 auto; flex-grow:0; transition:flex-grow 1.3s cubic-bezier(.2,.8,.2,1); }
+  .els{ display:grid; grid-template-columns:repeat(5,1fr); font:500 10.5px "IBM Plex Mono","Noto Sans KR",monospace; letter-spacing:.04em; color:var(--soft); line-height:1.5; }
+  .rel{ display:grid; grid-template-columns:auto 1fr; gap:10px 14px; align-items:center; margin-top:12px; } .rel i{ width:34px; height:34px; border-radius:50%; display:block; filter:blur(1.5px); } .rel b{ display:block; font:600 15px Inter,"Noto Sans KR",sans-serif; } .rel small{ font-size:13.5px; color:var(--soft); }
+  .dex{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-top:14px; } .dex div{ aspect-ratio:1; border-radius:16px; border:1px dashed var(--line); display:grid; place-items:center; font:500 15px "Qi Title","Noto Serif KR",serif; color:rgba(20,24,36,.28); position:relative; overflow:hidden; }
+  .dex div.me{ border:1px solid var(--ink); color:var(--ink); } .dex div.me::before{ content:""; position:absolute; inset:-20%; background:radial-gradient(closest-side, var(--a), transparent 70%); opacity:.7; } .dex div span{ position:relative; }
+  .pass{ margin:30px 0 8px; padding:24px 20px; border:1px solid var(--line); border-radius:26px; background:#fff; text-align:center; box-shadow:0 22px 44px -28px rgba(20,24,36,.35); } .pass canvas{ display:block; margin:14px auto 12px; image-rendering:pixelated; } .pass h2{ font-size:30px; margin:6px 0 0; }
+  .rise{ animation:rise .8s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(16px); } }
+  @media (prefers-reduced-motion: reduce){ *{ transition-duration:.01s !important; animation:none !important; } }
 </style>
 </head>
 <body>
+<div class="lights"><i class="la"></i><i class="lb"></i></div><div class="grain"></div>
 <main>
-  <div class="mark"><b>氣色</b><span>THE COLOUR OF QI</span></div>
+  <header><div class="mark"><b>氣色</b><span>THE COLOUR OF QI</span></div><div class="langs"><button data-l="en">EN</button><button data-l="zh">中文</button><button data-l="ko">한국어</button></div></header>
 
-  <section id="s1" class="rise">
-    <h1>Everybody has their own aura.<br>Meet yours.</h1>
-    <p>氣色 The Colour of Qi is an installation by Shim Yeon. It reads the day you were born through the five elements of saju (四柱 · 五行) and gives the aura it finds a shape: your <i>Auravatar</i>.</p>
-    <p class="soft">Make it here, then bring it to the Aurascope at CMC, City University of Hong Kong, 10 – 18 December 2026.</p>
-    <ul class="notice">
-      <li>Your birthday is used once, on this phone, to work out your chart. It is not stored and not sent anywhere.</li>
-      <li>This page keeps your chart and the name you choose on this phone only, so your pass is here when you arrive. <i>Forget me</i> erases it.</li>
-      <li>At the exhibition a camera is running. Its picture is shown on the screen and is not recorded.</li>
-      <li>If you take part there, one photo is taken at the click and kept in the exhibition’s record on the exhibition computer. You can delete it from your phone at any time.</li>
-      <li>Kept in that record: the photo, your chosen name, your chart’s spirit, the colour of your clothes, the time. Nothing is put on the internet.</li>
-    </ul>
-    <div class="acts"><button id="agree" type="button">I agree — begin</button><button id="no" class="ghost" type="button">No thanks</button></div>
-    <p id="noMsg" class="soft" style="margin-top:16px" hidden>That is fine. At the exhibition you can still stand in front of the Aurascope and it will read the colours you wear — no birthday, no phone.</p>
+  <section id="s0">
+    <div class="hero">
+      <h1 class="serif" id="heroH"></h1>
+      <div class="late"><p data-t="heroP"></p><div class="acts"><button class="go" id="start" data-t="start"></button><span class="mono" data-t="heroMeta"></span></div></div>
+    </div>
+  </section>
+
+  <section id="s1" hidden>
+    <div style="margin-top:auto">
+      <h1 class="serif" data-t="agreeH"></h1>
+      <div class="sheet"><p class="mono" data-t="noticeK"></p><ul class="notice"><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li></ul>
+        <details><summary data-t="moreS"></summary><p data-t="n4"></p><p data-t="n5"></p></details></div>
+      <div class="acts"><button class="go" id="agree" data-t="agree"></button><button class="ghost" id="no" data-t="no"></button></div>
+      <p id="noMsg" class="soft" style="margin-top:16px" hidden data-t="noMsg"></p>
+    </div>
   </section>
 
   <section id="s2" hidden>
-    <h1>When were you born?</h1>
-    <p class="soft">The solar (Gregorian) date. Only the day matters, not the hour.</p>
-    <div class="date">
-      <label><span>Year</span><input id="y" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1995" autocomplete="off"></label>
-      <label><span>Month</span><select id="m"></select></label>
-      <label><span>Day</span><select id="d"></select></label>
+    <div style="margin-top:auto">
+      <p class="mono" data-t="step1"></p>
+      <h1 class="serif" data-t="bornH" style="margin-top:8px"></h1>
+      <p class="soft" data-t="bornP"></p>
+      <div class="date"><label><span data-t="yy"></span><input id="y" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1995" autocomplete="off"></label><label><span data-t="mm"></span><select id="m"></select></label><label><span data-t="dd"></span><select id="d"></select></label></div>
+      <label style="margin-top:14px"><span data-t="nameL"></span><input id="nm" class="name" maxlength="12" autocomplete="off"></label>
+      <p id="err" class="err"></p>
+      <div class="acts"><button class="go" id="read" data-t="read"></button></div>
     </div>
-    <label style="margin-top:16px"><span>A name for your Auravatar (optional)</span><input id="nm" class="name" maxlength="12" placeholder="a quiet lamp" autocomplete="off"></label>
-    <p id="err" class="err"></p>
-    <div class="acts"><button id="read" type="button">Show me my aura</button></div>
   </section>
 
-  <section id="s3" hidden>
-    <p class="mono" id="kicker" style="margin-top:30px">YOUR AURAVATAR</p>
-    <h1 id="title" style="margin-top:8px"></h1>
+  <section id="s3" hidden><p class="serif" data-t="r1"></p><p class="serif" data-t="r2"></p><p class="serif" data-t="r3"></p><p class="serif" data-t="r4"></p></section>
+
+  <section id="s4" hidden>
+    <div class="no"><p class="mono" id="kicker"></p><p class="mono" id="stemK"></p></div>
+    <h1 class="serif" id="title" style="margin-top:8px"></h1>
     <canvas id="fig" width="900" height="1273"></canvas>
-    <p id="you" style="font:italic 26px/1.2 'Instrument Serif',Georgia,serif; margin:22px 0 8px"></p>
+    <p class="serif" id="you" style="font-size:27px; line-height:1.2; margin:22px 0 8px"></p>
     <p id="so" class="soft"></p>
-    <div class="bar" id="bar"></div><div class="els" id="els"></div>
-    <p class="mono" id="pill" style="margin-top:14px"></p>
-    <div class="pass">
-      <p class="mono">YOUR PASS</p>
-      <h2 id="pname"></h2>
-      <canvas id="qr"></canvas>
-      <p style="font-size:14.5px;margin:0">Show this to the Aurascope’s camera.<br><span class="soft">CMC, CityU · 10 – 18 Dec 2026 · turn your screen brightness up</span></p>
-    </div>
-    <div class="acts"><button id="save" type="button">Save my Auravatar</button><button id="again" class="ghost" type="button">Another birthday</button></div>
-    <button id="forget" class="link" type="button">Forget me — erase everything this page kept</button>
+    <div class="chips" id="chips"></div>
+
+    <div class="blk"><p class="mono" data-t="roleK"></p><h2 class="serif" id="role"></h2><p class="soft" data-t="roleP"></p></div>
+    <div class="blk"><p class="mono" data-t="elK"></p><div class="bar" id="bar"></div><div class="els" id="els"></div><p class="mono" id="pill" style="margin-top:12px; text-transform:none; letter-spacing:.06em"></p></div>
+    <div class="blk"><p class="mono" data-t="relK"></p><div class="rel" id="rel"></div></div>
+    <div class="blk"><p class="mono" data-t="dexK"></p><div class="dex" id="dex"></div><p class="soft" style="margin-top:12px; font-size:14.5px" data-t="dexP"></p></div>
+
+    <div class="pass"><p class="mono" data-t="passK"></p><h2 class="serif" id="pname"></h2><canvas id="qr"></canvas><p style="font-size:14.5px;margin:0"><span data-t="passP"></span><br><span class="soft" data-t="passMeta"></span></p></div>
+    <div class="acts"><button class="go" id="save" data-t="save"></button><button class="ghost" id="again" data-t="again"></button></div>
+    <button id="forget" class="link" data-t="forget"></button>
   </section>
 </main>
 <script type="module">
@@ -88,35 +113,92 @@ import { SAJU } from './js/saju.js';
 import { animateFigure } from './js/figure.js';
 import { fateLine } from './js/quest.js';
 import { drawQR } from './js/qr.js';
-import { encodePass, decodePass, cleanPassName, AURA_NAME } from './js/pass.js';
-const $ = id => document.getElementById(id), KEY = 'qi-pass', show = id => { for (const s of ['s1', 's2', 's3']) $(s).hidden = s !== id; $(id).classList.remove('rise'); void $(id).offsetWidth; $(id).classList.add('rise'); scrollTo(0, 0); };
-const store = { get(){ try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set(v){ try { localStorage.setItem(KEY, v); } catch (_) {} }, clear(){ try { localStorage.removeItem(KEY); } catch (_) {} } };
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-$('m').innerHTML = '<option value="">—</option>' + MONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
-$('d').innerHTML = '<option value="">—</option>' + Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
-const EL = [['wood', '木 Wood', '#3FAE6A'], ['fire', '火 Fire', '#E5533D'], ['earth', '土 Earth', '#D9A441'], ['metal', '金 Metal', '#B9BEC6'], ['water', '水 Water', '#3B82C4']], ELHZ = { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' };
-const NOUNS = ['a quiet lamp', 'first frost', 'a river at noon', 'the last bus', 'a paper kite', 'warm bread', 'a blue door', 'slow thunder', 'the long way', 'a small bell'];
-let anim = null;
-function render(pass){ const P = decodePass(pass); if (!P) return false; const { stem, chart, name } = P, el = SAJU.stemEl(stem), fl = fateLine(stem);
-  $('title').textContent = `Aura of ${AURA_NAME[stem]}`; $('kicker').textContent = `YOUR AURAVATAR · ${stem}${ELHZ[el]}`; $('you').textContent = fl.you; $('so').textContent = fl.so;
-  $('pill').textContent = `${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}   born in ${SAJU.TERMS_PLAIN[chart.term.i]}`;
-  const sum = EL.reduce((s, [k]) => s + (chart.balance[k] || 0), 0) || 1; $('bar').innerHTML = EL.map(([k, , c]) => `<i style="background:${c}" data-g="${(chart.balance[k] || 0) / sum}"></i>`).join(''); $('els').innerHTML = EL.map(([k, n]) => `<span>${n.split(' ')[0]} ${n.split(' ')[1]}<br>${Math.round((chart.balance[k] || 0) * 10) / 10}</span>`).join('');
+import { encodePass, decodePass, cleanPassName } from './js/pass.js';
+import { ROLE } from './js/roles.js';
+const $ = id => document.getElementById(id), KEY = 'qi-pass', LKEY = 'qi-lang';
+const ls = { get(k){ try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }, del(k){ try { localStorage.removeItem(k); } catch (_) {} } };
+const T = {
+  en: { hero: ['Everybody', 'has', 'their', 'own', 'aura.'], heroP: 'A colour set on the day you were born. Give it a shape — your Auravatar — and bring it to the Aurascope.', start: 'Meet mine', heroMeta: '1 minute · CMC, CityU · 10 – 18 Dec 2026',
+    agreeH: 'Before your birthday, three things.', noticeK: 'What happens to what you give', n1: 'Your birthday is used once, on this phone, to work out your chart. It is not stored and not sent anywhere.', n2: 'This phone keeps your chart and the name you choose, so your pass is here when you arrive. “Forget me” erases it.', n3: 'At the exhibition a camera is running. Its picture is shown on the screen and is not recorded.',
+    moreS: 'If you take part at the exhibition', n4: 'One photo is taken at the click and kept in the exhibition’s record on the exhibition computer. You can delete it from your phone at any time.', n5: 'Kept in that record: the photo, your chosen name, your chart’s spirit, the colour of your clothes, the time. Nothing is put on the internet.',
+    agree: 'I agree — begin', no: 'No thanks', noMsg: 'That is fine. At the exhibition you can still stand in front of the Aurascope and it will read the colours you wear — no birthday, no phone.',
+    step1: 'Aurascope · step 1 of 2', bornH: 'When were you born?', bornP: 'The solar (Gregorian) date. Only the day matters, not the hour.', yy: 'Year', mm: 'Month', dd: 'Day', nameL: 'A name for your Auravatar (optional)', read: 'Show me my aura', bad: 'That date does not look right — year, month and day, please.',
+    r1: 'Reading the day you were born…', r2: 'Finding the season you were born into…', r3: 'Weighing your five elements…', r4: 'Painting your aura — for you alone.',
+    kicker: 'Your Auravatar', auraOf: n => `Aura of ${n}`, roleK: 'In the world, you', roleP: 'Watch it happen: when your Auravatar steps into the World of Auravatars at the exhibition, this is the first thing it does.',
+    elK: 'Your five elements', bornIn: (p, s) => `${p}   ·   born in ${s}`, relK: 'Who to look for', feeds: 'feeds you', fed: 'grows by you', spark: 'sharpens you', twin: 'your twin', relLine: (a, b) => `${a} · ${b}`,
+    dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your pass', passP: 'Show this to the Aurascope’s camera.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026 · screen brightness up',
+    save: 'Save / share my Auravatar', again: 'Another birthday', forget: 'Forget me — erase everything this page kept' },
+  ko: { hero: ['누구에게나', '자기만의', '아우라가', '있어요.'], heroP: '태어난 날 정해진 나만의 색. 그 색에 형상을 입힌 아우라바타를 만나고, 전시장의 아우라스코프로 데려오세요.', start: '내 아우라 만나기', heroMeta: '1분 · CityU CMC · 12월 10 – 18일',
+    agreeH: '생일을 묻기 전에, 세 가지.', noticeK: '알려 주신 정보는 이렇게 쓰여요', n1: '생일은 이 폰 안에서 사주를 계산하는 데 한 번만 쓰여요. 저장하지 않고, 어디로도 보내지 않아요.', n2: '이 폰에는 사주와 고른 이름만 남아요. 전시장에 왔을 때 패스를 바로 꺼내기 위해서예요. ‘나를 잊어 줘’를 누르면 지워져요.', n3: '전시장에는 카메라가 켜져 있어요. 화면에 비추기만 하고 녹화하지 않아요.',
+    moreS: '전시에 참여하면', n4: '찰칵 하는 순간 사진 한 장이 찍혀 전시 컴퓨터의 기록에 남아요. 폰에서 언제든 지울 수 있어요.', n5: '기록에 남는 것: 사진, 고른 이름, 기운의 종류, 옷 색, 시간. 인터넷에는 아무것도 올라가지 않아요.',
+    agree: '동의하고 시작', no: '괜찮아요', noMsg: '괜찮아요. 전시장에서 아우라스코프 앞에 서기만 해도 입은 옷의 색으로 읽어 드려요. 생일도, 폰도 필요 없어요.',
+    step1: '아우라스코프 · 2단계 중 1', bornH: '언제 태어났나요?', bornP: '양력 날짜로 알려 주세요. 시간은 필요 없어요.', yy: '연', mm: '월', dd: '일', nameL: '아우라바타 이름 (선택)', read: '내 아우라 보기', bad: '날짜가 맞지 않아요. 연, 월, 일을 확인해 주세요.',
+    r1: '태어난 날을 읽는 중…', r2: '태어난 계절을 찾는 중…', r3: '다섯 기운의 무게를 재는 중…', r4: '당신만을 위한 아우라를 그리는 중.',
+    kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
+    elK: '나의 오행', bornIn: (p, s) => `${p}   ·   ${s}에 태어남`, relK: '찾아볼 사람', feeds: '나를 키워 줘요', fed: '내가 키워 줘요', spark: '나를 다듬어 줘요', twin: '나와 닮았어요', relLine: (a, b) => `${a} · ${b}`,
+    dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 패스', passP: '아우라스코프의 카메라에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일 · 화면 밝기를 올려 주세요',
+    save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '나를 잊어 줘 — 이 페이지에 남은 것 모두 지우기' },
+  zh: { hero: ['每個人', '都有', '自己的', '氣色。'], heroP: '出生那天就定下的顏色。讓它有了形狀——你的 Auravatar——再把它帶到展場的 Aurascope 前。', start: '遇見我的氣色', heroMeta: '1 分鐘 · 城大 CMC · 12 月 10 – 18 日',
+    agreeH: '在問生日之前，先說三件事。', noticeK: '你提供的資料會怎樣', n1: '生日只在這部手機上用一次，用來排出你的命盤。不會儲存，也不會傳送到任何地方。', n2: '這部手機只留下命盤和你選的名字，好讓你到場時隨時拿出通行證。按「忘記我」即可清除。', n3: '展場有一部運作中的攝影機，畫面只顯示在螢幕上，不會錄影。',
+    moreS: '如果你在展場參與', n4: '按下快門時會拍一張照片，保存在展覽電腦的記錄裡。你可以隨時用手機刪除。', n5: '記錄內容：照片、你選的名字、命盤的屬性、衣服顏色、時間。不會上載到互聯網。',
+    agree: '同意並開始', no: '不用了', noMsg: '沒關係。到展場時只要站在 Aurascope 前，它會讀你身上的顏色——不用生日，也不用手機。',
+    step1: 'Aurascope · 第 1 步，共 2 步', bornH: '你是哪一天出生的？', bornP: '請用西曆日期。只需要日子，不需要時辰。', yy: '年', mm: '月', dd: '日', nameL: '為你的 Auravatar 取名（可選）', read: '看看我的氣色', bad: '日期好像不對，請檢查年、月、日。',
+    r1: '正在讀你出生的那一天…', r2: '正在找你出生的節氣…', r3: '正在秤你的五行…', r4: '正在畫只屬於你的氣色。',
+    kicker: '你的 Auravatar', auraOf: n => `${n}的氣色`, roleK: '在世界裡，你會', roleP: '親眼看看：在展場，你的 Auravatar 踏進 Auravatar 的世界時，第一件事就是這個。',
+    elK: '你的五行', bornIn: (p, s) => `${p}   ·   生於${s}`, relK: '可以去找的人', feeds: '滋養你', fed: '由你滋養', spark: '磨亮你', twin: '和你相像', relLine: (a, b) => `${a} · ${b}`,
+    dexK: 'Auradex · 10 之 1', dexP: '氣色共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的通行證', passP: '把它給 Aurascope 的攝影機看。', passMeta: '城大 CMC · 12 月 10 – 18 日 · 請調高螢幕亮度',
+    save: '儲存 · 分享我的 Auravatar', again: '換一個生日', forget: '忘記我——清除這個頁面留下的一切' } };
+const SP = { en: { 甲: 'a Great Tree', 乙: 'a Vine in Blossom', 丙: 'the Sun', 丁: 'a Candle Flame', 戊: 'a Mountain', 己: 'a Garden', 庚: 'a Rock', 辛: 'a Jewel', 壬: 'the Ocean', 癸: 'Rain' },
+  ko: { 甲: '큰 나무', 乙: '꽃 피는 덩굴', 丙: '태양', 丁: '촛불', 戊: '산', 己: '정원', 庚: '바위', 辛: '보석', 壬: '바다', 癸: '비' }, zh: { 甲: '大樹', 乙: '開花的藤', 丙: '太陽', 丁: '燭火', 戊: '高山', 己: '田園', 庚: '岩石', 辛: '寶石', 壬: '大海', 癸: '雨' } };
+const WORDS = { en: { 甲: ['upright', 'pioneering', 'keeps growing'], 乙: ['supple', 'finds a way', 'makes things bloom'], 丙: ['generous', 'bright', 'seen from far'], 丁: ['warm', 'attentive', 'lights one person at a time'], 戊: ['steady', 'trusted', 'holds the ground'], 己: ['nurturing', 'patient', 'raises what is planted'], 庚: ['direct', 'decisive', 'cuts to the truth'], 辛: ['refined', 'exact', 'keeps its shine'], 壬: ['wide', 'restless', 'carries everything along'], 癸: ['quiet', 'perceptive', 'soaks in'] },
+  ko: { 甲: ['곧음', '개척', '쉬지 않고 자람'], 乙: ['유연함', '길을 찾아냄', '꽃 피움'], 丙: ['넉넉함', '밝음', '멀리서도 보임'], 丁: ['따뜻함', '세심함', '한 사람씩 밝힘'], 戊: ['듬직함', '믿음', '자리를 지킴'], 己: ['보살핌', '기다림', '심은 것을 키움'], 庚: ['직진', '결단', '진실을 가름'], 辛: ['섬세함', '정확함', '빛을 잃지 않음'], 壬: ['넓음', '멈추지 않음', '모두 실어 감'], 癸: ['고요함', '눈썰미', '스며듦'] },
+  zh: { 甲: ['挺直', '開路', '不停生長'], 乙: ['柔韌', '總能找到路', '讓事物開花'], 丙: ['慷慨', '明亮', '遠遠就看見'], 丁: ['溫暖', '細心', '一次照亮一個人'], 戊: ['穩重', '可靠', '守住大地'], 己: ['滋養', '耐心', '把種下的養大'], 庚: ['直接', '果斷', '切中真相'], 辛: ['精緻', '準確', '保持光澤'], 壬: ['寬廣', '不停歇', '帶著一切前行'], 癸: ['安靜', '敏銳', '慢慢滲入'] } };
+const EL = [['wood', '木', { en: 'Wood', ko: '나무', zh: '木' }, '#3FAE6A'], ['fire', '火', { en: 'Fire', ko: '불', zh: '火' }, '#E5533D'], ['earth', '土', { en: 'Earth', ko: '흙', zh: '土' }, '#D9A441'], ['metal', '金', { en: 'Metal', ko: '쇠', zh: '金' }, '#B9BEC6'], ['water', '水', { en: 'Water', ko: '물', zh: '水' }, '#3B82C4']];
+const HSL = { wood: [146, 60, 58], fire: [10, 90, 66], earth: [40, 82, 62], metal: [214, 22, 76], water: [208, 78, 60] }, STEMS = [...SAJU.STEMS], elOf = s => SAJU.stemEl(s), ELI = e => EL.findIndex(x => x[0] === e);
+const NOUNS = { en: ['a quiet lamp', 'first frost', 'a river at noon', 'the last bus', 'a paper kite', 'warm bread', 'a blue door', 'slow thunder', 'the long way', 'a small bell'], ko: ['조용한 등불', '첫서리', '한낮의 강', '마지막 버스', '종이 연', '따뜻한 빵', '파란 문', '느린 천둥', '돌아가는 길', '작은 종'], zh: ['安靜的燈', '初霜', '正午的河', '尾班車', '紙風箏', '暖麵包', '藍色的門', '慢雷', '遠路', '小鈴'] };
+let lang = ls.get(LKEY) || (/^ko/i.test(navigator.language) ? 'ko' : /^zh/i.test(navigator.language) ? 'zh' : 'en'), anim = null, cur = null, screen = 's0';
+const t = k => T[lang][k];
+function applyLang(){ document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : lang; for (const b of document.querySelectorAll('.langs button')) b.classList.toggle('on', b.dataset.l === lang);
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  $('heroH').innerHTML = t('hero').map((w, i) => `<span style="transition-delay:${.5 + i * .16}s">${w}</span>`).join(lang === 'zh' ? '' : ' ');
+  const mf = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-Hant' : lang, { month: 'long' }), mv = $('m').value, dv = $('d').value; $('m').innerHTML = '<option value="">—</option>' + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${mf.format(new Date(2000, i, 1))}</option>`).join(''); $('m').value = mv;
+  $('d').innerHTML = '<option value="">—</option>' + Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join(''); $('d').value = dv; $('nm').placeholder = NOUNS[lang][0]; if (cur) render(cur, true); }
+function show(id){ screen = id; for (const s of ['s0', 's1', 's2', 's3', 's4']) $(s).hidden = s !== id; $(id).classList.remove('rise'); void $(id).offsetWidth; $(id).classList.add('rise'); scrollTo(0, 0);
+  document.body.classList.toggle('calm', id === 's1' || id === 's2' || id === 's4'); document.body.classList.toggle('merge', id === 's3'); }
+const setLights = (a, b) => { document.documentElement.style.setProperty('--a', `hsl(${a[0]} ${a[1]}% ${a[2]}%)`); document.documentElement.style.setProperty('--b', `hsl(${b[0]} ${b[1]}% ${b[2]}%)`); };
+function render(pass, relang = false){ const P = decodePass(pass); if (!P) return false; cur = pass; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];
+  $('kicker').textContent = t('kicker'); $('stemK').textContent = `${stem}${hz} · No. ${String(STEMS.indexOf(stem) + 1).padStart(2, '0')} / 10`; $('title').textContent = t('auraOf')(sp); $('you').textContent = fl.you; $('so').textContent = fl.so;
+  $('chips').innerHTML = WORDS[lang][stem].map(w => `<span>${w}</span>`).join(''); $('role').textContent = ROLE[stem][lang];
+  const season = lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : chart.term.hz; $('pill').textContent = t('bornIn')(`${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}`, season);
+  const sum = EL.reduce((s, [k]) => s + (chart.balance[k] || 0), 0) || 1; $('bar').innerHTML = EL.map(([k, , , c]) => `<i style="background:${c}" data-g="${(chart.balance[k] || 0) / sum}"></i>`).join(''); $('els').innerHTML = EL.map(([k, h, n]) => `<span>${h} ${lang === 'zh' ? '' : n[lang]}<br>${Math.round((chart.balance[k] || 0) * 10) / 10}</span>`).join('');
   requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('bar').children) i.style.flexGrow = i.dataset.g; }));
-  if (anim) anim.stop(); anim = animateFigure($('fig'), { stem, chart }, 7); anim.dance(3);
+  // who to look for: the element that feeds mine, the one mine feeds, the one that shapes mine, and my own kind
+  const rel = [[(ei + 4) % 5, 'feeds'], [(ei + 1) % 5, 'fed'], [(ei + 3) % 5, 'spark'], [ei, 'twin']]; $('rel').innerHTML = rel.map(([j, k]) => { const ss = STEMS.filter(s => elOf(s) === EL[j][0] && s !== (k === 'twin' ? stem : '')); return `<i style="background:${EL[j][3]}"></i><div><b>${EL[j][1]}${lang === 'zh' ? '' : ' ' + EL[j][2][lang]} — ${t(k)}</b><small>${ss.map(s => SP[lang][s]).join(' · ')}</small></div>`; }).join('');
+  $('dex').innerHTML = STEMS.map(s => `<div class="${s === stem ? 'me' : ''}"><span>${s === stem ? s + EL[ELI(elOf(s))][1] : '?'}</span></div>`).join('');
+  const useful = chart.useful && elOf(chart.useful) !== el ? HSL[elOf(chart.useful)] : HSL[EL[(ei + 4) % 5][0]]; setLights(HSL[el], useful);
   $('pname').textContent = name; drawQR($('qr'), pass, 232, { dpr: Math.min(3, devicePixelRatio || 1), minCell: 4 });
-  $('save').onclick = () => { const c = anim.card({ title: `Aura of ${AURA_NAME[stem]}`, line: name }); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-auravatar.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/jpeg', .92); };
-  show('s3'); return true; }
-$('agree').onclick = () => show('s2'); $('no').onclick = () => { $('noMsg').hidden = false; };
-$('read').onclick = () => { const y = +$('y').value, m = +$('m').value, d = +$('d').value, now = new Date(), ok = Number.isInteger(y) && y >= 1900 && y <= now.getFullYear() && m >= 1 && d >= 1 && new Date(y, m - 1, d).getDate() === d && new Date(y, m - 1, d) <= now;
-  if (!ok) { $('err').textContent = 'That date does not look right — year, month and day, please.'; return; } $('err').textContent = '';
-  const chart = SAJU.chart(y, m, d), name = cleanPassName($('nm').value) || NOUNS[(y * 7 + m * 13 + d * 3) % NOUNS.length], pass = encodePass(chart, name);
+  if (!relang || !anim) { if (anim) anim.stop(); anim = animateFigure($('fig'), { stem, chart }, 7); anim.dance(3); }
+  $('save').onclick = async () => { const c = anim.card({ title: t('auraOf')(sp), line: name, cjk: lang !== 'en' }), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)), file = new File([blob], 'my-auravatar.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: '氣色 The Colour of Qi', text: `${t('auraOf')(sp)} — 氣色 The Colour of Qi` }); return; } catch (_) {} }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-auravatar.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+  if (!relang) show('s4'); return true; }
+for (const b of document.querySelectorAll('.langs button')) b.onclick = () => { lang = b.dataset.l; ls.set(LKEY, lang); applyLang(); };
+$('start').onclick = () => show('s1'); $('agree').onclick = () => show('s2'); $('no').onclick = () => { $('noMsg').hidden = false; };
+$('read').onclick = async () => { const y = +$('y').value, m = +$('m').value, d = +$('d').value, now = new Date(), ok = Number.isInteger(y) && y >= 1900 && y <= now.getFullYear() && m >= 1 && d >= 1 && new Date(y, m - 1, d).getDate() === d && new Date(y, m - 1, d) <= now;
+  if (!ok) { $('err').textContent = t('bad'); return; } $('err').textContent = '';
+  const chart = SAJU.chart(y, m, d), name = cleanPassName($('nm').value) || NOUNS[lang][(y * 7 + m * 13 + d * 3) % 10], pass = encodePass(chart, name);
   $('y').value = ''; $('m').value = ''; $('d').value = '';   // the birthday is gone from the page as soon as the chart is made
-  store.set(pass); render(pass); };
-$('again').onclick = () => { store.clear(); if (anim) anim.stop(); show('s2'); };
-$('forget').onclick = () => { store.clear(); if (anim) anim.stop(); $('nm').value = ''; show('s1'); };
-await Promise.all(['italic 44px "Instrument Serif"', '700 26px "Qi Title"', '500 11px "IBM Plex Mono"', '600 16px Inter'].map(f => document.fonts.load(f).catch(() => {})));
-const kept = store.get(); if (!(kept && render(kept))) show('s1');   // someone who made theirs before finds the pass at once
-window.__me = { render, encodePass, SAJU };
+  ls.set(KEY, pass); const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]]);
+  const ps = [...$('s3').querySelectorAll('p')]; ps.forEach(p => p.className = 'serif'); const quick = matchMedia('(prefers-reduced-motion: reduce)').matches || window.__fast;
+  for (let i = 0; i < ps.length; i++) { ps[i].classList.add('on'); if (i) ps[i - 1].classList.add('done'); await new Promise(r => setTimeout(r, quick ? 30 : 780)); }
+  await new Promise(r => setTimeout(r, quick ? 30 : 500)); render(pass); };
+$('again').onclick = () => { ls.del(KEY); cur = null; if (anim) anim.stop(); anim = null; setLights([16, 96, 70], [172, 78, 62]); show('s2'); };
+$('forget').onclick = () => { ls.del(KEY); cur = null; if (anim) anim.stop(); anim = null; $('nm').value = ''; setLights([16, 96, 70], [172, 78, 62]); show('s0'); };
+applyLang();
+await Promise.all(['italic 46px "Instrument Serif"', '700 24px "Qi Title"', '500 11px "IBM Plex Mono"', '600 16px Inter'].map(f => document.fonts.load(f).catch(() => {})));
+const kept = ls.get(KEY); if (!(kept && render(kept))) show('s0');   // someone who made theirs before finds the pass at once
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('open')));   // the two lights open
+window.__me = { render, show };
 </script>
 </body>
 </html>
