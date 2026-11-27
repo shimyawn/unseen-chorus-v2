@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F6F4EF">
+<title>氣色 The Colour of Qi — meet your Auravatar</title>
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
+<!-- 27 Nov (Hayeon, after the mid-term: "QR 먼저 … 생년월일을 입력하면 내 아우라바타가 나오는 웹사이트를 만들어서 사전 배포할 수도 있고 전시 현장에
+     배너로 QR 둘 수도 있으니까"). docs/QR-FIRST.md. This page stands alone: it works out the chart in the browser (js/saju.js), draws the
+     Auravatar (js/figure.js) and a pass (js/pass.js) that the Aurascope's camera reads. The birthday is used once and never stored or sent. -->
+<style>
+  :root{ --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.62); --line:rgba(20,24,36,.16); }
+  *{ box-sizing:border-box; } html,body{ margin:0; background:var(--paper); color:var(--ink); font-family:Inter,"Noto Sans KR",system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  main{ max-width:520px; margin:0 auto; padding:calc(20px + env(safe-area-inset-top)) 22px calc(40px + env(safe-area-inset-bottom)); }
+  .mark{ display:flex; align-items:baseline; gap:12px; font:500 11px "IBM Plex Mono",monospace; letter-spacing:.16em; }
+  .mark b{ font:700 26px "Qi Title","Noto Serif KR",serif; letter-spacing:.08em; }
+  h1{ font:italic 400 44px/1.05 "Instrument Serif",Georgia,serif; margin:34px 0 14px; } h2{ font:italic 400 30px/1.12 "Instrument Serif",Georgia,serif; margin:0 0 10px; }
+  p{ font-size:16px; line-height:1.5; margin:0 0 12px; } .soft{ color:var(--soft); } .mono{ font:500 11px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); }
+  ul.notice{ list-style:none; padding:16px 0 4px; margin:18px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); } ul.notice li{ font-size:14.5px; line-height:1.45; padding:0 0 12px 18px; position:relative; }
+  ul.notice li::before{ content:""; position:absolute; left:2px; top:.55em; width:6px; height:6px; border-radius:50%; background:var(--ink); opacity:.5; }
+  button,.btn{ appearance:none; border:0; font:600 16px Inter,sans-serif; border-radius:999px; padding:15px 26px; background:var(--ink); color:var(--paper); cursor:pointer; }
+  button.ghost{ background:none; color:var(--ink); border:1px solid var(--line); } button.link{ background:none; color:var(--soft); padding:10px 0; font-weight:400; font-size:14px; text-decoration:underline; }
+  .acts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+  .date{ display:grid; grid-template-columns:1.3fr 1fr 1fr; gap:10px; margin:18px 0 6px; } label{ display:block; }
+  label span{ display:block; font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); margin-bottom:6px; }
+  input,select{ width:100%; font:500 22px "IBM Plex Mono",monospace; color:var(--ink); background:#fff; border:1px solid var(--line); border-radius:12px; padding:13px 12px; -webkit-appearance:none; appearance:none; }
+  input.name{ font:italic 22px "Instrument Serif",Georgia,serif; } .err{ color:#b3261e; font-size:14px; min-height:20px; }
+  canvas#fig{ width:100%; height:auto; display:block; border-radius:6px; box-shadow:0 1px 0 rgba(20,24,36,.06), 0 18px 40px -22px rgba(20,24,36,.35); }
+  .bar{ display:flex; height:10px; border-radius:5px; overflow:hidden; margin:16px 0 6px; } .bar i{ display:block; height:100%; transition:flex-grow 1.2s cubic-bezier(.2,.8,.2,1); flex:0 0 auto; flex-grow:0; }
+  .els{ display:grid; grid-template-columns:repeat(5,1fr); font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.08em; color:var(--soft); }
+  .pass{ margin:30px 0 8px; padding:22px; border:1px solid var(--line); border-radius:22px; background:#fff; text-align:center; } .pass canvas{ display:block; margin:14px auto 12px; image-rendering:pixelated; }
+  .pass h2{ margin-bottom:4px; } [hidden]{ display:none !important; } .rise{ animation:rise .7s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(14px); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark"><b>氣色</b><span>THE COLOUR OF QI</span></div>
+
+  <section id="s1" class="rise">
+    <h1>Everybody has their own aura.<br>Meet yours.</h1>
+    <p>氣色 The Colour of Qi is an installation by Shim Yeon. It reads the day you were born through the five elements of saju (四柱 · 五行) and gives the aura it finds a shape: your <i>Auravatar</i>.</p>
+    <p class="soft">Make it here, then bring it to the Aurascope at CMC, City University of Hong Kong, 10 – 18 December 2026.</p>
+    <ul class="notice">
+      <li>Your birthday is used once, on this phone, to work out your chart. It is not stored and not sent anywhere.</li>
+      <li>This page keeps your chart and the name you choose on this phone only, so your pass is here when you arrive. <i>Forget me</i> erases it.</li>
+      <li>At the exhibition a camera is running. Its picture is shown on the screen and is not recorded.</li>
+      <li>If you take part there, one photo is taken at the click and kept in the exhibition’s record on the exhibition computer. You can delete it from your phone at any time.</li>
+      <li>Kept in that record: the photo, your chosen name, your chart’s spirit, the colour of your clothes, the time. Nothing is put on the internet.</li>
+    </ul>
+    <div class="acts"><button id="agree" type="button">I agree — begin</button><button id="no" class="ghost" type="button">No thanks</button></div>
+    <p id="noMsg" class="soft" style="margin-top:16px" hidden>That is fine. At the exhibition you can still stand in front of the Aurascope and it will read the colours you wear — no birthday, no phone.</p>
+  </section>
+
+  <section id="s2" hidden>
+    <h1>When were you born?</h1>
+    <p class="soft">The solar (Gregorian) date. Only the day matters, not the hour.</p>
+    <div class="date">
+      <label><span>Year</span><input id="y" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1995" autocomplete="off"></label>
+      <label><span>Month</span><select id="m"></select></label>
+      <label><span>Day</span><select id="d"></select></label>
+    </div>
+    <label style="margin-top:16px"><span>A name for your Auravatar (optional)</span><input id="nm" class="name" maxlength="12" placeholder="a quiet lamp" autocomplete="off"></label>
+    <p id="err" class="err"></p>
+    <div class="acts"><button id="read" type="button">Show me my aura</button></div>
+  </section>
+
+  <section id="s3" hidden>
+    <p class="mono" id="kicker" style="margin-top:30px">YOUR AURAVATAR</p>
+    <h1 id="title" style="margin-top:8px"></h1>
+    <canvas id="fig" width="900" height="1273"></canvas>
+    <p id="you" style="font:italic 26px/1.2 'Instrument Serif',Georgia,serif; margin:22px 0 8px"></p>
+    <p id="so" class="soft"></p>
+    <div class="bar" id="bar"></div><div class="els" id="els"></div>
+    <p class="mono" id="pill" style="margin-top:14px"></p>
+    <div class="pass">
+      <p class="mono">YOUR PASS</p>
+      <h2 id="pname"></h2>
+      <canvas id="qr"></canvas>
+      <p style="font-size:14.5px;margin:0">Show this to the Aurascope’s camera.<br><span class="soft">CMC, CityU · 10 – 18 Dec 2026 · turn your screen brightness up</span></p>
+    </div>
+    <div class="acts"><button id="save" type="button">Save my Auravatar</button><button id="again" class="ghost" type="button">Another birthday</button></div>
+    <button id="forget" class="link" type="button">Forget me — erase everything this page kept</button>
+  </section>
+</main>
+<script type="module">
+import { SAJU } from './js/saju.js';
+import { animateFigure } from './js/figure.js';
+import { fateLine } from './js/quest.js';
+import { drawQR } from './js/qr.js';
+import { encodePass, decodePass, cleanPassName, AURA_NAME } from './js/pass.js';
+const $ = id => document.getElementById(id), KEY = 'qi-pass', show = id => { for (const s of ['s1', 's2', 's3']) $(s).hidden = s !== id; $(id).classList.remove('rise'); void $(id).offsetWidth; $(id).classList.add('rise'); scrollTo(0, 0); };
+const store = { get(){ try { return localStorage.getItem(KEY); } catch (_) { return null; } }, set(v){ try { localStorage.setItem(KEY, v); } catch (_) {} }, clear(){ try { localStorage.removeItem(KEY); } catch (_) {} } };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+$('m').innerHTML = '<option value="">—</option>' + MONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join('');
+$('d').innerHTML = '<option value="">—</option>' + Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+const EL = [['wood', '木 Wood', '#3FAE6A'], ['fire', '火 Fire', '#E5533D'], ['earth', '土 Earth', '#D9A441'], ['metal', '金 Metal', '#B9BEC6'], ['water', '水 Water', '#3B82C4']], ELHZ = { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' };
+const NOUNS = ['a quiet lamp', 'first frost', 'a river at noon', 'the last bus', 'a paper kite', 'warm bread', 'a blue door', 'slow thunder', 'the long way', 'a small bell'];
+let anim = null;
+function render(pass){ const P = decodePass(pass); if (!P) return false; const { stem, chart, name } = P, el = SAJU.stemEl(stem), fl = fateLine(stem);
+  $('title').textContent = `Aura of ${AURA_NAME[stem]}`; $('kicker').textContent = `YOUR AURAVATAR · ${stem}${ELHZ[el]}`; $('you').textContent = fl.you; $('so').textContent = fl.so;
+  $('pill').textContent = `${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}   born in ${SAJU.TERMS_PLAIN[chart.term.i]}`;
+  const sum = EL.reduce((s, [k]) => s + (chart.balance[k] || 0), 0) || 1; $('bar').innerHTML = EL.map(([k, , c]) => `<i style="background:${c}" data-g="${(chart.balance[k] || 0) / sum}"></i>`).join(''); $('els').innerHTML = EL.map(([k, n]) => `<span>${n.split(' ')[0]} ${n.split(' ')[1]}<br>${Math.round((chart.balance[k] || 0) * 10) / 10}</span>`).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('bar').children) i.style.flexGrow = i.dataset.g; }));
+  if (anim) anim.stop(); anim = animateFigure($('fig'), { stem, chart }, 7); anim.dance(3);
+  $('pname').textContent = name; drawQR($('qr'), pass, 232, { dpr: Math.min(3, devicePixelRatio || 1), minCell: 4 });
+  $('save').onclick = () => { const c = anim.card({ title: `Aura of ${AURA_NAME[stem]}`, line: name }); c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'my-auravatar.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/jpeg', .92); };
+  show('s3'); return true; }
+$('agree').onclick = () => show('s2'); $('no').onclick = () => { $('noMsg').hidden = false; };
+$('read').onclick = () => { const y = +$('y').value, m = +$('m').value, d = +$('d').value, now = new Date(), ok = Number.isInteger(y) && y >= 1900 && y <= now.getFullYear() && m >= 1 && d >= 1 && new Date(y, m - 1, d).getDate() === d && new Date(y, m - 1, d) <= now;
+  if (!ok) { $('err').textContent = 'That date does not look right — year, month and day, please.'; return; } $('err').textContent = '';
+  const chart = SAJU.chart(y, m, d), name = cleanPassName($('nm').value) || NOUNS[(y * 7 + m * 13 + d * 3) % NOUNS.length], pass = encodePass(chart, name);
+  $('y').value = ''; $('m').value = ''; $('d').value = '';   // the birthday is gone from the page as soon as the chart is made
+  store.set(pass); render(pass); };
+$('again').onclick = () => { store.clear(); if (anim) anim.stop(); show('s2'); };
+$('forget').onclick = () => { store.clear(); if (anim) anim.stop(); $('nm').value = ''; show('s1'); };
+await Promise.all(['italic 44px "Instrument Serif"', '700 26px "Qi Title"', '500 11px "IBM Plex Mono"', '600 16px Inter'].map(f => document.fonts.load(f).catch(() => {})));
+const kept = store.get(); if (!(kept && render(kept))) show('s1');   // someone who made theirs before finds the pass at once
+window.__me = { render, encodePass, SAJU };
+</script>
+</body>
+</html>

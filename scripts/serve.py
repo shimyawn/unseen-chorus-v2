@@ -35,7 +35,8 @@ import threading
 import time
 import urllib.parse
 
-PHONE_FILES = {"/name.html", "/js/names.js", "/js/elements.js", "/js/stories.js",
+PHONE_FILES = {"/name.html", "/me.html", "/js/pass.js", "/js/qr.js",   # 27 Nov: the page that makes a pass (docs/QR-FIRST.md)
+                "/js/names.js", "/js/elements.js", "/js/stories.js",
                # Version NEW: the avatar and the reading are drawn on the phone, in the poster's type
                "/js/saju.js", "/js/reading.js", "/js/avatar.js", "/vendor/fonts/fonts.css",
                # 13 Nov: the gallery of plates (and card.js / keep.js, which the page already needed)
