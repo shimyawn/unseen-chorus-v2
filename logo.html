@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>氣色 The Colour of Qi — title lockup (transparent)</title>
+<link href="vendor/fonts/fonts.css" rel="stylesheet"><style>html,body{margin:0;background:repeating-conic-gradient(#bbb 0 25%,#ddd 0 50%) 0 0/40px 40px}canvas{display:block;max-width:100vw}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// The title as on poster J (poster.html): 氣色 large, 기색 and The Colour of Qi beside it. Transparent ground.
+// logo.html?col=ink | paper   &sub=1 adds the subtitle   &k=2 doubles the size. window.logoPNG() returns the PNG as a data URL.
+const q = new URLSearchParams(location.search), col = q.get('col') === 'paper' ? '#F4EFE6' : q.get('col') === 'white' ? '#FFFFFF' : q.get('col') === 'black' ? '#000000' : '#141824', sub = q.get('sub') === '1', k = +(q.get('k') || 1);
+await Promise.all(['600 96px Inter', '500 30px "IBM Plex Mono"', '700 300px "Qi Title"', '600 96px "Qi Title"'].map(f => document.fonts.load(f).catch(() => {})));
+const cv = document.getElementById('c'), m = document.createElement('canvas').getContext('2d');
+m.font = '700 300px "Qi Title", "Noto Serif KR", serif'; m.letterSpacing = '14px'; const tw = m.measureText('氣色').width;
+m.letterSpacing = '0px'; m.font = '600 96px Inter, "Qi Title", sans-serif'; const rw = Math.max(m.measureText('기색').width, m.measureText('The Colour of Qi').width);
+const pad = 60, W = Math.ceil(pad * 2 + tw + 56 + rw), H = pad * 2 + 300 + (sub ? 84 : 0);
+cv.width = W * k; cv.height = H * k; const g = cv.getContext('2d'); g.scale(k, k); g.fillStyle = col; g.textBaseline = 'alphabetic'; const base = pad + 262;
+g.font = '700 300px "Qi Title", "Noto Serif KR", serif'; g.letterSpacing = '14px'; g.fillText('氣色', pad, base);
+g.letterSpacing = '0px'; g.font = '600 96px Inter, "Qi Title", sans-serif'; g.fillText('기색', pad + tw + 56, base - 126); g.fillText('The Colour of Qi', pad + tw + 56, base - 6);
+if (sub){ g.font = '500 34px "IBM Plex Mono", monospace'; g.letterSpacing = '9px'; g.globalAlpha = .82; g.fillText('EVERYBODY HAS THEIR OWN AURA', pad + 6, base + 92); }
+window.logoPNG = () => cv.toDataURL('image/png'); window.ready = true;
+</script></body></html>
