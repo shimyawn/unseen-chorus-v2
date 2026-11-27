@@ -8,7 +8,9 @@
 // (SAJU.meet); stepping apart breaks it and leaves a fading trace; leaving while connected = arriving together (pairId).
 // No birthday (nothing typed for a while): the colour of their clothes decides the spirit, as in Version B.
 // Privacy: the birthday is used here only to compute the chart and is dropped at once; the world gets the pillars, not the date.
-import { Vision } from './vision.js';
+import { Vision, frameMatrix } from './vision.js';
+import { decodePass } from './pass.js';
+import { readQR } from './pass-reader.js';
 import { createChannel, enterMessage } from './channel.js';
 import { loadSettings } from './settings.js';
 import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
@@ -283,6 +285,21 @@ let closerK = 0, chooseSel = 'one', needTwoAt = -99, chosenAt = -99;
 function doChoose(mode){ chooseSel = mode; if (flow.choose(mode, nowSec(), seenNow())){ chosenAt = nowSec(); snd(A => A.UI.noticed()); } }
 let sessionNo = 0, meet = { pairs: [], line: null, at: -99 }, endAt = 0, lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
 let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' };
+// ───────── QR first (27 Nov, Hayeon: "패스에 사주를 담는 방식이 좋군!" · docs/QR-FIRST.md) ─────────
+// A pass held up to the camera is read from the camera picture itself (js/pass-reader.js) and seats the person standing nearest to it:
+// no space bar, no choosing, no name, no keypad. A second pass while the first is being greeted makes a pair. The space bar and the
+// keypad still work as before, for a visitor without a phone and for the operator.
+const passFx = { busy: false, at: 0, used: new Map(), pending: null, hintAt: -99, lastName: '', seenAt: -99 };
+function seatPass(P, sx, ts, text){ const cands = seenNow(); if (!cands.length){ passFx.pending = { P, sx, ts, text }; passFx.hintAt = ts; return false; }   // the phone hides the face: wait for the face
+  const taken = new Set(flow.session.map(e => e.id)), free = cands.filter(c => !taken.has(c.id)).sort((a, b) => Math.abs(a.x - sx) - Math.abs(b.x - sx))[0]; if (!free) return false;
+  const e = flow.pass(ts, free, P.chart, P.name); if (!e) return false; const rr = rec(e.id); rr.chart = P.chart; rr.stem = P.stem; rr.born = true; rr.name = e.name; rr.code = rr.code || newNameCode();
+  rr.layers = makeLayers(P.chart, rr.stem, e.id * 31 + P.chart.term.i * 7 + 11); snd(A => A.UI.date(P.chart)); passFx.used.set(text, ts); passFx.pending = null; passFx.lastName = e.name; passFx.seenAt = ts; nameBuf = ''; pad.clear(); return true; }
+function scanPass(now, ts){ const st = flow.state, open = st === 'idle' || st === 'loop' || st === 'choose' || (st === 'reading' && flow.passMode && flow.session.length < 2);
+  if (passFx.pending){ if (ts - passFx.pending.ts > 6 || !open) passFx.pending = null; else if (seenNow().length) seatPass(passFx.pending.P, passFx.pending.sx, ts, passFx.pending.text); }
+  if (!open || passFx.busy || now - passFx.at < 220 || !vision.video || !vision.video.videoWidth) return; passFx.at = now; passFx.busy = true;
+  readQR(vision.video).then(hits => { for (const h of hits){ const P = decodePass(h.text); if (!P) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same pass is not read twice in a row
+      const v = vision.video, { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror), [sx] = toScreen(m[0] * h.x + m[2] * h.y + m[4], m[1] * h.x + m[3] * h.y + m[5]); seatPass(P, sx, t2, h.text); } }).catch(() => {}).finally(() => { passFx.busy = false; }); }
+window.__pass = (text, xn = .5) => { const P = decodePass(text); return P ? seatPass(P, xn * W, nowSec(), text) : false; };   // test hook: a pass shown at this share of the screen's width
 function onEvent(ev, now){
   if (ev.type === 'state'){
     const st = ev.state;
@@ -600,9 +617,11 @@ function captions(P, r, t, a0){
 // 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
 function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1680), x = X();
   g.save(); g.globalAlpha = a * br; g.fillStyle = INK; g.font = `500 ${54 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${6 * u}px`;
-  g.fillText('PRESS SPACE BAR', x, y); g.fillText('TO START', x, y + 70 * u); g.restore();
+  g.fillText('SHOW YOUR PASS', x, y); g.fillText('TO THE CAMERA', x, y + 70 * u); g.restore();   // QR first (27 Nov); the space bar still starts it
   g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 560 * u, Math.max(1, 2.5 * u));
-  if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, y + 150 * u, 22 * u, .75); }
+  if (nowSec() - passFx.hintAt < 4) mono(g, 'pass read — lower your phone a little, so we can see your face', x + 4 * u, y + 150 * u, 22 * u, .9);
+  else if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, y + 150 * u, 22 * u, .75);
+  else mono(g, 'no pass yet? scan the banner to make yours  ·  or press the space bar', x + 4 * u, y + 150 * u, 20 * u, .55 * a); }
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
 let titleK = 0;
 function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
@@ -723,6 +742,7 @@ function drawReading(t, e){
   readBand(Y(1180), ease(e / .4));
   const dots = '.'.repeat(1 + Math.floor(t * 3) % 3);
   mono(g, 'READING YOUR AURA' + (ss.length > 1 ? 'S' : '') + ' ' + dots, x + 4 * u, Y(1170), 24 * u, .8 * ease(e / .3));
+  if (flow.passMode){ voice(g, ss.length > 1 ? `Got you both, ${ss.map(r => displayName(r)).join(' & ')}.` : `Got your pass, ${r0 ? displayName(r0) : ''}.`, x, Y(1060), 64 * u, ease(e / .4)); if (ss.length < 2) mono(g, 'with someone? they can show their pass now', x + 4 * u, Y(1100), 20 * u, .6 * ease((e - 1) / .5)); }
   const anyBorn = ss.some(r => r.chart);
   const steps = [[anyBorn ? 'Reading the day you were born' : 'Reading the colours you wear', r => r.chart ? pillarsOf(r.chart) : `${r.stem}${ELHZ[EL(r.stem)]} · from your clothes`],
     ['Finding the season you were born into', r => r.chart ? SAJU.TERMS_PLAIN[r.chart.term.i] : 'today’s season'],
@@ -918,6 +938,7 @@ function step(now, t, dt){
   lastCands = cands; for (const c of cands) recentSeen.set(c.id, { x: c.x, t: ts }); for (const [id, v] of recentSeen) if (ts - v.t > 5) recentSeen.delete(id);
   seenFaces = cands.length; seenBodies = people.filter(p => p.present && p.geo && !p.nwSent).length;
   for (const ev of flow.update(dt, ts, cands)) onEvent(ev, ts);
+  scanPass(now, ts);
   flow.drain();
   for (const e of flow.session){ const p = personOf(e.id), r = rec(e.id); if (p && p.present) trackMotion(r.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt); if (!r.name && e.name) r.name = e.name; }
   flash = Math.max(0, flash - dt * 2.4); padErr = Math.max(0, padErr - dt);

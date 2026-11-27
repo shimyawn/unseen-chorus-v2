@@ -29,10 +29,11 @@ Built and working:
 - `me.html` — two lights open the page; English, 繁體, 简体, 한국어; consent before the birthday; the result as an almanac card (name and number, the moving Auravatar, three words, what you do in the world, five elements, who to look for, the Auradex with one of ten filled) ending in the pass. Type is set per language: `docs/TYPE.md`.
 - The Aurascope's reveal: the aura arrives in order inside a round field around the person (own colour, light on the outline, the other energies as blur balls), a few dots of your own colour on the cheeks, the reading two thirds down the screen, then the Auravatar is born from the heart and goes toward the world. While waiting, the camera picture is shown as it is.
 - The world: each newcomer's entrance shows what their stem does and the crowd answers (`js/roles.js`: 癸 darts and parts the crowd, 丙 throws beads of light to sixteen people…). `world.html?demo=30` opens with sample Auravatars.
+- **The Aurascope reads a pass**: hold the phone's QR up to the camera and the person nearest to it is seated with the chart and name it carries — no space bar, no choosing, no keypad. A second pass within six seconds makes a pair. (`js/pass-reader.js`: Chrome's BarcodeDetector on macOS, `vendor/jsqr.js` elsewhere · `CameraFlow.pass` · test hook `window.__pass(text, 0.5)`.) The space bar and keypad still work.
 - The pre-show film, eighth cut (`preshow.html`, `scripts/render-preshow.py`), the poster (`poster.html`), the title as a transparent logo (`logo.html`).
 
 Not built yet:
-- **The Aurascope does not read a pass.** It still starts with the space bar and the keypad (below). This is the next step of `docs/QR-FIRST.md`.
+- A rehearsal of the pass with a real phone and the real camera (distance, screen brightness, a cracked screen, two people). The reading itself is built: see below.
 - The Auradex does not collect the other nine. The empty places on `me.html` are a promise.
 - The printed notice for visitors; a consent line for people who come without a pass; a date on which the record is deleted.
 - The world's backup still keeps each visitor's three pillars (enough to narrow a birthday to a few days). To change, or to say plainly.
@@ -70,7 +71,7 @@ Tests: `node tests/pass.test.mjs`, `node tests/world-new.test.mjs`, and the othe
 
 ---
 
-*What follows describes the build before 27 Nov (Version NEW with the keypad). It is still how the Aurascope starts today.*
+*What follows describes the build before 27 Nov (Version NEW with the keypad). The keypad way in still works beside the pass.*
 
 ## Version NEW in short (9 – 20 Nov)
 

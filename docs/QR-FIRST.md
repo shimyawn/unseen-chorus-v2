@@ -4,7 +4,7 @@ After the mid-term (27 Nov): most of the room preferred entering by QR beforehan
 sensitive data are handled. Hayeon: go QR-first; a website where a birthday gives you your Auravatar, shared before the show and on a
 banner at the venue; a detailed notice for visitors; the camera screen's UX changes with it.
 
-Status: **plan only. Nothing here is built yet.** One decision is open (§2).
+Status (27 Nov, evening): **steps 1–3 are built** — `me.html` makes a pass; the Aurascope reads it from the camera picture (`js/pass-reader.js`) and seats the person (`CameraFlow.pass`); two passes make a pair; the space bar and keypad remain. Option A of §2 was chosen. Tested with a simulated person and a QR drawn on a canvas, **not yet with a real phone held up to the real camera**. Steps 4–5 (notice, pillars in the backup, retention, rehearsal) are open.
 
 ## 1. The visit, in the new order
 

@@ -21,6 +21,7 @@ export const FLOW = {
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
   maxAsk: 4, nameMax: 12,
+  passRead: 6,                       // QR first (27 Nov): after a pass is read, this long for the greeting — and for a second person to show theirs
   seatGrace: 15, relinkX: .2,
   leaveGrace: 2.5, walkMax: 20,     // after the click (Hayeon, 9 Nov 14:14): only once they are asked to walk does leaving count, and only
                                     // after 2.5 s out of sight — a flicker no longer ends it; walkMax s after 'walk this way', it ends anyway       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
@@ -104,7 +105,7 @@ export class CameraFlow {
         if (this.state === 'name') break;
         if (e.askT > e.askLimit){ e.askLimit += C.askExtend; this.events.push({ type: 'fallback', id: e.id }); }
         break; }
-      case 'reading': if (this.t > C.reading) this.go('pose'); break;
+      case 'reading': if (this.t > (this.passMode ? C.passRead : C.reading)) this.go('pose'); break;
       case 'pose': if (this.t > C.pose && this.session.every(e => e.missing === 0)) this.go('count'); break;   // everyone back in the frame first
       case 'count': if (this.t > C.count){ for (const e of this.session) e.clickAt = now; this.go('click'); } break;
       case 'click': if (this.t > C.click) this.go(C.photo > 0 ? 'photo' : 'reveal'); break;
@@ -125,6 +126,7 @@ export class CameraFlow {
   start(now, cands, opts){
     if (this.state !== 'idle' && this.state !== 'loop') return false;
     if (!cands.length){ this.events.push({ type: 'nobody' }); return false; }
+    this.passMode = false;
     if (opts && opts.choose){ this.session = []; this.mode = null; this.chooseLost = 0; this.ask = -1; this.idleT = 0; this.go('choose'); return true; }   // the page asks first: one or two (20 Nov)
     this.session = [...cands].sort((a, b) => a.x - b.x).slice(0, this.C.maxAsk).map((c, i) => Object.assign(this._mk(c), { no: i + 1 }));
     this.ask = -1; this.idleT = 0; this.go('noticed'); return true;
@@ -139,6 +141,18 @@ export class CameraFlow {
     this.mode = mode;
     this.session = near.slice(0, mode === 'two' ? 2 : 1).sort((a, b) => a.x - b.x).map((c, i) => Object.assign(this._mk(c), { no: i + 1 }));
     this.go('noticed'); return true;
+  }
+  /** QR first (27 Nov, docs/QR-FIRST.md): a pass was shown to the camera. The person nearest to it (cand) is seated with the chart and the
+   *  name the pass carries: no choosing, no name, no keypad. From Come closer it starts the session; while the first pass is still being
+   *  greeted, a second person's pass makes it a pair. → the seat, or null if it cannot be taken now */
+  pass(now, cand, chart, name){
+    if (!cand || !chart || !chart.pillars) return null; const st = this.state, C = this.C;
+    if (st === 'idle' || st === 'loop' || st === 'choose'){ if (now < this.restUntil) return null; this.session = []; this.ask = -1; this.idleT = 0; this.mode = 'one'; }
+    else if (!(st === 'reading' && this.passMode && this.session.length < 2)) return null;
+    if (this.entry(cand.id)) return null;
+    const e = Object.assign(this._mk(cand), { name: String(name || '').slice(0, C.nameMax), chart, stem: chart.pillars.day[0], born: true, done: true, touched: true, byPass: true });
+    this.session.push(e); this.session.sort((a, b) => a.x - b.x).forEach((x, i) => { x.no = i + 1; }); this.passMode = true; if (this.session.length > 1) this.mode = 'two';
+    this.events.push({ type: 'pass', id: e.id }); this.go('reading'); return e;
   }
   /** any key from the person being asked: their time to answer starts again */
   typed(){ const e = this.current(); if (e){ e.askT = 0; e.touched = true; } }
