@@ -486,7 +486,9 @@ function drawWords(t, people){
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
     const anyone = seenBodies > 0, n = seenFaces, word = ['', 'one', 'two', 'three', 'four'][Math.min(4, n)] || String(n);
-    titleCard(t, fadeIn(1.2));
+    // (27 Nov 15:17, Hayeon: "카메라 화면 전체를 대기 때는 다 볼 수 있게") once someone is in the picture the title folds into one small line at the top, and the whole camera picture is theirs
+    titleK += ((anyone ? 1 : 0) - titleK) * .06; titleCard(t, fadeIn(1.2) * (1 - titleK));
+    if (titleK > .02){ const al = fadeIn(1.2) * titleK; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
     if (!anyone) drawGhosts(g, ce, cyc, k === 1, a);
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
     const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'stand close — your colours mix' : 'come with a friend, or start alone'), .8];
@@ -602,7 +604,8 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 560 * u, Math.max(1, 2.5 * u));
   if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, y + 150 * u, 22 * u, .75); }
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
-function titleCard(t, a){ const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
+let titleK = 0;
+function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
   g.save(); g.globalAlpha = a; g.fillStyle = INK; // (27 Nov 04:25, Hayeon: "氣色 · 기색 · The Colour of Qi 로 가자") the title is 氣色 — the colour of one's qi; the tools are the Aurascope (this screen), the Auravatar, the Auradex
   g.font = `700 ${168 * u}px "Qi Title", "Noto Serif KR", serif`; g.letterSpacing = `${6 * u}px`; g.fillText('氣色', x - 4 * u, y - 58 * u);
   g.letterSpacing = '0px'; g.font = `600 ${40 * u}px Inter, "Qi Title", sans-serif`; g.fillText('기색 · The Colour of Qi', x, y + 6 * u);
@@ -655,15 +658,15 @@ function drawIdle(P, ts, dt){
       const hh = v < .5 ? (from ? hb : ha) : hm; dot(g, [hh, 96, 66], qx, qy, 7 * u, .9 * ease(k) * Math.sin(v * Math.PI), .3); }
     dot(g, [hm, 96, 64], mx, (my + pa[1] + pb[1]) / 3 + sag * .25, 110 * u * ease(k), .5 * ease(k), .04); }
   // particles: born at each body's edge in its own colour, rising and fading
-  for (const p of live){ const h = idleHue(p.id), E = p.edge, n = Math.min(8, 1 + Math.floor(Math.random() + 70 * dt * p.shimmer));
-    for (let i = 0; i < n && idleFx.parts.length < 520; i++){ let x, y, vx, vy;
-      if (E && E.length){ const e = E[(Math.random() * E.length) | 0]; x = e[0] + e[2] * 14 * u; y = e[1] + e[3] * 14 * u; vx = e[2] * 26 * u; vy = e[3] * 20 * u - 30 * u; }
+  for (const p of live){ const h = idleHue(p.id), E = p.edge, n = Math.min(4, Math.floor(Math.random() + 28 * dt * p.shimmer)), f = p.face;   // (27 Nov 15:16, Hayeon: "대기에서 너무 아우라가 나오는 거 아냐? 얼굴 주변 아우라가 쎄니까 끊기고 잘려") fewer, fainter, and none born around the head
+    for (let i = 0; i < n && idleFx.parts.length < 240; i++){ let x, y, vx, vy;
+      if (E && E.length){ const e = E[(Math.random() * E.length) | 0]; if (f && e[1] < f.y + f.ry * 1.7 && Math.abs(e[0] - f.x) < f.rx * 2.6) continue; x = e[0] + e[2] * 14 * u; y = e[1] + e[3] * 14 * u; vx = e[2] * 26 * u; vy = e[3] * 20 * u - 30 * u; }
       else { const an = Math.random() * TAU, rr = (p.bw || 200 * u) * (.7 + Math.random() * .5); x = p.cx + Math.cos(an) * rr; y = p.cy + Math.sin(an) * rr * 1.5; vx = Math.cos(an) * 18 * u; vy = -30 * u; }
       idleFx.parts.push({ x, y, vx, vy, life: 0, max: 1.4 + Math.random() * 1.6, h: (h + (Math.random() - .5) * 26 + 360) % 360, r: (3 + Math.random() * 6) * u }); } }
   for (let i = idleFx.parts.length - 1; i >= 0; i--){ const q = idleFx.parts[i]; q.life += dt; if (q.life > q.max){ idleFx.parts.splice(i, 1); continue; }
     q.vy -= 22 * u * dt; q.vx *= .99; q.x += q.vx * dt + Math.sin(ts * 2 + i) * 6 * u * dt; q.y += q.vy * dt;
-    if (inFace(q.x, q.y, faces)) continue;   // nothing crosses a face
-    const k = q.life / q.max, a = Math.sin(Math.min(1, k) * Math.PI); dot(g, [q.h, 94, 64], q.x, q.y, q.r * (1 + k * .6), .8 * a, .35); }
+    let nf = 1; for (const f of faces){ const dx = (q.x - f.x) / (f.rx * 2.1), dy = (q.y - f.y) / (f.ry * 2.1); nf = Math.min(nf, clamp((Math.hypot(dx, dy) - .62) / .38)); }   // nothing crosses a face, and what drifts near one thins out instead of being cut
+    if (nf <= 0) continue; const k = q.life / q.max, a = Math.sin(Math.min(1, k) * Math.PI); dot(g, [q.h, 94, 64], q.x, q.y, q.r * (1 + k * .6), .5 * a * nf, .3); }
   // the orbs, bigger, in the person's own colour
   for (const p of live){ const [x, y] = orb.get(p.id); plumbCol(x, y, idleCol(idleHue(p.id)), Math.min(1, p.shimmer), 1.75, ts); }
 }
