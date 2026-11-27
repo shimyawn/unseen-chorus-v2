@@ -10,32 +10,19 @@
 // Transitions: iris, snap zooms with overshoot, a whip, a blackout cut, a ring wipe, a shockwave — never a plain fade.
 // Deterministic: window.renderPre(t). scripts/render-preshow.py films it. Words: LINES. The instrument's name: NAME (?name=…).
 import { CANDLE, DUR, FIG, H, JEWEL, LINES, MOUNT, NAME, NIGHT, PAPER, QS, ROCK, SEA, STEMS, SUN, TAU, TREE, W, back, burst, cam, char, chartFor, cl, cv, disc, elastic, ez, floor, g, grain, grainC, hsl, idle, jump, jumps, lin, look, mote, pop, post, ring, ringWipe, ripples, say, seg, spring, sprite, streaks } from './js/preshow/core.js';
-import { actA } from './js/preshow/act-a.js';
 import { actB } from './js/preshow/act-b.js';
-import { mini, actW } from './js/preshow/act-c.js';
+import { intro, outro, DUR2 } from './js/preshow/act-n.js';
 function frame(t) {
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.setLineDash([]); g.fillStyle = NIGHT; g.fillRect(0, 0, W, H);
-  if (t < 23) {
-    // shot 1: a heartbeat in the dark, then the iris opens on someone newly born
-    const iris = t < 2.6 ? 0 : back((t - 2.6) / .8);
-    if (iris < 1.6) { const hb = Math.max(0, Math.sin((t % 1.1) / 1.1 * TAU * 2)) * (t % 1.1 < .55 ? 1 : 0); mote([44, 96, 78], W / 2, H / 2 + 40, (9 + 9 * hb) * (1 - cl(iris)), 1); mote([20, 90, 70], W / 2, H / 2 + 40, (30 + 34 * hb) * (1 - cl(iris)), .35); }
-    if (iris <= 0) actA(t); else { g.save(); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.clip(); actA(t); g.restore(); if (iris < 1.25) { g.save(); g.strokeStyle = PAPER; g.lineWidth = 8 * (1.25 - iris); g.beginPath(); g.arc(W / 2, H / 2 + 40, Math.max(0, iris) * 1150, 0, TAU); g.stroke(); g.restore(); } }
-    streaks(Math.sin(lin(t, 12.95, 13.5) * Math.PI) * .7); streaks(Math.sin(lin(t, 8.45, 9) * Math.PI) * .35, -1);
-    say(LINES.a1, t, .5, 4.1, 500, 76, { cx: 330 }); say(LINES.a2, t, 5.1, 8.3, 900, 62); say(LINES.a3, t, 13.9, 17.6, 122, 62); say(LINES.a4, t, 18.9, 22.3, 928, 60);
-    if (t > 22.72) { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); }   // the last light goes out: a cut to black
-  } else if (t < 51) actB(t);
-  else if (t < 54.6) { const i = Math.min(2, Math.floor((t - 51) / 1.2)), u = (t - 51 - i * 1.2) / 1.2;
-    if (i === 0) { actB(50.99); ringWipe(lin(u, 0, .22), W / 2, H * .6, () => mini(u, 0)); } else if (u < .2) { mini(1, i - 1); ringWipe(lin(u, 0, .2), i === 1 ? 700 : 1220, H * .6, () => mini(u, i)); } else mini(u, i); }   // once the ring has opened the scene is drawn whole (the ring alone did not reach the far corners)
-  else { if (t < 55) mini(1, 2); ringWipe(lin(t, 54.6, 55), W / 2, H * .62, () => { g.fillStyle = NIGHT; g.fillRect(0, 0, W, H); actW(t); }); }
-  // the last frame closes like an eye, onto one light
-  if (t > 65.1) { actW.iris(t); }   // the iris closes on the tree's heart-light, wherever the camera has left it (js/preshow/act-c.js)
-  post(t, t >= 51 && t < 54.6 ? { bloom: .1, vignette: .2 } : {});   // the three colour-field cuts are bright already
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.setLineDash([]); g.globalCompositeOperation = 'source-over'; g.fillStyle = NIGHT; g.fillRect(0, 0, W, H);
+  // eighth cut (27 Nov 13:39): a person and their aura (js/preshow/act-n.js) · the Aurascope (act-b.js, as it was) · the meetings and the web (act-n.js)
+  if (t < 23) intro(t); else if (t < 51) actB(t); else outro(t, () => actB(50.99));
+  post(t);
 }
-window.renderPre = frame; window.DUR = DUR;
+window.renderPre = frame; window.DUR = DUR2;
 await Promise.all(['italic 64px "Instrument Serif"', '600 92px Inter', '500 22px "IBM Plex Mono"', '700 50px "Qi Title"'].map(f => document.fonts.load(f).catch(() => {})));
 window.ready = true;
 // sound (scripts/preshow-sound.py → assets/preshow-sound.m4a): a browser plays it only after a click, so a click starts the film again with its sound
 if (!QS.has('still')) { let t0 = performance.now() - (+QS.get('t') || 0) * 1000; const au = new Audio('assets/preshow-sound.m4a'); au.loop = true;
   addEventListener('click', () => { t0 = performance.now(); au.currentTime = 0; au.play().catch(() => {}); });
-  (function loop(now) { const t = ((now - t0) / 1000) % DUR; if (!au.paused && Math.abs(au.currentTime - t) > .25) au.currentTime = t; frame(t); requestAnimationFrame(loop); })(performance.now()); }
+  (function loop(now) { const t = ((now - t0) / 1000) % DUR2; if (!au.paused && Math.abs(au.currentTime - t) > .25) au.currentTime = t; frame(t); requestAnimationFrame(loop); })(performance.now()); }
 </script></body></html>

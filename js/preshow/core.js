@@ -60,7 +60,7 @@ export function streaks(a, dir = 1) { if (a <= .01) return; const r = rng(31); g
 
 export const LINES = {
   a1: ['Everybody is born', 'with an aura.'], a2: ['A colour of your own,', 'set on the day you were born.'], a3: ['Somewhere along the way,', 'we stopped seeing it.'], a4: ['氣色 The Colour of Qi', 'is an installation that shows it to you again.'],
-  b1: ['The Aurascope: a mirror, a camera, a keypad.'], c1: ['Step up.'], c2: ['Type in your birthday.'], c3: ['You are Wood —', 'a great tree.'], c4: ['Your aura, painted from your birth chart.'],
+  b1: ['The Aurascope: a mirror, a camera, a keypad.'], c1: ['Step up.'], c2: ['Type in your birthday.'], c3: ['You are Wood —', 'a great tree.'], c4: ['Your Auravatar:', 'your aura, given a shape.'],
   d1: ['Bring someone with you,'], d2: ['and it shows what you are', 'to each other.'], e1: ['Come closer.'],
 };
 export const DUR = 66;

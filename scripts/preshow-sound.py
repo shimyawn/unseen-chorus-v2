@@ -5,15 +5,17 @@
    python3 scripts/preshow-sound.py --voice DIR        speaks NARRATION with Kokoro (models in DIR: kokoro.onnx, voices.bin) into DIR/n*.wav
 The times are the film's own (preshow.html): change a jump there, change it here."""
 import sys, os, numpy as np, wave
-SR = 44100; DUR = 66.0; N = int(SR * DUR); L = np.zeros(N + SR * 3); R = np.zeros(N + SR * 3); rnd = np.random.default_rng(7)
+SR = 44100; DUR = 86.0; N = int(SR * DUR); L = np.zeros(N + SR * 3); R = np.zeros(N + SR * 3); rnd = np.random.default_rng(7)
 C, D, E, G, A = 261.63, 293.66, 329.63, 392.0, 440.0; PENTA = [C, D, E, G, A]
 EL = {'earth': C, 'metal': D, 'wood': E, 'fire': G, 'water': A}
-NARRATION = [   # (27 Nov 03:13, Hayeon: "이게 뭐하는건지를 보여주는 티저라고 생각하고 내레이션 대본을 다시") a teaser: what it is, what you do, what you get
-    (0.7, "Everybody is born with an aura."), (5.2, "A colour of your own, set on the day you were born."), (13.9, "Somewhere along the way, we stopped seeing it."),
-    (18.9, "The Colour of Chee is an installation that shows it to you again."), (25.9, "This is the Aurascope. A mirror, a camera, and a keypad."), (29.6, "Step up."), (32.6, "Type in your birthday."),
+NARRATION = [   # eighth cut (27 Nov 13:39, Hayeon): a person and their aura; Aura / Auravatar / Aurascope / Auradex; closer, listen; a world of auras that change one another
+    (0.7, "Everybody is born with an aura."), (4.9, "A colour of your own, set on the day you were born."), (10.6, "Somewhere along the way, we forget it is there."),
+    (16.6, "The Colour of Chee is an installation that lets you see it again."), (25.9, "This is the Aurascope. A mirror, a camera, and a keypad."), (29.6, "Step up."), (32.6, "Type in your birthday."),
     (35.9, "You are Wood. A great tree.", "bm_george"),   # the instrument speaks in its own voice
-    (38.4, "It reads your birth chart, and paints your aura in light."), (41.7, "Bring someone with you,"), (46.4, "and it shows what you are to each other."),
-    (50.9, "Fifty-five pairs. Some clash. Some feed. Some are twins."), (55.5, "Then your aura walks into a world, made of everyone who came."), (59.7, "Come closer."), (61.6, "The tenth to the eighteenth of December.")]
+    (38.4, "Your Aura-vatar. Your aura, given a shape."), (41.7, "Bring someone with you,"), (46.4, "and it shows what you are to each other."),
+    (51.3, "Some auras clash."), (54.8, "Some hold each other."), (58.4, "Some are twins."), (61.9, "Come closer. Look at each other's aura, and listen."),
+    (66.5, "Everyone has an aura of their own."), (70.5, "And in a world full of them, we are always changing one another."),
+    (76.2, "See your own aura in the Aurascope. Collect everyone else's in your Aura-dex."), (81.6, "The Colour of Chee. The tenth to the eighteenth of December.")]
 
 def put(sig, t, pan=0.0, gain=1.0):
     i = int(t * SR); n = len(sig)
@@ -47,29 +49,24 @@ def pad(t0, t1, notes, g=.05, fade=2.0):       # the bed: a few sines breathing 
     for i, f in enumerate(notes): s += np.sin(2 * np.pi * f * t + i) * (.6 + .4 * np.sin(2 * np.pi * (.07 + .03 * i) * t + i * 2)) + .3 * np.sin(2 * np.pi * f * 2.003 * t)
     e = np.minimum(1, np.minimum(t / fade, (t1 - t0 - t) / fade)); put(s * e / len(notes), t0, 0, g)
 
-# ── act 1 · born with it (0 – 13) ──
+# ── a person and their aura (0 – 23) ──
 for b in np.arange(0.0, 2.6, 1.1):
     for o in (.0, .28): put(thud(52, .35), b + o, 0, .7 if o == 0 else .45)
-put(whoosh(.8, 200, 2400), 2.5, 0, .5); put(chime(G * 2, 2.2, .7), 2.78, 0, .22); put(chime(G, 2.2, .8), 2.8, 0, .2)
-for t0, d, h in [(3.5, .8, 1), (6.3, .75, 1), (7.15, .75, 1), (10.1, .8, 1.1), (11.5, .8, 1.1)]: jumpAt(t0, d, G, h)
-for i, f in [(1, E), (2, A), (3, D)]:
-    t0 = 4.5 + i * .28; pan = -.5 if i == 1 else .5
-    jumpAt(t0, .62, f, .7, pan); jumpAt(t0 + .6, .62, f, .7, pan); jumpAt(6.3, .75, f, .8, pan, .6); jumpAt(7.15, .75, f, .8, pan, .6)
-put(whoosh(.55, 400, 2600), 8.45, 0, .45)
-for i in range(13): put(pop(PENTA[i % 5] * (2 if i % 2 else 1) * (1 + i // 5 * .0)), 8.7 + i * .11, np.sin(i * 2.4) * .7, .22); put(chime(PENTA[i % 5] * 2, .8, .2), 8.72 + i * .11, np.sin(i * 2.4) * .7, .05)
-for t0 in (10.1, 11.5):
-    for j in range(7): jumpAt(t0 + .05 + j * .06, .8, PENTA[j % 5], .9, np.sin(j * 1.9) * .8, .45)
-pad(2.6, 15.5, [C / 2, G / 2, E, A], .075)
-# ── act 2 · losing it (13 – 23) ──
-put(whoosh(.6, 2600, 300), 12.9, 0, .5)
-for t0, h in [(13.8, .7), (14.9, .5), (15.9, .35)]: jumpAt(t0, .8, G * (.9 if h < .6 else 1), h, 0, .8)
-n = int(2.6 * SR); t = np.arange(n) / SR; fr = G * (1 - .55 * (t / 2.6) ** 1.4); put(np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.sin(np.linspace(0, np.pi, n)) * (1 + .5 * np.sin(2 * np.pi * (9 - 2 * t) * t)) , 15.1, 0, .09)   # the colour running out
-put(whoosh(.7, 300, 1800), 17.85, 0, .35)
-for i in range(15): t0 = 18.75 + i * .1 + (i % 3) * .03; put(pop(PENTA[(14 - i) % 5] * (2 if i < 6 else 1) * .5 ** (i // 10), .16), t0, np.sin(i * 2.1) * .8, .2); put(thud(48, .2), t0 + .02, 0, .12)
-pad(15.0, 22.7, [C / 2, G / 2 * .985, E * .5], .05, 2.5)
-for k in range(11): put(thud(44, .22), 17.8 + k * .44, np.sin(k * 2.2) * .6, .1 + .008 * k)   # the trudge of those who lost it
-for t0 in (20.6, 21.05, 21.45): put(pop(G * 1.5, .1), t0, .2, .1)
-put(whoosh(.5, 1500, 200), 21.6, 0, .3); put(tone(G / 2, .5, .12), 21.75, 0, .14)
+put(whoosh(1.0, 200, 2400), 2.5, 0, .4)
+for k, m in enumerate((1, 1.5, 2, 3)): put(chime(E * m, 3.2, 1.1), 2.75 + k * .06, 0, .16 / (1 + k * .4))       # the aura opens: 角, wood
+pad(2.6, 12.5, [C / 2, G / 2, E, A], .075)
+tt = 6.3
+while tt < 17.3:                                                                                        # footsteps: light, then heavy and slow
+    k = min(1, max(0, (tt - 11) / 5)); put(thud(90 - 40 * k, .16 + .1 * k), tt, 0, .14 + .12 * k); tt += .5 + .32 * k
+for t0, f, pan in [(7.2, G, -.5), (8.6, G * 2, -.2), (9.0, A, .5), (9.9, C * 2, .6)]: put(chime(f, 1.6, .5), t0, pan, .1)   # the others pass, each with a note
+n = int(4.6 * SR); t = np.arange(n) / SR; fr = E * (1 - .5 * (t / 4.6) ** 1.3); put(np.sin(2 * np.pi * np.cumsum(fr) / SR) * np.sin(np.linspace(0, np.pi, n)) * (1 + .4 * np.sin(2 * np.pi * (8 - t) * t)), 11.3, 0, .08)   # the colour running out
+for i in range(18): put(chime(PENTA[(17 - i) % 5] * (4 if i < 8 else 2), .5, .12), 11.4 + i * .24, -.2 - i * .03, .05)       # wisps leaving
+pad(11.5, 22.7, [C / 2, G / 2 * .985, E * .5], .05, 2.5)
+for k in range(12): put(thud(44, .22), 12.6 + k * .47, np.sin(k * 2.2) * .7, .07 + .006 * k)             # the trudge of those who lost theirs
+for b in np.arange(17.6, 22.4, 1.1):
+    for o in (.0, .28): put(thud(52, .3), b + o, 0, .3 if o == 0 else .2)                               # still a heartbeat
+put(chime(C * 4, 2.5, .9), 19.4, .5, .08); put(chime(G * 2, 2.5, .9), 19.5, .5, .07)                    # something lit, far ahead
+put(whoosh(.5, 1500, 200), 22.3, 0, .25)
 # ── act 3 · the instrument, alone (23 – 40) ──
 put(chime(E * 2, 1.4, .4), 23.25, 0, .1); put(pop(A * 2, .1), 24.12, 0, .1)
 n = int(1.4 * SR); t = np.arange(n) / SR; put(np.sin(2 * np.pi * np.cumsum(C * 2 * (1 + t / 1.4)) / SR) * np.sin(np.linspace(0, np.pi, n)) ** 2, 24.2, 0, .05); put(whoosh(1.3, 800, 5000), 24.2, 0, .14)
@@ -100,26 +97,32 @@ put(noise(.3, sweep=(900, 200)) * np.linspace(0, 1, int(.3 * SR)) ** 2, 44.98, .
 put(whoosh(.6, 400, 2200), 45.95, 0, .3)
 for i in range(16): k = i / 15; put(chime([A, G, E][min(2, int(k * 3))] * 2 * (2 if i % 2 else 1), .5, .14), 46.1 + i * .09, .3 - .6 * k, .07)       # water runs to wood: 羽 → 角
 for t0 in (47.6, 48.5, 49.4): jumpAt(t0, .78, E, 1.05, -.3, .8); jumpAt(t0, .78, A, 1.05, .3, .8)
-# ── three quick pairs (51 – 54.6) ──
-put(whoosh(.3, 500, 4000), 51.0, 0, .5); put(whoosh(.3, 300, 900), 51.1, 0, .3)
-put(noise(.35, sweep=(3000, 500)) * env(int(.35 * SR), .002, .08), 51.43, 0, 1.0); put(thud(55, .4), 51.43, 0, .9); put(tone(D * 2, .5, .1, .002, (1, .6, .4, .3)), 51.43, 0, .12)     # CRASH
-put(tone(880, .09, .025, .001, (1, .2)), 51.98, .2, .35); put(tone(660, .12, .04, .001, (1, .3)), 51.99, .2, .25)                                                               # 꽁
-put(whoosh(.25, 500, 4000), 52.2, -.4, .45)
-n = int(.3 * SR); t = np.arange(n) / SR; put(np.sin(2 * np.pi * np.cumsum(420 * np.exp(-t * 7) + 90) / SR) * env(n, .01, .09), 52.62, -.2, .45); put(thud(50, .3), 52.84, -.2, .5)   # GULP
-for k in range(3): put(tone(A * 2 * (1 + .12 * (k % 2)), .09, .03), 52.95 + k * .1, -.2, .13)                                                                               # hehe
-put(whoosh(.25, 500, 4000), 53.4, .4, .45)
-for t0 in (53.46, 54.0): jumpAt(t0, .5, G, 1, -.25, .9); jumpAt(t0, .5, G * 2, 1, .25, .7)
-pad(51, 54.6, [G / 2, D, G], .05, .3)
-# ── the world (54.6 – 66) ──
-put(whoosh(.45, 400, 3500), 54.6, 0, .5); put(boing(E / 2, .6, 2.4), 55.36, 0, .22); put(whoosh(.75, 900, 4500), 55.4, 0, .25)
-put(thud(40, .9), 56.11, 0, 1.3); put(noise(.5, sweep=(2500, 300)) * env(int(.5 * SR), .002, .12), 56.11, 0, .6); put(whoosh(1.6, 300, 5000), 56.12, 0, .4)
-for i in range(40): d = (i + rnd.random()) / 40 * 1.15; f = PENTA[rnd.integers(5)] * (1, 2, 2, 4)[rnd.integers(4)]; put(chime(f, 2.4, .7), 56.14 + d, rnd.random() * 1.6 - .8, .055); put(pop(f, .1), 56.14 + d, rnd.random() * 1.6 - .8, .05)
-for t0 in (57.9, 58.8, 61.0, 62.4):
-    jumpAt(t0, .8, E, 1, 0, .8)
-    for j in range(8): jumpAt(t0 + .05 + j * .07, .8, PENTA[j % 5], .9, np.sin(j * 1.9) * .8, .4)
-pad(55.8, 66, [C / 2, G / 2, E, A, C * 2], .11, 1.2)
-for k, f in enumerate((C, G, C * 2, E * 2)): put(chime(f, 5, 1.8), 59.4 + k * .16, 0, .13)
-put(whoosh(.7, 3000, 300), 65.05, 0, .4); put(chime(G * 2, 1.2, .3), 65.75, 0, .14)
+# ── three meetings, played by the figures (51 – 61.6) ──
+def turn(t0, f, pan=0):             # one figure becomes another: a rise, then the new element's note
+    put(whoosh(.5, 400, 3200), t0, pan, .22); put(chime(f * 2, 1.4, .4), t0 + .42, pan, .14); put(pop(f * 4, .1), t0 + .42, pan, .1)
+put(whoosh(.35, 500, 4000), 51.0, 0, .45)
+turn(51.5, D, .3); put(noise(.3, sweep=(700, 250)) * np.linspace(0, 1, int(.3 * SR)) ** 2, 52.45, .3, .3)
+put(whoosh(.24, 900, 6000), 52.8, .1, .5)
+put(noise(.3, sweep=(4000, 700)) * env(int(.3 * SR), .002, .07), 53.02, -.1, .7); put(thud(60, .35), 53.02, -.1, .7); put(tone(D * 4, .7, .16, .002, (1, .5, .3)), 53.02, -.1, .12)
+for i in range(9): put(pop(E * 2 * (1 + (i % 3) * .25), .09), 53.12 + i * .07, -.4 + i * .03, .08)       # leaves shaken loose
+for i in range(3): put(tone(D * 4 * (1 + .12 * (i % 2)), .08, .03), 53.85 + i * .12, .2, .09)           # the jewel, pleased with itself
+turn(54.6, C, -.3); turn(54.75, A, .3)
+put(whoosh(.7, 300, 2600), 55.85, .2, .38); put(thud(48, .4), 56.55, -.1, .45); put(chime(C * 2, 2.2, .8), 56.6, -.2, .12); put(chime(A * 2, 2.2, .8), 56.66, .1, .1)
+turn(58.2, G, -.3); turn(58.3, G, .3)
+for i in range(4): put(pop(G * 2 * (1.5 if i % 2 else 1), .1), 59.25 + i * .17, -.3 if i % 2 else .3, .12)
+put(whoosh(1.5, 500, 2600), 60.0, 0, .22)
+for i in range(8): put(chime(PENTA[i % 5] * 2, .6, .16), 60.05 + i * .18, np.sin(i * .8) * .7, .06)
+for k, m in enumerate((1, 1.5, 2)): put(chime(G * m, 2.4, .8), 61.55 + k * .05, 0, .14)
+pad(51, 62, [G / 2, D, G], .045, .6)
+# ── closer: listening (61.6 – 66.3) ──
+for i in range(8): put(chime(G * (2 if i % 2 else 1.5), 1.1, .35), 62.4 + i * .62, -.35 if i % 2 else .35, .1)
+# ── the web (66.3 – 76) and the card ──
+for i in range(150):
+    u = rnd.random(); tt = 66.3 + 9.6 * u ** .75; f = PENTA[rnd.integers(5)] * (1, 2, 2, 4)[rnd.integers(4)]; put(chime(f, 1.8, .5), tt, rnd.random() * 1.6 - .8, .03 + .02 * u); put(pop(f, .08), tt, rnd.random() * 1.6 - .8, .03)
+put(whoosh(9, 250, 1400), 66.6, 0, .12)
+pad(61.6, 86, [C / 2, G / 2, E, A, C * 2], .1, 1.6)
+put(chime(E * 2, 2, .7), 76.5, -.2, .12); put(chime(A * 2, 2, .7), 77.6, .2, .12)
+for k, f in enumerate((C, G, C * 2, E * 2)): put(chime(f, 5, 1.8), 80.4 + k * .16, 0, .13)
 
 # ── narration (optional) ──
 def read_wav(p):
