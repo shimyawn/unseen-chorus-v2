@@ -8,48 +8,64 @@
 <meta property="og:title" content="氣色 The Colour of Qi — everybody has their own aura">
 <meta property="og:description" content="Your birthday, read through the five elements, becomes an Auravatar. Meet yours, then bring it to the Aurascope — CMC, CityU, 10–18 Dec 2026.">
 <link href="vendor/fonts/fonts.css" rel="stylesheet">
+<link href="vendor/fonts/me-fonts.css" rel="stylesheet">
 <!-- 27 Nov (Hayeon, after the mid-term): QR first — docs/QR-FIRST.md. This page stands alone: it works out the chart in the browser (js/saju.js),
      draws the Auravatar (js/figure.js) and a pass (js/pass.js) that the Aurascope's camera reads. The birthday is used once, never stored or sent.
      Second pass, 17:06 (Hayeon: "딱 접속하면 두 개의 그라데이션 빛이 샤르르 열리면서 Everybody has their own aura … 영어/중국어/한국어 … 유형테스트나
      감성 사주사이트도 참고"): two lights open the page; EN · 中文 · 한국어; the result reads like a type card — a name, three words, what you do in the
      world (js/roles.js, the same act the wall plays), who feeds you, your place in the Auradex — and ends in the pass. -->
 <style>
-  :root{ --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.6); --line:rgba(20,24,36,.14); --a:hsl(16 96% 70%); --b:hsl(172 78% 62%); }
-  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; } html,body{ margin:0; background:var(--paper); color:var(--ink); font-family:Inter,"Noto Sans KR","PingFang TC","Noto Sans TC",system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  /* Look B, "almanac card" (Hayeon, 27 Nov 17:31: "B가 좋네 기본 디자인은 … 영문/중문도 레퍼런스 서치 확실하게 한 다음 폰트 자간 행간까지 제대로").
+     One serif per language, a typewriter face for captions, thin rules, a framed plate. Numbers are set per language (docs/TYPE.md):
+       en  EB Garamond · display 500 44/1.08 −.012em · sentence italic 26/1.3 · text 18/1.42 · captions Courier Prime 11/1.5 +.12em caps
+       ko  Gowun Batang · display 700 36/1.28 −.03em · sentence 700 22/1.5 −.02em · text 15.5/1.75 −.01em keep-all · captions 11.5/1.6 +.06em
+       zh  Noto Serif HK · display 700 34/1.32 +.04em · sentence 700 21/1.6 +.04em · text 15.5/1.8 +.03em · captions 11.5/1.6 +.14em
+     Spacing steps: 8 · 16 · 24 · 40 · 64. */
+  :root{ --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.64); --line:rgba(20,24,36,.2); --rule:#141824; --a:hsl(16 96% 70%); --b:hsl(172 78% 62%);
+    --serif:"EB Garamond","Gowun Batang","Qi HK","Noto Serif KR",Georgia,serif; --cap:"Courier Prime","Gowun Batang","Qi HK",ui-monospace,monospace;
+    --d-size:44px; --d-lh:1.08; --d-ls:-.012em; --d-w:500; --s-size:26px; --s-lh:1.3; --s-ls:0; --s-w:400; --s-style:italic; --t-size:18px; --t-lh:1.42; --t-ls:0; --c-size:11px; --c-lh:1.5; --c-ls:.12em; --c-case:uppercase; --h2-size:27px; --h2-lh:1.26; }
+  html[lang=ko]{ --serif:"Gowun Batang","EB Garamond","Noto Serif KR",serif; --cap:"Courier Prime","Gowun Batang",monospace; --d-size:36px; --d-lh:1.28; --d-ls:-.03em; --d-w:700; --s-size:22px; --s-lh:1.5; --s-ls:-.02em; --s-w:700; --s-style:normal; --t-size:15.5px; --t-lh:1.75; --t-ls:-.01em; --c-size:11.5px; --c-lh:1.6; --c-ls:.06em; --h2-size:22px; --h2-lh:1.5; }
+  html[lang=zh-Hant]{ --serif:"Qi HK","EB Garamond","Songti TC","Noto Serif TC","PMingLiU",serif; --cap:"Courier Prime","Qi HK","Songti TC",monospace; --d-size:34px; --d-lh:1.32; --d-ls:.04em; --d-w:700; --s-size:21px; --s-lh:1.6; --s-ls:.04em; --s-w:700; --s-style:normal; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --c-size:11.5px; --c-lh:1.6; --c-ls:.14em; --h2-size:21px; --h2-lh:1.6; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; } html,body{ margin:0; background:var(--paper); color:var(--ink); overflow-x:hidden; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
+  body{ font-family:var(--serif); font-size:var(--t-size); line-height:var(--t-lh); letter-spacing:var(--t-ls); font-variant-numeric:oldstyle-nums; font-kerning:normal; } html[lang=ko] body{ word-break:keep-all; overflow-wrap:break-word; } html[lang=zh-Hant] body{ line-break:strict; text-align:justify; text-justify:inter-character; }
   .lights{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; } .lights i{ position:absolute; left:50%; top:42%; width:92vmin; height:92vmin; margin:-46vmin 0 0 -46vmin; border-radius:50%; filter:blur(46px); mix-blend-mode:multiply; opacity:0; transition:background 1.6s ease, transform 1.8s cubic-bezier(.2,.8,.2,1), opacity 1.2s ease; }
   .lights .la{ background:radial-gradient(closest-side, var(--a), transparent 72%); transform:scale(.18); } .lights .lb{ background:radial-gradient(closest-side, var(--b), transparent 72%); transform:scale(.18); }
   body.open .lights i{ opacity:.9; } body.open .lights .la{ transform:translate(-24vmin,-13vmin) scale(1); animation:fa 9s ease-in-out 1.8s infinite alternate; } body.open .lights .lb{ transform:translate(24vmin,14vmin) scale(1); animation:fb 11s ease-in-out 1.8s infinite alternate; }
-  body.calm .lights i{ opacity:.42; } body.calm .lights .la{ transform:translate(-34vmin,-48vmin) scale(1.1); animation:none; } body.calm .lights .lb{ transform:translate(36vmin,40vmin) scale(1.2); animation:none; }
+  body.calm .lights i{ opacity:.4; } body.calm .lights .la{ transform:translate(-34vmin,-48vmin) scale(1.1); animation:none; } body.calm .lights .lb{ transform:translate(36vmin,40vmin) scale(1.2); animation:none; }
   body.merge .lights .la, body.merge .lights .lb{ transform:translate(0,0) scale(.8); opacity:1; animation:none; }
   @keyframes fa{ to{ transform:translate(-18vmin,-20vmin) scale(1.12); } } @keyframes fb{ to{ transform:translate(18vmin,20vmin) scale(.92); } }
   .grain{ position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.22; mix-blend-mode:multiply; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
-  main{ position:relative; z-index:2; max-width:520px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) 22px calc(44px + env(safe-area-inset-bottom)); min-height:100svh; display:flex; flex-direction:column; }
-  header{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; } .mark{ display:flex; align-items:baseline; gap:10px; font:500 10.5px "IBM Plex Mono",monospace; letter-spacing:.16em; }
-  .mark b{ font:700 24px "Qi Title","Noto Serif KR",serif; letter-spacing:.08em; } .langs{ display:flex; gap:2px; } .langs button{ background:none; border:0; padding:6px 7px; font:500 11px "IBM Plex Mono","Noto Sans KR",monospace; color:var(--soft); border-radius:8px; cursor:pointer; } .langs button.on{ color:var(--ink); background:rgba(20,24,36,.07); }
+  main{ position:relative; z-index:2; max-width:480px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 24px calc(40px + env(safe-area-inset-bottom)); min-height:100svh; display:flex; flex-direction:column; }
+  .cap{ font-family:var(--cap); font-size:var(--c-size); line-height:var(--c-lh); letter-spacing:var(--c-ls); text-transform:var(--c-case, none); font-variant-numeric:lining-nums; margin:0; text-align:left; } .cap.c{ text-align:center; } .soft{ color:var(--soft); }
+  header{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; } .mark{ display:flex; align-items:baseline; gap:10px; } .mark b{ font:700 24px "Qi Title","Noto Serif KR",serif; letter-spacing:.08em; } .mark span{ font:400 10.5px "Courier Prime",monospace; letter-spacing:.14em; }
+  .langs{ display:flex; } .langs button{ background:none; border:0; padding:6px 7px; font:400 11.5px "Courier Prime","Gowun Batang","Qi HK",monospace; letter-spacing:.04em; color:var(--soft); cursor:pointer; border-bottom:1px solid transparent; } .langs button.on{ color:var(--ink); border-bottom-color:var(--ink); }
   section{ flex:1; display:flex; flex-direction:column; } section[hidden]{ display:none !important; }
-  .serif{ font-family:"Instrument Serif","Noto Serif KR","Songti TC",Georgia,serif; font-style:italic; font-weight:400; } html[lang=ko] .serif, html[lang=zh-Hant] .serif{ font-style:normal; font-family:"Noto Serif KR","Songti TC","Noto Serif TC",serif; letter-spacing:-.01em; }
-  h1{ font-size:46px; line-height:1.04; margin:0 0 14px; } html[lang=ko] h1, html[lang=zh-Hant] h1{ font-size:36px; line-height:1.22; }
-  p{ font-size:16px; line-height:1.55; margin:0 0 12px; } .soft{ color:var(--soft); } .mono{ font:500 10.5px "IBM Plex Mono","Noto Sans KR",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); margin:0; }
-  .hero{ margin-top:auto; padding-top:34vh; } .hero h1 span{ display:inline-block; opacity:0; transform:translateY(16px); filter:blur(6px); transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1), filter .9s ease; } body.open .hero h1 span{ opacity:1; transform:none; filter:none; }
-  .late{ opacity:0; transform:translateY(10px); transition:opacity .8s ease 2.1s, transform .8s ease 2.1s; } body.open .late{ opacity:1; transform:none; }
-  button.go,.go{ appearance:none; border:0; font:600 16px Inter,"Noto Sans KR",sans-serif; border-radius:999px; padding:16px 28px; background:var(--ink); color:var(--paper); cursor:pointer; } button.ghost{ appearance:none; background:rgba(255,255,255,.55); color:var(--ink); border:1px solid var(--line); font:600 15px Inter,"Noto Sans KR",sans-serif; border-radius:999px; padding:14px 22px; cursor:pointer; }
-  button.link{ background:none; border:0; color:var(--soft); padding:12px 0; font:400 13.5px Inter,"Noto Sans KR",sans-serif; text-decoration:underline; cursor:pointer; text-align:left; } .acts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; align-items:center; }
-  .sheet{ background:rgba(255,255,255,.66); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); border:1px solid var(--line); border-radius:24px; padding:22px 20px; margin-top:22px; }
-  ul.notice{ list-style:none; padding:0; margin:14px 0 4px; } ul.notice li{ font-size:14.5px; line-height:1.45; padding:0 0 11px 18px; position:relative; } ul.notice li::before{ content:""; position:absolute; left:2px; top:.55em; width:6px; height:6px; border-radius:50%; background:var(--ink); opacity:.45; }
-  details{ font-size:13.5px; color:var(--soft); } details summary{ cursor:pointer; padding:6px 0; } details p{ font-size:13.5px; }
-  .date{ display:grid; grid-template-columns:1.25fr 1.2fr .9fr; gap:10px; margin:22px 0 6px; } label{ display:block; } label span{ display:block; font:500 10px "IBM Plex Mono","Noto Sans KR",monospace; letter-spacing:.14em; text-transform:uppercase; color:var(--soft); margin-bottom:6px; }
-  input,select{ width:100%; font:500 21px "IBM Plex Mono","Noto Sans KR",monospace; color:var(--ink); background:rgba(255,255,255,.8); border:1px solid var(--line); border-radius:14px; padding:14px 12px; -webkit-appearance:none; appearance:none; outline:none; } input:focus,select:focus{ border-color:var(--ink); }
-  input.name{ font:italic 22px "Instrument Serif","Noto Serif KR",Georgia,serif; } .err{ color:#b3261e; font-size:14px; min-height:20px; margin-top:8px; }
-  #s3{ justify-content:center; text-align:center; } #s3 p{ font-size:26px; line-height:1.25; margin:0 0 10px; opacity:0; transform:translateY(8px); transition:opacity .6s ease, transform .6s ease; } #s3 p.on{ opacity:1; transform:none; } #s3 p.done{ opacity:.35; }
-  .no{ display:flex; justify-content:space-between; align-items:baseline; margin-top:26px; } canvas#fig{ width:100%; height:auto; display:block; border-radius:8px; box-shadow:0 1px 0 rgba(20,24,36,.06), 0 22px 44px -24px rgba(20,24,36,.4); margin-top:12px; }
-  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px; } .chips span{ font:500 13px Inter,"Noto Sans KR",sans-serif; padding:7px 13px; border-radius:999px; background:rgba(255,255,255,.7); border:1px solid var(--line); }
-  .blk{ margin-top:30px; padding-top:18px; border-top:1px solid var(--line); } .blk h2{ font-size:28px; line-height:1.14; margin:8px 0 8px; } html[lang=ko] .blk h2, html[lang=zh-Hant] .blk h2{ font-size:23px; line-height:1.34; }
-  .bar{ display:flex; height:10px; border-radius:5px; overflow:hidden; margin:14px 0 8px; background:rgba(20,24,36,.06); } .bar i{ display:block; height:100%; flex:0 0 auto; flex-grow:0; transition:flex-grow 1.3s cubic-bezier(.2,.8,.2,1); }
-  .els{ display:grid; grid-template-columns:repeat(5,1fr); font:500 10.5px "IBM Plex Mono","Noto Sans KR",monospace; letter-spacing:.04em; color:var(--soft); line-height:1.5; }
-  .rel{ display:grid; grid-template-columns:auto 1fr; gap:10px 14px; align-items:center; margin-top:12px; } .rel i{ width:34px; height:34px; border-radius:50%; display:block; filter:blur(1.5px); } .rel b{ display:block; font:600 15px Inter,"Noto Sans KR",sans-serif; } .rel small{ font-size:13.5px; color:var(--soft); }
-  .dex{ display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-top:14px; } .dex div{ aspect-ratio:1; border-radius:16px; border:1px dashed var(--line); display:grid; place-items:center; font:500 15px "Qi Title","Noto Serif KR",serif; color:rgba(20,24,36,.28); position:relative; overflow:hidden; }
-  .dex div.me{ border:1px solid var(--ink); color:var(--ink); } .dex div.me::before{ content:""; position:absolute; inset:-20%; background:radial-gradient(closest-side, var(--a), transparent 70%); opacity:.7; } .dex div span{ position:relative; }
-  .pass{ margin:30px 0 8px; padding:24px 20px; border:1px solid var(--line); border-radius:26px; background:#fff; text-align:center; box-shadow:0 22px 44px -28px rgba(20,24,36,.35); } .pass canvas{ display:block; margin:14px auto 12px; image-rendering:pixelated; } .pass h2{ font-size:30px; margin:6px 0 0; }
+  h1{ font-size:var(--d-size); line-height:var(--d-lh); letter-spacing:var(--d-ls); font-weight:var(--d-w); margin:0; text-wrap:balance; } h2{ font-size:var(--h2-size); line-height:var(--h2-lh); letter-spacing:var(--s-ls); font-weight:var(--s-w); font-style:var(--s-style); margin:0; text-wrap:balance; }
+  p{ margin:0 0 16px; text-wrap:pretty; } .sent{ font-size:var(--s-size); line-height:var(--s-lh); letter-spacing:var(--s-ls); font-weight:var(--s-w); font-style:var(--s-style); }
+  .hero{ margin-top:auto; padding-top:30vh; } .hero h1 span{ display:inline-block; opacity:0; transform:translateY(16px); filter:blur(6px); transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1), filter .9s ease; } body.open .hero h1 span{ opacity:1; transform:none; filter:none; } html[lang=en] .hero h1{ font-size:52px; font-style:italic; font-weight:400; letter-spacing:-.015em; }
+  .late{ opacity:0; transform:translateY(10px); transition:opacity .8s ease 2.1s, transform .8s ease 2.1s; margin-top:16px; } body.open .late{ opacity:1; transform:none; }
+  .go{ appearance:none; border:1px solid var(--ink); border-radius:999px; background:var(--ink); color:var(--paper); font-family:var(--serif); font-size:18px; font-weight:var(--s-w); letter-spacing:var(--s-ls); padding:14px 28px 15px; cursor:pointer; } html[lang=en] .go{ font-weight:500; font-size:19px; }
+  .ghost{ appearance:none; border:1px solid var(--ink); border-radius:999px; background:rgba(255,255,255,.5); color:var(--ink); font-family:var(--serif); font-size:17px; padding:14px 22px 15px; cursor:pointer; } .link{ background:none; border:0; color:var(--soft); padding:12px 0; font-family:var(--serif); font-size:14.5px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; text-align:left; }
+  .acts{ display:flex; gap:12px; flex-wrap:wrap; margin-top:24px; align-items:center; } .rule{ border:0; border-top:1px solid var(--rule); margin:0; } .rule2{ border:0; border-top:3px double var(--rule); margin:40px 0 16px; }
+  .sheet{ border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:16px 0 8px; margin-top:24px; } ol.notice{ list-style:none; counter-reset:n; padding:0; margin:12px 0 0; } ol.notice li{ counter-increment:n; padding:0 0 12px 34px; position:relative; font-size:calc(var(--t-size) - 1px); } ol.notice li::before{ content:counter(n, decimal-leading-zero); position:absolute; left:0; top:.25em; font:400 11px "Courier Prime",monospace; letter-spacing:.08em; font-variant-numeric:lining-nums; }
+  details{ color:var(--soft); font-size:calc(var(--t-size) - 2px); } details summary{ cursor:pointer; padding:4px 0 8px; } details p{ margin:0 0 8px; }
+  .date{ display:grid; grid-template-columns:1.25fr 1.25fr .9fr; gap:0; margin:24px 0 8px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); } .date label{ padding:10px 10px 8px 0; } .date label+label{ border-left:1px solid var(--line); padding-left:12px; }
+  label{ display:block; text-align:left; } label span{ display:block; font-family:var(--cap); font-size:var(--c-size); letter-spacing:var(--c-ls); text-transform:var(--c-case, none); color:var(--soft); margin-bottom:2px; }
+  input,select{ width:100%; font-family:"Courier Prime","Gowun Batang","Qi HK",monospace; font-size:24px; line-height:1.3; font-variant-numeric:lining-nums; color:var(--ink); background:transparent; border:0; border-radius:0; padding:4px 0; -webkit-appearance:none; appearance:none; outline:none; letter-spacing:.02em; } input::placeholder{ color:rgba(20,24,36,.28); }
+  .nameL{ margin-top:16px; border-bottom:1px solid var(--rule); padding-bottom:6px; } input.name{ font-family:var(--serif); font-style:var(--s-style); font-size:24px; } .err{ color:#a3271f; font-size:15px; min-height:24px; margin:8px 0 0; }
+  #s3{ justify-content:center; text-align:center; } #s3 p{ font-size:var(--s-size); line-height:var(--s-lh); font-style:var(--s-style); font-weight:var(--s-w); letter-spacing:var(--s-ls); margin:0 0 8px; opacity:0; transform:translateY(8px); transition:opacity .6s ease, transform .6s ease; text-align:center; } #s3 p.on{ opacity:1; transform:none; } #s3 p.done{ opacity:.32; }
+  #s4{ text-align:center; } .band{ display:flex; justify-content:space-between; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:7px 0 6px; margin-top:24px; } .band .cap{ display:flex; align-items:center; gap:8px; } .band i{ width:10px; height:10px; border-radius:50%; background:var(--a); display:inline-block; }
+  #title{ margin-top:24px; text-align:center; } #sub{ font-size:calc(var(--t-size) + 1px); margin:6px 0 0; text-align:center; color:var(--soft); letter-spacing:.02em; }
+  figure{ margin:16px 0 0; border:1px solid var(--rule); padding:8px 8px 0; background:rgba(255,255,255,.5); } figure canvas{ width:100%; height:auto; display:block; } figcaption{ padding:8px 4px; }
+  #you{ margin:24px 0 8px; text-align:center; } #so{ text-align:center; color:var(--soft); margin:0 auto; max-width:30em; } #words{ margin:16px 0 0; text-align:center; font-family:var(--serif); font-size:calc(var(--t-size) - .5px); letter-spacing:.04em; } #words span+span::before{ content:"·"; margin:0 .7em; opacity:.5; }
+  .blk h2{ margin:8px 0 8px; text-align:center; } .blk>p:not(.cap){ text-align:center; color:var(--soft); font-size:calc(var(--t-size) - 1px); max-width:30em; margin:0 auto; }
+  .els{ display:grid; grid-template-columns:repeat(5,1fr); margin-top:16px; border-top:1px solid var(--line); } .els div{ padding:10px 0 0; border-left:1px solid var(--line); text-align:center; } .els div:first-child{ border-left:0; } .els b{ display:block; font:700 20px "Qi Title","Qi HK","Noto Serif KR",serif; line-height:1.2; } .els small{ display:block; font-family:var(--cap); font-size:10.5px; letter-spacing:.08em; text-transform:var(--c-case, none); color:var(--soft); } .els i{ display:block; width:0; height:4px; margin:8px auto 6px; border-radius:2px; transition:width 1.3s cubic-bezier(.2,.8,.2,1); } .els em{ font:400 13px "Courier Prime",monospace; font-style:normal; font-variant-numeric:lining-nums; }
+  dl.rel{ margin:12px 0 0; text-align:left; } dl.rel div{ display:flex; align-items:baseline; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); } dl.rel i{ width:10px; height:10px; border-radius:50%; flex:none; transform:translateY(-1px); } dl.rel dt{ font-weight:var(--s-w); flex:none; } html[lang=en] dl.rel dt{ font-weight:500; font-style:italic; } dl.rel dd{ margin:0 0 0 auto; text-align:right; color:var(--soft); font-size:calc(var(--t-size) - 1.5px); }
+  .dex{ display:grid; grid-template-columns:repeat(5,1fr); margin-top:16px; border-top:1px solid var(--rule); border-left:1px solid var(--rule); } .dex div{ aspect-ratio:1; border-right:1px solid var(--rule); border-bottom:1px solid var(--rule); display:grid; place-items:center; position:relative; overflow:hidden; font:400 11px "Courier Prime",monospace; color:rgba(20,24,36,.34); font-variant-numeric:lining-nums; }
+  .dex div.me{ color:var(--ink); font:700 19px "Qi Title","Qi HK","Noto Serif KR",serif; } .dex div.me::before{ content:""; position:absolute; inset:-25%; background:radial-gradient(closest-side, var(--a), transparent 68%); opacity:.75; } .dex div span{ position:relative; }
+  .pass{ margin:40px 0 8px; padding:20px 16px 16px; border:1px dashed var(--rule); background:#fff; text-align:center; position:relative; } .pass::before,.pass::after{ content:""; position:absolute; top:50%; width:18px; height:18px; margin-top:-9px; border-radius:50%; background:var(--paper); border:1px dashed var(--rule); } .pass::before{ left:-10px; } .pass::after{ right:-10px; }
+  .pass canvas{ display:block; margin:12px auto; image-rendering:pixelated; } .pass .cap{ letter-spacing:.06em; } .pass h2{ margin:6px 0 0; font-weight:400; } .pass p{ margin:0; text-align:center; font-size:calc(var(--t-size) - 1.5px); }
+  #s4 .acts{ justify-content:center; } #s4 .link{ display:block; margin:8px auto 0; text-align:center; }
   .rise{ animation:rise .8s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(16px); } }
   @media (prefers-reduced-motion: reduce){ *{ transition-duration:.01s !important; animation:none !important; } }
 </style>
@@ -61,15 +77,15 @@
 
   <section id="s0">
     <div class="hero">
-      <h1 class="serif" id="heroH"></h1>
-      <div class="late"><p data-t="heroP"></p><div class="acts"><button class="go" id="start" data-t="start"></button><span class="mono" data-t="heroMeta"></span></div></div>
+      <h1 id="heroH"></h1>
+      <div class="late"><p data-t="heroP"></p><div class="acts"><button class="go" id="start" data-t="start"></button></div><p class="cap soft" style="margin-top:16px" data-t="heroMeta"></p></div>
     </div>
   </section>
 
   <section id="s1" hidden>
     <div style="margin-top:auto">
-      <h1 class="serif" data-t="agreeH"></h1>
-      <div class="sheet"><p class="mono" data-t="noticeK"></p><ul class="notice"><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li></ul>
+      <h1 data-t="agreeH"></h1>
+      <div class="sheet"><p class="cap soft" data-t="noticeK"></p><ol class="notice"><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li></ol>
         <details><summary data-t="moreS"></summary><p data-t="n4"></p><p data-t="n5"></p></details></div>
       <div class="acts"><button class="go" id="agree" data-t="agree"></button><button class="ghost" id="no" data-t="no"></button></div>
       <p id="noMsg" class="soft" style="margin-top:16px" hidden data-t="noMsg"></p>
@@ -78,32 +94,32 @@
 
   <section id="s2" hidden>
     <div style="margin-top:auto">
-      <p class="mono" data-t="step1"></p>
-      <h1 class="serif" data-t="bornH" style="margin-top:8px"></h1>
-      <p class="soft" data-t="bornP"></p>
+      <p class="cap soft" data-t="step1"></p>
+      <h1 data-t="bornH" style="margin-top:8px"></h1>
+      <p class="soft" data-t="bornP" style="margin-top:8px"></p>
       <div class="date"><label><span data-t="yy"></span><input id="y" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1995" autocomplete="off"></label><label><span data-t="mm"></span><select id="m"></select></label><label><span data-t="dd"></span><select id="d"></select></label></div>
-      <label style="margin-top:14px"><span data-t="nameL"></span><input id="nm" class="name" maxlength="12" autocomplete="off"></label>
+      <label class="nameL"><span data-t="nameL"></span><input id="nm" class="name" maxlength="12" autocomplete="off"></label>
       <p id="err" class="err"></p>
       <div class="acts"><button class="go" id="read" data-t="read"></button></div>
     </div>
   </section>
 
-  <section id="s3" hidden><p class="serif" data-t="r1"></p><p class="serif" data-t="r2"></p><p class="serif" data-t="r3"></p><p class="serif" data-t="r4"></p></section>
+  <section id="s3" hidden><p data-t="r1"></p><p data-t="r2"></p><p data-t="r3"></p><p data-t="r4"></p></section>
 
   <section id="s4" hidden>
-    <div class="no"><p class="mono" id="kicker"></p><p class="mono" id="stemK"></p></div>
-    <h1 class="serif" id="title" style="margin-top:8px"></h1>
-    <canvas id="fig" width="900" height="1273"></canvas>
-    <p class="serif" id="you" style="font-size:27px; line-height:1.2; margin:22px 0 8px"></p>
-    <p id="so" class="soft"></p>
-    <div class="chips" id="chips"></div>
+    <div class="band"><p class="cap" id="kicker"></p><p class="cap" id="stemK"></p></div>
+    <h1 id="title"></h1><p id="sub"></p>
+    <figure><canvas id="fig" width="900" height="1273"></canvas><figcaption class="cap c soft" id="figcap"></figcaption></figure>
+    <p class="sent" id="you"></p>
+    <p id="so"></p>
+    <p id="words"></p>
 
-    <div class="blk"><p class="mono" data-t="roleK"></p><h2 class="serif" id="role"></h2><p class="soft" data-t="roleP"></p></div>
-    <div class="blk"><p class="mono" data-t="elK"></p><div class="bar" id="bar"></div><div class="els" id="els"></div><p class="mono" id="pill" style="margin-top:12px; text-transform:none; letter-spacing:.06em"></p></div>
-    <div class="blk"><p class="mono" data-t="relK"></p><div class="rel" id="rel"></div></div>
-    <div class="blk"><p class="mono" data-t="dexK"></p><div class="dex" id="dex"></div><p class="soft" style="margin-top:12px; font-size:14.5px" data-t="dexP"></p></div>
+    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="roleK"></p><h2 id="role"></h2><p data-t="roleP"></p></div>
+    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="elK"></p><div class="els" id="els"></div><p class="cap c soft" id="pill" style="margin-top:16px; text-transform:none"></p></div>
+    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="relK"></p><dl class="rel" id="rel"></dl></div>
+    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="dexK"></p><div class="dex" id="dex"></div><p style="margin-top:16px" data-t="dexP"></p></div>
 
-    <div class="pass"><p class="mono" data-t="passK"></p><h2 class="serif" id="pname"></h2><canvas id="qr"></canvas><p style="font-size:14.5px;margin:0"><span data-t="passP"></span><br><span class="soft" data-t="passMeta"></span></p></div>
+    <div class="pass"><p class="cap c soft" data-t="passK"></p><h2 id="pname"></h2><canvas id="qr"></canvas><p data-t="passP"></p><p class="cap c soft" style="margin-top:8px" data-t="passMeta"></p></div>
     <div class="acts"><button class="go" id="save" data-t="save"></button><button class="ghost" id="again" data-t="again"></button></div>
     <button id="forget" class="link" data-t="forget"></button>
   </section>
@@ -124,7 +140,7 @@ const T = {
     agree: 'I agree — begin', no: 'No thanks', noMsg: 'That is fine. At the exhibition you can still stand in front of the Aurascope and it will read the colours you wear — no birthday, no phone.',
     step1: 'Aurascope · step 1 of 2', bornH: 'When were you born?', bornP: 'The solar (Gregorian) date. Only the day matters, not the hour.', yy: 'Year', mm: 'Month', dd: 'Day', nameL: 'A name for your Auravatar (optional)', read: 'Show me my aura', bad: 'That date does not look right — year, month and day, please.',
     r1: 'Reading the day you were born…', r2: 'Finding the season you were born into…', r3: 'Weighing your five elements…', r4: 'Painting your aura — for you alone.',
-    kicker: 'Your Auravatar', auraOf: n => `Aura of ${n}`, roleK: 'In the world, you', roleP: 'Watch it happen: when your Auravatar steps into the World of Auravatars at the exhibition, this is the first thing it does.',
+    kicker: 'Your Auravatar', auraOf: n => `Aura of ${n}`, yy2: ['Yang', 'Yin'], fig: (n, name) => `Fig. ${n} — ${name}, painted from a birth chart`, roleK: 'In the world, you', roleP: 'Watch it happen: when your Auravatar steps into the World of Auravatars at the exhibition, this is the first thing it does.',
     elK: 'Your five elements', bornIn: (p, s) => `${p}   ·   born in ${s}`, relK: 'Who to look for', feeds: 'feeds you', fed: 'grows by you', spark: 'sharpens you', twin: 'your twin', relLine: (a, b) => `${a} · ${b}`,
     dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your pass', passP: 'Show this to the Aurascope’s camera.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026 · screen brightness up',
     save: 'Save / share my Auravatar', again: 'Another birthday', forget: 'Forget me — erase everything this page kept' },
@@ -134,7 +150,7 @@ const T = {
     agree: '동의하고 시작', no: '괜찮아요', noMsg: '괜찮아요. 전시장에서 아우라스코프 앞에 서기만 해도 입은 옷의 색으로 읽어 드려요. 생일도, 폰도 필요 없어요.',
     step1: '아우라스코프 · 2단계 중 1', bornH: '언제 태어났나요?', bornP: '양력 날짜로 알려 주세요. 시간은 필요 없어요.', yy: '연', mm: '월', dd: '일', nameL: '아우라바타 이름 (선택)', read: '내 아우라 보기', bad: '날짜가 맞지 않아요. 연, 월, 일을 확인해 주세요.',
     r1: '태어난 날을 읽는 중…', r2: '태어난 계절을 찾는 중…', r3: '다섯 기운의 무게를 재는 중…', r4: '당신만을 위한 아우라를 그리는 중.',
-    kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
+    kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, yy2: ['陽', '陰'], fig: (n, name) => `그림 ${n} — ${name}, 사주로 그린 아우라`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
     elK: '나의 오행', bornIn: (p, s) => `${p}   ·   ${s}에 태어남`, relK: '찾아볼 사람', feeds: '나를 키워 줘요', fed: '내가 키워 줘요', spark: '나를 다듬어 줘요', twin: '나와 닮았어요', relLine: (a, b) => `${a} · ${b}`,
     dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 패스', passP: '아우라스코프의 카메라에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일 · 화면 밝기를 올려 주세요',
     save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '나를 잊어 줘 — 이 페이지에 남은 것 모두 지우기' },
@@ -144,7 +160,7 @@ const T = {
     agree: '同意並開始', no: '不用了', noMsg: '沒關係。到展場時只要站在 Aurascope 前，它會讀你身上的顏色——不用生日，也不用手機。',
     step1: 'Aurascope · 第 1 步，共 2 步', bornH: '你是哪一天出生的？', bornP: '請用西曆日期。只需要日子，不需要時辰。', yy: '年', mm: '月', dd: '日', nameL: '為你的 Auravatar 取名（可選）', read: '看看我的氣場', bad: '日期好像不對，請檢查年、月、日。',
     r1: '正在讀你出生的那一天…', r2: '正在找你出生的節氣…', r3: '正在秤你的五行…', r4: '正在畫只屬於你的氣場。',
-    kicker: '你的 Auravatar', auraOf: n => `${n}的氣場`, roleK: '在世界裡，你會', roleP: '親眼看看：在展場，你的 Auravatar 踏進 Auravatar 的世界時，第一件事就是這個。',
+    kicker: '你的 Auravatar', auraOf: n => `${n}的氣場`, yy2: ['陽', '陰'], fig: (n, name) => `圖 ${n} — ${name}，依命盤所繪`, roleK: '在世界裡，你會', roleP: '親眼看看：在展場，你的 Auravatar 踏進 Auravatar 的世界時，第一件事就是這個。',
     elK: '你的五行', bornIn: (p, s) => `${p}   ·   生於${s}`, relK: '可以去找的人', feeds: '滋養你', fed: '由你滋養', spark: '磨亮你', twin: '和你相像', relLine: (a, b) => `${a} · ${b}`,
     dexK: 'Auradex · 10 之 1', dexP: '氣場共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的通行證', passP: '把它給 Aurascope 的攝影機看。', passMeta: '城大 CMC · 12 月 10 – 18 日 · 請調高螢幕亮度',
     save: '儲存 · 分享我的 Auravatar', again: '換一個生日', forget: '忘記我——清除這個頁面留下的一切' } };
@@ -167,14 +183,14 @@ function show(id){ screen = id; for (const s of ['s0', 's1', 's2', 's3', 's4']) 
   document.body.classList.toggle('calm', id === 's1' || id === 's2' || id === 's4'); document.body.classList.toggle('merge', id === 's3'); }
 const setLights = (a, b) => { document.documentElement.style.setProperty('--a', `hsl(${a[0]} ${a[1]}% ${a[2]}%)`); document.documentElement.style.setProperty('--b', `hsl(${b[0]} ${b[1]}% ${b[2]}%)`); };
 function render(pass, relang = false){ const P = decodePass(pass); if (!P) return false; cur = pass; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];
-  $('kicker').textContent = t('kicker'); $('stemK').textContent = `${stem}${hz} · No. ${String(STEMS.indexOf(stem) + 1).padStart(2, '0')} / 10`; $('title').textContent = t('auraOf')(sp); $('you').textContent = fl.you; $('so').textContent = fl.so;
-  $('chips').innerHTML = WORDS[lang][stem].map(w => `<span>${w}</span>`).join(''); $('role').textContent = ROLE[stem][lang];
+  const no = String(STEMS.indexOf(stem) + 1).padStart(2, '0'), yin = STEMS.indexOf(stem) % 2; $('kicker').textContent = `Nº ${no} / 10`; $('stemK').innerHTML = `<i></i>${stem}${hz} · ${lang === 'en' ? t('yy2')[yin] + ' ' + EL[ei][2].en : t('yy2')[yin] + hz}`; $('title').textContent = t('auraOf')(sp); $('sub').textContent = lang === 'en' ? `${stem}${hz}` : `Aura of ${SP.en[stem]}`; $('figcap').textContent = t('fig')(no, t('auraOf')(sp)); $('you').textContent = fl.you; $('so').textContent = fl.so;
+  $('words').innerHTML = WORDS[lang][stem].map(w => `<span>${w}</span>`).join(''); $('role').textContent = ROLE[stem][lang];
   const season = lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : chart.term.hz; $('pill').textContent = t('bornIn')(`${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}`, season);
-  const sum = EL.reduce((s, [k]) => s + (chart.balance[k] || 0), 0) || 1; $('bar').innerHTML = EL.map(([k, , , c]) => `<i style="background:${c}" data-g="${(chart.balance[k] || 0) / sum}"></i>`).join(''); $('els').innerHTML = EL.map(([k, h, n]) => `<span>${h} ${lang === 'zh' ? '' : n[lang]}<br>${Math.round((chart.balance[k] || 0) * 10) / 10}</span>`).join('');
-  requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('bar').children) i.style.flexGrow = i.dataset.g; }));
+  const mx = Math.max(...EL.map(([k]) => chart.balance[k] || 0), .1); $('els').innerHTML = EL.map(([k, h, n, c]) => `<div><b>${h}</b><small>${lang === 'zh' ? '&nbsp;' : n[lang]}</small><i style="background:${c}" data-w="${Math.round(8 + 44 * (chart.balance[k] || 0) / mx)}"></i><em>${(Math.round((chart.balance[k] || 0) * 10) / 10).toFixed(1)}</em></div>`).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('els').querySelectorAll('i')) i.style.width = i.dataset.w + 'px'; }));
   // who to look for: the element that feeds mine, the one mine feeds, the one that shapes mine, and my own kind
-  const rel = [[(ei + 4) % 5, 'feeds'], [(ei + 1) % 5, 'fed'], [(ei + 3) % 5, 'spark'], [ei, 'twin']]; $('rel').innerHTML = rel.map(([j, k]) => { const ss = STEMS.filter(s => elOf(s) === EL[j][0] && s !== (k === 'twin' ? stem : '')); return `<i style="background:${EL[j][3]}"></i><div><b>${EL[j][1]}${lang === 'zh' ? '' : ' ' + EL[j][2][lang]} — ${t(k)}</b><small>${ss.map(s => SP[lang][s]).join(' · ')}</small></div>`; }).join('');
-  $('dex').innerHTML = STEMS.map(s => `<div class="${s === stem ? 'me' : ''}"><span>${s === stem ? s + EL[ELI(elOf(s))][1] : '?'}</span></div>`).join('');
+  const rel = [[(ei + 4) % 5, 'feeds'], [(ei + 1) % 5, 'fed'], [(ei + 3) % 5, 'spark'], [ei, 'twin']]; $('rel').innerHTML = rel.map(([j, k]) => { const ss = STEMS.filter(s => elOf(s) === EL[j][0] && s !== (k === 'twin' ? stem : '')); return `<div><i style="background:${EL[j][3]}"></i><dt>${EL[j][1]}${lang === 'zh' ? '' : ' ' + EL[j][2][lang]}　${t(k)}</dt><dd>${ss.map(s => SP[lang][s]).join(' · ')}</dd></div>`; }).join('');
+  $('dex').innerHTML = STEMS.map(s => `<div class="${s === stem ? 'me' : ''}"><span>${s === stem ? s + EL[ELI(elOf(s))][1] : String(STEMS.indexOf(s) + 1).padStart(2, '0')}</span></div>`).join('');
   const useful = chart.useful && elOf(chart.useful) !== el ? HSL[elOf(chart.useful)] : HSL[EL[(ei + 4) % 5][0]]; setLights(HSL[el], useful);
   $('pname').textContent = name; drawQR($('qr'), pass, 232, { dpr: Math.min(3, devicePixelRatio || 1), minCell: 4 });
   if (!relang || !anim) { if (anim) anim.stop(); anim = animateFigure($('fig'), { stem, chart }, 7); anim.dance(3); }
@@ -189,13 +205,13 @@ $('read').onclick = async () => { const y = +$('y').value, m = +$('m').value, d 
   const chart = SAJU.chart(y, m, d), name = cleanPassName($('nm').value) || NOUNS[lang][(y * 7 + m * 13 + d * 3) % 10], pass = encodePass(chart, name);
   $('y').value = ''; $('m').value = ''; $('d').value = '';   // the birthday is gone from the page as soon as the chart is made
   ls.set(KEY, pass); const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]]);
-  const ps = [...$('s3').querySelectorAll('p')]; ps.forEach(p => p.className = 'serif'); const quick = matchMedia('(prefers-reduced-motion: reduce)').matches || window.__fast;
+  const ps = [...$('s3').querySelectorAll('p')]; ps.forEach(p => p.className = ''); const quick = matchMedia('(prefers-reduced-motion: reduce)').matches || window.__fast;
   for (let i = 0; i < ps.length; i++) { ps[i].classList.add('on'); if (i) ps[i - 1].classList.add('done'); await new Promise(r => setTimeout(r, quick ? 30 : 780)); }
   await new Promise(r => setTimeout(r, quick ? 30 : 500)); render(pass); };
 $('again').onclick = () => { ls.del(KEY); cur = null; if (anim) anim.stop(); anim = null; setLights([16, 96, 70], [172, 78, 62]); show('s2'); };
 $('forget').onclick = () => { ls.del(KEY); cur = null; if (anim) anim.stop(); anim = null; $('nm').value = ''; setLights([16, 96, 70], [172, 78, 62]); show('s0'); };
 applyLang();
-await Promise.all(['italic 46px "Instrument Serif"', '700 24px "Qi Title"', '500 11px "IBM Plex Mono"', '600 16px Inter'].map(f => document.fonts.load(f).catch(() => {})));
+await Promise.all(['500 44px "EB Garamond"', 'italic 26px "EB Garamond"', '700 24px "Qi Title"', '400 11px "Courier Prime"', ...(lang === 'ko' ? ['700 36px "Gowun Batang"', '400 16px "Gowun Batang"'] : lang === 'zh' ? ['700 34px "Qi HK"', '400 16px "Qi HK"'] : [])].map(f => document.fonts.load(f).catch(() => {})));
 const kept = ls.get(KEY); if (!(kept && render(kept))) show('s0');   // someone who made theirs before finds the pass at once
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('open')));   // the two lights open
 window.__me = { render, show };
