@@ -1,6 +1,7 @@
 // CLOSER · Version NEW — the world: grey crowd, arrivals, the centre stage and its queue, lifecycle, teaser.
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
+import { ROLE } from './roles.js';
 import { figureOf, figureSprite, crowdSprite, interactionOf } from './figure.js';
 const FIG = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('people') !== 'dots';   // (20 Nov) the people are the figures of light; world.html?people=dots = the dotted bodies of before
 import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor, seasonCol,
@@ -88,12 +89,12 @@ function startArrival(a) {   // a grey walks in from the bottom edge (the side o
 function convert(p) {   // the grey person takes on the new aura
   const a = p.pend || {}; p.created = Date.now(); p.born = W.t; p.isNew = true; p.base = 1.2; p.sT = 1.5; p.noteAt = W.t; p.code = a.code || null; p.no = a.no ?? null; p.pairId = a.pairId || null; delete p.pend;
   onEvent('arrived', p);
-  if (!W.teaser.on) { const big = W.t - (W.welcomeLast ?? -99) > CFG.welcomeGap; W.welcome = { t0: W.t, id: p.id, name: p.name || '', day: p.day, x: p.x, y: p.y, big }; W.welcomeLast = W.t; }
-  p.state = 'queue'; if (!W.queue.includes(p.id)) W.queue.push(p.id); placeQueue();
+  if (!W.teaser.on) { const big = false; W.welcome = { t0: W.t, id: p.id, name: p.name || '', day: p.day, x: p.x, y: p.y, big }; W.welcomeLast = W.t; }
+  if (!W.queue.includes(p.id)) W.queue.push(p.id); startAct(p);   // the entrance first (27 Nov); the place in the queue is kept
   if (SOUND.on && p.branch) AURA_SOUND.call(p.day, p.branch, undefined, { vel: .55 });
 }
 function slotOf(i, n) { const x = MEET[0] + (i - (n - 1) / 2) * Math.min(82, 1500 / Math.max(1, n)), y = MEET[1] + STAGE_R * SQ + 78 + Math.abs(i - (n - 1) / 2) ** 1.6 * 6; return [x, y]; }
-function placeQueue() { W.queue = W.queue.filter(id => byId(id)); const n = W.queue.length; W.queue.forEach((id, i) => { const p = byId(id); if (!p || p.state === 'enterNew' || p.state === 'convert') return; [p.tx, p.ty] = slotOf(i, n); if (p.state !== 'go' && p.state !== 'wait') p.state = 'go'; if (p.state === 'wait' && fdist(p.x, p.y, p.tx, p.ty) > 4) p.state = 'go'; p.goSpeed = 120; }); }
+function placeQueue() { W.queue = W.queue.filter(id => byId(id)); const n = W.queue.length; W.queue.forEach((id, i) => { const p = byId(id); if (!p || p.state === 'enterNew' || p.state === 'convert' || p.state === 'act') return; [p.tx, p.ty] = slotOf(i, n); if (p.state !== 'go' && p.state !== 'wait') p.state = 'go'; if (p.state === 'wait' && fdist(p.x, p.y, p.tx, p.ty) > 4) p.state = 'go'; p.goSpeed = 120; }); }
 const byId = id => W.people.find(p => p.id === id);
 function wanderingAuras() { return W.people.filter(p => p.kind === 'aura' && p.state === 'wander'); }
 function nearestTo(list, x, y) { return list.slice().sort((a, b) => fdist(a.x, a.y, x, y) - fdist(b.x, b.y, x, y)); }
@@ -188,6 +189,7 @@ function step(dt) {
         else if (p.state === 'go' && W.queue.includes(p.id)) { p.state = 'wait'; if (!p.waitTold) { p.waitTold = true; onEvent('waiting', p, true); } }
       }
     } else if (p.state === 'convert' && t - p.convAt > CFG.convert) convert(p);
+    else if (p.state === 'act') stepAct(p, dt, t);
   }
   // remove those who walked out; prune caches
   if (W.people.some(p => p.gone)) { W.people.filter(p => p.gone).forEach(p => { p.bmp = null; for (const k of relCache.keys()) if (k.includes(p.id)) relCache.delete(k); }); W.people = W.people.filter(p => !p.gone); }
@@ -434,16 +436,16 @@ function drawTeaser(g, t) {
 // they are in; look into the others' auras and meet one; come back with a friend. When arrivals come close together,
 // only the words show, smaller, so the wall is not covered again and again.
 function drawWelcome(g, t) {
-  const w = W.welcome, e = t - w.t0, L = CFG.welcomeLen; if (e > L) { W.welcome = null; return; }
+  const w = W.welcome, e = t - w.t0, L = Math.max(CFG.welcomeLen, ACT_LEN + 1); if (e > L) { W.welcome = null; return; }
   const k = win(e, 0, L, .9), c = P[w.day] || P['甲'];
   if (w.big) { const grow = Math.min(1, e / 1.6), R = 300 + grow * 1500;
     dotE(g, light(c, 18), w.x, w.y, R, R * .8, .62 * k, .12); dotE(g, light(c, 30), w.x, w.y, R * .6, R * .5, .5 * k, .12);
     for (let i = 0; i < 90; i++) { const an = i * 2.39996, d = (.15 + (i % 11) / 11) * R * .9; dot(g, light(c, 8 + (i % 3) * 8), w.x + Math.cos(an + e * .15) * d, w.y + Math.sin(an + e * .15) * d * .8, 1.6 + (i % 4) * .6, .6 * k, .2); } }
-  const cy = w.big ? 430 : 150, s = w.big ? 1 : .62, name = (w.name || '').trim();
+  const cy = w.big ? 430 : 150, s = w.big ? 1 : .8, name = (w.name || '').trim();
   dotE(g, [44, 30, 96], UW / 2, cy + 40 * s, 820 * s, 170 * s, .8 * k, .2);   // a soft paper glow behind the words
   g.globalAlpha = k; g.fillStyle = INK(); g.textAlign = 'center';
   g.font = `italic ${Math.round(64 * s)}px "Instrument Serif"`; g.fillText(name ? `${name}, your aura is in the world.` : 'A new aura is in the world.', UW / 2, cy);
-  g.globalAlpha = k * win(e, .8, L, .7); g.font = `italic ${Math.round(42 * s)}px "Instrument Serif"`; g.fillText('Look into the auras around you — meet one.', UW / 2, cy + 62 * s);
+  g.globalAlpha = k * win(e, .8, L, .7); g.font = `italic ${Math.round(42 * s)}px "Instrument Serif"`; g.fillText((ROLE[w.day] || {}).en || 'Look into the auras around you — meet one.', UW / 2, cy + 62 * s);
   g.globalAlpha = k * win(e, 1.6, L, .7); g.font = `500 ${Math.round(18 * s)}px "IBM Plex Mono"`; g.fillText('COME BACK WITH A FRIEND · STAND TOGETHER AT THE CAMERA', UW / 2, cy + 112 * s);
   g.textAlign = 'left'; g.globalAlpha = 1;
 }
@@ -502,6 +504,77 @@ function drawStageWords(g, t) {
   g.globalAlpha = 1; g.textAlign = 'left';
 }
 
+// ─────────────── the entrance (27 Nov, Hayeon: "처음 딱 뉴 아우라바타가 월드 들어갔을 때 모션 … 그래서 이 월드에서 넌 뭐하는 앤데?") ───────────────
+// Right after the newcomer takes on their aura, they do the one thing their day stem does (js/roles.js), and the crowd answers: it is pushed
+// aside, carried, drawn in, or given something to keep for a while (q.boon). Then they join the queue for the stage as before.
+const ACT_LEN = 6.6, BOON_LEN = 10, ezA = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, clampX = x => Math.max(70, Math.min(UW - 70, x)), clampY = y => Math.max(110, Math.min(UH - 70, y));
+function startAct(p) { W.acts = W.acts || []; const x0 = p.x, y0 = p.y, d = p.day, near = n => W.people.filter(q => q !== p && q.state === 'wander').sort((a, b) => fdist(a.x, a.y, x0, y0 - 200) - fdist(b.x, b.y, x0, y0 - 200)).slice(0, n);
+  const A = { id: p.id, d, t0: W.t, x0, y0, dir: x0 < UW / 2 ? 1 : -1, marks: [], lastMark: 0, given: {}, tg: (d === '丁' ? near(4) : d === '丙' ? near(16) : d === '乙' ? near(6) : []).map(q => q.id), x: x0, y: y0 };
+  if (d === '丁') A.stops = [[x0, y0], ...A.tg.map(id => { const q = byId(id); return [q.x - 34 * A.dir, q.y + 6]; })];
+  W.acts.push(A); p.state = 'act'; p.actId = A; }
+function actPos(A, k) { const { x0, y0, dir, d } = A, up = Math.min(520, y0 - 160);
+  if (d === '甲') return [x0, y0 - up * ezA(k)];
+  if (d === '乙') return [x0 + Math.sin(k * TAU * 1.4) * 230 * Math.sin(Math.min(1, k * 3) * Math.PI / 2), y0 - up * k];
+  if (d === '丙' || d === '戊' || d === '辛') return [x0, y0 - Math.min(up, 210) * ezA(k * 2.6)];
+  if (d === '丁') { const n = A.stops.length - 1; if (n < 1) return [x0, y0 - 160 * ezA(k)]; const f = Math.min(n - 1e-6, k * 1.08 * n), i = Math.floor(f), u = ezA((f - i) / .62), a = A.stops[i], b = A.stops[i + 1]; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - Math.sin(u * Math.PI) * 26]; }
+  if (d === '己') { const cx = x0, cy = y0 - 250, an = Math.PI / 2 + ezA(k) * TAU * dir; return [cx + Math.cos(an) * 200, cy + Math.sin(an) * 200 * SQ + 250 * (1 - Math.min(1, k * 5)) * 0]; }
+  if (d === '庚') { const k1 = Math.min(1, k / .22), k2 = Math.max(0, Math.min(1, (k - .3) / .34)); return [x0 + dir * 880 * k2 * k2 * (3 - 2 * k2), y0 - 190 * ezA(k1)]; }
+  if (d === '壬') { const an = ezA(k) * Math.PI; return [x0 + dir * (1 - Math.cos(an)) * 400, y0 - Math.sin(an) * Math.min(up, 430) - 70 * k]; }
+  /* 癸 */ { const n = 6, f = Math.min(n - 1e-6, k * 1.05 * n), i = Math.floor(f), u = 1 - Math.pow(1 - Math.min(1, (f - i) / .55), 3), wp = j => j === 0 ? [x0, y0] : [x0 + dir * ((j % 2 ? 1 : -1) * 250 + j * 46), y0 - Math.min(up, 560) * j / n], a = wp(i), b = wp(i + 1); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; } }
+function stepAct(p, dt, t) { const A = p.actId; if (!A) { p.state = 'queue'; placeQueue(); return; } const k = (t - A.t0) / ACT_LEN, d = A.d, c = P[d];
+  if (k >= 1) { p.state = 'queue'; p.actId = null; placeQueue(); return; }
+  const [nx0, ny0] = actPos(A, k), nx = clampX(nx0), ny = clampY(ny0), vx = (nx - p.x) / Math.max(dt, 1e-3), vy = (ny - p.y) / Math.max(dt, 1e-3), sp = Math.hypot(vx, vy); if (sp > 4) p.ang = Math.atan2(vy / SQ, vx); p.x = A.x = nx; p.y = A.y = ny; A.sp = sp;
+  // what is left on the floor behind them
+  const gap = { 甲: .34, 乙: .22, 己: .3, 庚: .05, 壬: .12, 癸: .06 }[d]; if (gap && sp > 20 && t - A.lastMark > gap && A.marks.length < 140) { A.lastMark = t; A.marks.push({ x: nx + (W.r() - .5) * (d === '己' ? 60 : 14), y: ny + (W.r() - .5) * (d === '己' ? 30 : 6), t, s: W.r() }); }
+  // what the crowd does
+  const boon = (q, kind, at = t) => { if (!q.boon || q.boon.id !== A.id) q.boon = { id: A.id, kind, c, t: at, s: W.r() }; };
+  for (const q of W.people) { if (q === p || (q.state !== 'wander' && q.state !== 'wait')) continue; const dx = q.x - nx, dy = (q.y - ny) / SQ, dist = Math.hypot(dx, dy) || 1, free = q.state === 'wander';
+    if ((d === '庚' || d === '癸') && dist < 150 && free) { const side = Math.sign((dx * vy - dy * vx) || (W.r() - .5)) || 1, px = -vy / (sp || 1) * side * -1, py = vx / (sp || 1) * side * -1, f = (1 - dist / 150) * (d === '庚' ? 520 : 440); q.x = clampX(q.x + (sp > 30 ? px : dx / dist) * f * dt); q.y = clampY(q.y + (sp > 30 ? py : dy / dist) * f * dt * SQ); q.ang = Math.atan2(dy, dx); if (dist < 90) boon(q, d === '庚' ? 'spark' : 'drop'); }
+    if (d === '壬' && dist < 260 && free) { const f = (1 - dist / 260) * .9; q.x = clampX(q.x + vx * f * dt); q.y = clampY(q.y + vy * f * dt); boon(q, 'drop'); }
+    if (d === '戊' && k > .16 && dist < 520 && dist > 120 && free) { q.x -= dx / dist * 52 * dt; q.y -= dy / dist * 52 * dt * SQ; q.ang = Math.atan2(-dy, -dx); if (dist < 260) boon(q, 'stone'); }
+    if (d === '辛' && dist < 560) for (const fk of [.3, .5, .7]) if (k > fk && k < fk + .05) boon(q, 'glint', A.t0 + fk * ACT_LEN + dist / 900);
+    if (d === '己' && k > .12 && fdist(q.x, q.y, A.x0, A.y0 - 250) < 330 && k > .12 + (((Math.atan2(q.y - A.y0 + 250, q.x - A.x0) + TAU) % TAU) / TAU) * .75) boon(q, 'flower');
+    if (d === '甲' && dist < 120) boon(q, 'leaf'); }
+  A.tg.forEach((id, j) => { const q = byId(id); if (!q) return; const n = A.tg.length;
+    if (d === '丙') { const at = A.t0 + ACT_LEN * (.26 + .46 * j / n); if (t > at && !A.given[id]) A.given[id] = { at, x: q.x, y: q.y }; if (A.given[id] && t > A.given[id].at + .75) boon(q, 'bead', A.given[id].at + .75); }
+    if (d === '丁' && k * 1.08 * n > j + .62) boon(q, 'flame');
+    if (d === '乙' && k > (j + 1) / (n + 1.5)) boon(q, 'blossom'); }); }
+function actFx(t) { for (const A of W.acts || []) { const p = byId(A.id); if (!p || p.state !== 'act') continue; const k = (t - A.t0) / ACT_LEN, d = A.d, hop = Math.abs(Math.sin(t * 9)), still = (A.sp || 0) < 30;
+    p.fx = d === '丙' ? { scale: 1 + .25 * ezA(k * 3) * (1 - ezA((k - .85) / .15)), glow: 2.4, lift: .5 * ezA(k * 3) * (1 - ezA((k - .85) / .15)), bloom: .5 + .5 * Math.sin(t * 5) }
+      : d === '戊' ? { scale: 1 + .22 * ezA(k * 4), glow: 1.5, squash: 1 - .12 * Math.max(0, Math.sin((k - .16) * 26)) * (k < .7 ? 1 : 0) }
+      : d === '辛' ? { scale: 1 + .12 * [.3, .5, .7].reduce((s, f) => s + Math.max(0, 1 - Math.abs(k - f - .02) / .03), 0), glow: 1.4 + 2.6 * [.3, .5, .7].reduce((s, f) => s + Math.max(0, 1 - Math.abs(k - f - .02) / .04), 0) }
+      : d === '庚' || d === '癸' ? { scale: 1.05, glow: 1.5, squash: still ? 1 : .82 } : d === '壬' ? { scale: 1.2, glow: 1.6, squash: .92 + .06 * Math.sin(t * 5) }
+      : { scale: 1.08, glow: 1.5, lift: still ? 0 : hop * .06 };
+    const grow = 1 + .55 * ezA(k * 5) * (1 - ezA((k - .88) / .12)); p.fx.scale = (p.fx.scale || 1) * grow; p.fx.glow = (p.fx.glow || 1) * 1.4; } }
+function drawActs(g, t) { const ell = (x, y, r, c, a, lw = 2) => { if (a <= .01) return; g.save(); g.globalAlpha = Math.min(1, a); g.strokeStyle = hsl(c[0], c[1], isDark() ? 70 : 52, 1); g.lineWidth = lw; g.beginPath(); g.ellipse(x, y, r, r * SQ, 0, 0, TAU); g.stroke(); g.restore(); };
+  if (W.acts && W.acts.length) W.acts = W.acts.filter(A => t - A.t0 < ACT_LEN + 7);
+  for (const A of W.acts || []) { const k = (t - A.t0) / ACT_LEN, d = A.d, c = P[d], cl = light(c, 14), on = k < 1, H = 110;
+    if (on) { const a = ezA(k * 5) * (1 - ezA((k - .85) / .15)); dotE(g, light(c, 16), A.x, A.y - 20, 300, 230, .34 * a, .06); }   // the newcomer's own light travels with them, so the eye finds them
+    for (const m of A.marks) { const age = t - m.t;
+      if (d === '甲') { const gr = Math.min(1, age / .8), a = Math.max(0, 1 - (age - 5) / 3); g.save(); g.globalAlpha = a; g.strokeStyle = hsl(c[0], c[1], isDark() ? 62 : 40, 1); g.lineWidth = 3.4; g.beginPath(); g.moveTo(m.x, m.y); g.quadraticCurveTo(m.x + 9 * (m.s - .5), m.y - 26 * gr, m.x + 5 * (m.s - .5), m.y - 48 * gr); g.stroke(); g.restore(); dot(g, cl, m.x - 13 * gr, m.y - 40 * gr, 12 * gr, a * .95, .3); dot(g, c, m.x + 14 * gr, m.y - 50 * gr, 13 * gr, a * .95, .3); dot(g, cl, m.x, m.y - 56 * gr, 9 * gr, a * .9, .3); }
+      else if (d === '乙') { const a = Math.max(0, 1 - (age - 4.5) / 3), gr = Math.min(1, age / .5); dot(g, c, m.x, m.y, 8, a * .8, .3); if (m.s > .3) { dot(g, [330 + m.s * 30, 84, 74], m.x + 16 * (m.s - .5), m.y - 14, 14 * gr, a, .25); dot(g, [48, 96, 86], m.x + 16 * (m.s - .5), m.y - 14, 4.5 * gr, a, .5); } }
+      else if (d === '己') { const a = Math.max(0, 1 - (age - 5) / 3), gr = Math.min(1, age / .7); for (let i = 0; i < 5; i++) dot(g, i % 2 ? cl : [48 - m.s * 30, 90, 70], m.x + Math.cos(i * TAU / 5 + m.s * 6) * 15 * gr, m.y + Math.sin(i * TAU / 5 + m.s * 6) * 15 * gr * SQ, 8.5 * gr, a, .35); dot(g, [50, 96, 84], m.x, m.y, 5.5 * gr, a, .5); }
+      else if (d === '庚') { const a = Math.max(0, 1 - age / .9); for (let i = 0; i < 2; i++) dot(g, [46, 40, 92], m.x + (m.s - .5) * 60 * age * (i ? 1 : -1.4), m.y - 20 - 90 * age * (.4 + m.s) + 160 * age * age, 5.5, a, .5); dot(g, cl, m.x, m.y, 20, a * .6, .15); }
+      else if (d === '壬') { const u = age / 2.6; if (u < 1) ell(m.x, m.y, 40 + 260 * u, c, (1 - u) * .7, 4); }
+      else if (d === '癸') { const u = age / 1.6; if (u < 1) ell(m.x, m.y, 16 + 110 * u, c, (1 - u) * .75, 2.6); if (age < 3) for (let i = 0; i < 2; i++) { const f = (age * 1.6 + m.s + i * .5) % 1, rx = m.x + (m.s - .5) * 90 + i * 22; g.save(); g.globalAlpha = (1 - age / 3) * .6 * Math.sin(f * Math.PI); g.strokeStyle = hsl(c[0], c[1], isDark() ? 74 : 54, 1); g.lineWidth = 1.5; g.beginPath(); g.moveTo(rx, m.y - 150 + 150 * f); g.lineTo(rx - 3, m.y - 132 + 150 * f); g.stroke(); g.restore(); } } }
+    if (d === '乙' && A.marks.length > 2) { const a = Math.max(0, Math.min(1, (ACT_LEN + 6 - (t - A.t0)) / 3)); g.save(); g.globalAlpha = a * .7; g.strokeStyle = hsl(c[0], c[1], isDark() ? 62 : 42, 1); g.lineWidth = 3.2; g.beginPath(); A.marks.forEach((m, i) => i ? g.lineTo(m.x, m.y) : g.moveTo(m.x, m.y)); g.stroke(); g.restore(); }
+    if (d === '庚' && A.marks.length > 2 && k < 1.3) { const m0 = A.marks[0], m1 = A.marks[A.marks.length - 1]; g.save(); g.globalAlpha = Math.max(0, 1 - Math.max(0, k - .7) / .6) * .8; g.strokeStyle = hsl(46, 30, isDark() ? 92 : 60, 1); g.lineWidth = 5; g.beginPath(); g.moveTo(m0.x, m0.y); g.lineTo(m1.x, m1.y); g.stroke(); g.restore(); }
+    if (d === '戊' && on) for (const f of [.16, .34, .52]) { const u = (k - f) / .3; if (u > 0 && u < 1) ell(A.x, A.y, 60 + 620 * ezA(u), c, (1 - u) * .85, 8 * (1 - u) + 1.5); }
+    if (d === '辛' && on) for (const f of [.3, .5, .7]) { const u = (k - f) / .09; if (u > 0 && u < 1) { dot(g, [48, 30, 97], A.x, A.y - H * .6, 60 + 420 * u, (1 - u) * .8, .06); for (let i = 0; i < 8; i++) dot(g, cl, A.x + Math.cos(i * TAU / 8) * 330 * u, A.y - H * .6 + Math.sin(i * TAU / 8) * 330 * u * .7, 7, (1 - u), .4); } }
+    if (d === '丙' && on) { const up = ezA(k * 3), hx = A.x, hy = A.y - H * (.7 + .5 * up); dot(g, [48, 96, 86], hx, hy, 150 * up * (1 + .06 * Math.sin(t * 6)), .34 * up * (1 - ezA((k - .85) / .15)), .04);
+      for (let i = 0; i < 12; i++) { const an = i * TAU / 12 + t * .5, u = (t * .9 + i / 12) % 1; dot(g, cl, hx + Math.cos(an) * (40 + 120 * u), hy + Math.sin(an) * (40 + 120 * u) * .8, 4 * (1 - u) + 1.5, (1 - u) * .8 * up, .4); }
+      for (const id in A.given) { const G = A.given[id], u = (t - G.at) / .75; if (u < 0 || u > 1) continue; const q = byId(id), tx = q ? q.x : G.x, ty = (q ? q.y : G.y) - 96, e = ezA(u), bx = hx + (tx - hx) * e, by = hy + (ty - hy) * e - Math.sin(u * Math.PI) * 120; dot(g, [48, 96, 78], bx, by, 17, 1, .3); dot(g, [48, 96, 94], bx, by, 7, 1, .6); for (let j = 1; j < 5; j++) { const e2 = ezA(Math.max(0, u - j * .04)); dot(g, cl, hx + (tx - hx) * e2, hy + (ty - hy) * e2 - Math.sin(Math.max(0, u - j * .04) * Math.PI) * 120, 6 - j, .5 - j * .1, .3); } } }
+    if (d === '丁' && on) dot(g, [34, 96, 70], A.x + 16 * A.dir, A.y - H * .62, 9 + 2 * Math.sin(t * 13), .95, .3); }
+  // what people were given, kept for a while above their heads or at their feet
+  for (const q of W.people) { const b = q.boon; if (!b) continue; const age = t - b.t; if (age < 0) continue; if (age > BOON_LEN) { q.boon = null; continue; } const a = Math.min(1, age / .3) * Math.min(1, (BOON_LEN - age) / 2), hy = q.y - H_OF(q) * 1.18, c = b.c, cl = light(c, 16);
+    if (b.kind === 'bead') { const an = t * 1.6 + b.s * 6; dot(g, [48, 96, 80], q.x + Math.cos(an) * 14, hy + Math.sin(an) * 6, 14, a, .3); dot(g, [48, 96, 95], q.x + Math.cos(an) * 14, hy + Math.sin(an) * 6, 5.5, a, .6); dot(g, [48, 90, 78], q.x, q.y - H_OF(q) * .5, H_OF(q) * .7, a * .22, .05); }
+    else if (b.kind === 'flame') { const f = 1 + .25 * Math.sin(t * 11 + b.s * 9); dot(g, [28, 96, 62], q.x, hy, 11 * f, a, .3); dot(g, [44, 98, 80], q.x, hy - 8 * f, 7, a, .5); dot(g, [28, 90, 70], q.x, q.y - H_OF(q) * .5, H_OF(q) * .6, a * .18, .05); }
+    else if (b.kind === 'glint') { const tw = Math.pow(Math.max(0, Math.sin(t * 4 + b.s * 20)), 6), r = 5 + 12 * tw; g.save(); g.globalAlpha = a * (.35 + .65 * tw); g.strokeStyle = hsl(48, 30, isDark() ? 96 : 66, 1); g.lineWidth = 1.6; g.beginPath(); g.moveTo(q.x - r, hy); g.lineTo(q.x + r, hy); g.moveTo(q.x, hy - r * 1.4); g.lineTo(q.x, hy + r * 1.4); g.stroke(); g.restore(); dot(g, [48, 30, 96], q.x, hy, 4 + 5 * tw, a, .5); }
+    else if (b.kind === 'flower') { const gr = Math.min(1, age / .8); for (let i = 0; i < 6; i++) { const an = i * TAU / 6 + b.s * 6; dot(g, i % 2 ? cl : [340 - b.s * 40, 80, 76], q.x + Math.cos(an) * 20 * gr, q.y + 4 + Math.sin(an) * 20 * gr * SQ, 5 * gr, a, .35); } }
+    else if (b.kind === 'blossom') { dot(g, [336, 82, 76], q.x + 9, hy + 4, 7, a, .3); dot(g, c, q.x - 6, hy + 8, 5, a, .3); const A = (W.acts || []).find(x => x.id === b.id), k = A ? (t - A.t0) / ACT_LEN : 2; if (A && k < 1.25) { g.save(); g.globalAlpha = a * Math.min(1, (1.25 - k) / .25) * .6; g.strokeStyle = hsl(c[0], c[1], isDark() ? 64 : 44, 1); g.lineWidth = 1.4; g.beginPath(); g.moveTo(q.x, q.y - H_OF(q) * .5); g.quadraticCurveTo((q.x + A.x) / 2, Math.min(q.y, A.y) - 150, A.x, A.y - 60); g.stroke(); g.restore(); } }
+    else if (b.kind === 'leaf') { const f = (age * .5 + b.s) % 1; dot(g, c, q.x + Math.sin(f * 6 + b.s * 9) * 14, hy + 30 * f, 5, a * Math.sin(f * Math.PI), .35); }
+    else if (b.kind === 'drop' || b.kind === 'spark' || b.kind === 'stone') { const short = Math.max(0, 1 - age / 2.2); if (b.kind === 'drop') ell(q.x, q.y + 2, 14 + 30 * (1 - short), c, short * .7, 1.6); else if (b.kind === 'spark') dot(g, [46, 40, 94], q.x + (b.s - .5) * 30, hy + 10 - 30 * (1 - short), 4, short, .5); else ell(q.x, q.y + 2, 22, c, a * .5, 2); } } }
+
 function drawScene(g, t, RS = 1) {
   // with the projector colour lift on (a CSS filter on the canvas), the paper is left transparent so the page's own #F6F4EF shows through
   // unchanged — the same cream as the poster (10:46); exports and ?grade=0 paint the paper as before
@@ -510,13 +583,14 @@ function drawScene(g, t, RS = 1) {
   const gap = 150, seg = (p0, p1, c) => { g.strokeStyle = c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.stroke(); };
   seg(LINE_A, [MEET[0] - DIR[0] * (SPOT + gap), MEET[1] - DIR[1] * (SPOT + gap) * SQ], on ? hsl(P[S.a.day][0], P[S.a.day][1], 42, .5) : INK(.14));
   seg([MEET[0] + DIR[0] * (SPOT + gap), MEET[1] + DIR[1] * (SPOT + gap) * SQ], LINE_B, on ? hsl(P[S.b.day][0], P[S.b.day][1], 46, .5) : INK(.14));
-  stageEffects(t);
+  stageEffects(t); actFx(t);
   for (const p of W.people) if (p.state !== 'stage') drawFloor(g, p, t);
   smallMeetings(g, t);
   drawStage(g, t, 'floor');
   for (const p of W.people) if (p.state === 'stage') drawFloor(g, p, t);
   const all = W.people.slice().sort((a, b) => a.y - b.y);
   for (const p of all) drawFigure(g, p, t, RS, p.state === 'leave' ? Math.max(0, Math.min(1, Math.min(p.x + 60, UW + 60 - p.x, p.y + 60, UH + 60 - p.y) / 80)) : 1);
+  drawActs(g, t);
   drawStage(g, t, 'air');
   // notes: a newcomer's name, handwritten, for a few seconds; and when they ask the phone to "find me"
   const notes = [], tzN = W.teaser.on ? teaserMix(t).names : 0; g.font = 'italic 30px "Instrument Serif"';   // the teaser's third cut: every visitor's name

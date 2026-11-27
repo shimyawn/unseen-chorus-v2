@@ -24,6 +24,8 @@ const v1 = world.byId('v1');
 assert.ok(v1 && v1.kind === 'aura', 'a grey person became the visitor');
 assert.equal(v1.day, '甲'); assert.equal(v1.code, 'c1');
 assert.ok(events.some(e => e[0] === 'arrived' && e[1] === 'v1'));
+assert.ok(['act', 'go', 'wait', 'stage'].includes(v1.state), 'the newcomer makes their entrance before the stage (27 Nov): ' + v1.state);
+run(8);
 assert.ok(events.some(e => e[0] === 'solo' && e[1] === 'v1'), 'the first visitor has a solo moment');
 run(15);
 // five arrivals within 20 s: first come, first served
