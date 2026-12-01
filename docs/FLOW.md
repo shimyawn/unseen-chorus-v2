@@ -1,0 +1,84 @@
+# 氣色 · The Colour of Qi — the visit, redrawn (2 Dec 2026)
+
+Replaces the camera-screen parts of `docs/QR-FIRST.md`. Decided by Hayeon on 2 Dec, after a simulated visit (`docs/TEST-CHECKLIST.md` A):
+- **one QR** for each visitor, used everywhere;
+- **the record is kept**, and it goes **to the page the visitor first got** (their own page), not to a second page;
+- the **phone page is rebuilt**: before, at the show, after;
+- a visitor without a pass starts by **standing still facing the screen**: a face, close enough, held for a few seconds. The numbers
+  are tuned on site with sliders and an overlay (admin.html).
+
+## 1. The visit
+
+| | Phone (`me.html`) | Aurascope (`aura.html`) | World (`world.html`) |
+|---|---|---|---|
+| **Before** (banner, link shared in advance) | consent → birthday → *your Auravatar* → **your QR**, all within the first screens | — | — |
+| **At the show** | opening the page shows **the QR first**, large, with "turn your brightness up" | idle: *Show your QR* — or *stand still and face the screen*; two drawn seats: ① my aura (one QR) ② our chemistry (two QRs) | — |
+| | | QR read → greeting → **"Came with someone? Show theirs now"** with a ring that shrinks (`passRead`, 6 s) → pose → 3-2-1 → click | |
+| | | reveal (own colour, energies) → for two: STAND CLOSER → the relation in one sentence → *walk this way* | |
+| | | no-QR visitors: at the end, **their QR** on screen for a few seconds (same kind of link) | the Auravatar arrives and makes its entrance |
+| **After** | the same page now shows **the photo**, the day, who they were read with and how their elements meet, and that the Auravatar entered the world. **Delete** removes it from the cloud at once. | | |
+
+Late second QR (after the ring): *"You're next — wait for this reading to finish."* The QR is remembered for 20 s and starts the
+next session when the screen returns to idle.
+
+Total at the screen: aim ≤ 45 s solo (was 50–72 s). Reveal + big reading + card are measured on site and trimmed then.
+
+## 2. The one QR — `js/pass.js`
+
+```
+<page>#<pass>~<key>
+  page  = qiConfig().page            (js/qi-config.js; default https://shimhayeon.com/qi/)
+  pass  = QI1-…  (chart from a birthday, made on the phone)   or   QI0-<stem 0–9>-<name>  (clothes reading, made by the Aurascope)
+  key   = 22 base64url characters = 128 random bits (newKey()), made once with the first pass and kept for good
+```
+- `passUrl(page, pass, key)` makes the text; `readQRText(text)` reads any of: the link, a bare pass, pass~key → `{ pass, key, P }`.
+- Everything is after `#`, so the pass and the key never reach a web server log. A phone camera opens the page; the Aurascope reads
+  the pass from the same QR.
+- The key is the only thing that opens the visitor's record. It is never shown as text, never put in a file name, never logged.
+- A visitor who adds a birthday later on their page keeps the same key.
+
+## 3. The record in the cloud — `cloud/worker.js` (Cloudflare Worker + R2), stand-in in `scripts/serve.py`
+
+Base `C = qiConfig().cloud` (e.g. `https://qi-record.<account>.workers.dev`; `''` = the exhibition PC's own stand-in at `/cloud`).
+
+| Call | Who | What |
+|---|---|---|
+| `PUT C/r/<key>/photo` (image/jpeg, ≤ 600 KB) | exhibition PC only: `Authorization: Bearer <QI_CLOUD_TOKEN>` | the photo (stripped of metadata, ≤ 1080 px) |
+| `PUT C/r/<key>` (application/json, ≤ 8 KB) | exhibition PC only (same token) | the record below |
+| `GET C/r/<key>` | anyone holding the key | the record + `photo: true/false`; `404` if none |
+| `GET C/r/<key>/photo` | anyone holding the key | the photo, `Cache-Control: no-store`, `X-Robots-Tag: noindex` |
+| `DELETE C/r/<key>` | anyone holding the key | removes photo and record at once |
+
+Record (v1):
+```json
+{ "v": 1, "at": "2026-12-10T14:03:00+08:00", "stem": "壬", "name": "Hana", "pass": "QI1-…", "byClothes": false,
+  "with": [{ "name": "Jun", "stem": "甲", "relation": "feeds" }], "entered": true, "until": "2027-01-18" }
+```
+- The token can only write; it cannot read or list. There is no public bucket and no listing call at all.
+- A key that does not match `^[A-Za-z0-9_-]{22}$` is refused before storage is touched. Requests are rate-limited per address.
+- Everything expires: `until` = last day of the show + 31 days; the Worker refuses anything past it and an R2 lifecycle rule
+  deletes it. CORS allows the page's own origin only.
+- No birthday, no pillars beyond what the pass already holds (the visitor's own QR), no face colour, no video.
+
+Exhibition PC side: the Aurascope posts to its own server (`POST /api/cloud/photo?k=…`, `POST /api/cloud/record?k=…`).
+`scripts/serve.py` queues them and forwards to `QI_CLOUD_URL` with `QI_CLOUD_TOKEN` (retries while the venue's internet drops);
+without those set it keeps them in its stand-in under `data/cloud/` and serves the same `/cloud/r/…` calls. The local exhibition
+record (`data/<day>/`) keeps a short hash of the key, never the key. admin.html: **Cloud record on/off** (the kill switch).
+
+## 4. Aurascope (`js/camera-new.js`, `js/camera-flow.js`)
+- **Start without a QR:** a face, at least `dwellFace` of the frame wide, inside the middle `dwellZone`, moving less than
+  `dwellMove` for `dwellSec` (default 3 s) → a clothes reading. Sliders in admin.html; `?tune=1` (or the T key) draws the zone, each
+  face's size and its dwell ring over the picture.
+- **Idle:** two drawn seats and *Show your QR · or stand still facing the screen*. No mention of the space bar (it stays an operator key).
+- **Second person:** after the first QR, the seat ② lights with a shrinking ring and *Came with someone? Show theirs now*.
+- **The end:** one QR — the visitor's own link. For a QR visitor it is the one they already hold, so the screen says *Your page
+  will have your photo* and shows no new code; for a clothes visitor, their new link, shown ~12 s.
+- Wording: one name per stem everywhere (`docs/GLOSSARY.md`); the pair sentence wraps inside the screen; text stays off the body.
+
+## 5. Phone page (`me.html`, static, hosted for phones)
+- `#<pass>~<key>` in the address or the saved pass → straight to **At the show** (the QR) or **After** (when the cloud has a record).
+- **Before:** title → consent (numbered, honest about the photo) → birthday + optional name → a short reading → **your QR** in view
+  without scrolling. The long card (five elements, who to look for, Auradex) moves to *More about your aura*.
+- **After:** photo (save), the day and place, *read with Jun — your water feeds Jun's tree*, *your Auravatar entered the world*,
+  **Delete my photo and record**, *Forget me on this phone*.
+- Four languages and the type system as now (`docs/TYPE.md`).
