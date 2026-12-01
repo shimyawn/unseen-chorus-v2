@@ -13,7 +13,7 @@ import { initWebMap } from './web-map.js';
 
 const QS = new URLSearchParams(location.search);
 const SNAP_KEY = 'closer.world.new';
-const NOUN = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'a sun', '丁': 'a candle', '戊': 'a mountain', '己': 'a garden', '庚': 'a rock', '辛': 'a jewel', '壬': 'a river', '癸': 'a drop of rain' };
+const NOUN = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'the sun', '丁': 'a candle flame', '戊': 'a mountain', '己': 'a garden', '庚': 'a rock', '辛': 'a jewel', '壬': 'the ocean', '癸': 'a drop of rain' };
 const SPIRIT = { '甲': 'Great Tree', '乙': 'Vine & Blossom', '丙': 'Sun', '丁': 'Candle & Star', '戊': 'Mountain', '己': 'Field & Garden', '庚': 'Rock & Iron', '辛': 'Jewel', '壬': 'Ocean & River', '癸': 'Rain & Dew' };
 
 export function startWorld() {

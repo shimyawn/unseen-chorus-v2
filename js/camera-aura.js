@@ -31,7 +31,7 @@ export const TERM = [[[150, 22, 82], [40, 18, 74]], [[160, 30, 78], [120, 20, 70
   [[36, 60, 70], [42, 50, 62]], [[44, 50, 78], [40, 40, 68]], [[48, 20, 90], [40, 20, 78]], [[44, 40, 82], [36, 40, 68]], [[210, 16, 82], [30, 24, 66]], [[214, 18, 86], [26, 18, 62]],
   [[214, 22, 72], [220, 14, 54]], [[206, 30, 80], [214, 18, 64]], [[214, 40, 56], [220, 30, 40]], [[224, 42, 32], [226, 36, 22]], [[222, 34, 26], [220, 30, 18]], [[220, 30, 18], [160, 30, 24]]];
 export const SPIRIT = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'the sun', '丁': 'a candle flame', '戊': 'a mountain', '己': 'a garden',
-  '庚': 'a rock', '辛': 'a jewel', '壬': 'a river', '癸': 'a drop of rain' };
+  '庚': 'a rock', '辛': 'a jewel', '壬': 'the ocean', '癸': 'a drop of rain' };
 export const ELHZ = { wood: '木', fire: '火', earth: '土', metal: '金', water: '水' };
 export const ELW = { wood: 'tree', fire: 'fire', earth: 'earth', metal: 'metal', water: 'water' };
 const MAIN_OF_EL = { wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' };

@@ -453,7 +453,7 @@ function playTeaser() { if (W.teaser.on) return; W.teaser.on = true; W.teaser.t0
 
 // the words at the centre (Hayeon, 9 Nov 09:45): the two names, what their meeting means, and one line chosen from a few — warm, never a verdict.
 // {A} {B}: the two; {G}/{R}: who gives / who receives (生); {W}/{L}: who holds / who is held (剋); {I}: what two become (合).
-const NOUN_W = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'the sun', '丁': 'a candle', '戊': 'a mountain', '己': 'a garden', '庚': 'a rock', '辛': 'a jewel', '壬': 'a river', '癸': 'a drop of rain' };
+const NOUN_W = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'the sun', '丁': 'a candle flame', '戊': 'a mountain', '己': 'a garden', '庚': 'a rock', '辛': 'a jewel', '壬': 'the ocean', '癸': 'a drop of rain' };
 const INTO_W = { wood: 'a forest', fire: 'a fire', earth: 'a field', metal: 'a blade of light', water: 'the sea' };
 const MEANING = {   // short on purpose (Hayeon, 9 Nov 09:48: not too big, not too long)
   '生': ['ONE GIVES LIFE TO THE OTHER', ['{G} keeps {R} alight.', '{R} blooms beside {G}.', 'What {G} gives, {R} grows from.']],
