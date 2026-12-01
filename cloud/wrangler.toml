@@ -1,0 +1,21 @@
+# 氣色 — the record service (cloud/README.md). Deploy from this folder: npx wrangler deploy
+name = "qi-record"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true          # gives https://qi-record.<your-account>.workers.dev
+
+# Request logs would show each visitor's key in the address: keep Workers Logs off and add no Logpush.
+[observability]
+enabled = false
+
+[[r2_buckets]]
+binding = "REC"
+bucket_name = "qi-record"
+
+[vars]
+# the page's own address(es), comma separated — the only sites allowed to ask from a browser
+QI_ORIGIN = "https://shimhayeon.com"
+# the last day anything is read or written (18 Dec + 31 days). Keep it the same as js/record-cloud.js QI_UNTIL
+QI_UNTIL = "2027-01-18"
+
+# The write token is a secret, never written here: npx wrangler secret put QI_CLOUD_TOKEN

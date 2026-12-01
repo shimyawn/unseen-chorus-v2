@@ -17,10 +17,18 @@ element balance (the three pillars only with UC_KEEP_PILLARS=1). Never a birth d
 Version NEW: the world's operator backup is POSTed to /api/backup (or /backup) and lands in data/<day>/backups/; GET returns the latest.
 A visitor's delete button removes their kept photo too.
 Pass 127.0.0.1 as the bind address to turn all phone features off: the QR code then does not appear.
+
+2 Dec (docs/FLOW.md §3): the visitor's record goes to the page they first got. The Aurascope posts the photo and the record here
+(/api/cloud/photo, /api/cloud/record, this computer only); they are queued in data/cloud-queue/ and forwarded to QI_CLOUD_URL
+(cloud/worker.js) with QI_CLOUD_TOKEN, retrying while the venue's internet is down. Without QI_CLOUD_URL this server is the cloud's
+stand-in: the same /cloud/r/<key> calls, kept in data/cloud/ under sha256(key). Phones reach /cloud/r/<key> GET and DELETE only.
+The key itself is never in a file name or a log line. admin.html switches it off (QI_CLOUD_OFF=1 does too).
 """
 import csv
 import functools
 import glob
+import hashlib
+import hmac
 import http.server
 import io
 import json
@@ -33,9 +41,11 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
+import urllib.request
 
-PHONE_FILES = {"/name.html", "/me.html", "/js/pass.js", "/js/qr.js", "/js/roles.js",
+PHONE_FILES = {"/name.html", "/me.html", "/js/pass.js", "/js/qi-config.js", "/js/qr.js", "/js/roles.js",
                "/vendor/fonts/me-fonts.css", "/vendor/fonts/eb-garamond-latin-400-normal.woff2", "/vendor/fonts/eb-garamond-latin-400-italic.woff2", "/vendor/fonts/eb-garamond-latin-500-normal.woff2", "/vendor/fonts/eb-garamond-latin-500-italic.woff2", "/vendor/fonts/courier-prime-latin-400-normal.woff2", "/vendor/fonts/courier-prime-latin-700-normal.woff2", "/vendor/fonts/gowun-batang-korean-400-normal.woff2", "/vendor/fonts/gowun-batang-korean-700-normal.woff2", "/vendor/fonts/qi-hk-400.woff2", "/vendor/fonts/qi-hk-700.woff2", "/vendor/fonts/qi-sc-400.woff2", "/vendor/fonts/qi-sc-700.woff2",   # 27 Nov: the page that makes a pass (docs/QR-FIRST.md)
                 "/js/names.js", "/js/elements.js", "/js/stories.js",
                # Version NEW: the avatar and the reading are drawn on the phone, in the poster's type
@@ -88,10 +98,314 @@ MAX_RELAY = 400
 watching = {}          # code -> when a phone last asked
 
 
+# ───────── the visitor's record in the cloud (2 Dec, docs/FLOW.md §3; the same rules as cloud/worker.js) ─────────
+KEY_RE = re.compile(r"^[A-Za-z0-9_-]{22}$")
+REC_RE = re.compile(r"^[0-9a-f]{12}$")
+PASS_RE = re.compile(r"^QI[01]-[0-9A-Za-z%._~-]{1,180}$")
+MAX_CLOUD_PHOTO = 600 * 1024      # what goes out (the worker's own limit)
+MAX_CLOUD_RECORD = 8 * 1024
+QI_UNTIL = os.environ.get("QI_UNTIL", "2027-01-18")
+RELATIONS = {"feeds", "fed", "sharpens", "sharpened", "twin", "union", "wake", "signature"}
+CLOUD_RATE = 120                  # phone calls to the stand-in, per address per minute
+try:
+    from PIL import Image          # optional: with Pillow the photo loses its metadata and is cut to 1080 px before it leaves
+except ImportError:
+    Image = None
+
+
+def key_hash(key):
+    return hashlib.sha256(key.encode("ascii")).hexdigest()
+
+
+def rec_of(key):
+    """What the local record may keep of a key: 12 characters of its hash, enough to match, useless to open anything."""
+    return key_hash(key)[:12]
+
+
+def _text(v, n):
+    if not isinstance(v, str):
+        return ""
+    v = re.sub(r"[\x00-\x1f\x7f<>]", "", v).strip()
+    return v[:n]
+
+
+def clean_record(d, until=None):
+    """The v1 record, known fields only (cloud/worker.js cleanRecord does the same)."""
+    until = until or QI_UNTIL
+    if not isinstance(d, dict):
+        return None
+    out = {"v": 1}
+    at = _text(d.get("at"), 40)
+    if at and re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", at):
+        out["at"] = at
+    if isinstance(d.get("stem"), str) and len(d["stem"]) == 1 and d["stem"] in STEMS:
+        out["stem"] = d["stem"]
+    name = _text(d.get("name"), 24)
+    if name:
+        out["name"] = name
+    if isinstance(d.get("pass"), str) and PASS_RE.fullmatch(d["pass"]):
+        out["pass"] = d["pass"]
+    if isinstance(d.get("byClothes"), bool):
+        out["byClothes"] = d["byClothes"]
+    if isinstance(d.get("with"), list):
+        w = []
+        for x in d["with"][:3]:
+            if not isinstance(x, dict):
+                continue
+            o = {}
+            n = _text(x.get("name"), 24)
+            if n:
+                o["name"] = n
+            if isinstance(x.get("stem"), str) and len(x["stem"]) == 1 and x["stem"] in STEMS:
+                o["stem"] = x["stem"]
+            r = _text(x.get("relation"), 24)
+            if r in RELATIONS:
+                o["relation"] = r
+            if o:
+                w.append(o)
+        if w:
+            out["with"] = w
+    if isinstance(d.get("entered"), bool):
+        out["entered"] = d["entered"]
+    u = d.get("until")
+    out["until"] = u if isinstance(u, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", u) and u < until else until
+    return out
+
+
+def clean_photo(data):
+    """→ JPEG bytes ready to leave this computer, or None. With Pillow: no metadata, at most 1080 px, under the size limit."""
+    if not data.startswith(b"\xff\xd8\xff"):
+        return None
+    if Image is None:
+        return data if len(data) <= MAX_CLOUD_PHOTO else None
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.load()
+        im = im.convert("RGB")
+        im.thumbnail((1080, 1080))
+        for quality in (86, 78, 68, 58):
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=quality, optimize=True)     # a fresh file: no EXIF, no GPS, no camera name
+            if out.tell() <= MAX_CLOUD_PHOTO:
+                return out.getvalue()
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+class Cloud:
+    """Sends each visitor's photo and record to the record service, or keeps them here as its stand-in.
+
+    The queue lives on disk (data/cloud-queue/) so a restart or a dropped connection loses nothing; one thread sends it, oldest
+    first, backing off while offline. File names carry only 12 characters of the key's hash. A queued job holds the key in its
+    content until it is sent (it must name the record), then the file is removed. Switching off empties the queue."""
+
+    def __init__(self, root, url=None, token=None):
+        self.root = root
+        self.url = (url if url is not None else os.environ.get("QI_CLOUD_URL", "")).rstrip("/")
+        self.token = token if token is not None else os.environ.get("QI_CLOUD_TOKEN", "")
+        self.env_off = os.environ.get("QI_CLOUD_OFF") == "1"
+        self.qdir = os.path.join(root, "cloud-queue")
+        self.sdir = os.path.join(root, "cloud")
+        self.switch_path = os.path.join(root, "cloud-switch.json")
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.seq = 0
+        self.last_error = None
+        self.last_sent = None
+        self.sent = 0
+        self.dropped = 0
+        self.on = self._load_switch()
+        self.hits = {}
+        if self.url:
+            threading.Thread(target=self._run, daemon=True).start()
+
+    # ── the switch ──
+    def _load_switch(self):
+        try:
+            with open(self.switch_path, encoding="utf-8") as f:
+                return json.load(f).get("on", True) is not False
+        except (OSError, ValueError, AttributeError):
+            return True
+
+    def enabled(self):
+        return self.on and not self.env_off
+
+    def set_on(self, on):
+        with self.lock:
+            self.on = bool(on)
+            os.makedirs(self.root, exist_ok=True)
+            with open(self.switch_path + ".part", "w", encoding="utf-8") as f:
+                json.dump({"on": self.on, "at": time.time()}, f)
+            os.replace(self.switch_path + ".part", self.switch_path)
+            if not self.on:
+                for path in glob.glob(os.path.join(self.qdir, "*.job")):
+                    try:
+                        os.remove(path)
+                    except OSError:
+                        pass
+        self.wake.set()
+
+    def status(self):
+        return {"configured": bool(self.url), "mode": "cloud" if self.url else "stand-in", "on": self.on, "envOff": self.env_off,
+                "enabled": self.enabled(), "queue": len(glob.glob(os.path.join(self.qdir, "*.job"))), "lastError": self.last_error,
+                "lastSent": self.last_sent, "sent": self.sent, "dropped": self.dropped, "until": QI_UNTIL, "pillow": Image is not None,
+                "standIn": len(glob.glob(os.path.join(self.sdir, "*", "*.json"))) if not self.url else None}
+
+    # ── from the screens ──
+    def put(self, key, kind, payload):
+        """kind 'photo' (bytes) or 'record' (dict, already clean). → 'queued' | 'stored' | 'off'"""
+        if not self.enabled():
+            return "off"
+        if not self.url:
+            self.stand_put(key, kind, payload)
+            return "stored"
+        body = payload if kind == "photo" else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        h = key_hash(key)[:12]
+        with self.lock:
+            os.makedirs(self.qdir, exist_ok=True)
+            if kind == "record":       # only the latest record of a visitor needs to go
+                for old in glob.glob(os.path.join(self.qdir, f"*-{h}-record.job")):
+                    try:
+                        os.remove(old)
+                    except OSError:
+                        pass
+            self.seq = (self.seq + 1) % 10000
+            name = f"{int(time.time() * 1000):013d}-{self.seq:04d}-{h}-{kind}.job"
+            path = os.path.join(self.qdir, name)
+            with open(path + ".part", "wb") as f:
+                f.write(json.dumps({"k": key, "kind": kind}).encode("ascii") + b"\n" + body)
+            os.replace(path + ".part", path)
+        self.wake.set()
+        return "queued"
+
+    # ── the sender ──
+    def _run(self):
+        delay = 0
+        while True:
+            jobs = sorted(glob.glob(os.path.join(self.qdir, "*.job")))
+            if not jobs or not self.enabled():
+                self.wake.wait(30)
+                self.wake.clear()
+                continue
+            path = jobs[0]
+            try:
+                with open(path, "rb") as f:
+                    head, _, body = f.read().partition(b"\n")
+                meta = json.loads(head.decode("ascii"))
+                key, kind = meta["k"], meta["kind"]
+                if not KEY_RE.fullmatch(key) or kind not in ("photo", "record"):
+                    raise ValueError("bad job")
+            except (OSError, ValueError, KeyError):
+                self._remove(path)
+                continue
+            outcome = self._send(key, kind, body)
+            if outcome in ("sent", "drop"):
+                self._remove(path)
+                delay = 0
+                continue
+            delay = min(300, max(2, delay * 2))     # offline or the service is busy: try again later, same job first
+            self.wake.wait(delay)
+            self.wake.clear()
+
+    def _remove(self, path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+    def _send(self, key, kind, body):
+        url = f"{self.url}/r/{key}" + ("/photo" if kind == "photo" else "")
+        req = urllib.request.Request(url, data=body, method="PUT", headers={
+            "Authorization": "Bearer " + self.token, "Content-Type": "image/jpeg" if kind == "photo" else "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as res:
+                res.read()
+            self.sent += 1
+            self.last_sent = time.time()
+            self.last_error = None
+            return "sent"
+        except urllib.error.HTTPError as err:
+            self.last_error = f"{kind}: the service answered {err.code}"
+            if err.code in (408, 425, 429) or err.code >= 500:
+                return "retry"
+            self.dropped += 1             # refused for good (bad token, too large, closed after the show): do not loop on it
+            print(f"The record service refused a {kind} ({err.code}). It will not be retried.", flush=True)
+            return "drop"
+        except (urllib.error.URLError, OSError, ValueError) as err:
+            reason = getattr(err, "reason", err)
+            self.last_error = f"{kind}: offline ({type(reason).__name__})"
+            return "retry"
+
+    # ── the stand-in (no QI_CLOUD_URL): the same record, kept on this computer ──
+    def _paths(self, key):
+        h = key_hash(key)
+        folder = os.path.join(self.sdir, h[:2])
+        return folder, os.path.join(folder, h + ".jpg"), os.path.join(folder, h + ".json")
+
+    def stand_put(self, key, kind, payload):
+        folder, jpg, js = self._paths(key)
+        with self.lock:
+            os.makedirs(folder, exist_ok=True)
+            target, data = (jpg, payload) if kind == "photo" else (js, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+            with open(target + ".part", "wb") as f:
+                f.write(data)
+            os.replace(target + ".part", target)
+
+    def stand_get(self, key):
+        """→ (status, record dict or None)"""
+        _, jpg, js = self._paths(key)
+        rec = None
+        try:
+            with open(js, encoding="utf-8") as f:
+                rec = json.load(f)
+        except (OSError, ValueError):
+            rec = None
+        has_photo = os.path.exists(jpg)
+        if rec is None and not has_photo:
+            return 404, None
+        rec = rec if isinstance(rec, dict) else {"v": 1}
+        if min(rec.get("until") or QI_UNTIL, QI_UNTIL) < time.strftime("%Y-%m-%d"):
+            self.stand_delete(key)
+            return 410, None
+        return 200, {**rec, "photo": has_photo}
+
+    def stand_photo(self, key):
+        _, jpg, _ = self._paths(key)
+        try:
+            with open(jpg, "rb") as f:
+                return f.read()
+        except OSError:
+            return None
+
+    def stand_delete(self, key):
+        _, jpg, js = self._paths(key)
+        with self.lock:
+            for path in (jpg, js):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+    def limited(self, ip):
+        now = time.time()
+        with self.lock:
+            start, n = self.hits.get(ip, (now, 0))
+            if now - start > 60:
+                start, n = now, 0
+            self.hits[ip] = (start, n + 1)
+            if len(self.hits) > 5000:
+                self.hits.clear()
+            return n + 1 > CLOUD_RATE
+
+
+cloud = None
+
+
 class Archive:
     """The record of the exhibition, written by one thread so that no request ever waits for the disk."""
 
-    FIELDS = ["time", "no", "stem", "hanja", "element", "yin", "from", "term", "balance", "pillars", "name", "movement", "clothes", "entered", "scanned", "photo"]
+    FIELDS = ["time", "no", "stem", "hanja", "element", "yin", "from", "term", "balance", "pillars", "name", "movement", "clothes", "entered", "scanned", "photo", "rec"]
 
     def __init__(self, root=None, mirror=None):
         self.root = root or os.environ.get("UC_DATA") or os.path.join(ROOT, "data")
@@ -245,7 +559,7 @@ class Archive:
                     continue
                 r = rows.setdefault(code, {"code": code, "at": e.get("at"), "entered": False, "scanned": False, "photoDeleted": False})
                 if kind == "shot" or kind == "entered":
-                    r.update({k: e[k] for k in ("no", "stem", "hanja", "element", "yin", "born", "name", "persona", "clothes", "term", "balance", "pillars") if e.get(k) is not None})
+                    r.update({k: e[k] for k in ("no", "stem", "hanja", "element", "yin", "born", "name", "persona", "clothes", "term", "balance", "pillars", "rec") if e.get(k) is not None})
                 if kind == "entered":
                     r["entered"] = True
                 if kind == "scan":
@@ -282,7 +596,7 @@ class Archive:
             w.writerow([time.strftime("%H:%M:%S", time.localtime(r["at"])), r.get("no", ""), r.get("stem", ""), r.get("hanja", ""), r.get("element", ""), "yin" if r.get("yin") else "yang",
                         "birthday" if r.get("born") else "clothes", r.get("term", ""), " ".join(f"{k}:{v}" for k, v in (r.get("balance") or {}).items()), r.get("pillars", ""),
                         safe(r.get("name", "")), r.get("persona", ""), r.get("clothes", ""),
-                        "yes" if r["entered"] else "no", "yes" if r["scanned"] else "no", os.path.basename(found[0]) if found else ""])
+                        "yes" if r["entered"] else "no", "yes" if r["scanned"] else "no", os.path.basename(found[0]) if found else "", r.get("rec", "")])
 
 
 archive = None
@@ -435,6 +749,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.get_me(code)
         if url.path == "/api/photo":
             return self.get_photo(code, "dl" in query)
+        if url.path.startswith("/cloud/"):
+            return self.cloud_get(url.path)
         if not self.is_local() and url.path not in PHONE_FILES:
             return self.reply(403, {"error": "not available"})
         if not self.is_local() and url.path == "/name.html":
@@ -457,6 +773,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return None
+        if url.path == "/api/cloud/status":
+            return self.reply(200, cloud.status())
         if url.path == "/api/lan":
             open_to_phones = self.server.server_address[0] != "127.0.0.1"
             return self.reply(200, {"ip": lan_ip() if open_to_phones else None, "port": self.server.server_address[1]})
@@ -528,12 +846,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path.path == "/api/photo":
             query = urllib.parse.parse_qs(path.query)
             return self.post_photo(query.get("c", [""])[0], query.get("stem", [""])[0], "keep" in query)
+        if path.path in ("/api/cloud/photo", "/api/cloud/record"):
+            return self.post_cloud(path.path.rsplit("/", 1)[1], urllib.parse.parse_qs(path.query).get("k", [""])[0])
+        if path.path == "/api/cloud/switch":
+            data = self.read_json()
+            if data is None:
+                return None
+            if not isinstance(data.get("on"), bool):
+                return self.reply(400, {"error": "bad request"})
+            cloud.set_on(data["on"])
+            print("The cloud record is " + ("on." if data["on"] else "off: nothing is sent, and the queue was emptied."), flush=True)
+            return self.reply(200, cloud.status())
         if path.path == "/api/record":
             data = self.read_json()
             if data is None:
                 return None
             if data.get("event") in ("shot", "entered") and valid_code(data.get("code")):
                 fields = {k: data.get(k) for k in ("event", "code", "no", "stem", "hanja", "element", "yin", "born", "name", "persona", "clothes")}
+                # 2 Dec: the link to the visitor's cloud record, as 12 characters of the key's hash; never the key
+                if isinstance(data.get("key"), str) and KEY_RE.fullmatch(data["key"]):
+                    fields["rec"] = rec_of(data["key"])
+                elif isinstance(data.get("rec"), str) and REC_RE.fullmatch(data["rec"]):
+                    fields["rec"] = data["rec"]
                 fields.update(chart_fields(data))
                 archive.log(**{k: v for k, v in fields.items() if v is not None})
             return self.reply(200, {"ok": True})
@@ -555,6 +889,135 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 del relay[:-MAX_RELAY]
             return self.reply(200, {"seq": relay_seq})
         return self.reply(404, {"error": "not found"})
+
+    # ── the visitor's record (2 Dec, docs/FLOW.md §3) ──
+    def cloud_reply(self, status, data=None, body=None, ctype="application/json; charset=utf-8"):
+        if status >= 400 and self.command in ("POST", "PUT"):
+            self.close_connection = True
+        if body is None:
+            body = json.dumps(data if data is not None else {}, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Robots-Tag", "noindex, nofollow, noarchive")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def cloud_target(self, path):
+        """/cloud/r/<key>[/photo] → (key, is_photo) or replies and returns None"""
+        m = re.fullmatch(r"/cloud/r/([^/]+)(/photo)?", path)
+        if not m:
+            self.cloud_reply(404, {"error": "not found"})
+            return None
+        if cloud.url:
+            self.cloud_reply(404, {"error": "the record is kept in the cloud"})
+            return None
+        if not self.is_local() and cloud.limited(self.client_address[0]):
+            self.cloud_reply(429, {"error": "too many requests"})
+            return None
+        if not KEY_RE.fullmatch(m.group(1)):
+            self.cloud_reply(400, {"error": "bad key"})
+            return None
+        if QI_UNTIL < time.strftime("%Y-%m-%d"):
+            self.cloud_reply(410, {"error": "the record has been closed after the show"})
+            return None
+        return m.group(1), bool(m.group(2))
+
+    def cloud_get(self, path):
+        t = self.cloud_target(path)
+        if t is None:
+            return None
+        key, is_photo = t
+        status, rec = cloud.stand_get(key)
+        if status != 200:
+            return self.cloud_reply(status, {"error": "none" if status == 404 else "deleted after the show"})
+        if not is_photo:
+            return self.cloud_reply(200, rec)
+        data = cloud.stand_photo(key)
+        if data is None:
+            return self.cloud_reply(404, {"error": "none"})
+        return self.cloud_reply(200, body=data, ctype="image/jpeg")
+
+    def do_DELETE(self):
+        path = urllib.parse.urlparse(self.path).path
+        if not path.startswith("/cloud/"):
+            return self.reply(403 if not self.is_local() else 405, {"error": "not available"})
+        t = self.cloud_target(path)
+        if t is None:
+            return None
+        cloud.stand_delete(t[0])
+        if not self.is_local():
+            print("A visitor deleted their record from their phone.", flush=True)
+        return self.cloud_reply(200, {"ok": True})
+
+    def do_PUT(self):
+        """The stand-in, written the way cloud/worker.js is: this computer only, with the token when one is set."""
+        path = urllib.parse.urlparse(self.path).path
+        if not self.is_local() or not path.startswith("/cloud/"):
+            return self.cloud_reply(403, {"error": "not available"})
+        token = os.environ.get("QI_CLOUD_TOKEN", "")
+        auth = self.headers.get("Authorization", "")
+        if token and not (auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].encode("utf-8"), token.encode("utf-8"))):
+            return self.cloud_reply(401, {"error": "not allowed"})
+        t = self.cloud_target(path)
+        if t is None:
+            return None
+        key, is_photo = t
+        if not cloud.enabled():
+            return self.cloud_reply(403, {"error": "the cloud record is switched off"})
+        body = self.read_body(MAX_CLOUD_PHOTO if is_photo else MAX_CLOUD_RECORD)
+        if body is None:
+            return None
+        if is_photo:
+            if not body.startswith(b"\xff\xd8\xff"):
+                return self.cloud_reply(415, {"error": "not a jpeg"})
+            cloud.stand_put(key, "photo", body)
+        else:
+            try:
+                rec = clean_record(json.loads(body.decode("utf-8")))
+            except (ValueError, UnicodeDecodeError):
+                rec = None
+            if rec is None:
+                return self.cloud_reply(400, {"error": "bad record"})
+            cloud.stand_put(key, "record", rec)
+        return self.cloud_reply(200, {"ok": True})
+
+    def read_body(self, limit):
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if length <= 0 or length > limit:
+            self.cloud_reply(413, {"error": "too large"})
+            return None
+        return self.rfile.read(length)
+
+    def post_cloud(self, kind, key):
+        """Screens only: the Aurascope's photo or record for one visitor, queued for the cloud (or kept by the stand-in)."""
+        if not KEY_RE.fullmatch(key or ""):
+            return self.cloud_reply(400, {"error": "bad key"})
+        if kind == "photo":
+            body = self.read_body(MAX_PHOTO)
+            if body is None:
+                return None
+            data = clean_photo(body)
+            if data is None:
+                return self.cloud_reply(415 if not body.startswith(b"\xff\xd8\xff") else 413, {"error": "not a usable jpeg"})
+            return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "photo", data)})
+        body = self.read_body(MAX_CLOUD_RECORD)
+        if body is None:
+            return None
+        try:
+            rec = clean_record(json.loads(body.decode("utf-8")))
+        except (ValueError, UnicodeDecodeError):
+            rec = None
+        if rec is None:
+            return self.cloud_reply(400, {"error": "bad record"})
+        return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "record", rec)})
 
     def post_photo(self, code, stem, keep):
         """Screens only: the picture taken at the shutter."""
@@ -700,10 +1163,15 @@ def main():
     bind = sys.argv[2] if len(sys.argv) > 2 else "0.0.0.0"
     global archive
     archive = Archive()
+    global cloud
+    cloud = Cloud(archive.root)
     sys.setswitchinterval(.001)   # with many requests running, the thread accepting new ones must not wait its turn for long
     handler = functools.partial(Handler, directory=ROOT)
     print(f"The record of the exhibition is kept in {archive.root}" + (f" and {archive.mirror}" if archive.mirror else ""), flush=True)
     print(f"Unseen Chorus: http://localhost:{port}/world.html  ·  http://localhost:{port}/aura.html")
+    print(("Visitors' records go to the record service (" + urllib.parse.urlparse(cloud.url).netloc + ")" if cloud.url else
+           "Visitors' records are kept on this computer (stand-in for the record service: set QI_CLOUD_URL and QI_CLOUD_TOKEN to send them)")
+          + ("" if cloud.enabled() else " — switched OFF") + ".", flush=True)
     ip = lan_ip() if bind != "127.0.0.1" else None
     print(f"Phones on the same Wi-Fi can reach only the visitor page: http://{ip}:{port}/name.html" if ip else "The phone page is off.")
     if ip and vpn_on():

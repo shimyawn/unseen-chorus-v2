@@ -105,6 +105,16 @@
   </section>
 
   <section style="grid-column:1/-1">
+    <h2>CLOUD RECORD</h2>
+    <p class="muted">Each visitor's photo and record go to the page they first got (docs/FLOW.md). The screens hand them to this computer's server, which sends them on to the record service (cloud/README.md) — or keeps them here when no service is set. Turning it off stops sending at once and empties the waiting queue.</p>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="sCloud" style="accent-color:#fff"> Send each visitor's photo and record to their page</label>
+    <label>The visitor page (what the QR opens)</label><input id="qPage" style="font:inherit;background:#000;color:#fff;border:1px solid #fff;padding:6px;width:100%;max-width:520px" placeholder="https://shimhayeon.com/qi/">
+    <label>The record service (empty = this computer's stand-in)</label><input id="qCloud" style="font:inherit;background:#000;color:#fff;border:1px solid #fff;padding:6px;width:100%;max-width:520px" placeholder="https://qi-record.….workers.dev">
+    <div class="btns" style="margin-top:8px"><button id="bQi">Save these two addresses on this computer</button></div>
+    <p class="muted" id="vCloud">–</p>
+  </section>
+
+  <section style="grid-column:1/-1">
     <h2>THE RECORD</h2>
     <div class="btns" style="align-items:center;margin-bottom:10px"><select id="vDay" style="font:inherit;background:#000;color:#fff;border:1px solid #fff;padding:6px"></select><a id="vCsv"><button>Download this day (CSV)</button></a><label style="margin:0;display:flex;gap:8px;align-items:center"><input type="checkbox" id="sKeep" style="accent-color:#fff"> Keep a copy of every photo</label></div>
     <div class="stat" style="max-width:420px">
@@ -197,6 +207,7 @@ import { openStore } from './js/store.js';
 import { createChannel } from './js/channel.js';
 import { loadSettings, saveSettings, SETTINGS_DEFAULT } from './js/settings.js';
 import { escapeHtml } from './js/names.js';
+import { qiConfig, QI_DEFAULTS } from './js/qi-config.js';
 
 const $ = id => document.getElementById(id);
 const store = await openStore();
@@ -332,6 +343,25 @@ $('vDay').onchange = () => { dayShown = $('vDay').value; refreshRecord(); };
 // ── what the camera is reading right now ──
 const EL_HUE = [[130, 45, 45], [6, 75, 52], [42, 75, 50], [210, 8, 72], [224, 55, 34]];
 refreshRecord(); setInterval(refreshRecord, 5000);
+
+// ── the cloud record (2 Dec, docs/FLOW.md §3): the switch lives on the server (it is the one that sends); addresses per computer ──
+{ const q = qiConfig(); $('qPage').value = q.page || ''; $('qCloud').value = q.cloud || ''; }
+$('bQi').onclick = () => { const v = { page: $('qPage').value.trim() || QI_DEFAULTS.page, cloud: $('qCloud').value.trim().replace(/\/+$/, '') };
+  try { localStorage.setItem('qi-config', JSON.stringify(v)); $('bQi').textContent = 'Saved — reload the two screens'; } catch (_) { $('bQi').textContent = 'Could not save'; } };
+$('sCloud').checked = S.cloudRecord !== false;
+$('sCloud').onchange = async () => { const on = $('sCloud').checked; S.cloudRecord = on; saveSettings(S); admin.post({ type: 'config', settings: S });
+  try { await fetch('/api/cloud/switch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) }); } catch (_) {} refreshCloud(); };
+async function refreshCloud(){
+  try { const res = await fetch('/api/cloud/status'); if (!res.ok) return; const c = await res.json();
+    $('sCloud').checked = c.on;
+    const ago = c.lastSent ? Math.round(Date.now() / 1000 - c.lastSent) + ' s ago' : 'not yet';
+    $('vCloud').textContent = (c.mode === 'cloud' ? 'Sending to the record service.' : 'No service set (QI_CLOUD_URL): records are kept on this computer as a stand-in.')
+      + (c.envOff ? ' Switched off by QI_CLOUD_OFF=1 when the server started.' : c.on ? '' : ' Switched OFF.')
+      + (c.mode === 'cloud' ? ` Waiting to send: ${c.queue}. Sent: ${c.sent} (last ${ago}).` + (c.dropped ? ` Refused by the service: ${c.dropped}.` : '') + (c.lastError ? ` Last problem: ${c.lastError}.` : '') : ` Records here: ${c.standIn}.`)
+      + ` Kept until ${c.until}.` + (c.pillow ? '' : ' (Pillow is not installed: photos are sent as taken, without cutting their size or metadata — pip install pillow.)');
+  } catch (_){ $('vCloud').textContent = 'The server does not answer.'; }
+}
+refreshCloud(); setInterval(refreshCloud, 5000);
 let liveAt = 0;
 createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
   if (m.type !== 'cv-live') return;
