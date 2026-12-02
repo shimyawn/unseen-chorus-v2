@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F6F4EF">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <title>氣色 The Colour of Qi — meet your Auravatar</title>
 <meta property="og:title" content="氣色 The Colour of Qi — everybody has their own aura">
 <meta property="og:description" content="Your birthday, read through the five elements, becomes an Auravatar. Meet yours, then bring it to the Aurascope — CMC, CityU, 10–18 Dec 2026.">
@@ -13,7 +15,10 @@
      draws the Auravatar (js/figure.js) and a pass (js/pass.js) that the Aurascope's camera reads. The birthday is used once, never stored or sent.
      Second pass, 17:06 (Hayeon: "딱 접속하면 두 개의 그라데이션 빛이 샤르르 열리면서 Everybody has their own aura … 영어/중국어/한국어 … 유형테스트나
      감성 사주사이트도 참고"): two lights open the page; EN · 中文 · 한국어; the result reads like a type card — a name, three words, what you do in the
-     world (js/roles.js, the same act the wall plays), who feeds you, your place in the Auradex — and ends in the pass. -->
+     world (js/roles.js, the same act the wall plays), who feeds you, your place in the Auradex — and ends in the pass.
+     2 Dec (Hayeon: "QR은 하나로 … 기록은 처음 받은 QR페이지에 … 폰 페이지도 완전 재구성", docs/FLOW.md §5): one page in three states.
+     Before: consent → birthday → the result, whose first screen already holds the QR. At the show: the QR first. After: the photo and
+     the visit, read from the record service with the visitor's own key (js/pass.js passUrl: page#pass~key). The key is never shown. -->
 <style>
   /* Look B, "almanac card" (Hayeon, 27 Nov 17:31: "B가 좋네 기본 디자인은 … 영문/중문도 레퍼런스 서치 확실하게 한 다음 폰트 자간 행간까지 제대로").
      One serif per language, a typewriter face for captions, thin rules, a framed plate. Numbers are set per language (docs/TYPE.md):
@@ -71,14 +76,47 @@
   .pass canvas{ display:block; margin:12px auto; image-rendering:pixelated; } .pass .cap{ letter-spacing:.06em; } .pass h2{ margin:6px 0 0; font-weight:400; } .pass p{ margin:0; text-align:center; font-size:calc(var(--t-size) - 1.5px); }
   #s4 .acts{ justify-content:center; } #s4 .link{ display:block; margin:8px auto 0; text-align:center; }
   .rise{ animation:rise .8s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(16px); } }
+  /* ── 2 Dec (Hayeon: "폰 페이지도 완전 재구성", docs/FLOW.md §5): one page, three states — before (make your aura and your QR),
+     at the show (the QR first), after (your photo and your visit). The tabs appear once a QR exists. ── */
+  nav.tabs{ display:flex; margin-top:12px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); } nav.tabs[hidden]{ display:none; }
+  nav.tabs button{ flex:1; background:none; border:0; border-left:1px solid var(--line); padding:9px 4px 8px; font-family:var(--cap); font-size:var(--c-size); line-height:1.3; letter-spacing:var(--c-ls); text-transform:var(--c-case, none); color:var(--soft); cursor:pointer; white-space:nowrap; } nav.tabs button:first-child{ border-left:0; }
+  nav.tabs button.on{ color:var(--ink); background:rgba(255,255,255,.6); } nav.tabs b{ display:inline-block; width:6px; height:6px; border-radius:50%; background:#d2452f; margin-left:6px; vertical-align:2px; } nav.tabs b[hidden]{ display:none; }
+  #s4{ text-align:left; } #s4 .band{ margin-top:16px; }
+  .duo{ display:grid; grid-template-columns:40% 1fr; gap:16px; align-items:center; margin-top:16px; } .duo figure{ margin:0; padding:6px 6px 0; } .duo figure canvas{ max-height:34svh; width:auto; max-width:100%; margin:0 auto; } .duo figcaption{ padding:5px 2px 6px; font-size:9.5px; letter-spacing:.06em; }
+  .duo #title{ margin:0; text-align:left; font-size:calc(var(--d-size) * .78); line-height:var(--d-lh); } .duo #sub{ text-align:left; margin:6px 0 0; font-size:calc(var(--t-size) - 2px); } .duo #you{ margin:12px 0 0; text-align:left; font-size:calc(var(--s-size) * .76); line-height:var(--s-lh); }
+  .pass{ margin:20px 0 0; padding:14px 16px 12px; } .pass canvas{ margin:8px auto 6px; } .pass h2{ font-size:calc(var(--h2-size) * .9); }
+  .more{ display:block; margin:18px auto 0; text-align:center; } .more::after{ content:" ↓"; }
+  #moreA{ scroll-margin-top:16px; } #moreA>h2{ text-align:center; margin-top:8px; } #moreA #so, #moreA #words{ text-align:center; }
+  .clothes{ text-align:center; margin:24px 0 0; } .clothes[hidden]{ display:none; }
+  .ctl{ display:flex; flex-direction:column; align-items:center; gap:4px; margin-top:24px; } .ctl .acts{ justify-content:center; margin-top:0; }
+  body.show .lights i{ opacity:.22; }
+  .showcard{ margin-top:20px; padding:20px 16px 18px; background:#fff; border:1px solid var(--rule); text-align:center; } .showcard canvas{ display:block; margin:12px auto 14px; image-rendering:pixelated; }
+  .showcard h2{ margin:4px 0 0; } .showcard p{ margin:0; text-align:center; } .showcard .big{ font-size:var(--t-size); font-weight:var(--s-w); } html[lang=en] .showcard .big{ font-weight:500; } .showcard .cap{ margin-top:8px; }
+  .other{ margin-top:16px; padding:12px 14px; border:1px dashed var(--rule); background:rgba(255,255,255,.6); text-align:center; } .other[hidden]{ display:none; } .other p{ margin:0 0 8px; font-size:calc(var(--t-size) - 1.5px); text-align:center; } .other .acts{ justify-content:center; margin-top:4px; }
+  .note{ margin-top:16px; text-align:center; } .note[hidden]{ display:none; } .note button{ appearance:none; border:0; background:var(--ink); color:var(--paper); border-radius:999px; padding:10px 18px 11px; font-family:var(--serif); font-size:16px; cursor:pointer; }
+  .tolink{ display:block; margin:14px auto 0; text-align:center; }
+  #s6{ text-align:center; } #s6 .band{ margin-top:16px; }
+  figure.photo{ margin:16px auto 0; padding:8px 8px 0; background:#fff; max-width:340px; } figure.photo img{ display:block; width:100%; height:auto; min-height:120px; background:rgba(20,24,36,.05); } figure.photo figcaption{ padding:8px 4px 9px; }
+  #vtitle{ margin:20px 0 0; } ul.withs{ list-style:none; padding:0; margin:16px 0 0; text-align:left; } ul.withs li{ padding:10px 0; border-top:1px solid var(--line); } ul.withs li:last-child{ border-bottom:1px solid var(--line); } ul.withs .cap{ display:block; color:var(--soft); margin-bottom:2px; }
+  #ventered{ margin:16px auto 0; max-width:28em; } #s6 .acts{ justify-content:center; }
+  .msg{ margin:24px auto 0; max-width:26em; color:var(--soft); text-align:center; } .msg:empty{ display:none; } .msg.big{ font-size:var(--s-size); line-height:var(--s-lh); font-style:var(--s-style); font-weight:var(--s-w); color:var(--ink); margin-top:56px; }
+  .confirm{ margin:12px auto 0; padding:14px; border:1px solid #a3271f; background:#fff; max-width:340px; } .confirm[hidden]{ display:none; } .confirm p{ margin:0 0 4px; font-size:calc(var(--t-size) - 1px); text-align:center; } .confirm .acts{ margin-top:12px; } .go.warn{ background:#a3271f; border-color:#a3271f; }
+  .fine{ margin:4px auto 0; max-width:28em; text-align:center; }
+  [hidden]{ display:none !important; }
+  .mark b, .langs button{ white-space:nowrap; }
+  figure.photo img{ max-height:56svh; width:auto; max-width:100%; margin:0 auto; }   /* the sentence about the visit stays in view under the photo */
+  @media (max-width:380px){ header .mark span{ display:none; } .langs button{ padding:6px 4px; } .band .cap{ letter-spacing:.03em; } .pass .cap{ letter-spacing:.03em; } }
   @media (prefers-reduced-motion: reduce){ *{ transition-duration:.01s !important; animation:none !important; } }
+
 </style>
 </head>
 <body>
 <div class="lights"><i class="la"></i><i class="lb"></i></div><div class="grain"></div>
 <main>
   <header><div class="mark"><b>氣色</b><span>THE COLOUR OF QI</span></div><div class="langs"><button data-l="en">EN</button><button data-l="zh">繁體</button><button data-l="cn">简体</button><button data-l="ko">한국어</button></div></header>
+  <nav class="tabs" id="tabs" hidden><button data-go="s5" data-t="tabQR"></button><button data-go="s4" data-t="tabAura"></button><button data-go="s6"><span data-t="tabVisit"></span><b id="visitDot" hidden></b></button></nav>
 
+  <!-- BEFORE -->
   <section id="s0">
     <div class="hero">
       <!-- (27 Nov 17:37, Hayeon: "첫 화면에서 슬로건 / 우리 포스터에서 추출한 로고 번갈아가며") the slogan and the poster's title lockup take turns -->
@@ -91,7 +129,7 @@
     <div style="margin-top:auto">
       <h1 data-t="agreeH"></h1>
       <div class="sheet"><p class="cap soft" data-t="noticeK"></p><ol class="notice"><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li></ol>
-        <details><summary data-t="moreS"></summary><p data-t="n4"></p><p data-t="n5"></p></details></div>
+        <details><summary data-t="moreS"></summary><p data-t="n4"></p><p data-t="n5"></p><p data-t="n6"></p></details></div>
       <div class="acts"><button class="go" id="agree" data-t="agree"></button><button class="ghost" id="no" data-t="no"></button></div>
       <p id="noMsg" class="soft" style="margin-top:16px" hidden data-t="noMsg"></p>
     </div>
@@ -99,11 +137,11 @@
 
   <section id="s2" hidden>
     <div style="margin-top:auto">
-      <p class="cap soft" data-t="step1"></p>
+      <p class="cap soft" id="stepK" data-t="step1"></p>
       <h1 data-t="bornH" style="margin-top:8px"></h1>
       <p class="soft" data-t="bornP" style="margin-top:8px"></p>
       <div class="date"><label><span data-t="yy"></span><input id="y" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1995" autocomplete="off"></label><label><span data-t="mm"></span><select id="m"></select></label><label><span data-t="dd"></span><select id="d"></select></label></div>
-      <label class="nameL"><span data-t="nameL"></span><input id="nm" class="name" maxlength="12" autocomplete="off"></label>
+      <label class="nameL" id="nameL"><span data-t="nameL"></span><input id="nm" class="name" maxlength="12" autocomplete="off"></label>
       <p id="err" class="err"></p>
       <div class="acts"><button class="go" id="read" data-t="read"></button></div>
     </div>
@@ -111,74 +149,150 @@
 
   <section id="s3" hidden><p data-t="r1"></p><p data-t="r2"></p><p data-t="r3"></p><p data-t="r4"></p></section>
 
+  <!-- the result: the first screen holds the Auravatar, its name, one line and the QR; the long card follows below the fold -->
   <section id="s4" hidden>
     <div class="band"><p class="cap" id="kicker"></p><p class="cap" id="stemK"></p></div>
-    <h1 id="title"></h1><p id="sub"></p>
-    <figure><canvas id="fig" width="900" height="1273"></canvas><figcaption class="cap c soft" id="figcap"></figcaption></figure>
-    <p class="sent" id="you"></p>
-    <p id="so"></p>
-    <p id="words"></p>
+    <div class="duo">
+      <figure><canvas id="fig" width="900" height="1273"></canvas><figcaption class="cap c soft" id="figcap"></figcaption></figure>
+      <div><h1 id="title"></h1><p id="sub"></p><p class="sent" id="you"></p></div>
+    </div>
+    <div class="pass"><p class="cap c soft" data-t="passK"></p><canvas id="qr"></canvas><h2 id="pname"></h2><p data-t="passP"></p><p class="cap c soft" style="margin-top:6px" data-t="passMeta"></p></div>
+    <button class="link more" id="toMore" data-t="moreA"></button>
 
-    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="roleK"></p><h2 id="role"></h2><p data-t="roleP"></p></div>
-    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="elK"></p><div class="els" id="els"></div><p class="cap c soft" id="pill" style="margin-top:16px; text-transform:none"></p></div>
-    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="relK"></p><dl class="rel" id="rel"></dl></div>
-    <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="dexK"></p><div class="dex" id="dex"></div><p style="margin-top:16px" data-t="dexP"></p></div>
+    <div id="moreA">
+      <hr class="rule2"><h2 data-t="moreA"></h2>
+      <div class="clothes" id="clothes" hidden><p class="soft" data-t="clothesLine"></p><button class="go" id="addBirth" data-t="addBirth"></button></div>
+      <p id="so" style="margin-top:16px"></p>
+      <p id="words"></p>
+      <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="roleK"></p><h2 id="role"></h2><p data-t="roleP"></p></div>
+      <div class="blk" id="elBlk"><hr class="rule2"><p class="cap c soft" data-t="elK"></p><div class="els" id="els"></div><p class="cap c soft" id="pill" style="margin-top:16px; text-transform:none"></p></div>
+      <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="relK"></p><dl class="rel" id="rel"></dl></div>
+      <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="dexK"></p><div class="dex" id="dex"></div><p style="margin-top:16px" data-t="dexP"></p></div>
+      <div class="ctl"><div class="acts"><button class="go" id="save" data-t="save"></button><button class="ghost" id="again" data-t="again"></button></div>
+        <button id="forget" class="link" data-t="forget"></button><p class="cap soft fine" data-t="forgetNote"></p></div>
+    </div>
+  </section>
 
-    <div class="pass"><p class="cap c soft" data-t="passK"></p><h2 id="pname"></h2><canvas id="qr"></canvas><p data-t="passP"></p><p class="cap c soft" style="margin-top:8px" data-t="passMeta"></p></div>
-    <div class="acts"><button class="go" id="save" data-t="save"></button><button class="ghost" id="again" data-t="again"></button></div>
-    <button id="forget" class="link" data-t="forget"></button>
+  <!-- AT THE SHOW: the QR first -->
+  <section id="s5" hidden>
+    <div class="showcard"><p class="cap c soft" data-t="showK"></p><h2 id="sname"></h2><canvas id="bigqr"></canvas><p class="big" data-t="showP"></p><p class="cap c soft" data-t="showTwo"></p></div>
+    <div class="other" id="other" hidden><p data-t="otherP"></p><div class="acts"><button class="go" id="keepLink" data-t="otherSave"></button><button class="ghost" id="backMine" data-t="otherBack"></button></div></div>
+    <p class="note" id="photoHere" hidden><button id="toVisit" data-t="photoHere"></button></p>
+    <button class="link tolink" id="toAura" data-t="toAura"></button>
+  </section>
+
+  <!-- AFTER: the photo and the visit, from the record the Aurascope sent (docs/FLOW.md §3) -->
+  <section id="s6" hidden>
+    <div class="band"><p class="cap" data-t="visitK"></p><p class="cap" id="vdate"></p></div>
+    <div id="vrec" hidden>
+      <figure class="photo"><img id="vphoto" alt=""><figcaption class="cap c soft" id="vplace"></figcaption></figure>
+      <h2 id="vtitle"></h2>
+      <ul class="withs" id="vwith"></ul>
+      <p id="ventered" class="soft"></p><p id="vkept" class="cap soft fine" hidden></p>
+      <div class="acts"><button class="go" id="vsave" data-t="savePhoto"></button></div>
+      <hr class="rule2">
+      <button class="ghost" id="vdel" data-t="del"></button>
+      <div class="confirm" id="vconfirm" hidden><p data-t="delQ"></p><div class="acts"><button class="go warn" id="vyes" data-t="delYes"></button><button class="ghost" id="vno" data-t="delNo"></button></div></div>
+    </div>
+    <p class="msg" id="vmsg"></p>
+    <div class="ctl"><button id="vforget" class="link" data-t="forget"></button><p class="cap soft fine" data-t="forgetNote"></p></div>
   </section>
 </main>
+<script src="vendor/qrcode-generator.js"></script>
 <script type="module">
 import { SAJU } from './js/saju.js';
 import { animateFigure } from './js/figure.js';
 import { fateLine } from './js/quest.js';
-import { drawQR } from './js/qr.js';
-import { encodePass, decodePass, cleanPassName } from './js/pass.js';
+import { encodePass, decodePass, decodeClothesPass, cleanPassName, newKey, passUrl, readQRText, KEY_RE } from './js/pass.js';
+import { qiConfig } from './js/qi-config.js';
 import { ROLE } from './js/roles.js';
-const $ = id => document.getElementById(id), KEY = 'qi-pass', LKEY = 'qi-lang';
+import { drawLinkQR } from './js/me-qr.js';
+const $ = id => document.getElementById(id), ME = 'qi-me', OLD = 'qi-pass', LKEY = 'qi-lang', UNTIL = '2027-01-18';
 const ls = { get(k){ try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }, del(k){ try { localStorage.removeItem(k); } catch (_) {} } };
+const CONTACT = 'qi@shimhayeon.com';   // placeholder until Hayeon confirms the address (docs/FLOW.md)
 const T = {
   en: { hero: ['Everybody', 'has', 'their', 'own', 'aura.'], heroP: 'A colour set on the day you were born. Give it a shape — your Auravatar — and bring it to the Aurascope.', start: 'Meet mine', heroMeta: '1 minute · CMC, CityU · 10 – 18 Dec 2026',
-    agreeH: 'Before your birthday, three things.', noticeK: 'What happens to what you give', n1: 'Your birthday is used once, on this phone, to work out your chart. It is not stored and not sent anywhere.', n2: 'This phone keeps your chart and the name you choose, so your pass is here when you arrive. “Forget me” erases it.', n3: 'At the exhibition a camera is running. Its picture is shown on the screen and is not recorded.',
-    moreS: 'If you take part at the exhibition', n4: 'One photo is taken at the click and kept in the exhibition’s record on the exhibition computer. You can delete it from your phone at any time.', n5: 'Kept in that record: the photo, your chosen name, your chart’s spirit, the colour of your clothes, the time. Nothing is put on the internet.',
-    agree: 'I agree — begin', no: 'No thanks', noMsg: 'That is fine. At the exhibition you can still stand in front of the Aurascope and it will read the colours you wear — no birthday, no phone.',
-    step1: 'Aurascope · step 1 of 2', bornH: 'When were you born?', bornP: 'The solar (Gregorian) date. Only the day matters, not the hour.', yy: 'Year', mm: 'Month', dd: 'Day', nameL: 'A name for your Auravatar (optional)', read: 'Show me my aura', bad: 'That date does not look right — year, month and day, please.',
+    agreeH: 'Before your birthday, three things.', noticeK: 'What happens to what you give', n1: 'Your birthday is used once, on this phone, to work out your chart. It is not stored and not sent anywhere.', n2: 'This phone keeps your chart, the name you choose and your QR, so they are here when you arrive. “Forget me” erases them.', n3: 'At the exhibition the camera’s live picture is only shown, never recorded. One photo is taken at the click, and it goes to your page — delete it here any time.',
+    moreS: 'What is kept, and for how long', n4: 'One photo and a small record (your Auravatar, the name you chose, who you were read with) go to your page on a cloud service, under a random key that only your QR holds. They are deleted automatically on 18 January 2027.', n5: 'If you are read together with someone, the photo of you both goes to both pages, and each of you can delete only your own copy. Your birthday never leaves this phone.', n6: `Questions, or to ask for deletion: ${CONTACT}`,
+    agree: 'I agree — begin', no: 'No thanks', noMsg: 'That is fine. At the exhibition you can simply stand still in front of the Aurascope: it reads the colours you wear and gives you a QR there.',
+    step1: 'Step 1 of 2', stepAdd: 'Your full chart', bornH: 'When were you born?', bornP: 'The solar (Gregorian) date. Only the day matters, not the hour.', yy: 'Year', mm: 'Month', dd: 'Day', nameL: 'A name for your Auravatar (optional)', read: 'Show me my aura', bad: 'That date does not look right — year, month and day, please.',
     r1: 'Reading the day you were born…', r2: 'Finding the season you were born into…', r3: 'Weighing your five elements…', r4: 'Painting your aura — for you alone.',
-    kicker: 'Your Auravatar', auraOf: n => `Aura of ${n}`, yy2: ['Yang', 'Yin'], fig: (n, name) => `Fig. ${n} — ${name}, painted from a birth chart`, roleK: 'In the world, you', roleP: 'Watch it happen: when your Auravatar steps into the World of Auravatars at the exhibition, this is the first thing it does.',
-    elK: 'Your five elements', bornIn: (p, s) => `${p}   ·   born in ${s}`, relK: 'Who to look for', feeds: 'feeds you', fed: 'grows by you', spark: 'sharpens you', twin: 'your twin', relLine: (a, b) => `${a} · ${b}`,
-    dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your pass', passP: 'Show this to the Aurascope’s camera.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026 · screen brightness up',
-    save: 'Save / share my Auravatar', again: 'Another birthday', forget: 'Forget me — erase everything this page kept' },
+    kicker: 'Your Auravatar', auraOf: n => `Aura of ${n}`, yy2: ['Yang', 'Yin'], fig: n => `Fig. ${n}`, roleK: 'In the world, you', roleP: 'Watch it happen: when your Auravatar steps into the World of Auravatars at the exhibition, this is the first thing it does.',
+    elK: 'Your five elements', bornIn: (p, s) => `${p}   ·   born in ${s}`, relK: 'Who to look for', feeds: 'feeds you', fed: 'grows by you', spark: 'sharpens you', twin: 'your twin',
+    dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your QR', passP: 'Show it to the Aurascope.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026',
+    moreA: 'More about your aura', save: 'Save / share my Auravatar', again: 'Another birthday', forget: 'Forget me on this phone', forgetNote: 'This erases the QR saved here. It does not delete your photo — use “Delete” on My visit first.',
+    clothesLine: 'Read from the colours you wore at the Aurascope.', addBirth: 'Add your birthday for your full chart',
+    tabQR: 'My QR', tabAura: 'My aura', tabVisit: 'My visit',
+    showK: 'Your QR · 氣色', showP: 'Turn your brightness up · show this to the Aurascope.', showTwo: 'Came together? Show yours one after the other.', toAura: 'See my aura',
+    otherP: 'This is not the QR saved on this phone.', otherSave: 'Save this one here', otherBack: 'Back to mine', photoHere: 'Your photo is here — see it',
+    visitK: 'Your visit', place: 'Aurascope · CMC, CityU', readWith: n => `Read with ${n}`, entered: 'Your Auravatar walked into the World of Auravatars.',
+    savePhoto: 'Save / share the photo', del: 'Delete my photo and record', delQ: 'This removes your photo and record from the exhibition’s record now. It cannot be undone.', delYes: 'Delete', delNo: 'Keep it',
+    deleted: 'Deleted. Nothing about this visit is kept online.', nocloud: 'Your photo will appear here once the record service is connected.', kept: 'Your photo is kept because you opened this page. Delete it here any time.', delFail: 'Could not delete right now. Try again when you are online.',
+    none: 'Not here yet. After your visit, your photo appears here — about a minute later.', offline: 'You are offline. Your photo will appear here when you are online.', err: 'The record cannot be reached right now. Trying again…', gone: 'The record was deleted after the show, as promised.',
+    rel: { out: (a, n, b) => `Your ${a} feeds ${n}’s ${b}.`, in: (a, n, b) => `${n}’s ${b} feeds your ${a}.`, cout: (a, n, b) => `Your ${a} sharpens ${n}’s ${b}.`, cin: (a, n, b) => `${n}’s ${b} sharpens your ${a}.`, twin: (a, n) => `You and ${n} are twins — both ${a}.`, fuse: (a, n) => `You and ${n} fuse into a colour neither of you has alone.`, clash: (a, n) => `You and ${n} strike sparks off each other.`, sig: (a, n) => `You and ${n} are a signature pair — the world has a move just for you two.` },
+    elw: ['wood', 'fire', 'earth', 'metal', 'water'], someone: 'someone' },
   ko: { hero: ['누구에게나', '자기만의', '아우라가', '있어요.'], heroP: '태어난 날 정해진 나만의 색. 그 색에 형상을 입힌 아우라바타를 만나고, 전시장의 아우라스코프로 데려오세요.', start: '내 아우라 만나기', heroMeta: '1분 · CityU CMC · 12월 10 – 18일',
-    agreeH: '생일을 묻기 전에, 세 가지.', noticeK: '알려 주신 정보는 이렇게 쓰여요', n1: '생일은 이 폰 안에서 사주를 계산하는 데 한 번만 쓰여요. 저장하지 않고, 어디로도 보내지 않아요.', n2: '이 폰에는 사주와 고른 이름만 남아요. 전시장에 왔을 때 패스를 바로 꺼내기 위해서예요. ‘나를 잊어 줘’를 누르면 지워져요.', n3: '전시장에는 카메라가 켜져 있어요. 화면에 비추기만 하고 녹화하지 않아요.',
-    moreS: '전시에 참여하면', n4: '찰칵 하는 순간 사진 한 장이 찍혀 전시 컴퓨터의 기록에 남아요. 폰에서 언제든 지울 수 있어요.', n5: '기록에 남는 것: 사진, 고른 이름, 기운의 종류, 옷 색, 시간. 인터넷에는 아무것도 올라가지 않아요.',
-    agree: '동의하고 시작', no: '괜찮아요', noMsg: '괜찮아요. 전시장에서 아우라스코프 앞에 서기만 해도 입은 옷의 색으로 읽어 드려요. 생일도, 폰도 필요 없어요.',
-    step1: '아우라스코프 · 2단계 중 1', bornH: '언제 태어났나요?', bornP: '양력 날짜로 알려 주세요. 시간은 필요 없어요.', yy: '연', mm: '월', dd: '일', nameL: '아우라바타 이름 (선택)', read: '내 아우라 보기', bad: '날짜가 맞지 않아요. 연, 월, 일을 확인해 주세요.',
+    agreeH: '생일을 묻기 전에, 세 가지.', noticeK: '알려 주신 정보는 이렇게 쓰여요', n1: '생일은 이 폰 안에서 사주를 계산하는 데 한 번만 쓰여요. 저장하지 않고, 어디로도 보내지 않아요.', n2: '이 폰에는 사주와 고른 이름, 그리고 QR만 남아요. 전시장에서 바로 꺼내기 위해서예요. ‘이 폰에서 나를 잊기’를 누르면 지워져요.', n3: '전시장 카메라 화면은 보여 주기만 하고 녹화하지 않아요. 찰칵 하는 순간 사진 한 장이 찍혀 당신의 페이지로 가요. 여기서 언제든 지울 수 있어요.',
+    moreS: '무엇이, 언제까지 남나요', n4: '사진 한 장과 작은 기록(아우라바타, 고른 이름, 함께 읽은 사람)이 클라우드 서비스의 당신 페이지로 가요. 당신의 QR만 가진 무작위 열쇠로 저장되고, 2027년 1월 18일에 자동으로 지워져요.', n5: '누군가와 함께 읽으면 둘이 함께 찍힌 사진이 두 사람의 페이지에 각각 가요. 각자 자기 사본만 지울 수 있어요. 생일은 이 폰 밖으로 나가지 않아요.', n6: `문의나 삭제 요청: ${CONTACT}`,
+    agree: '동의하고 시작', no: '괜찮아요', noMsg: '괜찮아요. 전시장에서 아우라스코프 앞에 가만히 서 있기만 해도 입은 옷의 색으로 읽고, 그 자리에서 QR을 드려요.',
+    step1: '2단계 중 1단계', stepAdd: '사주 전체 보기', bornH: '언제 태어났나요?', bornP: '양력 날짜로 알려 주세요. 시간은 필요 없어요.', yy: '연', mm: '월', dd: '일', nameL: '아우라바타 이름 (선택)', read: '내 아우라 보기', bad: '날짜가 맞지 않아요. 연, 월, 일을 확인해 주세요.',
     r1: '태어난 날을 읽는 중…', r2: '태어난 계절을 찾는 중…', r3: '다섯 기운의 무게를 재는 중…', r4: '당신만을 위한 아우라를 그리는 중.',
-    kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, yy2: ['陽', '陰'], fig: (n, name) => `그림 ${n} — ${name}, 사주로 그린 아우라`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
-    elK: '나의 오행', bornIn: (p, s) => `${p}   ·   ${s}에 태어남`, relK: '찾아볼 사람', feeds: '나를 키워 줘요', fed: '내가 키워 줘요', spark: '나를 다듬어 줘요', twin: '나와 닮았어요', relLine: (a, b) => `${a} · ${b}`,
-    dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 패스', passP: '아우라스코프의 카메라에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일 · 화면 밝기를 올려 주세요',
-    save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '나를 잊어 줘 — 이 페이지에 남은 것 모두 지우기' },
+    kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, yy2: ['陽', '陰'], fig: n => `그림 ${n}`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
+    elK: '나의 오행', bornIn: (p, s) => `${p}   ·   ${s}에 태어남`, relK: '찾아볼 사람', feeds: '나를 키워 줘요', fed: '내가 키워 줘요', spark: '나를 다듬어 줘요', twin: '나와 닮았어요',
+    dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 QR', passP: '아우라스코프에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일',
+    moreA: '내 아우라 더 보기', save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '이 폰에서 나를 잊기', forgetNote: '여기 저장된 QR만 지워요. 사진은 지워지지 않으니, 먼저 ‘내 방문’에서 삭제해 주세요.',
+    clothesLine: '아우라스코프 앞에서 입은 옷의 색으로 읽었어요.', addBirth: '생일을 넣고 사주 전체 보기',
+    tabQR: '내 QR', tabAura: '내 아우라', tabVisit: '내 방문',
+    showK: '나의 QR · 氣色', showP: '화면 밝기를 올리고 · 아우라스코프에 보여 주세요.', showTwo: '함께 왔나요? 한 사람씩 차례로 보여 주세요.', toAura: '내 아우라 보기',
+    otherP: '이 폰에 저장된 QR과 다른 QR이에요.', otherSave: '이걸로 저장하기', otherBack: '내 것으로 돌아가기', photoHere: '사진이 도착했어요 — 보기',
+    visitK: '나의 방문', place: '아우라스코프 · CityU CMC', readWith: n => `함께 읽은 사람 · ${n}`, entered: '아우라바타가 아우라바타의 세계로 걸어 들어갔어요.',
+    savePhoto: '사진 저장 · 공유', del: '사진과 기록 지우기', delQ: '전시 기록에서 사진과 기록을 지금 바로 지워요. 되돌릴 수 없어요.', delYes: '지우기', delNo: '그대로 두기',
+    deleted: '지웠어요. 이 방문에 대한 것은 온라인에 아무것도 남지 않아요.', nocloud: '기록 서비스가 연결되면 사진이 여기에 나타나요.', kept: '이 페이지를 열어서 사진이 보관됐어요. 여기서 언제든 지울 수 있어요.', delFail: '지금은 지울 수 없어요. 인터넷에 연결된 뒤 다시 해 주세요.',
+    none: '아직 도착하지 않았어요. 방문하고 1분쯤 뒤에 사진이 여기에 나타나요.', offline: '오프라인이에요. 인터넷에 연결되면 사진이 여기에 나타나요.', err: '지금은 기록에 닿을 수 없어요. 다시 시도하는 중…', gone: '약속대로, 전시가 끝난 뒤 기록을 지웠어요.',
+    rel: { out: (a, n, b) => `당신의 ${a}${J(a, '이', '가')} ${n}의 ${b}${J(b, '을', '를')} 키워 줘요.`, in: (a, n, b) => `${n}의 ${b}${J(b, '이', '가')} 당신의 ${a}${J(a, '을', '를')} 키워 줘요.`, cout: (a, n, b) => `당신의 ${a}${J(a, '이', '가')} ${n}의 ${b}${J(b, '을', '를')} 다듬어 줘요.`, cin: (a, n, b) => `${n}의 ${b}${J(b, '이', '가')} 당신의 ${a}${J(a, '을', '를')} 다듬어 줘요.`, twin: (a, n) => `당신과 ${n}, 둘 다 ${a}${J(a, '이에요', '예요')}. 서로 닮았어요.`, fuse: (a, n) => `당신과 ${n}, 둘이 만나 각자에게 없던 색이 돼요.`, clash: (a, n) => `당신과 ${n}, 부딪히며 서로 불꽃을 튀겨요.`, sig: (a, n) => `당신과 ${n}, 특별한 짝이에요. 월드에 둘만의 몸짓이 있어요.` },
+    elw: ['나무', '불', '흙', '쇠', '물'], someone: '누군가' },
   zh: { hero: ['每個人', '都有', '自己的', '氣場。'], heroP: '出生那天就定下的顏色。讓它有了形狀——你的 Auravatar——再把它帶到展場的 Aurascope 前。', start: '遇見我的氣場', heroMeta: '1 分鐘 · 城大 CMC · 12 月 10 – 18 日',
-    agreeH: '在問生日之前，先說三件事。', noticeK: '你提供的資料會怎樣', n1: '生日只在這部手機上用一次，用來排出你的命盤。不會儲存，也不會傳送到任何地方。', n2: '這部手機只留下命盤和你選的名字，好讓你到場時隨時拿出通行證。按「忘記我」即可清除。', n3: '展場有一部運作中的攝影機，畫面只顯示在螢幕上，不會錄影。',
-    moreS: '如果你在展場參與', n4: '按下快門時會拍一張照片，保存在展覽電腦的記錄裡。你可以隨時用手機刪除。', n5: '記錄內容：照片、你選的名字、命盤的屬性、衣服顏色、時間。不會上載到互聯網。',
-    agree: '同意並開始', no: '不用了', noMsg: '沒關係。到展場時只要站在 Aurascope 前，它會讀你身上的顏色——不用生日，也不用手機。',
-    step1: 'Aurascope · 第 1 步，共 2 步', bornH: '你是哪一天出生的？', bornP: '請用西曆日期。只需要日子，不需要時辰。', yy: '年', mm: '月', dd: '日', nameL: '為你的 Auravatar 取名（可選）', read: '看看我的氣場', bad: '日期好像不對，請檢查年、月、日。',
+    agreeH: '在問生日之前，先說三件事。', noticeK: '你提供的資料會怎樣', n1: '生日只在這部手機上用一次，用來排出你的命盤。不會儲存，也不會傳送到任何地方。', n2: '這部手機只留下命盤、你選的名字和你的 QR，好讓你到場時隨時拿出來。按「在這部手機上忘記我」即可清除。', n3: '展場鏡頭的即時畫面只會顯示，不會錄影。按下快門時會拍一張照片，送到你的頁面——隨時可在這裡刪除。',
+    moreS: '會保留甚麼、保留多久', n4: '一張照片和一份簡短紀錄（你的 Auravatar、你取的名字、與你一起被讀取的人）會存到雲端服務上你的頁面，以只有你的 QR 才持有的隨機鑰匙保存，並於 2027 年 1 月 18 日自動刪除。', n5: '如果你和別人一起被讀取，你們的合照會分別送到兩人的頁面，各自只能刪除自己的那一份。你的生日不會離開這部手機。', n6: `查詢或要求刪除：${CONTACT}`,
+    agree: '同意並開始', no: '不用了', noMsg: '沒關係。到展場時只要靜靜站在 Aurascope 前，它會讀你身上的顏色，並當場給你一個 QR。',
+    step1: '第 1 步，共 2 步', stepAdd: '完整命盤', bornH: '你是哪一天出生的？', bornP: '請用西曆日期。只需要日子，不需要時辰。', yy: '年', mm: '月', dd: '日', nameL: '為你的 Auravatar 取名（可選）', read: '看看我的氣場', bad: '日期好像不對，請檢查年、月、日。',
     r1: '正在讀你出生的那一天…', r2: '正在找你出生的節氣…', r3: '正在秤你的五行…', r4: '正在畫只屬於你的氣場。',
-    kicker: '你的 Auravatar', auraOf: n => `${n}的氣場`, yy2: ['陽', '陰'], fig: (n, name) => `圖 ${n} — ${name}，依命盤所繪`, roleK: '在世界裡，你會', roleP: '親眼看看：在展場，你的 Auravatar 踏進 Auravatar 的世界時，第一件事就是這個。',
-    elK: '你的五行', bornIn: (p, s) => `${p}   ·   生於${s}`, relK: '可以去找的人', feeds: '滋養你', fed: '由你滋養', spark: '磨亮你', twin: '和你相像', relLine: (a, b) => `${a} · ${b}`,
-    dexK: 'Auradex · 10 之 1', dexP: '氣場共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的通行證', passP: '把它給 Aurascope 的攝影機看。', passMeta: '城大 CMC · 12 月 10 – 18 日 · 請調高螢幕亮度',
-    save: '儲存 · 分享我的 Auravatar', again: '換一個生日', forget: '忘記我——清除這個頁面留下的一切' },
+    kicker: '你的 Auravatar', auraOf: n => `${n}的氣場`, yy2: ['陽', '陰'], fig: n => `圖 ${n}`, roleK: '在世界裡，你會', roleP: '親眼看看：在展場，你的 Auravatar 踏進 Auravatar 的世界時，第一件事就是這個。',
+    elK: '你的五行', bornIn: (p, s) => `${p}   ·   生於${s}`, relK: '可以去找的人', feeds: '滋養你', fed: '由你滋養', spark: '磨亮你', twin: '和你相像',
+    dexK: 'Auradex · 10 之 1', dexP: '氣場共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的 QR', passP: '給 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
+    moreA: '更多關於你的氣場', save: '儲存 · 分享我的 Auravatar', again: '換一個生日', forget: '在這部手機上忘記我', forgetNote: '只會清除存在這裡的 QR，不會刪除照片——請先在「我的到訪」刪除。',
+    clothesLine: '這是在 Aurascope 前，從你身上衣服的顏色讀出的氣場。', addBirth: '加上生日，看完整命盤',
+    tabQR: '我的 QR', tabAura: '我的氣場', tabVisit: '我的到訪',
+    showK: '你的 QR · 氣色', showP: '調高螢幕亮度 · 給 Aurascope 看。', showTwo: '一起來的？請一個接一個出示。', toAura: '看我的氣場',
+    otherP: '這不是存在這部手機上的 QR。', otherSave: '改存這一個', otherBack: '回到我的', photoHere: '你的照片到了——去看看',
+    visitK: '你的到訪', place: 'Aurascope · 城大 CMC', readWith: n => `一起被讀到 · ${n}`, entered: '你的 Auravatar 已經走進 Auravatar 的世界。',
+    savePhoto: '儲存 · 分享照片', del: '刪除我的照片和記錄', delQ: '照片和記錄會立即從展覽記錄中刪除，無法復原。', delYes: '刪除', delNo: '保留',
+    deleted: '已刪除。這次到訪的一切都不再留存在網上。', nocloud: '紀錄服務連上後，照片會出現在這裡。', kept: '因為你打開了這個頁面，照片才被保留。隨時可在這裡刪除。', delFail: '現在無法刪除，請在連上網絡後再試。',
+    none: '還沒到。到訪後大約一分鐘，照片會出現在這裡。', offline: '你現在離線。連上網絡後，照片會出現在這裡。', err: '暫時無法連到記錄，正在重試…', gone: '一如承諾，展覽結束後記錄已經刪除。',
+    rel: { out: (a, n, b) => `你的${a}滋養 ${n} 的${b}。`, in: (a, n, b) => `${n} 的${b}滋養你的${a}。`, cout: (a, n, b) => `你的${a}磨亮 ${n} 的${b}。`, cin: (a, n, b) => `${n} 的${b}磨亮你的${a}。`, twin: (a, n) => `你和 ${n} 相像——都屬${a}。`, fuse: (a, n) => `你和 ${n} 相融，生出各自都沒有的顏色。`, clash: (a, n) => `你和 ${n} 相沖，擦出火花。`, sig: (a, n) => `你和 ${n} 是招牌組合——世界裡有專屬你們倆的動作。` },
+    elw: ['木', '火', '土', '金', '水'], someone: '某人' },
   cn: { hero: ['每个人', '都有', '自己的', '气场。'], heroP: '出生那天就定下的颜色。让它有了形状——你的 Auravatar——再把它带到展场的 Aurascope 前。', start: '遇见我的气场', heroMeta: '1 分钟 · 城大 CMC · 12 月 10 – 18 日',
-    agreeH: '在问生日之前，先说三件事。', noticeK: '你提供的信息会怎样', n1: '生日只在这部手机上用一次，用来排出你的命盘。不会保存，也不会发送到任何地方。', n2: '这部手机只留下命盘和你选的名字，好让你到场时随时拿出通行证。点“忘记我”即可清除。', n3: '展场有一台运行中的摄像头，画面只显示在屏幕上，不会录像。',
-    moreS: '如果你在展场参与', n4: '按下快门时会拍一张照片，保存在展览电脑的记录里。你可以随时用手机删除。', n5: '记录内容：照片、你选的名字、命盘的属性、衣服颜色、时间。不会上传到互联网。',
-    agree: '同意并开始', no: '不用了', noMsg: '没关系。到展场时只要站在 Aurascope 前，它会读你身上的颜色——不用生日，也不用手机。',
-    step1: 'Aurascope · 第 1 步，共 2 步', bornH: '你是哪一天出生的？', bornP: '请用公历日期。只需要日子，不需要时辰。', yy: '年', mm: '月', dd: '日', nameL: '为你的 Auravatar 取名（可选）', read: '看看我的气场', bad: '日期好像不对，请检查年、月、日。',
+    agreeH: '在问生日之前，先说三件事。', noticeK: '你提供的信息会怎样', n1: '生日只在这部手机上用一次，用来排出你的命盘。不会保存，也不会发送到任何地方。', n2: '这部手机只留下命盘、你选的名字和你的 QR，好让你到场时随时拿出来。点“在这部手机上忘记我”即可清除。', n3: '展场镜头的实时画面只会显示，不会录像。按下快门时会拍一张照片，送到你的页面——随时可以在这里删除。',
+    moreS: '会保留什么、保留多久', n4: '一张照片和一份简短记录（你的 Auravatar、你取的名字、与你一起被读取的人）会存到云端服务上你的页面，以只有你的 QR 才持有的随机密钥保存，并于 2027 年 1 月 18 日自动删除。', n5: '如果你和别人一起被读取，你们的合照会分别送到两人的页面，各自只能删除自己的那一份。你的生日不会离开这部手机。', n6: `咨询或要求删除：${CONTACT}`,
+    agree: '同意并开始', no: '不用了', noMsg: '没关系。到展场时只要静静站在 Aurascope 前，它会读你身上的颜色，并当场给你一个 QR。',
+    step1: '第 1 步，共 2 步', stepAdd: '完整命盘', bornH: '你是哪一天出生的？', bornP: '请用公历日期。只需要日子，不需要时辰。', yy: '年', mm: '月', dd: '日', nameL: '为你的 Auravatar 取名（可选）', read: '看看我的气场', bad: '日期好像不对，请检查年、月、日。',
     r1: '正在读你出生的那一天…', r2: '正在找你出生的节气…', r3: '正在称你的五行…', r4: '正在画只属于你的气场。',
-    kicker: '你的 Auravatar', auraOf: n => `${n}的气场`, yy2: ['阳', '阴'], fig: (n, name) => `图 ${n} — ${name}，依命盘所绘`, roleK: '在世界里，你会', roleP: '亲眼看看：在展场，你的 Auravatar 踏进 Auravatar 的世界时，第一件事就是这个。',
-    elK: '你的五行', bornIn: (p, s) => `${p}   ·   生于${s}`, relK: '可以去找的人', feeds: '滋养你', fed: '由你滋养', spark: '磨亮你', twin: '和你相像', relLine: (a, b) => `${a} · ${b}`,
-    dexK: 'Auradex · 10 之 1', dexP: '气场共有十种。你的已经收进来了，其余九种要到展场亲自遇见才能收集。', passK: '你的通行证', passP: '把它给 Aurascope 的摄像头看。', passMeta: '城大 CMC · 12 月 10 – 18 日 · 请调高屏幕亮度',
-    save: '保存 · 分享我的 Auravatar', again: '换一个生日', forget: '忘记我——清除这个页面留下的一切' } };
+    kicker: '你的 Auravatar', auraOf: n => `${n}的气场`, yy2: ['阳', '阴'], fig: n => `图 ${n}`, roleK: '在世界里，你会', roleP: '亲眼看看：在展场，你的 Auravatar 踏进 Auravatar 的世界时，第一件事就是这个。',
+    elK: '你的五行', bornIn: (p, s) => `${p}   ·   生于${s}`, relK: '可以去找的人', feeds: '滋养你', fed: '由你滋养', spark: '磨亮你', twin: '和你相像',
+    dexK: 'Auradex · 10 之 1', dexP: '气场共有十种。你的已经收进来了，其余九种要到展场亲自遇见才能收集。', passK: '你的 QR', passP: '给 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
+    moreA: '更多关于你的气场', save: '保存 · 分享我的 Auravatar', again: '换一个生日', forget: '在这部手机上忘记我', forgetNote: '只会清除存在这里的 QR，不会删除照片——请先在“我的到访”删除。',
+    clothesLine: '这是在 Aurascope 前，从你身上衣服的颜色读出的气场。', addBirth: '加上生日，看完整命盘',
+    tabQR: '我的 QR', tabAura: '我的气场', tabVisit: '我的到访',
+    showK: '你的 QR · 氣色', showP: '调高屏幕亮度 · 给 Aurascope 看。', showTwo: '一起来的？请一个接一个出示。', toAura: '看我的气场',
+    otherP: '这不是存在这部手机上的 QR。', otherSave: '改存这一个', otherBack: '回到我的', photoHere: '你的照片到了——去看看',
+    visitK: '你的到访', place: 'Aurascope · 城大 CMC', readWith: n => `一起被读到 · ${n}`, entered: '你的 Auravatar 已经走进 Auravatar 的世界。',
+    savePhoto: '保存 · 分享照片', del: '删除我的照片和记录', delQ: '照片和记录会立即从展览记录中删除，无法恢复。', delYes: '删除', delNo: '保留',
+    deleted: '已删除。这次到访的一切都不再留存在网上。', nocloud: '记录服务连上后，照片会出现在这里。', kept: '因为你打开了这个页面，照片才被保留。随时可以在这里删除。', delFail: '现在无法删除，请在联网后再试。',
+    none: '还没到。到访后大约一分钟，照片会出现在这里。', offline: '你现在离线。联网后，照片会出现在这里。', err: '暂时无法连到记录，正在重试…', gone: '一如承诺，展览结束后记录已经删除。',
+    rel: { out: (a, n, b) => `你的${a}滋养 ${n} 的${b}。`, in: (a, n, b) => `${n} 的${b}滋养你的${a}。`, cout: (a, n, b) => `你的${a}磨亮 ${n} 的${b}。`, cin: (a, n, b) => `${n} 的${b}磨亮你的${a}。`, twin: (a, n) => `你和 ${n} 相像——都属${a}。`, fuse: (a, n) => `你和 ${n} 相融，生出各自都没有的颜色。`, clash: (a, n) => `你和 ${n} 相冲，擦出火花。`, sig: (a, n) => `你和 ${n} 是招牌组合——世界里有专属你们俩的动作。` },
+    elw: ['木', '火', '土', '金', '水'], someone: '某人' } };
+// Korean particles for the five element words (나무 · 불 · 흙 · 쇠 · 물): with a final consonant → first form
+function J(w, withC, without){ const c = w.charCodeAt(w.length - 1); return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? withC : without; }
 const SP = { en: { 甲: 'a Great Tree', 乙: 'a Vine in Blossom', 丙: 'the Sun', 丁: 'a Candle Flame', 戊: 'a Mountain', 己: 'a Garden', 庚: 'a Rock', 辛: 'a Jewel', 壬: 'the Ocean', 癸: 'Rain' },
   ko: { 甲: '큰 나무', 乙: '꽃 피는 덩굴', 丙: '태양', 丁: '촛불', 戊: '산', 己: '정원', 庚: '바위', 辛: '보석', 壬: '바다', 癸: '비' }, zh: { 甲: '大樹', 乙: '開花的藤', 丙: '太陽', 丁: '燭火', 戊: '高山', 己: '田園', 庚: '岩石', 辛: '寶石', 壬: '大海', 癸: '雨' }, cn: { 甲: '大树', 乙: '开花的藤', 丙: '太阳', 丁: '烛火', 戊: '高山', 己: '田园', 庚: '岩石', 辛: '宝石', 壬: '大海', 癸: '雨' } };
 const WORDS = { en: { 甲: ['upright', 'pioneering', 'keeps growing'], 乙: ['supple', 'finds a way', 'makes things bloom'], 丙: ['generous', 'bright', 'seen from far'], 丁: ['warm', 'attentive', 'lights one person at a time'], 戊: ['steady', 'trusted', 'holds the ground'], 己: ['nurturing', 'patient', 'raises what is planted'], 庚: ['direct', 'decisive', 'cuts to the truth'], 辛: ['refined', 'exact', 'keeps its shine'], 壬: ['wide', 'restless', 'carries everything along'], 癸: ['quiet', 'perceptive', 'soaks in'] },
@@ -189,50 +303,139 @@ const EL = [['wood', '木', { en: 'Wood', ko: '나무', zh: '木', cn: '木' }, 
 const HSL = { wood: [146, 60, 58], fire: [10, 90, 66], earth: [40, 82, 62], metal: [214, 22, 76], water: [208, 78, 60] }, STEMS = [...SAJU.STEMS], elOf = s => SAJU.stemEl(s), ELI = e => EL.findIndex(x => x[0] === e);
 const NOUNS = { en: ['a quiet lamp', 'first frost', 'a river at noon', 'the last bus', 'a paper kite', 'warm bread', 'a blue door', 'slow thunder', 'the long way', 'a small bell'], ko: ['조용한 등불', '첫서리', '한낮의 강', '마지막 버스', '종이 연', '따뜻한 빵', '파란 문', '느린 천둥', '돌아가는 길', '작은 종'], zh: ['安靜的燈', '初霜', '正午的河', '尾班車', '紙風箏', '暖麵包', '藍色的門', '慢雷', '遠路', '小鈴'], cn: ['安静的灯', '初霜', '正午的河', '末班车', '纸风筝', '暖面包', '蓝色的门', '慢雷', '远路', '小铃'] };
 const CN_TERM = { 驚蟄: '惊蛰', 穀雨: '谷雨', 小滿: '小满', 芒種: '芒种', 處暑: '处暑' };
-let lang = ls.get(LKEY) || (/^ko/i.test(navigator.language) ? 'ko' : /^zh-(cn|sg|hans)/i.test(navigator.language) ? 'cn' : /^zh/i.test(navigator.language) ? 'zh' : 'en'), anim = null, cur = null, screen = 's0';
-const t = k => T[lang][k], ZH = () => lang === 'zh' || lang === 'cn';
-function applyLang(){ document.documentElement.lang = lang === 'zh' ? 'zh-Hant' : lang === 'cn' ? 'zh-Hans' : lang; for (const b of document.querySelectorAll('.langs button')) b.classList.toggle('on', b.dataset.l === lang);
+let lang = ls.get(LKEY) || (/^ko/i.test(navigator.language) ? 'ko' : /^zh-(cn|sg|hans)/i.test(navigator.language) ? 'cn' : /^zh/i.test(navigator.language) ? 'zh' : 'en'), anim = null, screen = 's0', addMode = false;
+const t = k => T[lang][k], ZH = () => lang === 'zh' || lang === 'cn', TAG = () => lang === 'zh' ? 'zh-Hant' : lang === 'cn' ? 'zh-Hans' : lang;
+const decodeAny = p => decodePass(p) || decodeClothesPass(p);
+
+// ── the visitor, as this phone keeps them: { pass, key, made } (2 Dec: the one QR = passUrl(page, pass, key), docs/FLOW.md §2) ──
+function loadMe(){ let m = null; try { m = JSON.parse(ls.get(ME) || 'null'); } catch (_) {}
+  if (m && m.pass && decodeAny(m.pass) && KEY_RE.test(m.key || '')) return m;
+  const old = ls.get(OLD); if (old && decodePass(old)){ m = { pass: old, key: newKey(), made: Date.now() }; ls.set(ME, JSON.stringify(m)); ls.del(OLD); return m; }   // a pass made before 2 Dec gets its key
+  return null; }
+const saveMe = m => ls.set(ME, JSON.stringify(m));
+let me = loadMe(), view = me, other = null;   // view = the QR this page shows; other = a link that is not the one saved here
+const CFG = qiConfig({ phone: true });   // security review (2 Dec): the phone takes the record service only from the code; null = none from here
+const qrText = v => passUrl(CFG.page, v.pass, v.key);
+
+function applyLang(){ document.documentElement.lang = TAG(); for (const b of document.querySelectorAll('.langs button')) b.classList.toggle('on', b.dataset.l === lang);
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = t(el.dataset.t);
+  if (addMode) $('stepK').textContent = t('stepAdd');
   $('heroH').innerHTML = t('hero').map((w, i) => `<span style="transition-delay:${.5 + i * .16}s">${w}</span>`).join(ZH() ? '' : ' ');
-  const mf = new Intl.DateTimeFormat(lang === 'zh' ? 'zh-Hant' : lang === 'cn' ? 'zh-Hans' : lang, { month: 'long' }), mv = $('m').value, dv = $('d').value; $('m').innerHTML = '<option value="">—</option>' + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${mf.format(new Date(2000, i, 1))}</option>`).join(''); $('m').value = mv;
-  $('d').innerHTML = '<option value="">—</option>' + Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join(''); $('d').value = dv; $('nm').placeholder = NOUNS[lang][0]; if (cur) render(cur, true); }
-function show(id){ screen = id; for (const s of ['s0', 's1', 's2', 's3', 's4']) $(s).hidden = s !== id; $(id).classList.remove('rise'); void $(id).offsetWidth; $(id).classList.add('rise'); scrollTo(0, 0);
-  document.body.classList.toggle('calm', id === 's1' || id === 's2' || id === 's4'); document.body.classList.toggle('merge', id === 's3'); }
+  const mf = new Intl.DateTimeFormat(TAG(), { month: 'long' }), mv = $('m').value, dv = $('d').value; $('m').innerHTML = '<option value="">—</option>' + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${mf.format(new Date(2000, i, 1))}</option>`).join(''); $('m').value = mv;
+  $('d').innerHTML = '<option value="">—</option>' + Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join(''); $('d').value = dv; $('nm').placeholder = NOUNS[lang][0];
+  if (view){ renderAura(true); renderShow(); } renderVisit(); }
+let wake = null;
+function show(id){ screen = id; for (const s of ['s0', 's1', 's2', 's3', 's4', 's5', 's6']) $(s).hidden = s !== id; $(id).classList.remove('rise'); void $(id).offsetWidth; $(id).classList.add('rise'); scrollTo(0, 0);
+  $('tabs').hidden = !view || !['s4', 's5', 's6'].includes(id); for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.go === id);
+  document.body.classList.toggle('calm', ['s1', 's2', 's4', 's6'].includes(id)); document.body.classList.toggle('merge', id === 's3'); document.body.classList.toggle('show', id === 's5');
+  if (id === 's5'){ renderShow(); if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } else if (wake){ wake.release().catch(() => {}); wake = null; }   // the screen stays awake while the QR is up
+  if (id === 's4') renderAura(); if (id === 's6'){ renderVisit(); $('visitDot').hidden = true; } }
 const setLights = (a, b) => { document.documentElement.style.setProperty('--a', `hsl(${a[0]} ${a[1]}% ${a[2]}%)`); document.documentElement.style.setProperty('--b', `hsl(${b[0]} ${b[1]}% ${b[2]}%)`); };
-function render(pass, relang = false){ const P = decodePass(pass); if (!P) return false; cur = pass; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];
-  const no = String(STEMS.indexOf(stem) + 1).padStart(2, '0'), yin = STEMS.indexOf(stem) % 2; $('kicker').textContent = `Nº ${no} / 10`; $('stemK').innerHTML = `<i></i>${stem}${hz} · ${lang === 'en' ? t('yy2')[yin] + ' ' + EL[ei][2].en : t('yy2')[yin] + hz}`; $('title').textContent = t('auraOf')(sp); $('sub').textContent = lang === 'en' ? `${stem}${hz}` : `Aura of ${SP.en[stem]}`; $('figcap').textContent = t('fig')(no, t('auraOf')(sp)); $('you').textContent = fl.you; $('so').textContent = fl.so;
+
+// ── BEFORE / my aura ──
+function renderAura(relang = false){ if (!view) return; const P = decodeAny(view.pass); if (!P) return; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];
+  const no = String(STEMS.indexOf(stem) + 1).padStart(2, '0'), yin = STEMS.indexOf(stem) % 2; $('kicker').textContent = `${t('kicker')} · Nº ${no}`; $('stemK').innerHTML = `<i></i>${stem}${hz} · ${lang === 'en' ? t('yy2')[yin] + ' ' + EL[ei][2].en : t('yy2')[yin] + hz}`;
+  $('title').textContent = t('auraOf')(sp); $('sub').textContent = lang === 'en' ? `${stem}${hz}` : `Aura of ${SP.en[stem]}`; $('figcap').textContent = t('fig')(no); $('you').textContent = fl.you; $('so').textContent = fl.so;
   $('words').innerHTML = WORDS[lang][stem].map(w => `<span>${w}</span>`).join(''); $('role').textContent = ROLE[stem][lang];
-  const season = lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : lang === 'cn' ? (CN_TERM[chart.term.hz] || chart.term.hz) : chart.term.hz; $('pill').textContent = t('bornIn')(`${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}`, season);
-  const mx = Math.max(...EL.map(([k]) => chart.balance[k] || 0), .1); $('els').innerHTML = EL.map(([k, h, n, c]) => `<div><b>${h}</b><small>${ZH() ? '&nbsp;' : n[lang]}</small><i style="background:${c}" data-w="${Math.round(8 + 44 * (chart.balance[k] || 0) / mx)}"></i><em>${(Math.round((chart.balance[k] || 0) * 10) / 10).toFixed(1)}</em></div>`).join('');
-  requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('els').querySelectorAll('i')) i.style.width = i.dataset.w + 'px'; }));
-  // who to look for: the element that feeds mine, the one mine feeds, the one that shapes mine, and my own kind
+  $('elBlk').hidden = !chart; $('clothes').hidden = !!chart; $('again').hidden = !chart;
+  if (chart){ const season = lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : lang === 'cn' ? (CN_TERM[chart.term.hz] || chart.term.hz) : chart.term.hz; $('pill').textContent = t('bornIn')(`${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}`, season);
+    const mx = Math.max(...EL.map(([k]) => chart.balance[k] || 0), .1); $('els').innerHTML = EL.map(([k, h, n, c]) => `<div><b>${h}</b><small>${ZH() ? '&nbsp;' : n[lang]}</small><i style="background:${c}" data-w="${Math.round(8 + 44 * (chart.balance[k] || 0) / mx)}"></i><em>${(Math.round((chart.balance[k] || 0) * 10) / 10).toFixed(1)}</em></div>`).join('');
+    requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('els').querySelectorAll('i')) i.style.width = i.dataset.w + 'px'; })); }
   const rel = [[(ei + 4) % 5, 'feeds'], [(ei + 1) % 5, 'fed'], [(ei + 3) % 5, 'spark'], [ei, 'twin']]; $('rel').innerHTML = rel.map(([j, k]) => { const ss = STEMS.filter(s => elOf(s) === EL[j][0] && s !== (k === 'twin' ? stem : '')); return `<div><i style="background:${EL[j][3]}"></i><dt>${EL[j][1]}${ZH() ? '' : ' ' + EL[j][2][lang]}　${t(k)}</dt><dd>${ss.map(s => SP[lang][s]).join(' · ')}</dd></div>`; }).join('');
   $('dex').innerHTML = STEMS.map(s => `<div class="${s === stem ? 'me' : ''}"><span>${s === stem ? s + EL[ELI(elOf(s))][1] : String(STEMS.indexOf(s) + 1).padStart(2, '0')}</span></div>`).join('');
-  const useful = chart.useful && elOf(chart.useful) !== el ? HSL[elOf(chart.useful)] : HSL[EL[(ei + 4) % 5][0]]; setLights(HSL[el], useful);
-  $('pname').textContent = name; drawQR($('qr'), pass, 232, { dpr: Math.min(3, devicePixelRatio || 1), minCell: 4 });
-  if (!relang || !anim) { if (anim) anim.stop(); anim = animateFigure($('fig'), { stem, chart }, 7); anim.dance(3); }
-  $('save').onclick = async () => { const c = anim.card({ title: t('auraOf')(sp), line: name, cjk: lang !== 'en' }), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)), file = new File([blob], 'my-auravatar.jpg', { type: 'image/jpeg' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: '氣色 The Colour of Qi', text: `${t('auraOf')(sp)} — 氣色 The Colour of Qi` }); return; } catch (_) {} }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'my-auravatar.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
-  if (!relang) show('s4'); return true; }
+  const useful = chart && chart.useful && elOf(chart.useful) !== el ? HSL[elOf(chart.useful)] : HSL[EL[(ei + 4) % 5][0]]; setLights(HSL[el], useful);
+  $('pname').textContent = name; drawLinkQR($('qr'), qrText(view), Math.min(176, innerWidth - 120), Math.min(3, devicePixelRatio || 1));
+  if (!relang || !anim){ if (anim) anim.stop(); anim = animateFigure($('fig'), { stem, chart }, 7); anim.dance(3); }
+  $('save').onclick = async () => { const c = anim.card({ title: t('auraOf')(sp), line: name, cjk: lang !== 'en' }), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); shareOrSave(blob, 'my-auravatar.jpg', `${t('auraOf')(sp)} — 氣色 The Colour of Qi`); }; }
+async function shareOrSave(blob, fileName, text){ const file = new File([blob], fileName, { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })){ try { await navigator.share({ files: [file], title: '氣色 The Colour of Qi', text }); return; } catch (_) {} }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+
+// ── AT THE SHOW: the QR first ──
+function renderShow(){ if (!view) return; const P = decodeAny(view.pass); $('sname').textContent = P ? P.name : '';
+  drawLinkQR($('bigqr'), qrText(view), Math.min(300, innerWidth - 96), Math.min(3, devicePixelRatio || 1)); $('other').hidden = !other; }
+
+// ── AFTER: the record in the cloud (docs/FLOW.md §3) ──
+const cloudBase = () => CFG.cloud === null ? null : (CFG.cloud || (location.origin + '/cloud'));
+const todayHK = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Hong_Kong' }).format(new Date());
+let rec = null, recState = 'idle', photoURL = null, photoFor = '', pollT = 0, pollEvery = 20000, deleted = !!(view && view.deleted); const born = Date.now();
+async function fetchRecord(){ if (!view) return { state: 'none' }; if (!cloudBase()) return { state: 'nocloud' };   // no record request at all
+  if (todayHK() > UNTIL) return { state: 'gone' };
+  try { const r = await fetch(`${cloudBase()}/r/${view.key}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (r.status === 404) return { state: 'none' }; if (r.status === 410) return { state: 'gone' }; if (!r.ok) return { state: 'err' };
+    const j = await r.json(); if (j && j.until && todayHK() > j.until) return { state: 'gone' }; return { state: 'ok', rec: j }; }
+  catch (_) { return { state: navigator.onLine === false ? 'offline' : 'err' }; } }
+async function loadPhoto(){ if (!rec || !rec.photo){ photoURL = null; photoFor = ''; return; } const sig = `${view.key}|${rec.at}`; if (photoFor === sig) return;
+  try { const r = await fetch(`${cloudBase()}/r/${view.key}/photo`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) return;
+    const b = await r.blob(); if (photoURL) URL.revokeObjectURL(photoURL); photoURL = URL.createObjectURL(b); photoFor = sig; $('vphoto').src = photoURL; $('vsave').onclick = () => shareOrSave(b, 'my-colour-of-qi.jpg', '氣色 The Colour of Qi'); } catch (_) {} }
+// record.with[].relation is one word, seen from this visitor's side (js/record-cloud.js relationWord): feeds = they feed you, fed = you feed
+// them, sharpens = they sharpen you, sharpened = you sharpen them, twin, union, wake, signature. Older records without it are worked out here.
+const REL_OF = { feeds: 'in', fed: 'out', sharpens: 'cin', sharpened: 'cout', twin: 'twin', union: 'fuse', wake: 'clash', signature: 'sig' };
+function relSentence(mine, w){ const their = w.stem, n = w.name || t('someone'), L = t('rel'), E = s => t('elw')[ELI(elOf(s))];
+  if (!STEMS.includes(their) || !STEMS.includes(mine)) return null; const a = E(mine), b = E(their);
+  let k = REL_OF[w.relation];
+  if (!k){ const o = SAJU.stemRelation(mine, their); k = o.type === '合' ? 'fuse' : o.type === '沖' ? 'clash' : o.type === '比和' ? 'twin' : o.type === '生' ? (o.from === 'A' ? 'out' : 'in') : (o.from === 'A' ? 'cout' : 'cin'); }
+  return L[k](a, n, b); }
+function renderVisit(){ const msg = $('vmsg'); msg.classList.remove('big');
+  if (deleted){ $('vrec').hidden = true; $('vdate').textContent = ''; msg.textContent = t('deleted'); msg.classList.add('big'); return; }
+  if (recState !== 'ok' || !rec){ $('vrec').hidden = true; $('vdate').textContent = '';
+    msg.textContent = recState === 'offline' ? t('offline') : recState === 'err' ? t('err') : recState === 'gone' ? t('gone') : recState === 'nocloud' ? t('nocloud') : t('none'); msg.classList.add('big'); return; }
+  msg.textContent = ''; $('vrec').hidden = false; const P = decodeAny(view.pass) || {}, stem = STEMS.includes(rec.stem) ? rec.stem : P.stem, at = rec.at ? new Date(rec.at) : null;
+  $('vdate').textContent = at && !isNaN(at) ? new Intl.DateTimeFormat(TAG(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Hong_Kong' }).format(at) : '';
+  $('vplace').textContent = t('place'); $('vtitle').textContent = `${t('auraOf')(SP[lang][stem])}${rec.name || P.name ? ' · ' + (rec.name || P.name) : ''}`;
+  $('vwith').innerHTML = ''; for (const w of (Array.isArray(rec.with) ? rec.with : []).slice(0, 3)){ const s = relSentence(stem, w); if (!s) continue; const li = document.createElement('li'), k = document.createElement('span'), p = document.createElement('span');
+    k.className = 'cap'; k.textContent = t('readWith')(w.name || t('someone')); p.textContent = s; li.append(k, p); $('vwith').append(li); }   // textContent only: names come from other visitors
+  $('ventered').textContent = rec.entered ? t('entered') : ''; $('vkept').textContent = t('kept'); $('vkept').hidden = !(rec.photo && /^QI0-/.test(view.pass)); $('vphoto').parentElement.hidden = !rec.photo; $('vsave').hidden = !rec.photo; }
+function applyRecord(r){ const was = recState === 'ok'; recState = r.state; if (r.state === 'ok'){ rec = r.rec; loadPhoto(); } else if (r.state !== 'offline' && r.state !== 'err'){ rec = null; }
+  if (r.state === 'ok' && !was){ $('visitDot').hidden = screen === 's6'; $('photoHere').hidden = screen !== 's5' || !rec.photo; if (landing && screen === 's5' && !other) show('s6'); }
+  landing = false; renderVisit(); }
+let landing = false;
+async function poll(){ clearTimeout(pollT); if (deleted || !view || document.hidden || Date.now() - born > 30 * 60e3) return;
+  const r = await fetchRecord(); applyRecord(r); if (r.state === 'gone' || r.state === 'nocloud') return;
+  pollEvery = r.state === 'ok' || r.state === 'none' ? 20000 : Math.min(pollEvery * 2, 300000); pollT = setTimeout(poll, pollEvery); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(pollT); else poll(); });
+addEventListener('online', poll);
+
+// ── wiring ──
 for (const b of document.querySelectorAll('.langs button')) b.onclick = () => { lang = b.dataset.l; ls.set(LKEY, lang); applyLang(); };
-$('start').onclick = () => show('s1'); $('agree').onclick = () => show('s2'); $('no').onclick = () => { $('noMsg').hidden = false; };
+for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => show(b.dataset.go);
+$('start').onclick = () => show('s1'); $('agree').onclick = () => { addMode = false; $('stepK').textContent = t('step1'); $('nameL').hidden = false; show('s2'); }; $('no').onclick = () => { $('noMsg').hidden = false; };
+$('toMore').onclick = () => $('moreA').scrollIntoView({ behavior: 'smooth' }); $('toAura').onclick = () => show('s4'); $('toVisit').onclick = () => show('s6');
+$('addBirth').onclick = () => { addMode = true; $('stepK').textContent = t('stepAdd'); $('nameL').hidden = true; show('s2'); };   // a clothes reading gets its full chart; the key and the name stay
 $('read').onclick = async () => { const y = +$('y').value, m = +$('m').value, d = +$('d').value, now = new Date(), ok = Number.isInteger(y) && y >= 1900 && y <= now.getFullYear() && m >= 1 && d >= 1 && new Date(y, m - 1, d).getDate() === d && new Date(y, m - 1, d) <= now;
-  if (!ok) { $('err').textContent = t('bad'); return; } $('err').textContent = '';
-  const chart = SAJU.chart(y, m, d), name = cleanPassName($('nm').value) || NOUNS[lang][(y * 7 + m * 13 + d * 3) % 10], pass = encodePass(chart, name);
+  if (!ok){ $('err').textContent = t('bad'); return; } $('err').textContent = '';
+  const keep = addMode && me ? me : null, oldName = keep ? (decodeAny(keep.pass) || {}).name : '';
+  const chart = SAJU.chart(y, m, d), name = (keep && oldName) || cleanPassName($('nm').value) || NOUNS[lang][(y * 7 + m * 13 + d * 3) % 10], pass = encodePass(chart, name);
   $('y').value = ''; $('m').value = ''; $('d').value = '';   // the birthday is gone from the page as soon as the chart is made
-  ls.set(KEY, pass); const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]]);
+  me = { pass, key: keep ? keep.key : newKey(), made: keep ? keep.made : Date.now() }; saveMe(me); view = me; other = null; addMode = false;
+  const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]]);
   const ps = [...$('s3').querySelectorAll('p')]; ps.forEach(p => p.className = ''); const quick = matchMedia('(prefers-reduced-motion: reduce)').matches || window.__fast;
-  for (let i = 0; i < ps.length; i++) { ps[i].classList.add('on'); if (i) ps[i - 1].classList.add('done'); await new Promise(r => setTimeout(r, quick ? 30 : 780)); }
-  await new Promise(r => setTimeout(r, quick ? 30 : 500)); render(pass); };
-$('again').onclick = () => { ls.del(KEY); cur = null; if (anim) anim.stop(); anim = null; setLights([16, 96, 70], [172, 78, 62]); show('s2'); };
-$('forget').onclick = () => { ls.del(KEY); cur = null; if (anim) anim.stop(); anim = null; $('nm').value = ''; setLights([16, 96, 70], [172, 78, 62]); show('s0'); };
+  for (let i = 0; i < ps.length; i++){ ps[i].classList.add('on'); if (i) ps[i - 1].classList.add('done'); await new Promise(r => setTimeout(r, quick ? 30 : 720)); }   // ≤ 4 s
+  await new Promise(r => setTimeout(r, quick ? 30 : 400)); if (anim){ anim.stop(); anim = null; } show('s4'); poll(); };
+$('again').onclick = () => { addMode = false; $('stepK').textContent = t('step1'); $('nameL').hidden = false; show('s2'); };
+const forget = () => { ls.del(ME); ls.del(OLD); me = view = other = null; rec = null; recState = 'idle'; deleted = false; clearTimeout(pollT); if (anim) anim.stop(); anim = null; $('nm').value = ''; setLights([16, 96, 70], [172, 78, 62]); show('s0'); };
+$('forget').onclick = forget; $('vforget').onclick = forget;
+$('vdel').onclick = () => { $('vconfirm').hidden = false; $('vdel').hidden = true; }; $('vno').onclick = () => { $('vconfirm').hidden = true; $('vdel').hidden = false; };
+$('vyes').onclick = async () => { $('vyes').disabled = true;
+  try { const r = await fetch(`${cloudBase()}/r/${view.key}`, { method: 'DELETE', credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!(r.ok || r.status === 404)) throw 0;
+    deleted = true; rec = null; clearTimeout(pollT); if (view === me){ me.deleted = Date.now(); saveMe(me); } if (photoURL) URL.revokeObjectURL(photoURL); photoURL = null; $('vphoto').removeAttribute('src'); }
+  catch (_) { $('vmsg').textContent = t('delFail'); }
+  $('vyes').disabled = false; $('vconfirm').hidden = true; $('vdel').hidden = false; if (deleted) renderVisit(); };
+$('keepLink').onclick = () => { me = { pass: other.pass, key: other.key, made: Date.now() }; saveMe(me); view = me; other = null; rec = null; recState = 'idle'; deleted = false; renderShow(); if (anim){ anim.stop(); anim = null; } poll(); };
+$('backMine').onclick = () => { view = me; other = null; rec = null; recState = 'idle'; deleted = false; if (anim){ anim.stop(); anim = null; } renderShow(); poll(); };
+
 applyLang();
 await Promise.all(['500 44px "EB Garamond"', 'italic 26px "EB Garamond"', '700 24px "Qi Title"', '400 11px "Courier Prime"', ...(lang === 'ko' ? ['700 36px "Gowun Batang"', '400 16px "Gowun Batang"'] : lang === 'zh' ? ['700 34px "Qi HK"', '400 16px "Qi HK"'] : lang === 'cn' ? ['700 34px "Qi SC"', '400 16px "Qi SC"'] : [])].map(f => document.fonts.load(f).catch(() => {})));
-const kept = ls.get(KEY); if (!(kept && render(kept))) show('s0');   // someone who made theirs before finds the pass at once
+// a link from a QR (page#pass~key) opens this visitor's page; the address is then cleaned so the key does not sit in the address bar
+const link = location.hash.length > 1 ? readQRText(location.href) : null;
+if (link){ history.replaceState(null, '', location.pathname + location.search);
+  const key = link.key || (me && me.pass === link.pass ? me.key : null);
+  if (!me){ me = view = { pass: link.pass, key: key || newKey(), made: Date.now() }; saveMe(me); }
+  else if (key && key !== me.key){ other = { pass: link.pass, key }; view = other; } }
+if (view){ landing = true; show('s5'); poll(); } else show('s0');
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('open')));   // the two lights open
 if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => setInterval(() => { if (screen === 's0') document.body.classList.toggle('logo'); else document.body.classList.remove('logo'); }, 4600), 1400);   // slogan 6 s, then the lockup and the slogan in turn
-window.__me = { render, show };
+window.__me = { show, state: () => ({ screen, me, view, other, recState, rec, deleted }) };
 </script>
 </body>
 </html>
