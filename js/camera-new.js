@@ -465,7 +465,7 @@ function drawExitFills(g, now){
       all.forEach(p => { const cc = ST[p.stem], px = p.side ?? W / 2, rr = g.createRadialGradient(px, my, 0, px, my, R1 * .8); rr.addColorStop(0, hsl(...lt(cc[1], 10), .85)); rr.addColorStop(1, hsl(...cc[0], 0)); g.fillStyle = rr; g.fillRect(0, 0, W, H); });
       g.fillStyle = mixed; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
       for (let j = 0; j < 120; j++){ const fr = v => v - Math.floor(v), uu = fr(e * .16 + fr(Math.sin(j * 12.9898) * 43758.5)), x = fr(Math.sin(j * 78.233) * 12345.6) * W, cc = ST[all[j % all.length].stem]; dot(g, j % 3 ? cc[1] : lt(cc[2], 12), x, H * (1.05 - uu * 1.2), (3 + (j % 4)) * u * 1.4, .7 * k * Math.sin(uu * Math.PI), .2); }
-      if (f.line){ const lk = k * ease((e - .5) / .8), yb = wrapVoice(f.line[0], W / 2, H * .42, 84 * u, lk, 'center'); wrapVoice(f.line[1], W / 2, yb + 76 * u, 54 * u, lk * .85, 'center'); }
+      if (f.line){ const lk = k * ease((e - .5) / .8), yb = wrapVoice(f.line[0], W / 2, H * .42, 84 * u, lk, 'center'); void yb; }   // QA: one relation at a time
       continue; }
     const cx = f.side ?? W / 2, cy = H * .45, R0 = Math.hypot(W, H) * (.25 + .4 * ease(Math.min(1, e / (EXIT.rise + .4))));   // the season fills the frame; the self blooms in it
     const lin = g.createLinearGradient(0, 0, 0, H); lin.addColorStop(0, hsl(...(tc ? tc[0] : lt(c[0], 18)), 1)); lin.addColorStop(1, hsl(...(tc ? tc[1] : lt(c[1], 6)), 1));
@@ -782,7 +782,7 @@ function drawQRAt(r, x, y, size, a, label = 'YOUR QR'){
   const txt = qrTextOf(r); if (!txt || a <= 0) return; const c = ST[r.stem];
   if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); const qo = QR_OPT; let okq = false; try { drawQR(q2, txt, size, qo); okq = true; } catch (_) { okq = qrLinkOK && drawQRLink(q2, txt, size, qo) !== false; } if (!okq) return; r.qr = { cv: q2, size: Math.round(size), txt }; }
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .94); g.fillRect(x - 16 * u, y - 16 * u, size + 32 * u, size + 54 * u);
-  g.drawImage(r.qr.cv, x, y, size, size); g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.textAlign = 'left'; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 26 * u);
+  g.drawImage(r.qr.cv, x, y, size, size); g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.textAlign = 'left'; { const nm = displayName(r), lab = /^Aura of /.test(nm) ? STEM[r.stem].hanja : `${STEM[r.stem].hanja}  ${nm.length > 14 ? nm.slice(0, 13) + '…' : nm}`; g.fillText(lab, x, y + size + 26 * u); }   // QA: no cut-off name under the QR
   g.globalAlpha = a * .8; g.fillText(label, x - 16 * u, y - 28 * u); g.globalAlpha = 1; }
 // the five elements of a chart as a bar of colour, with their hanja
 const EL5 = ['wood', 'fire', 'earth', 'metal', 'water'], EL5S = { wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' };
@@ -848,7 +848,8 @@ function drawPhoto(t, e){
   voice(g, 'Got you.', x + pw * 1.2, Y(1560), 70 * u, ease((e - .5) / .5));
   const qs = (ss.length > 1 ? 240 : 300) * u, qa = ease((e - .9) / .6);
   ss.forEach((r, i) => drawQRAt(r, W - 70 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, qa, 'YOUR QR'));
-  mono(g, anyQR() ? 'scan within 30 min to keep your photo — or it is deleted' : 'your photo goes to your page — the one your QR opens', W - 90 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 19 * u, .7 * qa, 'right');
+  if (anyQR()) mono(g, 'scan within 30 min to keep your photo — or it is deleted', W - 90 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 19 * u, .7 * qa, 'right');
+  else mono(g, ss.length > 1 ? 'your photo goes to your pages' : 'your photo goes to your page', x + pw * 1.2 + 4 * u, Y(1610), 20 * u, .8 * qa);   // QA: not over a chest
 }
 // after the reveal (Hayeon, 20 Nov): the reading itself, large and clear over the camera — the season, the aura, who keeps you
 function drawRead(t, e){
