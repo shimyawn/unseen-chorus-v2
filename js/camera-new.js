@@ -20,6 +20,8 @@ import { newMotion, trackMotion, personaOf, motionSummary, autoName, nextDayNumb
 import { newNameCode, followNames, phoneAddress, tellPhone, recordVisit, cleanName } from './names.js';
 import { BirthPad, padAction } from './keypad.js';
 import { drawQR } from './qr.js';
+import { drawQRLink, qrReady } from './qr-link.js';   // 2 Dec: links with Korean or Chinese names go past js/qr.js's 106 bytes
+let qrLinkOK = false; qrReady.then(ok => { qrLinkOK = !!ok; });
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
 import { CameraFlow, NEW_STEPS } from './camera-flow.js';
@@ -648,7 +650,7 @@ function drawWords(t, people){
 function drawCode(r, i, n, a){
   const txt = qrTextOf(r); if (!txt) return;
   const size = (n > 1 ? 150 : 190) * u, c = ST[r.stem];
-  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); try { drawQR(q2, txt, size, { dark: hsl(c[2][0], 48, 13), light: null, dots: true }); } catch (_) { return; } r.qr = { cv: q2, size: Math.round(size), txt }; }
+  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); const qo = { dark: hsl(c[2][0], 48, 13), light: null, dots: true }; let okq = false; try { drawQR(q2, txt, size, qo); okq = true; } catch (_) { okq = qrLinkOK && drawQRLink(q2, txt, size, qo) !== false; } if (!okq) return; r.qr = { cv: q2, size: Math.round(size), txt }; }
   const P = personOf(r.id), G = P && geomOf(P), xc = n > 1 && G ? G.cx : W - 262 * u + size / 2, x = clamp(xc - size / 2, 30 * u, W - size - 30 * u), y = n > 1 ? H - 230 * u : H - 330 * u;
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .92); g.fillRect(x - 18 * u, y - 18 * u, size + 36 * u, size + 58 * u);
   g.drawImage(r.qr.cv, x, y, size, size);
@@ -771,7 +773,7 @@ function polaroid(cx, cy, w, a, rot, label, dev = 1){
   g.restore(); g.globalAlpha = 1; }
 function drawQRAt(r, x, y, size, a, label = 'YOUR QR · SCAN TO KEEP'){
   const txt = qrTextOf(r); if (!txt || a <= 0) return; const c = ST[r.stem];
-  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); try { drawQR(q2, txt, size, { dark: hsl(c[2][0], 48, 13), light: null, dots: true }); } catch (_) { return; } r.qr = { cv: q2, size: Math.round(size), txt }; }
+  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); const qo = { dark: hsl(c[2][0], 48, 13), light: null, dots: true }; let okq = false; try { drawQR(q2, txt, size, qo); okq = true; } catch (_) { okq = qrLinkOK && drawQRLink(q2, txt, size, qo) !== false; } if (!okq) return; r.qr = { cv: q2, size: Math.round(size), txt }; }
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .94); g.fillRect(x - 16 * u, y - 16 * u, size + 32 * u, size + 54 * u);
   g.drawImage(r.qr.cv, x, y, size, size); g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.textAlign = 'left'; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 26 * u);
   g.globalAlpha = a * .8; g.fillText(label, x - 16 * u, y - 28 * u); g.globalAlpha = 1; }
