@@ -133,6 +133,8 @@ const root = globalThis;
       V.pad.triggerAttackRelease([NOTE[el] + 3, step(NOTE[el] + 3, 3), NOTE[el] + 4], dur, at, .4); return at + dur; },
     count(n, at = now()) { hit('earth', n > 0 ? 'C3' : 'G3', .4, at, n > 0 ? .45 : .6); if (n === 0) hit('wood', 'E5', .3, at + .02, .35); return at + .5; },
     reveal(C, at = now()) { UI.season(C, at, 7); const t = call(C.pillars.day[0], C.pillars.day[1], at + 2.2); hit(EL(C.useful), rootOf(C.useful, 1), 2.4, t + E8, .45); return t + 3; },
+    // 2 Dec (Hayeon: "빛공 먼저 뿅뿅뿅뿅"): one soft pluck per light as it appears, walking up the stem's own pentatonic
+    pop(stem, i, at = now()) { hit(EL(stem), step(rootOf(stem, 1), i % 6), .22, at, .16 + .05 * (i % 3)); return at + .22; },
     walk(stem, at = now()) { [3, 2, 0].forEach((k, i) => hit(EL(stem), step(rootOf(stem, 1), k), .8, at + i * E8 * 1.4, .4 - i * .1)); return at + 2.5; },
   };
   // public API

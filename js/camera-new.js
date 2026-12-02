@@ -361,7 +361,8 @@ function onEvent(ev, now){
     if (st === 'count') [0, 1, 2].forEach(i => setTimeout(() => snd(A => A.UI.count(3 - i)), i * 1000));
     if (st === 'photo') for (const e of flow.session) cloudRecord(rec(e.id), false);
     if (st === 'click'){ flash = 1; snd(A => A.UI.count(0)); for (const e of flow.session){ const r = rec(e.id); if (r.stem) recordVisit(visitRecord(r, 'shot')); } }
-    if (st === 'reveal' || st === 'bloom'){ const r0 = rec(flow.session[0] && flow.session[0].id); snd(A => r0.chart ? A.UI.reveal(r0.chart) : A.call(r0.stem || '甲', '酉')); }
+    if (st === 'reveal' || st === 'bloom'){ const r0 = rec(flow.session[0] && flow.session[0].id), wait = st === 'bloom' ? (flow.session.length > 1 ? flow.C.bloomPair : flow.C.bloom) * POP_END * 1000 : 0;
+      setTimeout(() => snd(A => r0.chart ? A.UI.reveal(r0.chart) : A.call(r0.stem || '甲', '酉')), wait); }   // the swell comes with the mist
     if (flow.passMode) blessOnState(st);
     if (st === 'walk'){ const r0 = rec(flow.session[0] && flow.session[0].id); if (r0.stem) snd(A => A.UI.walk(r0.stem)); }
     if (st === 'idle'){ pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' }; }
@@ -755,29 +756,34 @@ function blessTick(){ const st = flow.state, t = nowSec();
   else flow.blessDone = true; }
 // the swarm: each person's aura arrives as ~64 blurred balls flying out from the heart along curved paths, slowing as they land, and
 // staying on as a light drift (the aura IS these balls). With two people, a slow stream of balls crosses between them while the voice speaks of both.
+// 2 Dec 23:55 (Hayeon: "빛공 먼저 뿅뿅뿅뿅 나타나고 마지막에 블러안개가 슈우 채워지면"): the lights pop into place one by one — nearest the
+// heart first, spiralling outward, each with a small overshoot, a bright core and a soft pluck — and only when they are all there does the
+// blurred mist (the round aura) fill in behind them. The lights stay on afterwards, drifting: the aura is these lights.
+const POP_END = .62;   // share of the bloom the popping takes; the mist fills the rest
 function swarmOf(p){ let S = blessFx.swarm.get(p.id); if (S) return S; const r = rng(p.id * 977 + S_SEED++), R0 = p.bw || 220 * u;
-  const cols = [...paletteOf(p.r), ...energiesOf(p.r).map(e => e.c)], N = 64; S = [];
-  for (let i = 0; i < N; i++){ const a = r() * TAU, rr = .28 + .72 * Math.pow(r(), .7);
-    S.push({ a, rr, d: (i / N) * .95 + r() * .18, dur: 1.05 + r() * .95, size: (10 + r() * r() * 46) * u, c: cols[i % cols.length], sw: (r() - .5) * R0 * 1.4, ph: r() * TAU, sp: .4 + r() * .7 }); }
+  const cols = [...paletteOf(p.r), ...energiesOf(p.r).map(e => e.c)], N = 56; S = [];
+  for (let i = 0; i < N; i++){ const a = r() * TAU, rr = .22 + .78 * Math.pow(r(), .8), big = r() < .16;
+    S.push({ a, rr, size: (big ? 34 + r() * 26 : 9 + r() * 22) * u, c: cols[(i * 7 + (r() * 3 | 0)) % cols.length], ph: r() * TAU, sp: .35 + r() * .6, core: r() < .45, o: rr + (a / TAU) * .18 + r() * .08 }); }
+  S.sort((x, y) => x.o - y.o); S.forEach((b, i) => { b.at = .12 + (i / S.length) * .88; b.i = i; });   // inner first, then outward in a loose spiral
   blessFx.swarm.set(p.id, S); return S; }
 let S_SEED = 1;
 const bez = (a, c, b, q) => [(1 - q) * (1 - q) * a[0] + 2 * (1 - q) * q * c[0] + q * q * b[0], (1 - q) * (1 - q) * a[1] + 2 * (1 - q) * q * c[1] + q * q * b[1]];
-function drawSwarm(P, ts){ const st = flow.state, C = flow.C, bl = flow.session.length > 1 ? C.bloomPair : C.bloom, T = st === 'bloom' ? flow.t : bl + (st === 'bless' ? flow.t : 30);
+const popEase = q => q >= 1 ? 1 : 1 + 2.2 * Math.pow(q - 1, 3) + 1.2 * Math.pow(q - 1, 2);   // back-out: a little past full size, then settle
+function drawSwarm(P, ts){ const st = flow.state, C = flow.C, bl = flow.session.length > 1 ? C.bloomPair : C.bloom, popLen = bl * POP_END;
+  const T = st === 'bloom' ? flow.t : bl + (st === 'bless' ? flow.t : 30);
   const rev = P.filter(p => p.r && p.r.stem && flow.entry(p.id)); if (!rev.length) return;
   const cur = st === 'bless' ? blessFx.steps[blessFx.i] : null;
   g.save();
-  for (const p of rev){ const R0 = p.bw || 220 * u, h = p.heart || [p.cx, p.cy], [cx, cy, rx, ry] = auraBox(p, 1), S = swarmOf(p);
-    // the first breath: a soft flash at the heart
-    if (T < .9) dot(g, [0, 0, 100], h[0], h[1], R0 * (.2 + 1.4 * ease(T / .9)), .5 * (1 - T / .9), .02);
-    const idx = rev.indexOf(p), speaking = cur && rev.length > 1 && cur.who === idx;
-    for (const b of S){ const q = clamp((T - b.d) / b.dur); if (q <= 0) continue; const e = 1 - Math.pow(1 - q, 3);
-      const tgt = [cx + Math.cos(b.a) * rx * .62 * b.rr + Math.sin(ts * b.sp + b.ph) * 10 * u, cy + Math.sin(b.a) * ry * .55 * b.rr + Math.cos(ts * b.sp * .8 + b.ph) * 12 * u];
-      const ctl = [(h[0] + tgt[0]) / 2 - Math.sin(b.a) * b.sw, (h[1] + tgt[1]) / 2 + Math.cos(b.a) * b.sw];
-      const [x, y] = bez(h, ctl, tgt, e), land = Math.max(0, T - b.d - b.dur);
-      let a = q < 1 ? .25 + .65 * Math.sin(q * Math.PI * .5) : .9 * Math.exp(-land / 1.4);
-      a = Math.max(a, q >= 1 ? .2 : 0) * (speaking ? 1.25 : 1) * (rev.length > 1 && cur && cur.who >= 0 && !speaking ? .7 : 1);
-      dot(g, b.c, x, y, b.size * (.3 + .7 * e) * (speaking ? 1.1 : 1), a, .05);
-      if (q < 1) dot(g, [0, 0, 100], x, y, 5 * u, .7 * (1 - q), .2); } }   // the bright head of each light while it flies
+  for (const p of rev){ const [cx, cy, rx, ry] = auraBox(p, 1), S = swarmOf(p), idx = rev.indexOf(p), speaking = cur && rev.length > 1 && cur.who === idx, dim = rev.length > 1 && cur && cur.who >= 0 && !speaking;
+    for (const b of S){ const t0 = b.at * popLen, q = clamp((T - t0) / .3); if (q <= 0) continue;
+      if (!b.popped && st === 'bloom'){ b.popped = true; if (b.i % 3 === 0) snd(A => A.UI.pop(p.r.stem, b.i / 3 | 0)); }   // 뿅 — a pluck every third light, so it sings rather than rattles
+      const drift = clamp((T - t0 - .3) / 2), x = cx + Math.cos(b.a) * rx * .6 * b.rr + Math.sin(ts * b.sp + b.ph) * 12 * u * drift, y = cy + Math.sin(b.a) * ry * .54 * b.rr + Math.cos(ts * b.sp * .8 + b.ph) * 14 * u * drift;
+      let px = x, py = y; const f = p.face; if (f){ const dx = (px - f.x) / (f.rx * 1.45), dy = (py - f.y) / (f.ry * 1.35), d = Math.hypot(dx, dy); if (d < 1){ const k2 = 1 / Math.max(d, .2); px = f.x + dx * k2 * f.rx * 1.45; py = f.y + dy * k2 * f.ry * 1.35; } }   // no light on a face
+      const sc = popEase(q), settle = clamp((T - popLen) / (bl - popLen + .001));   // once the mist is in, the lights soften into it
+      const a = (q < 1 ? .95 * q : .9 - .55 * settle) * (speaking ? 1.25 : dim ? .7 : 1);
+      dot(g, b.c, px, py, b.size * sc * (speaking ? 1.1 : 1), a, .05);
+      if (q < 1) dot(g, [0, 0, 100], px, py, b.size * .5 * (1 - q) + 3 * u, .9 * (1 - q), .15);   // the pop's flash
+      else if (b.core) dot(g, lt(b.c, 22), px, py, Math.max(2.5 * u, b.size * .16), .55 * (1 - .5 * settle), .3); } }   // a bright core in some of them
   // two people: a slow stream of their lights crossing, stronger while the voice speaks of them together
   if (rev.length > 1 && (st === 'bless' || st === 'count')){ const [A, B] = rev, ha = A.heart || [A.cx, A.cy], hb = B.heart || [B.cx, B.cy], R0 = Math.max(A.bw || 0, B.bw || 0) || 220 * u;
     const both = !cur || cur.who < 0, k = (st === 'count' ? .5 : both ? 1 : .45) * ease(clamp((T - bl) / 1.2)), ctl = [(ha[0] + hb[0]) / 2, Math.min(ha[1], hb[1]) - R0 * 1.1];
@@ -806,7 +812,7 @@ function drawBlessWords(){ const st = flow.state; if (!flow.passMode) return; co
 
 function revealK(){ const st = flow.state;
   if (flow.passMode){ const C = flow.C;   // the new path: the swarm brings the aura in, the blessing lets the other energies arrive one by one
-    if (st === 'bloom') return .62 * flow.t / (flow.session.length > 1 ? C.bloomPair : C.bloom);
+    if (st === 'bloom'){ const bl = flow.session.length > 1 ? C.bloomPair : C.bloom, t0 = bl * POP_END; return flow.t < t0 ? 0 : .62 * Math.pow(ease((flow.t - t0) / (bl - t0)), 1.6); }   // the mist only after the lights
     if (st === 'bless') return .62 + .58 * clamp(flow.t / 7);
     if (['count', 'click', 'photo', 'card', 'walk', 'cool'].includes(st)) return 1.2; }
   if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['meet', 'read', 'card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
@@ -1146,7 +1152,7 @@ function step(now, t, dt){
   if (snapPending){ snapPending = false; snapshot(); sendPhoto(); }
   const lightNow = LIGHT && revealK() > 0;   // (20 Nov) light and particles in place of the fill
   if (lightNow) drawLight(P, ts, dt);
-  if (flow.passMode && ['bloom', 'bless', 'count'].includes(st)) drawSwarm(P, ts);
+  if (flow.passMode && ['bloom', 'bless', 'count', 'click', 'photo', 'card', 'walk'].includes(st)) drawSwarm(P, ts);   // the lights stay: the aura is these lights
   R.draw(g, { t, u, people: lightNow ? P.map(x => ({ ...x, layers: null, k: { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 }, shimmer: 0 })) : P, cloud: CONFIG.cloud, veilRise: revealK() > 0 ? ease(Math.min(1, revealK() / .34)) : 1, hum: !CONFIG.orbsBefore, shimmer: !CONFIG.orbsBefore, mask: maskQ, todayTerm: TODAY_TERM, veilA: lightNow || LIGHT ? 0 : CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16,   /* (27 Nov 15:19, Hayeon: "사람 제외한 배경을 채우는 반투명한 흰색 안개가 없어야") no veil over the room while waiting: the camera picture is shown as it is */ idle: (1 - presence) * (P.length ? (CONFIG.orbsBefore ? 0 : .45) : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (!(st === 'idle' || st === 'loop' || st === 'choose')) idleFx.parts.length = 0;
