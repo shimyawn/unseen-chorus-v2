@@ -15,7 +15,7 @@ import { readQR } from './pass-reader.js';
 import { createChannel, enterMessage } from './channel.js';
 import { loadSettings } from './settings.js';
 import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
-import { STEM, STEM_ORDER } from './elements.js';
+import { STEM, STEM_ORDER, relation } from './elements.js';
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nextDayNumber, readingReason } from './traits.js';
 import { newNameCode, followNames, phoneAddress, tellPhone, recordVisit, cleanName } from './names.js';
 import { BirthPad, padAction } from './keypad.js';
@@ -196,7 +196,7 @@ function geomOf(p){
 function visitRecord(r, event){
   const S = STEM[r.stem], c = shirtOf(r);
   const o = { event, code: r.code, no: r.no || null, stem: r.stem, hanja: S.hanja, element: S.element, yin: S.yin, born: !!r.born, name: displayName(r), persona: personaOf(r.motion), clothes: c ? `hsl(${Math.round(c.h)} ${Math.round(c.s)}% ${Math.round(c.l)}%)` : null, term: r.chart ? r.chart.term.hz : null };
-  o.chart = chartOut(r); o.keepPillars = !!CONFIG.keepPillars;   // the server keeps the pillars only when keepPillars is on (docs/SETTINGS-NEW.md)
+  o.chart = chartOut(r); o.keepPillars = !!CONFIG.keepPillars; if (r.key) o.key = r.key;   // serve.py keeps only a 12-character hash of it (rec)   // the server keeps the pillars only when keepPillars is on (docs/SETTINGS-NEW.md)
   return o;
 }
 const chartOut = r => r.chart ? enterMessage({ id: 'x', chart: r.chart }).chart : null;   // the same chart object the world gets: pillars, term, useful, strong, balance — never the date
@@ -504,9 +504,10 @@ function softGlow(g, f, k){
 const cloudMod = import('./record-cloud.js').catch(() => null);
 function passOf(r){ return r.pass || (r.chart ? encodePass(r.chart, displayName(r)) : encodeClothesPass(r.stem, displayName(r))); }
 function cloudPhoto(blob, people){ cloudMod.then(m => { if (m) for (const r of people) if (r.key) m.sendPhoto(r.key, blob); }); }
+let m0 = null; cloudMod.then(m => { m0 = m; });
 function cloudRecord(r, entered){ if (!r || !r.key || !r.stem) return; const others = flow.session.map(e => rec(e.id)).filter(o => o !== r && o.stem);
-  const withs = others.map(o => ({ name: displayName(o), stem: o.stem, relation: chemistryOf({ stem: r.stem, key: r.code }, { stem: o.stem, key: o.code }).kind }));
-  cloudMod.then(m => { if (m) m.sendRecord(r.key, m.buildRecord({ stem: r.stem, name: displayName(r), pass: passOf(r), byClothes: !r.chart, with: withs, entered, at: new Date().toISOString() })); }); }
+  const withs = others.map(o => ({ name: displayName(o), stem: o.stem, relation: m0 && m0.relationWord(relation(r.stem, o.stem), r.stem) }));
+  cloudMod.then(m => { if (m) m.sendRecord(r.key, m.buildRecord({ stem: r.stem, name: displayName(r), pass: passOf(r), byClothes: !r.chart, with: withs, entered })); }); }
 // the one QR (FLOW §2): a QR visitor already holds theirs, so none is drawn; anyone else gets their own link
 function qrTextOf(r){ if (!r || !r.stem || (r.byPass && !r.showQR)) return null; if (!r.key) r.key = newKey(); const p = passOf(r); return p ? passUrl(QI.page, p, r.key) : null; }
 const anyQR = () => flow.session.some(e => qrTextOf(rec(e.id)));
