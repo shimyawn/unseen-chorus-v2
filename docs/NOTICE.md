@@ -15,9 +15,13 @@ draft for a native speaker to correct. Fill in the contact line and check the da
 
 **What is never kept.** Your birthday (your phone works out your chart and forgets the date), video, voice, your skin tone.
 
-**What the exhibition keeps.** For the record of the show: your Auravatar's element, the name you chose, the clothing colour, whether you entered the world, and the photo — on the exhibition computer, which is not connected to anything else.
+**What the exhibition keeps.** For the record of the show: your Auravatar's element, the name you chose, the clothing colour, whether you entered the world, and the photo — on the exhibition computer.
 
 **How long.** The copy on your page is deleted automatically on **18 January 2027**; the exhibition computer's copy is deleted by the artist by that date too. You can delete your photo and record from your page at any time with **Delete**.
+
+**If you came without a QR.** Your photo waits 30 minutes for you to scan the QR the screen gives you; if you don't, it is deleted.
+
+**If you are read together.** The photo of you both goes to both pages. Each of you can delete only your own copy. Your name appears on the other person's page only if you came with your own QR.
 
 **No photo at all?** Tell the person at the desk, or simply don't stand at the camera — the world on the wall is open to everyone.
 
@@ -35,9 +39,13 @@ Questions or deletion: ______________________ (Shim Yeon · MFA Creative Media, 
 
 **絕不保存的資料。** 你的生日（手機算出命盤後就會忘記日期）、影片、聲音、膚色。
 
-**展覽保留的資料。** 作為展覽紀錄：你 Auravatar 的元素、你選的名字、衣服顏色、是否進入世界，以及照片——存於展覽電腦，該電腦不與任何其他系統連接。
+**展覽保留的資料。** 作為展覽紀錄：你 Auravatar 的元素、你選的名字、衣服顏色、是否進入世界，以及照片——存於展覽電腦。
 
 **保留多久。** 你頁面上的副本會在 **2027 年 1 月 18 日**自動刪除；展覽電腦上的副本亦會由藝術家在該日前刪除。你可隨時在你的頁面按**刪除**，刪除照片和紀錄。
+
+**沒有帶 QR 的話。** 你的照片會等你 30 分鐘，讓你掃描螢幕給你的 QR；如果沒有掃描，照片會被刪除。
+
+**兩人一起參與。** 兩人的合照會送到兩人各自的頁面，每人只能刪除自己頁面上的那一份。只有當你帶著自己的 QR 參與時，你的名字才會出現在對方的頁面上。
 
 **完全不想被拍？** 請告訴工作人員，或不站在鏡頭前即可——牆上的世界對所有人開放。
 

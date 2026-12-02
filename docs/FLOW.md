@@ -58,7 +58,12 @@ Record (v1):
 - A key that does not match `^[A-Za-z0-9_-]{22}$` is refused before storage is touched. Requests are rate-limited per address.
 - Everything expires: `until` = last day of the show + 31 days; the Worker refuses anything past it and an R2 lifecycle rule
   deletes it. CORS allows the page's own origin only.
-- No birthday, no pillars beyond what the pass already holds (the visitor's own QR), no face colour, no video.
+- No birthday and no QI1 pass (its pillars narrow to one date — security review, 2 Dec): records carry only `QI0-<stem>-<name>`. No face colour, no video.
+- **Held photos:** a visitor who came without a QR has not been told on a phone. Their photo and record are sent with `hold`; the service keeps them
+  for 30 minutes and only the first look from their QR claims them; otherwise they are deleted (hourly cron).
+- **Delete is final:** a tombstone refuses any later write for that key. A record older than 30 minutes cannot be overwritten (a leaked QR cannot be reused at the camera).
+- The partner's name is written into your record only when the partner came with their own QR. A photo taken together goes to both pages.
+- On the phone, the service address comes only from the code (`qiConfig({ phone: true })`), never from the link.
 
 Exhibition PC side: the Aurascope posts to its own server (`POST /api/cloud/photo?k=…`, `POST /api/cloud/record?k=…`).
 `scripts/serve.py` queues them and forwards to `QI_CLOUD_URL` with `QI_CLOUD_TOKEN` (retries while the venue's internet drops);

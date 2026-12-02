@@ -9,7 +9,7 @@
 // No birthday (nothing typed for a while): the colour of their clothes decides the spirit, as in Version B.
 // Privacy: the birthday is used here only to compute the chart and is dropped at once; the world gets the pillars, not the date.
 import { Vision, frameMatrix } from './vision.js';
-import { readQRText, newKey, passUrl, encodeClothesPass, encodePass } from './pass.js';
+import { readQRText, newKey, passUrl, encodeClothesPass } from './pass.js';
 import { qiConfig } from './qi-config.js';
 import { readQR } from './pass-reader.js';
 import { createChannel, enterMessage } from './channel.js';
@@ -487,7 +487,7 @@ function sendToWorld(id, why, now){
 }
 
 // ───────── the photo: the camera and the aura, without the words, taken when the reveal is whole ─────────
-const shotCv = document.createElement('canvas'), SHOT_MAX = 1280;
+const shotCv = document.createElement('canvas'), SHOT_MAX = 1080;   // FLOW §3: ≤ 1080 px even without Pillow on the Mac
 // the face's soft glow (뽀샤시, Hayeon 10:19–10:20, "not too much"): the face is copied small, blurred, cut to a soft oval and laid back
 // over itself with 'screen' — a little brighter, a little softer, the edges of the frame untouched. All on a 96 × 128 canvas: cheap.
 const glowA = document.createElement('canvas'), glowB = document.createElement('canvas'); glowA.width = glowB.width = 96; glowA.height = glowB.height = 128;
@@ -502,12 +502,18 @@ function softGlow(g, f, k){
 }
 // ───────── the record, to the visitor's own page (2 Dec, docs/FLOW.md §3): through this computer's server (js/record-cloud.js), never straight out
 const cloudMod = import('./record-cloud.js').catch(() => null);
-function passOf(r){ return r.pass || (r.chart ? encodePass(r.chart, displayName(r)) : encodeClothesPass(r.stem, displayName(r))); }
-function cloudPhoto(blob, people){ cloudMod.then(m => { if (m) for (const r of people) if (r.key) m.sendPhoto(r.key, blob); }); }
+// security review (2 Dec): a QI1 pass narrows to one birth date, so it never goes on a screen or into the cloud. The screen's QR and the
+// record carry only the stem (QI0); a QR visitor keeps their own full pass on their phone.
+function passOf(r){ return r.pass && r.pass.startsWith('QI0-') ? r.pass : encodeClothesPass(r.stem, displayName(r)); }
+// a visitor who did not bring a QR has not been told about the photo on a phone yet: theirs is HELD by the service and kept only when
+// their QR is scanned within 30 minutes (FLOW §3); otherwise it is deleted
+const held = r => !!r.showQR;
+function cloudPhoto(blob, people){ cloudMod.then(m => { if (m) for (const r of people) if (r.key) m.sendPhoto(r.key, blob, { hold: held(r) }); }); }
 let m0 = null; cloudMod.then(m => { m0 = m; });
 function cloudRecord(r, entered){ if (!r || !r.key || !r.stem) return; const others = flow.session.map(e => rec(e.id)).filter(o => o !== r && o.stem);
-  const withs = others.map(o => ({ name: displayName(o), stem: o.stem, relation: m0 && m0.relationWord(relation(r.stem, o.stem), r.stem) }));
-  cloudMod.then(m => { if (m) m.sendRecord(r.key, m.buildRecord({ stem: r.stem, name: displayName(r), pass: passOf(r), byClothes: !r.chart, with: withs, entered })); }); }
+  // the partner's name goes into your record only when they came with their own QR (they chose it, and were told)
+  const withs = others.map(o => ({ name: o.byPass && !o.showQR ? displayName(o) : '', stem: o.stem, relation: m0 && m0.relationWord(relation(r.stem, o.stem), r.stem) }));
+  cloudMod.then(m => { if (m) m.sendRecord(r.key, m.buildRecord({ stem: r.stem, name: displayName(r), pass: passOf(r), byClothes: !r.chart, with: withs, entered }), { hold: held(r) }); }); }
 // the one QR (FLOW §2): a QR visitor already holds theirs, so none is drawn; anyone else gets their own link
 function qrTextOf(r){ if (!r || !r.stem || (r.byPass && !r.showQR)) return null; if (!r.key) r.key = newKey(); const p = passOf(r); return p ? passUrl(QI.page, p, r.key) : null; }
 const anyQR = () => flow.session.some(e => qrTextOf(rec(e.id)));
@@ -679,7 +685,8 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   const sy = y + 150 * u; mono(g, '①  ALONE — ONE QR', x + 4 * u, sy, 20 * u, .7 * a); mono(g, '②  TOGETHER — TWO QRs, ONE AFTER THE OTHER', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);
   if (nowSec() - passFx.hintAt < 4) mono(g, 'QR read — lower your phone a little, so we can see your face', x + 4 * u, sy + 78 * u, 22 * u, .9);
   else if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, sy + 78 * u, 22 * u, .75);
-  else mono(g, 'no QR? stand still for a moment, facing the screen  ·  or scan the banner', x + 4 * u, sy + 78 * u, 20 * u, .55 * a); }
+  else { mono(g, 'no QR? stand still for a moment, facing the screen  ·  or scan the banner', x + 4 * u, sy + 78 * u, 20 * u, .55 * a);
+    mono(g, 'one photo is taken — kept only if you scan the QR you are given', x + 4 * u, sy + 106 * u, 18 * u, .45 * a); } }
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
 let titleK = 0;
 function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
@@ -831,7 +838,7 @@ function drawPhoto(t, e){
   voice(g, 'Got you.', x, Y(1020), 96 * u, ease((e - .5) / .5));
   const qs = (ss.length > 1 ? 160 : 200) * u, qa = ease((e - .9) / .6);
   ss.forEach((r, i) => drawQRAt(r, W - 90 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, qa, i ? 'YOUR QR' : 'YOUR QR · YOUR PHOTO'));
-  mono(g, anyQR() ? 'scan it: your photo goes to your page' : 'your photo goes to your page — the one your QR opens', W - 90 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 19 * u, .7 * qa, 'right');
+  mono(g, anyQR() ? 'scan within 30 min to keep your photo — or it is deleted' : 'your photo goes to your page — the one your QR opens', W - 90 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 19 * u, .7 * qa, 'right');
 }
 // after the reveal (Hayeon, 20 Nov): the reading itself, large and clear over the camera — the season, the aura, who keeps you
 function drawRead(t, e){
@@ -844,7 +851,7 @@ function drawRead(t, e){
     y = wrapVoice(fl.you, x, y, 70 * u, step(0), 'left', mw) + 54 * u;
     y = wrapVoice(fl.so, x, y, 38 * u, step(1), 'left', mw) + 78 * u;
     mono(g, 'NOW — IN THE WORLD', x + 4 * u, y - 34 * u, 17 * u, .6 * step(2)); y = wrapVoice(qu.line + ' ' + qu.why, x, y + 6 * u, 38 * u, step(2), 'left', nw) + 60 * u;
-    mono(g, qrTextOf(r) ? 'scan → your page: your photo and the whole story' : 'your photo and the whole story — on your page', x + 4 * u, Math.min(y, H - 70 * u), 19 * u, .65 * step(3, 1));
+    mono(g, qrTextOf(r) ? 'scan → your page (photo kept only if you scan, 30 min)' : 'your photo and the whole story — on your page', x + 4 * u, Math.min(y, H - 70 * u), 19 * u, .65 * step(3, 1));
   } else if (ss.length >= 2){ const [A, B] = ss, ch = chemistryOf({ stem: A.stem, key: A.code }, { stem: B.stem, key: B.code }), ln = meet.line || pairState.line || ['', ''];
     mono(g, 'YOUR CHEMISTRY · READ FROM YOUR TWO BIRTHDAYS', x + 4 * u, y0, 20 * u, .7 * step(0, 0));
     let y = y0 + 90 * u;
