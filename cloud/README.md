@@ -89,6 +89,17 @@ Free tier (Dec 2026, check the Cloudflare pricing page): Workers 100,000 request
 - **To stop everything at once:** untick *Send each visitor's photo and record* in admin.html. Nothing more is sent and whatever
   was waiting is thrown away. (Or start the server with `QI_CLOUD_OFF=1`.)
 
+## When a visitor presses Delete — the exhibition computer's copy goes too
+The page's Delete removes the photo and record from the service and leaves a tombstone. The exhibition computer (`scripts/serve.py`)
+asks the service every 10 minutes (`QI_DELETED_POLL`, seconds) with its token — `GET /deleted?since=…` answers only 12 characters of
+each deleted record's hash, never a key — and deletes its own copy of those visitors' photos in `data/<day>/photos/` and in the backup
+copy (`UC_BACKUP_DIR`). The day file keeps the anonymous row, marked `photo-deleted`. Without a service (the stand-in), it happens at once.
+admin.html shows how many were deleted and when the service was last asked (`localDeleted`, `lastDeletedPoll`).
+
+**After 18 Jan 2027 the computer deletes its photos by itself.** At start and every six hours, once `QI_UNTIL` (Hong Kong date) has
+passed, every `data/*/photos/` folder and its backup copy are deleted, and one line says so. The anonymous counts stay. To keep the photos
+anyway (only if the visitor notice says so): start `serve.py` with `QI_KEEP_LOCAL_PHOTOS=1`.
+
 ## After the show — wiping everything
 Records close by themselves on `QI_UNTIL` (18 Jan 2027) and the lifecycle rule deletes the files. To wipe earlier:
 1. Cloudflare → R2 → `qi-record` → select all objects → *Delete*. (Or delete the whole bucket.)

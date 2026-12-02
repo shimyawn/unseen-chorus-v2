@@ -9,6 +9,8 @@
 //   GET    /r/<key>         → the record + photo: true/false, or 404
 //   GET    /r/<key>/photo   → the photo
 //   DELETE /r/<key>         → removes photo and record at once, and leaves a tombstone so nothing can bring them back
+//   GET /deleted?since=<ms> → (token only) { recs: [12 hex of each hash deleted since then], now } — the exhibition computer uses it
+//                             to delete its own copy of the photo too (scripts/serve.py). No key ever appears in it.
 //
 // After the security review (2 Dec):
 //   - HOLD: a PUT with `X-Qi-Hold: 1` (a visitor who did not arrive with their own QR) is kept under h/<hash>. The first GET within
@@ -160,6 +162,19 @@ export default {
     if (!authed && limited(ip)) return reply(429, { error: 'too many requests' }, { 'Retry-After': '60' }, cors);
     const notFound = body => { miss(ip); return reply(404, body, {}, cors); };
 
+    // the exhibition computer asks which visitors deleted their record since its last look, to delete its local photo too
+    if (url.pathname === '/deleted'){
+      if (req.method !== 'GET') return reply(405, { error: 'method not allowed' }, {}, cors);
+      if (!authed) return reply(401, { error: 'unauthorized' }, {}, cors);
+      const since = Math.max(0, Number(url.searchParams.get('since')) || 0), now = Date.now(), recs = [];
+      let cursor;
+      do {
+        const page = await env.REC.list({ prefix: 't/', cursor, include: ['customMetadata'] }); cursor = page.truncated ? page.cursor : undefined;
+        for (const o of page.objects){ const at = Number(o.customMetadata && o.customMetadata.deletedAt) || uploadedMs(o); if (at >= since) recs.push(o.key.slice(2, 14)); }
+      } while (cursor);
+      return reply(200, { recs, now }, {}, cors);
+    }
+
     const m = /^\/r\/([^/]+)(\/photo)?$/.exec(url.pathname);
     if (!m) return notFound({ error: 'not found' });
     const key = m[1], isPhoto = !!m[2];
@@ -171,7 +186,7 @@ export default {
     // DELETE is always allowed, even after the last day: a visitor can always remove what is theirs
     if (req.method === 'DELETE') {
       await env.REC.delete(isPhoto ? [pk, hpk] : [pk, rk, hpk, hrk]);
-      if (!isPhoto && !closed) await env.REC.put(tk, '1', { customMetadata: { until } });   // nothing can bring it back
+      if (!isPhoto && !closed) await env.REC.put(tk, '1', { customMetadata: { until, deletedAt: String(Date.now()) } });   // nothing can bring it back
       return reply(200, { ok: true }, {}, cors);
     }
     if (closed) return reply(410, { error: 'the record has been closed after the show' }, {}, cors);

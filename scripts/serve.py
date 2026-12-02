@@ -113,6 +113,7 @@ HOLD_MIN = float(os.environ.get("QI_HOLD_MIN", "30"))     # a visitor without th
 REWRITE_MIN = 30                  # a record older than this cannot be overwritten (a leaked key cannot put another photo there)
 RETRY_CODES = {401, 403, 408, 425, 429}      # and every 5xx: kept and tried again (a wrong token or a WAF rule must not lose a day)
 DROP_CODES = {400, 409, 410, 413, 415}       # refused for good: dropped and counted
+DELETED_POLL = float(os.environ.get("QI_DELETED_POLL", "600"))   # seconds between asks: which visitors deleted their record (to delete our copy too)
 
 
 def hk_today(now=None):
@@ -230,6 +231,9 @@ class Cloud:
         self.hits = {}
         self.url_error = None
         self.dropped_codes = {}
+        self.on_deleted = None          # set by main(): archive.forget_rec — a visitor's Delete also removes this computer's copy
+        self.local_deleted = 0
+        self.last_deleted_poll = None
         if hk_today() > QI_UNTIL:          # after the last day nothing of a visitor's record stays on this computer either
             for d in (self.sdir, self.qdir):
                 shutil.rmtree(d, ignore_errors=True)
@@ -243,6 +247,7 @@ class Cloud:
                       "records wait in data/cloud-queue/.", flush=True)
             else:
                 threading.Thread(target=self._run, daemon=True).start()
+                threading.Thread(target=self._deleted_poller, daemon=True).start()
         else:
             threading.Thread(target=self._sweeper, daemon=True).start()
 
@@ -277,6 +282,7 @@ class Cloud:
                 "enabled": self.enabled(), "queue": len(glob.glob(os.path.join(self.qdir, "*.job"))), "lastError": self.last_error,
                 "lastSent": self.last_sent, "sent": self.sent, "dropped": self.dropped, "droppedCodes": self.dropped_codes,
                 "urlError": self.url_error, "until": QI_UNTIL, "holdMin": HOLD_MIN, "pillow": Image is not None,
+                "localDeleted": self.local_deleted, "lastDeletedPoll": self.last_deleted_poll,
                 "standIn": len([p for p in glob.glob(os.path.join(self.sdir, "*", "*.json")) if not p.endswith(".hold.json")]) if not self.url else None}
 
     # ── from the screens ──
@@ -370,6 +376,54 @@ class Cloud:
             reason = getattr(err, "reason", err)
             self.last_error = f"{kind}: offline ({type(reason).__name__})"
             return "retry"
+
+    # ── a visitor deleted their record: our own copy goes too (2 Dec: the Delete button reaches this computer) ──
+    def deleted(self, rec):
+        """rec = 12 hex of the key's hash. Drops anything still queued for it and asks the archive to delete the local photo."""
+        if not REC_RE.fullmatch(rec or ""):
+            return
+        with self.lock:
+            for old in glob.glob(os.path.join(self.qdir, f"*-{rec}-*.job")):
+                self._remove(old)
+        self.local_deleted += 1
+        if self.on_deleted:
+            self.on_deleted(rec)
+
+    def _since_path(self):
+        return os.path.join(self.qdir, "deleted-since")
+
+    def poll_deleted(self):
+        """one look at the service's GET /deleted: → number of records it reported, or None when it could not be reached"""
+        try:
+            with open(self._since_path(), encoding="ascii") as f:
+                since = int(f.read().strip() or 0)
+        except (OSError, ValueError):
+            since = 0
+        req = urllib.request.Request(f"{self.url}/deleted?since={since}", method="GET",
+                                     headers={"Authorization": "Bearer " + self.token, "User-Agent": "qi-record-pc/1"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as res:
+                data = json.loads(res.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, ValueError) as err:
+            self.last_error = f"deleted: could not ask the service ({type(getattr(err, 'reason', err)).__name__})"
+            return None
+        recs = [r for r in (data.get("recs") or []) if isinstance(r, str) and REC_RE.fullmatch(r)]
+        for rec in recs:
+            self.deleted(rec)
+        now = data.get("now")
+        if isinstance(now, (int, float)):
+            os.makedirs(self.qdir, exist_ok=True)
+            with open(self._since_path() + ".part", "w", encoding="ascii") as f:
+                f.write(str(int(now)))
+            os.replace(self._since_path() + ".part", self._since_path())
+        self.last_deleted_poll = time.time()
+        return len(recs)
+
+    def _deleted_poller(self):
+        while True:
+            if self.token and hk_today() <= QI_UNTIL:
+                self.poll_deleted()
+            time.sleep(DELETED_POLL)
 
     # ── the stand-in (no QI_CLOUD_URL): the same record, kept on this computer, with the service's rules (cloud/worker.js) ──
     def _paths(self, key):
@@ -484,6 +538,8 @@ class Cloud:
                 os.makedirs(folder, exist_ok=True)
                 with open(self._tomb(jpg), "w") as f:
                     f.write("deleted by the visitor\n")
+        if tomb:
+            self.deleted(key_hash(key)[:12])      # and this computer's own copy of the photo, at once
 
     def limited(self, ip):
         """over the limit? Only answers of 'not found' are counted (miss), so a phone reading its own page is never slowed."""
@@ -520,6 +576,7 @@ class Archive:
         self.last_summary = {}
         self.checked = set()
         threading.Thread(target=self._run, daemon=True).start()
+        threading.Thread(target=self._purger, daemon=True).start()     # at start, then every six hours
 
     # ── called from requests: never touches the disk ──
     def log(self, **event):
@@ -546,6 +603,51 @@ class Archive:
     def forget(self, code):
         self._put(("forget", code))
         self.log(event="photo-deleted", code=code)
+
+    def forget_rec(self, rec):
+        """A visitor deleted their record (on their page): delete this computer's photos of them, here and in the backup copy.
+        rec → code: the day files keep, for each visitor, their code and rec (12 hex of the key's hash), so the code is looked up there;
+        the photo files are named by code."""
+        if REC_RE.fullmatch(rec or ""):
+            self._put(("forget-rec", rec))
+
+    def codes_of(self, rec):
+        codes = set()
+        for place in self._places():
+            for path in glob.glob(os.path.join(place, "*", "visitors.jsonl")):
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        for line in f:
+                            if rec not in line:
+                                continue
+                            try:
+                                e = json.loads(line)
+                            except ValueError:
+                                continue
+                            if e.get("rec") == rec and e.get("code"):
+                                codes.add(e["code"])
+                except OSError:
+                    pass
+        return codes
+
+    def purge_photos(self):
+        """After the last day (QI_UNTIL, Hong Kong date) no photo stays on this computer: the notice promises it. QI_KEEP_LOCAL_PHOTOS=1 keeps them."""
+        if hk_today() <= QI_UNTIL or os.environ.get("QI_KEEP_LOCAL_PHOTOS") == "1":
+            return 0
+        n = 0
+        for place in self._places():
+            for folder in glob.glob(os.path.join(place, "*", "photos")):
+                n += len(glob.glob(os.path.join(folder, "*.jpg")))
+                shutil.rmtree(folder, ignore_errors=True)
+        photos.clear()
+        if n:
+            print(f"The show ended on {QI_UNTIL}: {n} photos deleted from this computer (and the backup copy), as the notice promises.", flush=True)
+        return n
+
+    def _purger(self):
+        while True:
+            self._put(("purge",))
+            time.sleep(6 * 3600)
 
     def scan(self, code):
         if code not in self.seen_scan:
@@ -623,6 +725,15 @@ class Archive:
             for place in self._places():
                 for old in glob.glob(os.path.join(place, "*", "photos", f"*-{job[1]}.jpg")):
                     os.remove(old)
+        elif job[0] == "forget-rec":
+            for code in self.codes_of(job[1]):
+                photos.pop(code, None)
+                for place in self._places():
+                    for old in glob.glob(os.path.join(place, "*", "photos", f"*-{code}.jpg")):
+                        os.remove(old)
+                self.log(event="photo-deleted", code=code)
+        elif job[0] == "purge":
+            self.purge_photos()
 
     def _maybe_summary(self, day, force=False):
         now = time.time()
@@ -1355,6 +1466,7 @@ def main():
     archive = Archive()
     global cloud
     cloud = Cloud(archive.root)
+    cloud.on_deleted = archive.forget_rec
     sys.setswitchinterval(.001)   # with many requests running, the thread accepting new ones must not wait its turn for long
     handler = functools.partial(Handler, directory=ROOT)
     print(f"The record of the exhibition is kept in {archive.root}" + (f" and {archive.mirror}" if archive.mirror else ""), flush=True)

@@ -525,6 +525,144 @@ def after_the_last_day():
 test("#10 after the last day the computer's copies are wiped at start, and delete still answers", after_the_last_day)
 
 
+KEY5 = "DeLeTeMeDeLeTeMeDeL_05"
+KEY6 = "DeLeTeMeDeLeTeMeDeL_06"
+
+
+def photo_files(root, code):
+    import glob as _g
+    return _g.glob(os.path.join(root, "*", "photos", f"*-{code}.jpg"))
+
+
+def keep_photo(T, code, key):
+    """the Aurascope's two posts: the visit row (with the key, kept as rec) and the photo kept for the exhibition's record"""
+    assert T.json("POST", "/api/record", {"event": "shot", "code": code, "stem": "壬", "hanja": "壬水", "element": "水", "key": key})[0] == 200
+    assert T.call("POST", f"/api/photo?c={code}&stem=%E5%A3%AC&keep=1", jpeg(320, 240), {"Content-Type": "image/jpeg"})[0] == 200
+
+
+def wait_for(cond, n=80):
+    for _ in range(n):
+        if cond():
+            return True
+        time.sleep(.1)
+    return cond()
+
+
+def standin_delete_reaches_local_photo():
+    """a visitor's Delete on their page removes the exhibition computer's own photo too, and its backup copy, at once (stand-in)"""
+    d, b = tempfile.mkdtemp(), tempfile.mkdtemp()
+    T = Server(d, {"UC_BACKUP_DIR": b})
+    try:
+        keep_photo(T, "del0code1", KEY5)
+        assert T.json("POST", f"/api/cloud/record?k={KEY5}", {"stem": "壬", "name": "Hana"})[1]["result"] == "stored"
+        assert wait_for(lambda: photo_files(d, "del0code1") and photo_files(b, "del0code1")), "the photo was not kept"
+        st, _, _ = T.call("DELETE", f"/cloud/r/{KEY5}", host=LAN or "127.0.0.1")
+        assert st == 200, st
+        assert wait_for(lambda: not photo_files(d, "del0code1") and not photo_files(b, "del0code1")), "the local photo is still there"
+        day = time.strftime("%Y-%m-%d")
+        assert wait_for(lambda: any(json.loads(x).get("event") == "photo-deleted" and json.loads(x).get("code") == "del0code1"
+                                    for x in open(os.path.join(d, day, "visitors.jsonl"), encoding="utf-8") if x.strip()))
+        st = T.json("GET", "/api/cloud/status")[1]
+        assert st["localDeleted"] >= 1, st
+    finally:
+        log = T.stop()
+    for root in (d, b):
+        assert not any(KEY5 in n for n in all_names(root)) and KEY5.encode() not in all_text(root)
+    assert KEY5 not in log
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(b, ignore_errors=True)
+
+
+test("stand-in: Delete on the page removes this computer's photo and its backup copy", standin_delete_reaches_local_photo)
+
+
+def cloud_deleted_feed_reaches_local_photo():
+    """with the real service: the computer asks GET /deleted (token only) and deletes its own copy of each photo listed"""
+    import hashlib
+    rec = hashlib.sha256(KEY6.encode()).hexdigest()[:12]
+    asked = []
+
+    class Svc(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append((self.path, self.headers.get("Authorization")))
+            ok = self.path.startswith("/deleted") and self.headers.get("Authorization") == "Bearer " + TOKEN
+            body = json.dumps({"recs": [rec, "not-a-rec"], "now": 1765000000123} if ok else {"error": "no"}).encode()
+            self.send_response(200 if ok else 401)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_PUT(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    svc = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Svc)
+    threading.Thread(target=svc.serve_forever, daemon=True).start()
+    d, b = tempfile.mkdtemp(), tempfile.mkdtemp()
+    env = {"QI_CLOUD_URL": f"http://127.0.0.1:{svc.server_address[1]}", "QI_CLOUD_TOKEN": TOKEN, "QI_CLOUD_ALLOW_HTTP": "1",
+           "QI_DELETED_POLL": "1", "UC_BACKUP_DIR": b}
+    T = Server(d, env)
+    try:
+        keep_photo(T, "del0code2", KEY6)
+        keep_photo(T, "keep0code", "KeEpKeEpKeEpKeEpKeEp_7")          # someone else's photo stays
+        assert wait_for(lambda: not photo_files(d, "del0code2") and not photo_files(b, "del0code2"), 120), "the local photo is still there"
+        assert photo_files(d, "keep0code") and photo_files(b, "keep0code"), "another visitor's photo was deleted"
+        assert asked and all(a == "Bearer " + TOKEN for _, a in asked) and asked[0][0] == "/deleted?since=0", asked
+        assert wait_for(lambda: open(os.path.join(d, "cloud-queue", "deleted-since")).read().strip() == "1765000000123")
+        assert wait_for(lambda: any(p == "/deleted?since=1765000000123" for p, _ in asked), 40), asked   # the next look starts from there
+    finally:
+        log = T.stop()
+        svc.shutdown()
+    for root in (d, b):
+        assert not any(KEY6 in n for n in all_names(root)) and KEY6.encode() not in all_text(root)
+    assert KEY6 not in log
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(b, ignore_errors=True)
+
+
+test("cloud: the computer reads the service's /deleted and deletes its own photo of each visitor listed", cloud_deleted_feed_reaches_local_photo)
+
+
+def photos_purged_after_the_last_day():
+    """once QI_UNTIL has passed no photo stays on this computer, nor in the backup copy; QI_KEEP_LOCAL_PHOTOS=1 keeps them"""
+    def seeded():
+        d, b = tempfile.mkdtemp(), tempfile.mkdtemp()
+        for root in (d, b):
+            os.makedirs(os.path.join(root, "2026-12-10", "photos"))
+            with open(os.path.join(root, "2026-12-10", "photos", "140300-壬-abcd1234.jpg"), "wb") as f:
+                f.write(b"\xff\xd8\xff\xd9")
+            with open(os.path.join(root, "2026-12-10", "visitors.jsonl"), "w") as f:
+                f.write('{"event": "shot", "code": "abcd1234", "stem": "壬", "at": 1}\n')
+        return d, b
+    d, b = seeded()
+    T = Server(d, {"QI_UNTIL": "2000-01-01", "UC_BACKUP_DIR": b})
+    try:
+        assert wait_for(lambda: not os.path.exists(os.path.join(d, "2026-12-10", "photos")) and not os.path.exists(os.path.join(b, "2026-12-10", "photos")))
+        assert os.path.exists(os.path.join(d, "2026-12-10", "visitors.jsonl")), "the anonymous record stays"
+    finally:
+        log = T.stop()
+    assert "photos deleted from this computer" in log, log
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(b, ignore_errors=True)
+    d, b = seeded()
+    T = Server(d, {"QI_UNTIL": "2000-01-01", "UC_BACKUP_DIR": b, "QI_KEEP_LOCAL_PHOTOS": "1"})
+    try:
+        time.sleep(1)
+        assert photo_files(d, "abcd1234") and photo_files(b, "abcd1234"), "QI_KEEP_LOCAL_PHOTOS=1 must keep them"
+    finally:
+        T.stop()
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.rmtree(b, ignore_errors=True)
+
+
+test("after the last day every photo on this computer and in the backup copy is deleted (unless kept on purpose)", photos_purged_after_the_last_day)
+
+
 def key_never_named_or_logged():
     assert not any(KEY in n or KEY2 in n for n in all_names(data)), "a file is named with a key"
     assert KEY.encode() not in all_text(data) and KEY2.encode() not in all_text(data), "a key was written into the record"

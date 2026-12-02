@@ -1,7 +1,7 @@
 # Visitor notice — draft (2 Dec 2026)
 
 For the A1 board beside the Aurascope and the consent screen of `me.html`. English is the master; Traditional Chinese below is a
-draft for a native speaker to correct. Fill in the contact line and check the dates before printing. Note: the Delete button removes the cloud copy; the exhibition computer's local copy (`data/`) is not reached by it — Hayeon deletes `data/` by hand by 18 Jan 2027 (or say otherwise here).
+draft for a native speaker to correct. Fill in the contact line and check the dates before printing. The Delete button reaches both copies (cloud and exhibition computer, `scripts/serve.py`); the computer deletes every photo left on itself once 18 Jan 2027 has passed (`QI_KEEP_LOCAL_PHOTOS=1` would stop that — then this notice must change).
 
 ---
 
@@ -17,7 +17,7 @@ draft for a native speaker to correct. Fill in the contact line and check the da
 
 **What the exhibition keeps.** For the record of the show: your Auravatar's element, the name you chose, the clothing colour, whether you entered the world, and the photo — on the exhibition computer.
 
-**How long.** The copy on your page is deleted automatically on **18 January 2027**; the exhibition computer's copy is deleted by the artist by that date too. You can delete your photo and record from your page at any time with **Delete**.
+**How long.** **Delete** on your page removes your photo and record at any time — from the cloud at once, and from the exhibition computer within about 10 minutes. Everything left is deleted automatically on **18 January 2027**.
 
 **If you came without a QR.** Your photo waits 30 minutes for you to scan the QR the screen gives you; if you don't, it is deleted.
 
@@ -41,7 +41,7 @@ Questions or deletion: ______________________ (Shim Yeon · MFA Creative Media, 
 
 **展覽保留的資料。** 作為展覽紀錄：你 Auravatar 的元素、你選的名字、衣服顏色、是否進入世界，以及照片——存於展覽電腦。
 
-**保留多久。** 你頁面上的副本會在 **2027 年 1 月 18 日**自動刪除；展覽電腦上的副本亦會由藝術家在該日前刪除。你可隨時在你的頁面按**刪除**，刪除照片和紀錄。
+**保留多久。** 你可隨時在你的頁面按**刪除**，刪除照片和紀錄——雲端上的會即時刪除，展覽電腦上的約 10 分鐘內刪除。其餘所有資料會在 **2027 年 1 月 18 日**自動刪除。
 
 **沒有帶 QR 的話。** 你的照片會等你 30 分鐘，讓你掃描螢幕給你的 QR；如果沒有掃描，照片會被刪除。
 

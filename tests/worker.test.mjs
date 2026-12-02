@@ -10,7 +10,7 @@ class FakeR2 {
   async get(k){ const e = this.m.get(k); if (!e) return null; const b = e.bytes;
     return { uploaded: e.uploaded, customMetadata: e.customMetadata, httpMetadata: e.httpMetadata, body: new Blob([b]).stream(), json: async () => JSON.parse(new TextDecoder().decode(b)), text: async () => new TextDecoder().decode(b) }; }
   async delete(k){ for (const x of [].concat(k)) this.m.delete(x); }
-  async list({ prefix = '' } = {}){ return { objects: [...this.m.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, e]) => ({ key, uploaded: e.uploaded })), truncated: false }; }
+  async list({ prefix = '', include = [] } = {}){ return { objects: [...this.m.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, e]) => ({ key, uploaded: e.uploaded, ...(include.includes('customMetadata') ? { customMetadata: e.customMetadata } : {}) })), truncated: false }; }
   age(prefix, minutes){ for (const [k, e] of this.m) if (k.startsWith(prefix)) e.uploaded = new Date(Date.now() - minutes * 60_000); }   // test: make objects older
   live(){ return [...this.m.keys()].filter(k => !k.startsWith('t/')); }
 }
@@ -180,6 +180,23 @@ await test('#9 one address guessing too often is slowed; reading a real record, 
   // a phone reading its own (existing) record many times is never counted
   const ip2 = freshIp(); for (let i = 0; i < 150; i++) last = await call(e, 'GET', `/r/${KEY}`, { ip: ip2 });
   assert.equal(last.status, 200);
+});
+
+await test('/deleted: only with the token, and it lists 12 hex of each deleted hash since a time — never a key', async () => {
+  const e = env(), K2 = 'ZyXwVuTsRqPoNmLkJiHgFe';
+  await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg'); await put(e, `/r/${K2}/photo`, JPEG, 'image/jpeg');
+  assert.equal((await call(e, 'GET', '/deleted?since=0')).status, 401);
+  assert.equal((await call(e, 'GET', '/deleted?since=0', { headers: { Authorization: 'Bearer nope' } })).status, 401);
+  const t0 = Date.now() - 1;
+  assert.equal((await call(e, 'DELETE', `/r/${KEY}`)).status, 200);
+  const tomb = e.REC.m.get(`t/${await sha256hex(KEY)}`); assert.ok(Number(tomb.customMetadata.deletedAt) >= t0);
+  const r = await call(e, 'GET', `/deleted?since=${t0}`, { headers: { Authorization: 'Bearer ' + TOKEN } }); assert.equal(r.status, 200);
+  const j = await r.json(), txt = JSON.stringify(j);
+  assert.deepEqual(j.recs, [(await sha256hex(KEY)).slice(0, 12)]); assert.ok(j.now >= t0);
+  assert.ok(!txt.includes(KEY) && !txt.includes(K2));
+  const later = await (await call(e, 'GET', `/deleted?since=${j.now + 1}`, { headers: { Authorization: 'Bearer ' + TOKEN } })).json();
+  assert.deepEqual(later.recs, []);
+  assert.equal((await call(e, 'PUT', '/deleted', { headers: { Authorization: 'Bearer ' + TOKEN } })).status, 405);
 });
 
 console.log(`${passed} passed`);
