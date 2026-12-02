@@ -2,9 +2,17 @@
 //   page:  the visitor's page (me.html) as it is hosted for phones. The one QR points here.
 //   cloud: the record service (cloud/worker.js on Cloudflare). '' = this computer's own stand-in (scripts/serve.py /cloud),
 //          used for tests and when the show runs without internet.
-// Both can be overridden with ?page= and ?cloud= on any page, and in admin.html (saved per computer).
-export const QI_DEFAULTS = { page: 'https://shimhayeon.com/qi/', cloud: '' };
-export function qiConfig(){ const q = new URLSearchParams(location.search); let saved = {};
+// The exhibition screens can override both with ?page= / ?cloud= and admin.html (saved per computer).
+// The PHONE page cannot (security review, 2 Dec): a link with ?cloud=evil would hand the visitor's key to another server. On a phone
+// the service is QI_DEFAULTS.cloud, written here before me.html is put online; '' is allowed only when the page itself is served by
+// the exhibition computer (localhost or a private network address), where '' means that computer's stand-in.
+export const QI_DEFAULTS = { page: 'https://shimhayeon.com/qi/', cloud: '' };   // ← put the Worker address in `cloud` before hosting me.html (cloud/README.md)
+const PRIVATE = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)$/i;
+export function qiConfig({ phone = false } = {}){
+  if (phone){ const cloud = String(QI_DEFAULTS.cloud || '').replace(/\/+$/, '');
+    // null = no safe record service from here: the page must not ask for the record at all
+    return { page: QI_DEFAULTS.page, cloud: cloud && /^https:\/\//.test(cloud) ? cloud : (PRIVATE.test(location.hostname) ? '' : null) }; }
+  const q = new URLSearchParams(location.search); let saved = {};
   try { saved = JSON.parse(localStorage.getItem('qi-config') || '{}') || {}; } catch (_) {}
   const pick = k => q.get(k) ?? saved[k] ?? QI_DEFAULTS[k];
   return { page: pick('page'), cloud: String(pick('cloud') || '').replace(/\/+$/, '') }; }
