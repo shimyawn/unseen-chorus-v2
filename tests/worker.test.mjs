@@ -1,15 +1,18 @@
 // Run: node tests/worker.test.mjs
 // cloud/worker.js against an in-memory stand-in for R2: keys, the write token, sizes, the record whitelist, CORS, the end date.
 import assert from 'node:assert/strict';
-import worker, { cleanRecord, sha256hex } from '../cloud/worker.js';
+import worker, { cleanRecord, sha256hex, sweep, today } from '../cloud/worker.js';
 
 class FakeR2 {
   constructor(){ this.m = new Map(); }
-  async put(k, v, o = {}){ const bytes = typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v); this.m.set(k, { bytes, httpMetadata: o.httpMetadata || {}, customMetadata: o.customMetadata || {} }); }
-  async head(k){ const e = this.m.get(k); return e ? { customMetadata: e.customMetadata } : null; }
+  async put(k, v, o = {}){ const bytes = typeof v === 'string' ? new TextEncoder().encode(v) : new Uint8Array(v); this.m.set(k, { bytes, uploaded: new Date(), httpMetadata: o.httpMetadata || {}, customMetadata: o.customMetadata || {} }); }
+  async head(k){ const e = this.m.get(k); return e ? { customMetadata: e.customMetadata, uploaded: e.uploaded } : null; }
   async get(k){ const e = this.m.get(k); if (!e) return null; const b = e.bytes;
-    return { customMetadata: e.customMetadata, httpMetadata: e.httpMetadata, body: new Blob([b]).stream(), json: async () => JSON.parse(new TextDecoder().decode(b)), text: async () => new TextDecoder().decode(b) }; }
+    return { uploaded: e.uploaded, customMetadata: e.customMetadata, httpMetadata: e.httpMetadata, body: new Blob([b]).stream(), json: async () => JSON.parse(new TextDecoder().decode(b)), text: async () => new TextDecoder().decode(b) }; }
   async delete(k){ for (const x of [].concat(k)) this.m.delete(x); }
+  async list({ prefix = '' } = {}){ return { objects: [...this.m.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, e]) => ({ key, uploaded: e.uploaded })), truncated: false }; }
+  age(prefix, minutes){ for (const [k, e] of this.m) if (k.startsWith(prefix)) e.uploaded = new Date(Date.now() - minutes * 60_000); }   // test: make objects older
+  live(){ return [...this.m.keys()].filter(k => !k.startsWith('t/')); }
 }
 
 const TOKEN = 'tok-' + 'x'.repeat(40), ORIGIN = 'https://shimhayeon.com', KEY = 'AbCdEfGhIjKlMnOpQrSt_-', B = 'https://qi-record.example.workers.dev';
@@ -40,7 +43,7 @@ await test('writing needs the token; a wrong or missing token is refused', async
 await test('photo and record go in and come back; objects are named by sha256, not the key', async () => {
   const e = env();
   assert.equal((await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg')).status, 200);
-  assert.equal((await put(e, `/r/${KEY}`, JSON.stringify({ v: 1, stem: '壬', name: 'Hana', pass: 'QI1-1b53822-380516002006-Hana', byClothes: false, entered: true, at: '2026-12-10T14:03:00+08:00', with: [{ name: 'Jun', stem: '甲', relation: 'fed' }] }), 'application/json')).status, 200);
+  assert.equal((await put(e, `/r/${KEY}`, JSON.stringify({ v: 1, stem: '壬', name: 'Hana', pass: 'QI0-8-Hana', byClothes: false, entered: true, at: '2026-12-10T14:03:00+08:00', with: [{ name: 'Jun', stem: '甲', relation: 'fed' }] }), 'application/json')).status, 200);
   for (const k of e.REC.m.keys()) assert.ok(!k.includes(KEY), 'object name carries the key: ' + k);
   const h = await sha256hex(KEY); assert.ok(e.REC.m.has(`p/${h}.jpg`) && e.REC.m.has(`r/${h}.json`));
   const r = await call(e, 'GET', `/r/${KEY}`); assert.equal(r.status, 200); const j = await r.json();
@@ -54,7 +57,73 @@ await test('an unknown key reads as 404; delete removes photo and record at once
   const e = env(); assert.equal((await call(e, 'GET', `/r/${KEY}`)).status, 404);
   await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg'); await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json');
   assert.equal((await call(e, 'DELETE', `/r/${KEY}`)).status, 200);
-  assert.equal(e.REC.m.size, 0); assert.equal((await call(e, 'GET', `/r/${KEY}`)).status, 404); assert.equal((await call(e, 'GET', `/r/${KEY}/photo`)).status, 404);
+  assert.deepEqual(e.REC.live(), []); assert.equal((await call(e, 'GET', `/r/${KEY}`)).status, 404); assert.equal((await call(e, 'GET', `/r/${KEY}/photo`)).status, 404);
+});
+
+await test('#2 a birthday pass (QI1) is never stored; a clothes pass (QI0) is', async () => {
+  const e = env();
+  await put(e, `/r/${KEY}`, JSON.stringify({ stem: '壬', pass: 'QI1-1b53822-380516002006-Hana' }), 'application/json');
+  let j = await (await call(e, 'GET', `/r/${KEY}`)).json(); assert.equal(j.pass, undefined);
+  for (const [k, v] of e.REC.m) assert.ok(!new TextDecoder().decode(v.bytes).includes('QI1-'), k);
+  assert.equal(cleanRecord({ pass: 'QI1-1b53822-380516002006-Hana' }).pass, undefined);
+  await put(e, `/r/${KEY}`, JSON.stringify({ stem: '庚', pass: 'QI0-6-Mina' }), 'application/json');
+  j = await (await call(e, 'GET', `/r/${KEY}`)).json(); assert.equal(j.pass, 'QI0-6-Mina');
+});
+
+await test('#3 a held upload waits under h/, the first read within the hold claims it, an old hold is deleted unread', async () => {
+  const e = env(), h = await sha256hex(KEY), hold = { 'X-Qi-Hold': '1' };
+  assert.equal((await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg', hold)).status, 200);
+  assert.equal((await put(e, `/r/${KEY}`, '{"stem":"庚","name":"Anonymous 1"}', 'application/json', hold)).status, 200);
+  assert.ok(e.REC.m.has(`h/${h}.jpg`) && e.REC.m.has(`h/${h}.json`) && !e.REC.m.has(`p/${h}.jpg`) && !e.REC.m.has(`r/${h}.json`));
+  const r = await call(e, 'GET', `/r/${KEY}`); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.name, 'Anonymous 1'); assert.equal(j.photo, true);
+  assert.ok(e.REC.m.has(`p/${h}.jpg`) && e.REC.m.has(`r/${h}.json`) && !e.REC.m.has(`h/${h}.jpg`) && !e.REC.m.has(`h/${h}.json`));
+  // claimed: a later held write is a live write
+  assert.equal((await put(e, `/r/${KEY}`, '{"stem":"庚","entered":true}', 'application/json', hold)).status, 200);
+  assert.ok(!e.REC.m.has(`h/${h}.json`)); assert.equal((await (await call(e, 'GET', `/r/${KEY}`)).json()).entered, true);
+  // never scanned: after the hold time it is gone, unread
+  const e2 = env({ QI_HOLD_MIN: '30' }); await put(e2, `/r/${KEY}/photo`, JPEG, 'image/jpeg', hold); await put(e2, `/r/${KEY}`, '{"stem":"甲"}', 'application/json', hold);
+  e2.REC.age('h/', 31);
+  assert.equal((await call(e2, 'GET', `/r/${KEY}`)).status, 404); assert.deepEqual(e2.REC.live(), []);
+  assert.equal((await call(e2, 'GET', `/r/${KEY}/photo`)).status, 404);
+});
+
+await test('#3 #10 the hourly sweep deletes unclaimed holds; after the last day it deletes everything', async () => {
+  const e = env(), hold = { 'X-Qi-Hold': '1' }, K2 = 'ZyXwVuTsRqPoNmLkJiHg01';
+  await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg', hold); await put(e, `/r/${K2}`, '{"stem":"甲"}', 'application/json');
+  assert.equal(await sweep(e), 0);
+  e.REC.age('h/', 45); assert.equal(await sweep(e), 1);
+  assert.deepEqual([...e.REC.m.keys()].map(k => k[0]), ['r']);
+  await call(e, 'DELETE', `/r/${K2}`); await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json');
+  const after = env({ QI_UNTIL: '2000-01-01' }); after.REC = e.REC;
+  assert.ok(await sweep(after) >= 2); assert.equal(e.REC.m.size, 0);
+});
+
+await test('#5 a deleted record cannot come back: a later upload answers 410', async () => {
+  const e = env();
+  await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json'); assert.equal((await call(e, 'DELETE', `/r/${KEY}`)).status, 200);
+  assert.equal((await put(e, `/r/${KEY}`, '{"stem":"甲","entered":true}', 'application/json')).status, 410);
+  assert.equal((await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg')).status, 410);
+  assert.equal((await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json', { 'X-Qi-Hold': '1' })).status, 410);
+  assert.deepEqual(e.REC.live(), []); assert.equal((await call(e, 'GET', `/r/${KEY}`)).status, 404);
+});
+
+await test('#7 a record older than 30 minutes is not rewritten (409); a fresh one is', async () => {
+  const e = env();
+  await put(e, `/r/${KEY}`, '{"stem":"甲","name":"Hana"}', 'application/json'); await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg');
+  assert.equal((await put(e, `/r/${KEY}`, '{"stem":"甲","name":"Hana","entered":true}', 'application/json')).status, 200);
+  e.REC.age('r/', 31); e.REC.age('p/', 31);
+  assert.equal((await put(e, `/r/${KEY}`, '{"stem":"庚","name":"Mallory"}', 'application/json')).status, 409);
+  assert.equal((await put(e, `/r/${KEY}/photo`, new Uint8Array([0xff, 0xd8, 0xff, 9, 9]), 'image/jpeg')).status, 409);
+  assert.equal((await (await call(e, 'GET', `/r/${KEY}`)).json()).name, 'Hana');
+});
+
+await test('#10 delete works even after the last day; reads and writes do not; days are Hong Kong days', async () => {
+  const e = env(); await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json'); await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg');
+  const closed = env({ QI_UNTIL: '2000-01-01' }); closed.REC = e.REC;
+  assert.equal((await call(closed, 'GET', `/r/${KEY}`)).status, 410);
+  assert.equal((await call(closed, 'DELETE', `/r/${KEY}`)).status, 200); assert.equal(e.REC.m.size, 0);
+  assert.equal(today(Date.UTC(2027, 0, 18, 15, 59)), '2027-01-18');   // 23:59 in Hong Kong
+  assert.equal(today(Date.UTC(2027, 0, 18, 16, 0)), '2027-01-19');    // midnight in Hong Kong
 });
 
 await test('the record keeps known fields only, short and clean', async () => {
@@ -97,14 +166,20 @@ await test('after the last day nothing is read or written; an expired record is 
   assert.equal((await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json')).status, 410);
   assert.equal((await call(e, 'GET', `/r/${KEY}`)).status, 410);
   const e2 = env(); await put(e2, `/r/${KEY}`, JSON.stringify({ stem: '甲', until: '2001-01-01' }), 'application/json'); await put(e2, `/r/${KEY}/photo`, JPEG, 'image/jpeg');
-  assert.equal((await call(e2, 'GET', `/r/${KEY}`)).status, 410); assert.equal(e2.REC.m.size, 0);
+  assert.equal((await call(e2, 'GET', `/r/${KEY}`)).status, 410); assert.deepEqual(e2.REC.live(), []);
 });
 
-await test('one address asking too often is slowed (best effort)', async () => {
+await test('#9 one address guessing too often is slowed; reading a real record, or the computer with its token, is not', async () => {
   const e = env(); const ip = freshIp(); let last;
   for (let i = 0; i < 125; i++) last = await call(e, 'GET', `/r/${KEY}`, { ip });
   assert.equal(last.status, 429);
   assert.equal((await call(e, 'GET', `/r/${KEY}`, { ip: freshIp() })).status, 404);
+  // the computer shares the address, and its token still gets through
+  const w = await call(e, 'PUT', `/r/${KEY}`, { ip, body: '{"stem":"甲"}', headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' } });
+  assert.equal(w.status, 200);
+  // a phone reading its own (existing) record many times is never counted
+  const ip2 = freshIp(); for (let i = 0; i < 150; i++) last = await call(e, 'GET', `/r/${KEY}`, { ip: ip2 });
+  assert.equal(last.status, 200);
 });
 
 console.log(`${passed} passed`);

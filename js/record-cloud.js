@@ -37,7 +37,8 @@ export function buildRecord({ stem, name, pass, byClothes, with: others, entered
   const r = { v: 1, at: at || localIso() };
   if (typeof stem === 'string' && STEMS.includes(stem) && stem.length === 1) r.stem = stem;
   const n = short(name, 24); if (n) r.name = n;
-  if (typeof pass === 'string' && /^QI[01]-/.test(pass)) r.pass = pass;
+  // only a clothes pass (QI0) is sent: a birthday pass (QI1) holds the birth pillars, which give back the birth date (security review, 2 Dec)
+  if (typeof pass === 'string' && /^QI0-/.test(pass)) r.pass = pass;
   r.byClothes = !!byClothes;
   if (Array.isArray(others) && others.length) {
     r.with = others.slice(0, 3).map(o => ({ ...(short(o?.name, 24) ? { name: short(o.name, 24) } : {}), ...(o?.stem && STEMS.includes(o.stem) ? { stem: o.stem } : {}), ...(RELATIONS.includes(o?.relation) ? { relation: o.relation } : {}) }))
@@ -50,18 +51,19 @@ export function buildRecord({ stem, name, pass, byClothes, with: others, entered
 }
 
 /** → true when the server took it (queued for the cloud, or kept by the stand-in) */
-export async function sendRecord(key, record) {
+// { hold: true } for a visitor who did not arrive with their own QR: the service keeps it on hold until their phone opens it (docs/FLOW.md §3)
+export async function sendRecord(key, record, { hold = false } = {}) {
   try {
     if (!KEY_RE.test(key || '') || !record) return false;
-    const res = await fetch(`/api/cloud/record?k=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
+    const res = await fetch(`/api/cloud/record?k=${encodeURIComponent(key)}${hold ? '&hold=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
     return res.ok;
   } catch (_) { return false; }
 }
 
-export async function sendPhoto(key, blob) {
+export async function sendPhoto(key, blob, { hold = false } = {}) {
   try {
     if (!KEY_RE.test(key || '') || !blob) return false;
-    const res = await fetch(`/api/cloud/photo?k=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+    const res = await fetch(`/api/cloud/photo?k=${encodeURIComponent(key)}${hold ? '&hold=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
     return res.ok;
   } catch (_) { return false; }
 }

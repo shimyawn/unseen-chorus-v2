@@ -19,3 +19,9 @@ QI_ORIGIN = "https://shimhayeon.com"
 QI_UNTIL = "2027-01-18"
 
 # The write token is a secret, never written here: npx wrangler secret put QI_CLOUD_TOKEN
+# minutes a photo of a visitor who came without their own QR waits for them to scan it; unscanned, it is deleted (docs/FLOW.md §3)
+QI_HOLD_MIN = "30"
+
+# hourly: delete unclaimed holds; after QI_UNTIL, delete everything (worker.js sweep)
+[triggers]
+crons = ["17 * * * *"]

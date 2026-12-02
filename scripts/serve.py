@@ -101,12 +101,23 @@ watching = {}          # code -> when a phone last asked
 # ───────── the visitor's record in the cloud (2 Dec, docs/FLOW.md §3; the same rules as cloud/worker.js) ─────────
 KEY_RE = re.compile(r"^[A-Za-z0-9_-]{22}$")
 REC_RE = re.compile(r"^[0-9a-f]{12}$")
-PASS_RE = re.compile(r"^QI[01]-[0-9A-Za-z%._~-]{1,180}$")
+# only a clothes pass (QI0: a stem and a name) is kept. A QI1 pass holds the year, month and day pillars and the solar term, which
+# point back to one birth date (security review, 2 Dec); the visitor's own link already has it.
+PASS_RE = re.compile(r"^QI0-[0-9A-Za-z%._~-]{1,180}$")
 MAX_CLOUD_PHOTO = 600 * 1024      # what goes out (the worker's own limit)
 MAX_CLOUD_RECORD = 8 * 1024
 QI_UNTIL = os.environ.get("QI_UNTIL", "2027-01-18")
 RELATIONS = {"feeds", "fed", "sharpens", "sharpened", "twin", "union", "wake", "signature"}
-CLOUD_RATE = 120                  # phone calls to the stand-in, per address per minute
+CLOUD_RATE = 120                  # phone calls to the stand-in that find nothing, per address per minute
+HOLD_MIN = float(os.environ.get("QI_HOLD_MIN", "30"))     # a visitor without their own QR: minutes their upload waits to be scanned
+REWRITE_MIN = 30                  # a record older than this cannot be overwritten (a leaked key cannot put another photo there)
+RETRY_CODES = {401, 403, 408, 425, 429}      # and every 5xx: kept and tried again (a wrong token or a WAF rule must not lose a day)
+DROP_CODES = {400, 409, 410, 413, 415}       # refused for good: dropped and counted
+
+
+def hk_today(now=None):
+    """the day in Hong Kong (UTC+8): the last day ends at midnight there, as the service's does"""
+    return time.strftime("%Y-%m-%d", time.gmtime((now or time.time()) + 8 * 3600))
 try:
     from PIL import Image          # optional: with Pillow the photo loses its metadata and is cut to 1080 px before it leaves
 except ImportError:
@@ -217,8 +228,23 @@ class Cloud:
         self.dropped = 0
         self.on = self._load_switch()
         self.hits = {}
+        self.url_error = None
+        self.dropped_codes = {}
+        if hk_today() > QI_UNTIL:          # after the last day nothing of a visitor's record stays on this computer either
+            for d in (self.sdir, self.qdir):
+                shutil.rmtree(d, ignore_errors=True)
         if self.url:
-            threading.Thread(target=self._run, daemon=True).start()
+            u = urllib.parse.urlparse(self.url)
+            test_http = os.environ.get("QI_CLOUD_ALLOW_HTTP") == "1" and u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost")
+            if u.scheme != "https" and not test_http:
+                self.url_error = "QI_CLOUD_URL must start with https:// — nothing is sent (the token and keys would travel in the clear)"
+                self.last_error = self.url_error
+                print("The record service address does not start with https://. Nothing will be sent until it does; "
+                      "records wait in data/cloud-queue/.", flush=True)
+            else:
+                threading.Thread(target=self._run, daemon=True).start()
+        else:
+            threading.Thread(target=self._sweeper, daemon=True).start()
 
     # ── the switch ──
     def _load_switch(self):
@@ -249,32 +275,33 @@ class Cloud:
     def status(self):
         return {"configured": bool(self.url), "mode": "cloud" if self.url else "stand-in", "on": self.on, "envOff": self.env_off,
                 "enabled": self.enabled(), "queue": len(glob.glob(os.path.join(self.qdir, "*.job"))), "lastError": self.last_error,
-                "lastSent": self.last_sent, "sent": self.sent, "dropped": self.dropped, "until": QI_UNTIL, "pillow": Image is not None,
-                "standIn": len(glob.glob(os.path.join(self.sdir, "*", "*.json"))) if not self.url else None}
+                "lastSent": self.last_sent, "sent": self.sent, "dropped": self.dropped, "droppedCodes": self.dropped_codes,
+                "urlError": self.url_error, "until": QI_UNTIL, "holdMin": HOLD_MIN, "pillow": Image is not None,
+                "standIn": len([p for p in glob.glob(os.path.join(self.sdir, "*", "*.json")) if not p.endswith(".hold.json")]) if not self.url else None}
 
     # ── from the screens ──
-    def put(self, key, kind, payload):
-        """kind 'photo' (bytes) or 'record' (dict, already clean). → 'queued' | 'stored' | 'off'"""
+    def put(self, key, kind, payload, hold=False):
+        """kind 'photo' (bytes) or 'record' (dict, already clean). hold: a visitor without their own QR (kept on hold until their
+        phone opens it). → 'queued' | 'stored' | 'held' | 'deleted' | 'kept' | 'off'"""
         if not self.enabled():
             return "off"
         if not self.url:
-            self.stand_put(key, kind, payload)
-            return "stored"
+            return {200: "stored", 202: "held", 409: "kept", 410: "deleted"}.get(self.stand_put(key, kind, payload, hold), "stored")
         body = payload if kind == "photo" else json.dumps(payload, ensure_ascii=False).encode("utf-8")
         h = key_hash(key)[:12]
         with self.lock:
             os.makedirs(self.qdir, exist_ok=True)
             if kind == "record":       # only the latest record of a visitor needs to go
-                for old in glob.glob(os.path.join(self.qdir, f"*-{h}-record.job")):
+                for old in glob.glob(os.path.join(self.qdir, f"*-{h}-record*.job")):
                     try:
                         os.remove(old)
                     except OSError:
                         pass
             self.seq = (self.seq + 1) % 10000
-            name = f"{int(time.time() * 1000):013d}-{self.seq:04d}-{h}-{kind}.job"
+            name = f"{int(time.time() * 1000):013d}-{self.seq:04d}-{h}-{kind}{'-hold' if hold else ''}.job"
             path = os.path.join(self.qdir, name)
             with open(path + ".part", "wb") as f:
-                f.write(json.dumps({"k": key, "kind": kind}).encode("ascii") + b"\n" + body)
+                f.write(json.dumps({"k": key, "kind": kind, "hold": bool(hold)}).encode("ascii") + b"\n" + body)
             os.replace(path + ".part", path)
         self.wake.set()
         return "queued"
@@ -293,13 +320,13 @@ class Cloud:
                 with open(path, "rb") as f:
                     head, _, body = f.read().partition(b"\n")
                 meta = json.loads(head.decode("ascii"))
-                key, kind = meta["k"], meta["kind"]
+                key, kind, hold = meta["k"], meta["kind"], bool(meta.get("hold"))
                 if not KEY_RE.fullmatch(key) or kind not in ("photo", "record"):
                     raise ValueError("bad job")
             except (OSError, ValueError, KeyError):
                 self._remove(path)
                 continue
-            outcome = self._send(key, kind, body)
+            outcome = self._send(key, kind, body, hold)
             if outcome in ("sent", "drop"):
                 self._remove(path)
                 delay = 0
@@ -314,10 +341,13 @@ class Cloud:
         except OSError:
             pass
 
-    def _send(self, key, kind, body):
+    def _send(self, key, kind, body, hold=False):
         url = f"{self.url}/r/{key}" + ("/photo" if kind == "photo" else "")
-        req = urllib.request.Request(url, data=body, method="PUT", headers={
-            "Authorization": "Bearer " + self.token, "Content-Type": "image/jpeg" if kind == "photo" else "application/json"})
+        headers = {"Authorization": "Bearer " + self.token, "Content-Type": "image/jpeg" if kind == "photo" else "application/json",
+                   "User-Agent": "qi-record-pc/1"}
+        if hold:
+            headers["X-Qi-Hold"] = "1"
+        req = urllib.request.Request(url, data=body, method="PUT", headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=20) as res:
                 res.read()
@@ -327,33 +357,95 @@ class Cloud:
             return "sent"
         except urllib.error.HTTPError as err:
             self.last_error = f"{kind}: the service answered {err.code}"
-            if err.code in (408, 425, 429) or err.code >= 500:
-                return "retry"
-            self.dropped += 1             # refused for good (bad token, too large, closed after the show): do not loop on it
-            print(f"The record service refused a {kind} ({err.code}). It will not be retried.", flush=True)
-            return "drop"
+            if err.code in DROP_CODES:
+                # refused for good (bad record, too large, deleted by the visitor, kept and not to be rewritten, closed): do not loop
+                self.dropped += 1
+                self.dropped_codes[str(err.code)] = self.dropped_codes.get(str(err.code), 0) + 1
+                print(f"The record service refused a {kind} ({err.code}). It will not be retried.", flush=True)
+                return "drop"
+            if err.code in (401, 403):
+                self.last_error += " — check QI_CLOUD_TOKEN and any Cloudflare rule; kept and tried again"
+            return "retry"                # 401, 403, 408, 425, 429, 5xx, anything else: kept, tried again later
         except (urllib.error.URLError, OSError, ValueError) as err:
             reason = getattr(err, "reason", err)
             self.last_error = f"{kind}: offline ({type(reason).__name__})"
             return "retry"
 
-    # ── the stand-in (no QI_CLOUD_URL): the same record, kept on this computer ──
+    # ── the stand-in (no QI_CLOUD_URL): the same record, kept on this computer, with the service's rules (cloud/worker.js) ──
     def _paths(self, key):
         h = key_hash(key)
         folder = os.path.join(self.sdir, h[:2])
         return folder, os.path.join(folder, h + ".jpg"), os.path.join(folder, h + ".json")
 
-    def stand_put(self, key, kind, payload):
+    @staticmethod
+    def _held(path):
+        return path[:-len(os.path.splitext(path)[1])] + ".hold" + os.path.splitext(path)[1]
+
+    @staticmethod
+    def _tomb(jpg):
+        return jpg[:-4] + ".tomb"
+
+    def stand_put(self, key, kind, payload, hold=False):
+        """→ 200 kept live · 202 kept on hold · 409 an old record is not rewritten · 410 the visitor deleted it"""
         folder, jpg, js = self._paths(key)
         with self.lock:
+            if os.path.exists(self._tomb(jpg)):
+                return 410
+            live, other = (jpg, js) if kind == "photo" else (js, jpg)
+            try:
+                if time.time() - os.path.getmtime(live) > REWRITE_MIN * 60:
+                    return 409
+                exists = True
+            except OSError:
+                exists = False
+            target = self._held(live) if hold and not exists and not os.path.exists(other) else live
             os.makedirs(folder, exist_ok=True)
-            target, data = (jpg, payload) if kind == "photo" else (js, json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+            data = payload if kind == "photo" else json.dumps(payload, ensure_ascii=False).encode("utf-8")
             with open(target + ".part", "wb") as f:
                 f.write(data)
             os.replace(target + ".part", target)
+            return 202 if target != live else 200
+
+    def _claim(self, key):
+        """the first read of a held upload within HOLD_MIN makes it live; an older hold is deleted"""
+        _, jpg, js = self._paths(key)
+        with self.lock:
+            for live in (jpg, js):
+                held = self._held(live)
+                try:
+                    age = time.time() - os.path.getmtime(held)
+                except OSError:
+                    continue
+                try:
+                    if age > HOLD_MIN * 60:
+                        os.remove(held)
+                    else:
+                        os.replace(held, live)
+                        os.utime(live)          # its age as a live record starts now
+                except OSError:
+                    pass
+
+    def sweep(self):
+        """unclaimed holds older than HOLD_MIN go; after the last day, everything goes"""
+        if hk_today() > QI_UNTIL:
+            shutil.rmtree(self.sdir, ignore_errors=True)
+            return
+        now = time.time()
+        for held in glob.glob(os.path.join(self.sdir, "*", "*.hold.*")):
+            try:
+                if now - os.path.getmtime(held) > HOLD_MIN * 60:
+                    os.remove(held)
+            except OSError:
+                pass
+
+    def _sweeper(self):
+        while True:
+            self.sweep()
+            time.sleep(180)
 
     def stand_get(self, key):
         """→ (status, record dict or None)"""
+        self._claim(key)
         _, jpg, js = self._paths(key)
         rec = None
         try:
@@ -365,12 +457,13 @@ class Cloud:
         if rec is None and not has_photo:
             return 404, None
         rec = rec if isinstance(rec, dict) else {"v": 1}
-        if min(rec.get("until") or QI_UNTIL, QI_UNTIL) < time.strftime("%Y-%m-%d"):
-            self.stand_delete(key)
+        if min(rec.get("until") or QI_UNTIL, QI_UNTIL) < hk_today():
+            self.stand_delete(key, tomb=False)
             return 410, None
         return 200, {**rec, "photo": has_photo}
 
     def stand_photo(self, key):
+        self._claim(key)
         _, jpg, _ = self._paths(key)
         try:
             with open(jpg, "rb") as f:
@@ -378,25 +471,36 @@ class Cloud:
         except OSError:
             return None
 
-    def stand_delete(self, key):
-        _, jpg, js = self._paths(key)
+    def stand_delete(self, key, tomb=True):
+        """removes photo and record, held or live, and leaves a marker so that nothing waiting can bring them back"""
+        folder, jpg, js = self._paths(key)
         with self.lock:
-            for path in (jpg, js):
+            for path in (jpg, js, self._held(jpg), self._held(js)):
                 try:
                     os.remove(path)
                 except OSError:
                     pass
+            if tomb and hk_today() <= QI_UNTIL:
+                os.makedirs(folder, exist_ok=True)
+                with open(self._tomb(jpg), "w") as f:
+                    f.write("deleted by the visitor\n")
 
     def limited(self, ip):
+        """over the limit? Only answers of 'not found' are counted (miss), so a phone reading its own page is never slowed."""
+        now = time.time()
+        with self.lock:
+            start, n = self.hits.get(ip, (now, 0))
+            return now - start <= 60 and n > CLOUD_RATE
+
+    def miss(self, ip):
         now = time.time()
         with self.lock:
             start, n = self.hits.get(ip, (now, 0))
             if now - start > 60:
                 start, n = now, 0
-            self.hits[ip] = (start, n + 1)
             if len(self.hits) > 5000:
                 self.hits.clear()
-            return n + 1 > CLOUD_RATE
+            self.hits[ip] = (start, n + 1)
 
 
 cloud = None
@@ -697,6 +801,36 @@ def lan_ip():
         return None
 
 
+_own = {"at": 0, "hosts": set()}
+
+
+def own_hosts():
+    """localhost and every address of this computer that a phone could use (refreshed each minute: the Wi-Fi may change)"""
+    now = time.time()
+    if now - _own["at"] > 60:
+        hosts = {"localhost", "127.0.0.1", "::1"}
+        try:
+            hosts.update(wifi_ips())
+        except Exception:
+            pass
+        for ip in (lan_ip(), os.environ.get("UC_PHONE_IP")):
+            if ip:
+                hosts.add(ip.lower())
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                s.connect(("10.255.255.255", 1))
+                hosts.add(s.getsockname()[0])
+        except OSError:
+            pass
+        try:
+            name = socket.gethostname().lower()
+            hosts.update({name, name if name.endswith(".local") else name + ".local"})
+        except OSError:
+            pass
+        _own.update(at=now, hosts=hosts)
+    return _own["hosts"]
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     # A phone keeps one connection and reuses it for every poll, instead of making a new one each time over the air.
     protocol_version = "HTTP/1.1"
@@ -713,6 +847,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def is_local(self):
         return self.client_address[0] in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+    def host_ok(self):
+        """The Host must be this computer (localhost or one of its own addresses) on this port: a page elsewhere that points a
+        name of its own at 127.0.0.1 (DNS rebinding) cannot reach the local-only routes (security review, 2 Dec)."""
+        h = (self.headers.get("Host") or "").strip().lower()
+        m = re.fullmatch(r"(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?", h)
+        if not m:
+            return False
+        name, port = m.group(1).strip("[]"), m.group(2)
+        if int(port or 80) != self.server.server_address[1]:
+            return False
+        return name in own_hosts()
+
+    def origin_ok(self):
+        """A write (POST, PUT, DELETE) that says where it comes from must come from this server's own pages."""
+        origin = self.headers.get("Origin")
+        if origin is None:
+            return True
+        return origin.strip().lower() == "http://" + (self.headers.get("Host") or "").strip().lower()
+
+    def guard(self, write):
+        if self.host_ok() and (not write or self.origin_ok()):
+            return True
+        try:                       # read a small body first, so the refused client gets the answer instead of a broken pipe
+            n = int(self.headers.get("Content-Length", "0"))
+            if 0 < n <= 65536:
+                self.rfile.read(n)
+        except (ValueError, OSError):
+            pass
+        self.close_connection = True
+        self.reply(403, {"error": "not available"})
+        return False
 
     def reply(self, status, data):
         if status >= 400 and self.command == "POST":
@@ -742,6 +908,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return data
 
     def do_GET(self):
+        if not self.guard(False):
+            return None
         url = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(url.query)
         code = query.get("c", [""])[0]
@@ -833,11 +1001,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_HEAD(self):
+        if not self.host_ok():
+            return self.reply(403, {"error": "not available"})
         if not self.is_local() and urllib.parse.urlparse(self.path).path not in PHONE_FILES:
             return self.reply(403, {"error": "not available"})
         return super().do_HEAD()
 
     def do_POST(self):
+        if not self.guard(True):
+            return None
         path = urllib.parse.urlparse(self.path)
         if path.path == "/api/phone":
             return self.post_phone()
@@ -847,7 +1019,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             query = urllib.parse.parse_qs(path.query)
             return self.post_photo(query.get("c", [""])[0], query.get("stem", [""])[0], "keep" in query)
         if path.path in ("/api/cloud/photo", "/api/cloud/record"):
-            return self.post_cloud(path.path.rsplit("/", 1)[1], urllib.parse.parse_qs(path.query).get("k", [""])[0])
+            q = urllib.parse.parse_qs(path.query)
+            return self.post_cloud(path.path.rsplit("/", 1)[1], q.get("k", [""])[0], q.get("hold", [""])[0] == "1")
         if path.path == "/api/cloud/switch":
             data = self.read_json()
             if data is None:
@@ -907,7 +1080,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def cloud_target(self, path):
+    def cloud_target(self, path, deleting=False):
         """/cloud/r/<key>[/photo] → (key, is_photo) or replies and returns None"""
         m = re.fullmatch(r"/cloud/r/([^/]+)(/photo)?", path)
         if not m:
@@ -922,10 +1095,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not KEY_RE.fullmatch(m.group(1)):
             self.cloud_reply(400, {"error": "bad key"})
             return None
-        if QI_UNTIL < time.strftime("%Y-%m-%d"):
+        if QI_UNTIL < hk_today() and not deleting:          # deleting is always allowed (it removes whatever is left)
             self.cloud_reply(410, {"error": "the record has been closed after the show"})
             return None
         return m.group(1), bool(m.group(2))
+
+    def cloud_miss(self, body):
+        """a 404 from the stand-in; only these count toward a phone's limit"""
+        if not self.is_local():
+            cloud.miss(self.client_address[0])
+        return self.cloud_reply(404, body)
 
     def cloud_get(self, path):
         t = self.cloud_target(path)
@@ -933,20 +1112,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return None
         key, is_photo = t
         status, rec = cloud.stand_get(key)
+        if status == 404:
+            return self.cloud_miss({"error": "none"})
         if status != 200:
-            return self.cloud_reply(status, {"error": "none" if status == 404 else "deleted after the show"})
+            return self.cloud_reply(status, {"error": "deleted after the show"})
         if not is_photo:
             return self.cloud_reply(200, rec)
         data = cloud.stand_photo(key)
         if data is None:
-            return self.cloud_reply(404, {"error": "none"})
+            return self.cloud_miss({"error": "none"})
         return self.cloud_reply(200, body=data, ctype="image/jpeg")
 
     def do_DELETE(self):
+        if not self.guard(True):
+            return None
         path = urllib.parse.urlparse(self.path).path
         if not path.startswith("/cloud/"):
             return self.reply(403 if not self.is_local() else 405, {"error": "not available"})
-        t = self.cloud_target(path)
+        t = self.cloud_target(path, deleting=True)
         if t is None:
             return None
         cloud.stand_delete(t[0])
@@ -956,6 +1139,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def do_PUT(self):
         """The stand-in, written the way cloud/worker.js is: this computer only, with the token when one is set."""
+        if not self.guard(True):
+            return None
         path = urllib.parse.urlparse(self.path).path
         if not self.is_local() or not path.startswith("/cloud/"):
             return self.cloud_reply(403, {"error": "not available"})
@@ -972,10 +1157,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         body = self.read_body(MAX_CLOUD_PHOTO if is_photo else MAX_CLOUD_RECORD)
         if body is None:
             return None
+        hold = self.headers.get("X-Qi-Hold") == "1"
         if is_photo:
             if not body.startswith(b"\xff\xd8\xff"):
                 return self.cloud_reply(415, {"error": "not a jpeg"})
-            cloud.stand_put(key, "photo", body)
+            st = cloud.stand_put(key, "photo", body, hold)
         else:
             try:
                 rec = clean_record(json.loads(body.decode("utf-8")))
@@ -983,8 +1169,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 rec = None
             if rec is None:
                 return self.cloud_reply(400, {"error": "bad record"})
-            cloud.stand_put(key, "record", rec)
-        return self.cloud_reply(200, {"ok": True})
+            st = cloud.stand_put(key, "record", rec, hold)
+        if st == 410:
+            return self.cloud_reply(410, {"error": "deleted by the visitor"})
+        if st == 409:
+            return self.cloud_reply(409, {"error": "already kept; not rewritten"})
+        return self.cloud_reply(200, {"ok": True, "held": st == 202})
 
     def read_body(self, limit):
         try:
@@ -996,7 +1186,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
-    def post_cloud(self, kind, key):
+    def post_cloud(self, kind, key, hold=False):
         """Screens only: the Aurascope's photo or record for one visitor, queued for the cloud (or kept by the stand-in)."""
         if not KEY_RE.fullmatch(key or ""):
             return self.cloud_reply(400, {"error": "bad key"})
@@ -1007,7 +1197,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             data = clean_photo(body)
             if data is None:
                 return self.cloud_reply(415 if not body.startswith(b"\xff\xd8\xff") else 413, {"error": "not a usable jpeg"})
-            return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "photo", data)})
+            return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "photo", data, hold)})
         body = self.read_body(MAX_CLOUD_RECORD)
         if body is None:
             return None
@@ -1017,7 +1207,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             rec = None
         if rec is None:
             return self.cloud_reply(400, {"error": "bad record"})
-        return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "record", rec)})
+        return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "record", rec, hold)})
 
     def post_photo(self, code, stem, keep):
         """Screens only: the picture taken at the shutter."""

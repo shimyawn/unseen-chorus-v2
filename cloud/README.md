@@ -25,8 +25,10 @@ You do the account steps yourself. Nothing here signs you up for anything.
    Leave *Public access* **off** (it is off by default). Nobody can list or open the bucket; only the Worker can.
 
 4. **Make the bucket forget by itself.** Open the bucket → *Settings* → *Object lifecycle rules* → *Add rule*:
-   name `after the show`, apply to *all objects*, *Delete objects* after **45 days**. (The Worker already refuses everything after
-   18 Jan 2027; this rule removes the files themselves even if you forget.)
+   name `after the show`, apply to *all objects*, *Delete objects* after **31 days**. Why 31: the last day of the show is 18 Dec and
+   the notice promises everything is gone on 18 Jan 2027, so an object made on the last day must not outlive that by more than
+   a day. (The Worker also deletes everything itself once 18 Jan has passed — its hourly sweep, `[triggers]` in `wrangler.toml` —
+   and photos of visitors who never scanned their QR after 30 minutes. This rule is the belt to those braces.)
 
 5. **Get the tools and log in.** In Terminal:
    ```
@@ -58,6 +60,7 @@ You do the account steps yourself. Nothing here signs you up for anything.
    ```
    QI_CLOUD_URL=https://qi-record.<your-account>.workers.dev QI_CLOUD_TOKEN=<the token> python3 scripts/serve.py 8080
    ```
+   The address must start with `https://`: the server refuses to send the token anywhere else.
    The server says *Visitors' records go to the record service (…)*. If it says *kept on this computer*, the URL was not set.
 
 10. **Tell the phones.** In `admin.html` → *CLOUD RECORD*: put the visitor page (`https://shimhayeon.com/qi/`) and the record
@@ -69,8 +72,11 @@ You do the account steps yourself. Nothing here signs you up for anything.
 
 ## A real rate limit (recommended)
 The Worker slows down an address that asks too often, but only inside one Cloudflare machine. For a real limit:
-Cloudflare dashboard → your account → *Security* → *WAF* → *Rate limiting rules* → *Create rule*: if the URI path starts with `/r/`,
-more than **60 requests per 10 seconds** from one IP → *Block* for 1 minute. (Available on the free plan, one rule.)
+Cloudflare dashboard → your account → *Security* → *WAF* → *Rate limiting rules* → *Create rule*: if the URI path starts with `/r/`
+**and the request method is GET or DELETE**, more than **60 requests per 10 seconds** from one IP → *Block* for 1 minute.
+(Available on the free plan, one rule.) **It must not match PUT**: at the venue the exhibition computer and many phones may share
+one internet address, and a rule that counts the computer's uploads would block them. The Worker itself never slows down a
+request that carries the write token, and only counts answers of *not found* toward its own limit.
 
 ## Cost
 Free tier (Dec 2026, check the Cloudflare pricing page): Workers 100,000 requests a day; R2 10 GB stored, 1 million writes and
@@ -90,12 +96,24 @@ Records close by themselves on `QI_UNTIL` (18 Jan 2027) and the lifecycle rule d
 3. On the exhibition computer: delete `data/cloud/` and `data/cloud-queue/` if they exist.
 The exhibition's own record in `data/<day>/` keeps only 12 characters of each key's hash — it cannot open anything online.
 
+## What protects a record (2 Dec, after the security review)
+- **Held until scanned.** A visitor who came without their own QR (standing still, or the keypad) is uploaded *on hold*. Their
+  photo becomes theirs only when their phone opens the QR shown on screen within **30 minutes** (`QI_HOLD_MIN`); otherwise it is
+  deleted. Nobody can be left online without knowing it.
+- **Deleted stays deleted.** *Delete* leaves a marker; an upload still waiting on the exhibition computer can no longer bring the
+  record back.
+- **No rewriting later.** A record older than 30 minutes cannot be overwritten, so a photographed QR cannot be used at the
+  Aurascope to put someone else's photo on another person's page.
+- **Delete always works**, even after 18 Jan 2027.
+- **No birth date.** Only a clothes pass (`QI0`, a stem and a name) is stored. A birthday pass (`QI1`) holds the birth pillars,
+  which point back to one date, so it is never sent; the visitor's own link already has it.
+
 ## What is kept, exactly
 For each visitor, under a name made from a hash of their key (not the key):
 - one photo (at most 1080 px, re-saved so it has no camera or location metadata, ≤ 600 KB);
-- the record: day stem, the name they chose, their pass (what their own QR already holds), whether it came from clothes, who they
+- the record: day stem, the name they chose, a clothes pass if they had no birthday pass, whether it came from clothes, who they
   were read with and how their elements meet, whether they entered the world, the time, and the last day it is kept.
-Never a birthday, the three pillars beyond the pass, a face colour, video or voice.
+Never a birthday, a birthday pass or the pillars in it, a face colour, video or voice.
 
 ## Privacy notes for the notice
 - The key is 128 random bits, in the part of the link after `#`, which browsers never send to a web server. The Worker still sees

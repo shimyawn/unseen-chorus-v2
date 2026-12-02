@@ -136,6 +136,7 @@ def screens_post_and_phone_reads():
     assert st == 200, (st, b)
     st, j, h = S.json("GET", f"/cloud/r/{KEY}")
     assert st == 200 and j["stem"] == "壬" and j["photo"] is True and j["with"][0]["relation"] == "fed", j
+    assert "pass" not in j, "#2: a birthday pass (QI1) must never be kept: it gives back the birth date"
     assert h.get("Cache-Control") == "no-store" and "noindex" in h.get("X-Robots-Tag", "") and h.get("X-Content-Type-Options") == "nosniff"
     st, b, h = S.call("GET", f"/cloud/r/{KEY}/photo")
     assert st == 200 and h["Content-Type"] == "image/jpeg" and b[:3] == b"\xff\xd8\xff"
@@ -243,6 +244,111 @@ def local_record_keeps_a_hash_only():
 test("the exhibition's own record keeps 12 characters of the key's hash, never the key", local_record_keeps_a_hash_only)
 
 
+KEY3 = "HoLdHoLdHoLdHoLdHoLd_1"
+KEY4 = "HoLdHoLdHoLdHoLdHoLd_2"
+
+
+def stand_paths(key):
+    import hashlib
+    h = hashlib.sha256(key.encode()).hexdigest()
+    return os.path.join(data, "cloud", h[:2], h)
+
+
+def held_until_scanned():
+    """#3: a visitor without their own QR is kept on hold; their phone's first read claims it; unclaimed, it goes"""
+    st, j, _ = S.json("POST", f"/api/cloud/record?k={KEY3}&hold=1", {"stem": "庚", "name": "Anonymous 1", "pass": "QI0-6-Anonymous%201", "byClothes": True})
+    assert st == 200 and j["result"] == "held", j
+    st, j, _ = S.call("POST", f"/api/cloud/photo?k={KEY3}&hold=1", jpeg(), {"Content-Type": "image/jpeg"})
+    base = stand_paths(KEY3)
+    assert os.path.exists(base + ".hold.json") and os.path.exists(base + ".hold.jpg") and not os.path.exists(base + ".json")
+    st, j, _ = S.json("GET", f"/cloud/r/{KEY3}", host=LAN or "127.0.0.1")
+    assert st == 200 and j["name"] == "Anonymous 1" and j["photo"] is True and j["pass"] == "QI0-6-Anonymous%201", (st, j)
+    assert os.path.exists(base + ".json") and not os.path.exists(base + ".hold.json")
+    # claimed: a later held write is a live write
+    st, j, _ = S.json("POST", f"/api/cloud/record?k={KEY3}&hold=1", {"stem": "庚", "name": "Anonymous 1", "entered": True})
+    assert j["result"] == "stored", j
+    # never scanned: an old hold is deleted on read
+    S.json("POST", f"/api/cloud/record?k={KEY4}&hold=1", {"stem": "甲"})
+    b4 = stand_paths(KEY4)
+    old = time.time() - 31 * 60
+    os.utime(b4 + ".hold.json", (old, old))
+    assert S.call("GET", f"/cloud/r/{KEY4}")[0] == 404 and not os.path.exists(b4 + ".hold.json")
+
+
+test("#3 a visitor without their own QR is held until their phone opens it; unclaimed, it is deleted", held_until_scanned)
+
+
+def deleted_stays_deleted():
+    """#5: a queued or late upload cannot bring a deleted record back"""
+    S.json("POST", f"/api/cloud/record?k={KEY4}", {"stem": "甲", "name": "Hana"})
+    assert S.call("DELETE", f"/cloud/r/{KEY4}", host=LAN or "127.0.0.1")[0] == 200
+    assert S.json("POST", f"/api/cloud/record?k={KEY4}", {"stem": "甲", "entered": True})[1]["result"] == "deleted"
+    st, _, _ = S.call("POST", f"/api/cloud/photo?k={KEY4}", jpeg(), {"Content-Type": "image/jpeg"})
+    assert S.call("GET", f"/cloud/r/{KEY4}")[0] == 404 and S.call("GET", f"/cloud/r/{KEY4}/photo")[0] == 404
+
+
+test("#5 a deleted record cannot come back", deleted_stays_deleted)
+
+
+def old_record_not_rewritten():
+    """#7: a leaked key cannot put someone else on another person's page"""
+    K = "ReWrItEReWrItEReWrItE1"
+    S.json("POST", f"/api/cloud/record?k={K}", {"stem": "甲", "name": "Hana"})
+    assert S.json("POST", f"/api/cloud/record?k={K}", {"stem": "甲", "name": "Hana", "entered": True})[1]["result"] == "stored"
+    old = time.time() - 31 * 60
+    os.utime(stand_paths(K) + ".json", (old, old))
+    assert S.json("POST", f"/api/cloud/record?k={K}", {"stem": "庚", "name": "Mallory"})[1]["result"] == "kept"
+    assert S.json("GET", f"/cloud/r/{K}")[1]["name"] == "Hana"
+
+
+test("#7 a record older than 30 minutes is not rewritten", old_record_not_rewritten)
+
+
+def only_misses_count():
+    """#9: a phone reading its own record over and over is never slowed; guessing is"""
+    if not LAN:
+        print("      (skipped: no non-loopback address on this machine)")
+        return
+    K = "ReAdOwNReAdOwNReAdOwN1"
+    S.json("POST", f"/api/cloud/record?k={K}", {"stem": "庚"})
+    for _ in range(140):
+        st = S.call("GET", f"/cloud/r/{K}", host=LAN)[0]
+    assert st == 200, st
+    for i in range(125):
+        st = S.call("GET", f"/cloud/r/NoSuchKeyNoSuchKey{i:04d}", host=LAN)[0]
+    assert st == 429, st
+
+
+
+
+def foreign_origin_and_host_refused():
+    """#11: a page elsewhere cannot write to this server, and a name pointed at it (DNS rebinding) is refused"""
+    st, _, _ = S.call("POST", "/api/cloud/switch", b'{"on":false}', {"Content-Type": "text/plain", "Origin": "https://evil.example"})
+    assert st == 403, st
+    st, _, _ = S.call("POST", f"/api/cloud/record?k={KEY}", '{"stem":"甲"}'.encode(), {"Content-Type": "text/plain", "Origin": "null"})
+    assert st == 403, st
+    assert S.json("GET", "/api/cloud/status")[1]["on"] is True
+    st, _, _ = S.call("GET", "/api/cloud/status", headers={"Host": f"evil.example:{S.port}"})
+    assert st == 403, st
+    st, _, _ = S.call("GET", "/api/cloud/status", headers={"Host": f"127.0.0.1:{S.port + 1}"})
+    assert st == 403, st
+    # the screens' own pages, and a phone on the same Wi-Fi, still work
+    st, _, _ = S.call("POST", "/api/cloud/switch", b'{"on":true}', {"Content-Type": "application/json", "Origin": f"http://localhost:{S.port}", "Host": f"localhost:{S.port}"})
+    assert st == 200, st
+    if LAN:
+        S.json("POST", f"/api/cloud/record?k={KEY3}", {"stem": "庚"})
+        st, _, _ = S.call("GET", f"/cloud/r/{KEY3}", headers={"Origin": f"http://{LAN}:{S.port}"}, host=LAN)
+        assert st == 200, st
+        st, _, _ = S.call("DELETE", f"/cloud/r/{KEY3}", headers={"Origin": f"http://{LAN}:{S.port}"}, host=LAN)
+        assert st == 200, st
+        st, _, _ = S.call("DELETE", f"/cloud/r/{KEY3}", headers={"Origin": "https://evil.example"}, host=LAN)
+        assert st == 403, st
+
+
+test("#11 a foreign Origin or Host is refused; the screens and a phone on the Wi-Fi still work", foreign_origin_and_host_refused)
+test("#9 only answers of 'not found' count toward a phone's limit", only_misses_count)
+
+
 def switch_off():
     st, j, _ = S.json("POST", "/api/cloud/switch", {"on": False})
     assert st == 200 and j["on"] is False
@@ -260,7 +366,7 @@ logs.append(S.stop())
 def queue_survives_restart():
     d = tempfile.mkdtemp()
     dead = free_port()      # nothing listens here: the venue's internet is down
-    env = {"QI_CLOUD_URL": f"http://127.0.0.1:{dead}", "QI_CLOUD_TOKEN": TOKEN}
+    env = {"QI_CLOUD_URL": f"http://127.0.0.1:{dead}", "QI_CLOUD_TOKEN": TOKEN, "QI_CLOUD_ALLOW_HTTP": "1"}
     A = Server(d, env)
     try:
         assert A.json("POST", f"/api/cloud/record?k={KEY}", {"stem": "壬", "name": "Hana"})[1]["result"] == "queued"
@@ -276,9 +382,12 @@ def queue_survives_restart():
     # the service comes back: a fake one that remembers what it was given
     got = []
 
+    agents = []
+
     class Fake(http.server.BaseHTTPRequestHandler):
         def do_PUT(self):
             n = int(self.headers.get("Content-Length", 0))
+            agents.append(self.headers.get("User-Agent"))
             got.append((self.path, self.headers.get("Authorization"), self.headers.get("Content-Type"), self.rfile.read(n)))
             self.send_response(200)
             self.send_header("Content-Length", "2")
@@ -290,7 +399,7 @@ def queue_survives_restart():
 
     fake = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
     threading.Thread(target=fake.serve_forever, daemon=True).start()
-    B = Server(d, {"QI_CLOUD_URL": f"http://127.0.0.1:{fake.server_address[1]}", "QI_CLOUD_TOKEN": TOKEN})
+    B = Server(d, {"QI_CLOUD_URL": f"http://127.0.0.1:{fake.server_address[1]}", "QI_CLOUD_TOKEN": TOKEN, "QI_CLOUD_ALLOW_HTTP": "1"})
     try:
         for _ in range(60):
             if B.json("GET", "/api/cloud/status")[1]["queue"] == 0:
@@ -302,6 +411,7 @@ def queue_survives_restart():
         assert all(a == "Bearer " + TOKEN for _, a, _, _ in got)
         rec = json.loads([b for p, _, _, b in got if p == f"/r/{KEY}"][0])
         assert rec["entered"] is True and rec["name"] == "Hana", rec
+        assert set(agents) == {"qi-record-pc/1"}, agents
     finally:
         logs.append(B.stop())
         fake.shutdown()
@@ -313,37 +423,106 @@ def queue_survives_restart():
 test("offline, the queue waits on disk, survives a restart, and goes out when the service is back", queue_survives_restart)
 
 
-def refused_jobs_are_dropped():
-    d = tempfile.mkdtemp()
-
-    class No(http.server.BaseHTTPRequestHandler):
+def answering(code, seen=None):
+    """a fake record service that answers every PUT with this code"""
+    class H(http.server.BaseHTTPRequestHandler):
         def do_PUT(self):
             self.rfile.read(int(self.headers.get("Content-Length", 0)))
-            self.send_response(401)
+            if seen is not None:
+                seen.append(dict(self.headers))
+            self.send_response(code)
             self.send_header("Content-Length", "0")
             self.end_headers()
 
         def log_message(self, *a):
             pass
-
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), No)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    C = Server(d, {"QI_CLOUD_URL": f"http://127.0.0.1:{srv.server_address[1]}", "QI_CLOUD_TOKEN": "wrong" * 8})
+    return srv
+
+
+def wait_status(T, cond, n=60):
+    s = None
+    for _ in range(n):
+        s = T.json("GET", "/api/cloud/status")[1]
+        if cond(s):
+            return s
+        time.sleep(.1)
+    return s
+
+
+def refused_jobs_are_dropped():
+    d = tempfile.mkdtemp()
+    srv = answering(409)
+    C = Server(d, {"QI_CLOUD_URL": f"http://127.0.0.1:{srv.server_address[1]}", "QI_CLOUD_TOKEN": TOKEN, "QI_CLOUD_ALLOW_HTTP": "1"})
     try:
         C.json("POST", f"/api/cloud/record?k={KEY}", {"stem": "甲"})
-        for _ in range(50):
-            s = C.json("GET", "/api/cloud/status")[1]
-            if s["queue"] == 0:
-                break
-            time.sleep(.1)
-        assert s["queue"] == 0 and s["dropped"] == 1 and "401" in s["lastError"], s
+        s = wait_status(C, lambda s: s["queue"] == 0)
+        assert s["queue"] == 0 and s["dropped"] == 1 and s["droppedCodes"] == {"409": 1} and "409" in s["lastError"], s
     finally:
         logs.append(C.stop())
         srv.shutdown()
         shutil.rmtree(d, ignore_errors=True)
 
 
-test("a job the service refuses for good is dropped, not retried forever", refused_jobs_are_dropped)
+def forbidden_is_kept_and_retried():
+    """#8: a wrong token or a Cloudflare rule (401/403) must not lose the day's records"""
+    d = tempfile.mkdtemp()
+    seen = []
+    srv = answering(403, seen)
+    C = Server(d, {"QI_CLOUD_URL": f"http://127.0.0.1:{srv.server_address[1]}", "QI_CLOUD_TOKEN": TOKEN, "QI_CLOUD_ALLOW_HTTP": "1"})
+    try:
+        C.json("POST", f"/api/cloud/record?k={KEY}", {"stem": "甲"})
+        s = wait_status(C, lambda s: s["lastError"] and "403" in s["lastError"])
+        time.sleep(.5)
+        s = C.json("GET", "/api/cloud/status")[1]
+        assert s["queue"] == 1 and s["dropped"] == 0 and "403" in s["lastError"], s
+        assert seen and seen[0].get("User-Agent") == "qi-record-pc/1", seen
+    finally:
+        logs.append(C.stop())
+        srv.shutdown()
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def http_service_refused():
+    """#12: the token and keys never travel in the clear"""
+    d = tempfile.mkdtemp()
+    C = Server(d, {"QI_CLOUD_URL": "http://example.com", "QI_CLOUD_TOKEN": TOKEN})
+    try:
+        assert C.json("POST", f"/api/cloud/record?k={KEY}", {"stem": "甲"})[1]["result"] == "queued"
+        time.sleep(.4)
+        s = C.json("GET", "/api/cloud/status")[1]
+        assert s["urlError"] and "https" in s["urlError"] and s["queue"] == 1 and s["sent"] == 0, s
+    finally:
+        logs.append(C.stop())
+        shutil.rmtree(d, ignore_errors=True)
+
+
+test("a job the service refuses for good (409) is dropped and counted, not retried forever", refused_jobs_are_dropped)
+test("#8 a 403 (wrong token, a Cloudflare rule) is kept and tried again; the computer says who it is", forbidden_is_kept_and_retried)
+test("#12 a record service that is not https:// gets nothing", http_service_refused)
+
+
+
+def after_the_last_day():
+    """#10: once QI_UNTIL has passed, the stand-in and the queue are wiped at start; a visitor can still delete"""
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, "cloud", "ab"))
+    os.makedirs(os.path.join(d, "cloud-queue"))
+    for f in (os.path.join(d, "cloud", "ab", "ab00.json"), os.path.join(d, "cloud-queue", "x.job")):
+        with open(f, "w") as fh:
+            fh.write("{}")
+    C = Server(d, {"QI_UNTIL": "2000-01-01"})
+    try:
+        assert not os.path.exists(os.path.join(d, "cloud", "ab", "ab00.json")) and not os.path.exists(os.path.join(d, "cloud-queue", "x.job"))
+        assert C.call("GET", f"/cloud/r/{KEY}")[0] == 410
+        assert C.call("DELETE", f"/cloud/r/{KEY}")[0] == 200
+    finally:
+        logs.append(C.stop())
+        shutil.rmtree(d, ignore_errors=True)
+
+
+test("#10 after the last day the computer's copies are wiped at start, and delete still answers", after_the_last_day)
 
 
 def key_never_named_or_logged():

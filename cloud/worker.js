@@ -8,7 +8,18 @@
 //   PUT    /r/<key>         application/json ≤ 8 KB, same token                           (exhibition computer only)
 //   GET    /r/<key>         → the record + photo: true/false, or 404
 //   GET    /r/<key>/photo   → the photo
-//   DELETE /r/<key>         → removes photo and record at once
+//   DELETE /r/<key>         → removes photo and record at once, and leaves a tombstone so nothing can bring them back
+//
+// After the security review (2 Dec):
+//   - HOLD: a PUT with `X-Qi-Hold: 1` (a visitor who did not arrive with their own QR) is kept under h/<hash>. The first GET within
+//     QI_HOLD_MIN minutes (default 30) CLAIMS it: it moves to the live names. Unclaimed holds are deleted (on read, and hourly by
+//     scheduled()). So a visitor who walks off without scanning leaves nothing behind for more than half an hour.
+//   - TOMBSTONE: DELETE writes t/<hash>; any later PUT for that hash answers 410 (a queued upload cannot bring a record back).
+//   - REWRITE: a live object older than REWRITE_MIN (30) minutes cannot be overwritten (409): a leaked key cannot be used to put
+//     someone else's photo on another person's page.
+//   - only QI0 passes are kept: a QI1 pass holds the birth pillars, which give back the birth date.
+//   - a valid token skips the rate limit; only 404 answers count toward it. DELETE is allowed even after QI_UNTIL.
+//   - days are Hong Kong days (UTC+8). scheduled() deletes everything once QI_UNTIL has passed.
 //
 // env: REC (R2 bucket), QI_CLOUD_TOKEN (secret), QI_ORIGIN (comma list of page origins allowed by CORS), QI_UNTIL (YYYY-MM-DD:
 // after this day nothing is written or read; an R2 lifecycle rule deletes the objects themselves — cloud/README.md).
@@ -23,6 +34,7 @@ export const MAX_PHOTO = 600 * 1024, MAX_RECORD = 8 * 1024;
 export const RELATIONS = new Set(['feeds', 'fed', 'sharpens', 'sharpened', 'twin', 'union', 'wake', 'signature']);
 const DEFAULT_UNTIL = '2027-01-18';
 const RATE_WINDOW = 60_000, RATE_MAX = 120;
+export const REWRITE_MIN = 30;
 const hits = new Map();   // ip -> [window start, count]
 
 const BASE_HEADERS = {
@@ -33,7 +45,10 @@ const BASE_HEADERS = {
   'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+// a Hong Kong day (UTC+8), so the last day ends at midnight in Hong Kong, not at 08:00
+export const today = (now = Date.now()) => new Date(now + 8 * 3600_000).toISOString().slice(0, 10);
+const holdMin = env => { const n = Number(env.QI_HOLD_MIN); return Number.isFinite(n) && n > 0 ? n : 30; };
+const uploadedMs = o => { const u = o && o.uploaded; return u instanceof Date ? u.getTime() : (u ? Date.parse(u) : 0); };
 const enc = new TextEncoder();
 
 /** a short text: no control characters, no angle brackets, at most n characters */
@@ -47,7 +62,9 @@ export function cleanRecord(d, until = DEFAULT_UNTIL) {
   const at = text(d.at, 40); if (at && !Number.isNaN(Date.parse(at))) out.at = at;
   if (typeof d.stem === 'string' && d.stem.length === 1 && STEMS.includes(d.stem)) out.stem = d.stem;
   const name = text(d.name, 24); if (name) out.name = name;
-  if (typeof d.pass === 'string' && /^QI[01]-[0-9A-Za-z%._~-]{1,180}$/.test(d.pass)) out.pass = d.pass;
+  // only a clothes pass (QI0: a stem and a name) is kept. A QI1 pass carries the year, month and day pillars and the solar term,
+  // which point back to one birth date (security review, 2 Dec): the visitor's phone already holds it in their own link.
+  if (typeof d.pass === 'string' && /^QI0-[0-9A-Za-z%._~-]{1,180}$/.test(d.pass)) out.pass = d.pass;
   if (typeof d.byClothes === 'boolean') out.byClothes = d.byClothes;
   if (Array.isArray(d.with)) {
     const w = d.with.slice(0, 3).map(x => {
@@ -87,10 +104,12 @@ function reply(status, body, extra = {}, cors = null) {
   return new Response(body, { status, headers: h });
 }
 
-function limited(ip, now = Date.now()) {
+/** is this address over the limit? (only 404 answers are counted, by miss()) */
+function limited(ip, now = Date.now()) { const e = hits.get(ip); return !!e && now - e[0] <= RATE_WINDOW && e[1] > RATE_MAX; }
+function miss(ip, now = Date.now()) {
   const e = hits.get(ip);
-  if (!e || now - e[0] > RATE_WINDOW) { hits.set(ip, [now, 1]); if (hits.size > 5000) hits.clear(); return false; }
-  e[1]++; return e[1] > RATE_MAX;
+  if (!e || now - e[0] > RATE_WINDOW) { if (hits.size > 5000) hits.clear(); hits.set(ip, [now, 1]); return; }
+  e[1]++;
 }
 
 async function readLimited(req, max) {
@@ -100,7 +119,33 @@ async function readLimited(req, max) {
   return buf.byteLength > max ? null : buf;
 }
 
+/** the first read of a held upload within the hold time makes it live; an older hold is deleted */
+async function claim(env, h, mins, now = Date.now()) {
+  for (const [held, live] of [[`h/${h}.jpg`, `p/${h}.jpg`], [`h/${h}.json`, `r/${h}.json`]]) {
+    const o = await env.REC.get(held); if (!o) continue;
+    if (now - uploadedMs(o) > mins * 60_000) { await env.REC.delete(held); continue; }
+    const bytes = new Uint8Array(await new Response(o.body).arrayBuffer());
+    await env.REC.put(live, bytes, { httpMetadata: o.httpMetadata, customMetadata: o.customMetadata }); await env.REC.delete(held);
+  }
+}
+
+/** hourly (wrangler.toml [triggers]): unclaimed holds older than the hold time go; after the last day, everything goes */
+export async function sweep(env, now = Date.now()) {
+  const until = isDate(env.QI_UNTIL) ? env.QI_UNTIL : DEFAULT_UNTIL, all = today(now) > until, mins = holdMin(env); let removed = 0;
+  for (const prefix of all ? ['p/', 'r/', 'h/', 't/'] : ['h/']) {
+    let cursor;
+    do {
+      const page = await env.REC.list({ prefix, cursor }); cursor = page.truncated ? page.cursor : undefined;
+      const old = page.objects.filter(o => all || now - uploadedMs(o) > mins * 60_000).map(o => o.key);
+      if (old.length) { await env.REC.delete(old); removed += old.length; }
+    } while (cursor);
+  }
+  return removed;
+}
+
 export default {
+  async scheduled(_event, env, ctx) { ctx.waitUntil(sweep(env)); },
+
   async fetch(req, env) {
     const url = new URL(req.url), origin = req.headers.get('Origin'), allowed = origins(env);
     let cors = null;
@@ -110,57 +155,65 @@ export default {
       return reply(204, null, { 'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' }, cors);
     }
     const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
-    if (limited(ip)) return reply(429, { error: 'too many requests' }, { 'Retry-After': '60' }, cors);
+    const auth = req.headers.get('Authorization') || '', token = String(env.QI_CLOUD_TOKEN || '');
+    const authed = token.length >= 16 && auth.startsWith('Bearer ') && sameText(auth.slice(7), token);
+    if (!authed && limited(ip)) return reply(429, { error: 'too many requests' }, { 'Retry-After': '60' }, cors);
+    const notFound = body => { miss(ip); return reply(404, body, {}, cors); };
 
     const m = /^\/r\/([^/]+)(\/photo)?$/.exec(url.pathname);
-    if (!m) return reply(404, { error: 'not found' }, {}, cors);
+    if (!m) return notFound({ error: 'not found' });
     const key = m[1], isPhoto = !!m[2];
     if (!KEY_RE.test(key)) return reply(400, { error: 'bad key' }, {}, cors);
 
-    const until = isDate(env.QI_UNTIL) ? env.QI_UNTIL : DEFAULT_UNTIL;
-    if (today() > until) return reply(410, { error: 'the record has been closed after the show' }, {}, cors);
+    const until = isDate(env.QI_UNTIL) ? env.QI_UNTIL : DEFAULT_UNTIL, closed = today() > until;
+    const h = await sha256hex(key), pk = `p/${h}.jpg`, rk = `r/${h}.json`, hpk = `h/${h}.jpg`, hrk = `h/${h}.json`, tk = `t/${h}`;
 
-    const h = await sha256hex(key), pk = `p/${h}.jpg`, rk = `r/${h}.json`;
+    // DELETE is always allowed, even after the last day: a visitor can always remove what is theirs
+    if (req.method === 'DELETE') {
+      await env.REC.delete(isPhoto ? [pk, hpk] : [pk, rk, hpk, hrk]);
+      if (!isPhoto && !closed) await env.REC.put(tk, '1', { customMetadata: { until } });   // nothing can bring it back
+      return reply(200, { ok: true }, {}, cors);
+    }
+    if (closed) return reply(410, { error: 'the record has been closed after the show' }, {}, cors);
 
     if (req.method === 'PUT') {
-      const auth = req.headers.get('Authorization') || '', token = String(env.QI_CLOUD_TOKEN || '');
       if (token.length < 16) return reply(503, { error: 'not configured' }, {}, cors);
-      if (!auth.startsWith('Bearer ') || !sameText(auth.slice(7), token)) return reply(401, { error: 'not allowed' }, {}, cors);
+      if (!authed) return reply(401, { error: 'not allowed' }, {}, cors);
+      if (await env.REC.head(tk)) return reply(410, { error: 'deleted by the visitor' }, {}, cors);
+      const live = isPhoto ? pk : rk, held = isPhoto ? hpk : hrk, cur = await env.REC.head(live);
+      if (cur && Date.now() - uploadedMs(cur) > REWRITE_MIN * 60_000) return reply(409, { error: 'already kept; not rewritten' }, {}, cors);
+      // a hold for a visitor whose record is already live (claimed) is a live write
+      const target = req.headers.get('X-Qi-Hold') === '1' && !cur && !(await env.REC.head(isPhoto ? rk : pk)) ? held : live;
       if (isPhoto) {
         const buf = await readLimited(req, MAX_PHOTO);
         if (!buf) return reply(413, { error: 'too large' }, {}, cors);
         if (buf.byteLength < 4 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return reply(415, { error: 'not a jpeg' }, {}, cors);
-        await env.REC.put(pk, buf, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { until } });
-        return reply(200, { ok: true }, {}, cors);
+        await env.REC.put(target, buf, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { until } });
+        return reply(200, { ok: true, held: target === held }, {}, cors);
       }
       const buf = await readLimited(req, MAX_RECORD);
       if (!buf) return reply(413, { error: 'too large' }, {}, cors);
       let data; try { data = JSON.parse(new TextDecoder().decode(buf)); } catch (_) { return reply(400, { error: 'bad json' }, {}, cors); }
       const rec = cleanRecord(data, until);
       if (!rec) return reply(400, { error: 'bad record' }, {}, cors);
-      await env.REC.put(rk, JSON.stringify(rec), { httpMetadata: { contentType: 'application/json' }, customMetadata: { until: rec.until } });
-      return reply(200, { ok: true }, {}, cors);
+      await env.REC.put(target, JSON.stringify(rec), { httpMetadata: { contentType: 'application/json' }, customMetadata: { until: rec.until } });
+      return reply(200, { ok: true, held: target === held }, {}, cors);
     }
 
     if (req.method === 'GET') {
+      await claim(env, h, holdMin(env));
       if (isPhoto) {
         const o = await env.REC.get(pk);
-        if (!o) return reply(404, { error: 'none' }, {}, cors);
+        if (!o) return notFound({ error: 'none' });
         if ((o.customMetadata?.until || until) < today()) { await env.REC.delete([pk, rk]); return reply(410, { error: 'deleted after the show' }, {}, cors); }
         return reply(200, o.body, { 'Content-Type': 'image/jpeg' }, cors);
       }
       const [o, p] = await Promise.all([env.REC.get(rk), env.REC.head(pk)]);
-      if (!o && !p) return reply(404, { error: 'none' }, {}, cors);
+      if (!o && !p) return notFound({ error: 'none' });
       let rec = { v: 1 };
       if (o) { try { rec = await o.json(); } catch (_) { rec = { v: 1 }; } }
       if ((rec.until || until) < today()) { await env.REC.delete([pk, rk]); return reply(410, { error: 'deleted after the show' }, {}, cors); }
       return reply(200, { ...rec, photo: !!p }, {}, cors);
-    }
-
-    if (req.method === 'DELETE') {
-      if (isPhoto) { await env.REC.delete(pk); return reply(200, { ok: true }, {}, cors); }
-      await env.REC.delete([pk, rk]);
-      return reply(200, { ok: true }, {}, cors);
     }
 
     return reply(405, { error: 'method not allowed' }, { Allow: 'GET, PUT, DELETE, OPTIONS' }, cors);
