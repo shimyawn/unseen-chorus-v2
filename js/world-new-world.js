@@ -444,7 +444,7 @@ function drawWelcome(g, t) {
   const cy = w.big ? 430 : 150, s = w.big ? 1 : .8, name = (w.name || '').trim();
   dotE(g, [44, 30, 96], UW / 2, cy + 40 * s, 820 * s, 170 * s, .8 * k, .2);   // a soft paper glow behind the words
   g.globalAlpha = k; g.fillStyle = INK(); g.textAlign = 'center';
-  g.font = `italic ${Math.round(64 * s)}px "Instrument Serif"`; g.fillText(name ? `${name}, your aura is in the world.` : 'A new aura is in the world.', UW / 2, cy);
+  g.font = `italic ${Math.round(64 * s)}px "Instrument Serif"`; g.fillText(name && !/^Aura of /.test(name) ? `${name}, your aura is in the world.` : name ? `A new ${name.replace(/^Aura of (the )?/, (m, t) => t ? 'aura of the ' : 'aura of ')} is in the world.` : 'A new aura is in the world.', UW / 2, cy);
   g.globalAlpha = k * win(e, .8, L, .7); g.font = `italic ${Math.round(42 * s)}px "Instrument Serif"`; g.fillText((ROLE[w.day] || {}).en || 'Look into the auras around you — meet one.', UW / 2, cy + 62 * s);
   g.globalAlpha = k * win(e, 1.6, L, .7); g.font = `500 ${Math.round(28 * s)}px "IBM Plex Mono"`; g.fillText('COME BACK WITH A FRIEND · STAND TOGETHER AT THE AURASCOPE', UW / 2, cy + 112 * s);
   g.textAlign = 'left'; g.globalAlpha = 1;

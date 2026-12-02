@@ -377,12 +377,13 @@ function relSentence(mine, w){ const their = w.stem, n = w.name || t('someone'),
   if (!k){ const o = SAJU.stemRelation(mine, their); k = o.type === '合' ? 'fuse' : o.type === '沖' ? 'clash' : o.type === '比和' ? 'twin' : o.type === '生' ? (o.from === 'A' ? 'out' : 'in') : (o.from === 'A' ? 'cout' : 'cin'); }
   return L[k](a, n, b); }
 function renderVisit(){ const msg = $('vmsg'); msg.classList.remove('big');
+  const fn = document.querySelector('#vforget + [data-t="forgetNote"]'); if (fn) fn.hidden = deleted;   // QA: after a deletion the 'does not delete your photo' note is wrong
   if (deleted){ $('vrec').hidden = true; $('vdate').textContent = ''; msg.textContent = t('deleted'); msg.classList.add('big'); return; }
   if (recState !== 'ok' || !rec){ $('vrec').hidden = true; $('vdate').textContent = '';
     msg.textContent = recState === 'offline' ? t('offline') : recState === 'err' ? t('err') : recState === 'gone' ? t('gone') : recState === 'nocloud' ? t('nocloud') : t('none'); msg.classList.add('big'); return; }
   msg.textContent = ''; $('vrec').hidden = false; const P = decodeAny(view.pass) || {}, stem = STEMS.includes(rec.stem) ? rec.stem : P.stem, at = rec.at ? new Date(rec.at) : null;
   $('vdate').textContent = at && !isNaN(at) ? new Intl.DateTimeFormat(TAG(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Hong_Kong' }).format(at) : '';
-  $('vplace').textContent = t('place'); $('vtitle').textContent = `${t('auraOf')(SP[lang][stem])}${rec.name || P.name ? ' · ' + (rec.name || P.name) : ''}`;
+  $('vplace').textContent = t('place'); { const nm = /^Aura of /.test(rec.name || '') ? '' : (rec.name || P.name || ''); $('vtitle').textContent = `${t('auraOf')(SP[lang][stem])}${nm ? ' · ' + nm : ''}`; }   // a nameless visitor's record is named by the aura already
   $('vwith').innerHTML = ''; for (const w of (Array.isArray(rec.with) ? rec.with : []).slice(0, 3)){ const s = relSentence(stem, w); if (!s) continue; const li = document.createElement('li'), k = document.createElement('span'), p = document.createElement('span');
     k.className = 'cap'; k.textContent = t('readWith')(w.name || t('someone')); p.textContent = s; li.append(k, p); $('vwith').append(li); }   // textContent only: names come from other visitors
   $('ventered').textContent = rec.entered ? t('entered') : ''; $('vkept').textContent = t('kept'); $('vkept').hidden = !(rec.photo && /^QI0-/.test(view.pass)); $('vphoto').parentElement.hidden = !rec.photo; $('vsave').hidden = !rec.photo; }

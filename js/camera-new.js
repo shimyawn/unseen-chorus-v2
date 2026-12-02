@@ -165,7 +165,7 @@ const typedNames = new Map(); let phoneBase = null;
 // no name typed → a plain pseudonym, numbered through the day: "Anonymous 1", "Anonymous 2"… (Hayeon, 9 Nov 10:25). ?names=auto brings back
 // the automatic image names (traits.js autoName). The phone can still change it.
 const displayName = r => typedNames.get(r.code) || r.name || (!r.stem ? '' : CONFIG.autoNames ? autoName(r.stem, personaOf(r.motion), { shirt: shirtOf(r), key: r.code || String(r.id), lang: CONFIG.nameLang })
-  : `Anonymous ${r.anonNo || (r.anonNo = nextDayNumber(localStorage, new Date(), 'uc-anon-count'))}`);
+  : AURA_NAME[r.stem]);   // 2 Dec (QA, Hayeon: "고쳐 전부"): a nameless visitor is called by their aura, not "Anonymous 1"
 const shirtOf = r => { const p = personOf(r.id); return p && p.reading && p.reading.shirt ? p.reading.shirt : r.shirt || null; };
 if (q.get('names') !== '0'){
   phoneAddress().then(base => { phoneBase = base || (q.has('qrlocal') ? location.origin : null); });   // ?qrlocal: a QR to this computer itself, for testing without Wi-Fi
@@ -529,7 +529,12 @@ function sendPhoto(){
   if (!people.length) return;
   const k = Math.min(1, SHOT_MAX / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k), strip = Math.round(Math.max(w, h) * .06);
   shotCv.width = w; shotCv.height = h + strip; const s = shotCv.getContext('2d');
-  if (CONFIG.grade) s.filter = GRADE; s.drawImage(cv, 0, 0, w, h); s.filter = 'none'; s.fillStyle = '#F6F4EF'; s.fillRect(0, h, w, strip);
+  if (CONFIG.grade) s.filter = GRADE; s.drawImage(cv, 0, 0, w, h); s.filter = 'none';
+  // QA 2 Dec: only the people being read stay in the photo — anyone else in the frame is covered by paper, so a bystander never goes to a stranger's page
+  { const xs = people.map(r => { const p = personOf(r.id), G = p && geomOf(p); return G ? [G.cx - G.bw * 1.3, G.cx + G.bw * 1.3] : null; }).filter(Boolean);
+    if (xs.length){ const l = Math.max(0, Math.min(...xs.map(v => v[0])) * k), r2 = Math.min(w, Math.max(...xs.map(v => v[1])) * k);
+      s.fillStyle = 'rgba(246,244,239,.97)'; if (l > 0) s.fillRect(0, 0, l, h); if (r2 < w) s.fillRect(r2, 0, w - r2, h); } }
+  s.fillStyle = '#F6F4EF'; s.fillRect(0, h, w, strip);
   s.textBaseline = 'middle'; s.fillStyle = INK; s.font = `italic ${strip * .5}px "Instrument Serif", Georgia, serif`; s.fillText(people.map(r => displayName(r)).join('  ·  '), strip * .4, h + strip / 2);
   s.textAlign = 'right'; s.font = `500 ${strip * .26}px "IBM Plex Mono", "Qi Title", monospace`; s.fillText('氣色 · ' + people.map(r => STEM[r.stem].hanja).join(' '), w - strip * .4, h + strip / 2);
   const keep = CONFIG.keepPhotos ? '&keep=1' : '';
@@ -837,10 +842,11 @@ function keepQR(a){ const ss = flow.session.map(s => rec(s.id)).filter(r => r.st
 // right after the click: the photo, developing, beside the QR to keep it
 function drawPhoto(t, e){
   const ss = flow.session.map(s => rec(s.id)).filter(r => r.stem), x = X(), drop = ease(e / .7), dev = ease((e - .3) / 1.4);
-  const pw = (ss.length > 1 ? 400 : 470) * u, cx = x + pw * .55, cy = H - 470 * u + (1 - drop) * 300 * u;
+  // QA 2 Dec: the polaroid sits low and smaller, off the body; "Got you." beside it, not under it; the QR stays large enough to scan
+  const pw = (ss.length > 1 ? 300 : 330) * u, cx = x + pw * .55, cy = H - 330 * u + (1 - drop) * 300 * u;
   polaroid(cx, cy, pw, drop, -.05 + (1 - drop) * .12, ss.map(r => displayName(r)).join(' & '), dev);
-  voice(g, 'Got you.', x, Y(1020), 96 * u, ease((e - .5) / .5));
-  const qs = (ss.length > 1 ? 160 : 200) * u, qa = ease((e - .9) / .6);
+  voice(g, 'Got you.', x + pw * 1.2, Y(1560), 70 * u, ease((e - .5) / .5));
+  const qs = (ss.length > 1 ? 240 : 300) * u, qa = ease((e - .9) / .6);
   ss.forEach((r, i) => drawQRAt(r, W - 70 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, qa, 'YOUR QR'));
   mono(g, anyQR() ? 'scan within 30 min to keep your photo — or it is deleted' : 'your photo goes to your page — the one your QR opens', W - 90 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 19 * u, .7 * qa, 'right');
 }
@@ -899,7 +905,7 @@ function drawBlush(p, F, ts, out, faces){ const E = energiesOf(p.r), R0 = p.bw |
     if (k > .01 && flow.session.length === 1){ const x = X(), y = Y(1720); dot(g, names[n][1], x + 22 * u, y - 16 * u, 34 * u, k, .1); mono(g, `${n + 1} / ${names.length}`, x + 70 * u, y - 44 * u, 18 * u, .6 * k); voice(g, names[n][0], x + 68 * u, y, 54 * u, k); } } }
 // (27 Nov 15:03, Hayeon: "아우라바타가 태어나고 월드로 걸어가면") once the aura is whole, the Auravatar is born from the heart, stands beside its person, and hops off toward the world
 function auravatar(p, F, ts, out){ const st = flow.state; if (!['card', 'walk', 'cool'].includes(st) || out <= .01) return; const R0 = p.bw || 220 * u, side = CONFIG.worldSide === 'left' ? -1 : 1, hs = clamp(R0 * 1.7, 340 * u, 600 * u);
-  const hx = p.heart ? p.heart[0] : p.cx, hy = p.heart ? p.heart[1] : p.cy, born = st === 'card' ? clamp(flow.t / 1.3) : 1, sx = clamp(p.cx + side * R0 * 1.45, hs * .35, W - hs * .35), sy = Math.min(H - 430 * u, hy + R0 * 1.0);
+  const hx = p.heart ? p.heart[0] : p.cx, hy = p.heart ? p.heart[1] : p.cy, born = st === 'card' ? clamp(flow.t / 1.3) : 1, sx = clamp(p.cx + side * R0 * 1.45, hs * .65, W - hs * .65), sy = Math.min(H - 430 * u, hy + R0 * 1.0);
   if (st === 'card' && !p.r.bornFx){ p.r.bornFx = true; const pal = p.r.pal || paletteOf(p.r); for (let i = 0; i < 36; i++){ const an = Math.random() * TAU, v = (60 + Math.random() * 240) * u; sky.push({ x: hx, y: hy, vx: Math.cos(an) * v, vy: Math.sin(an) * v - 40 * u, life: 0, max: .8 + Math.random() * 1.1, c: pal[(Math.random() * pal.length) | 0], r: (3 + Math.random() * 5) * u, spark: true }); } }
   const e = ease(born), pop = born < 1 ? 1 + .25 * Math.sin(born * Math.PI) : 1; let x = lerp(hx, sx, e), y = lerp(hy + hs * .35, sy, e) - Math.sin(born * Math.PI) * R0 * .45, S = hs * (.15 + .85 * e) * pop, lean = 0, squash = 1, lift = 0, al = out;
   if (st === 'card' && born >= 1){ const w = flow.t - 1.3; lean = side * .1 * Math.sin(w * 2.2) * clamp(w); lift = Math.abs(Math.sin(w * 2.6)) * 10 * u * clamp(w - 1); }   // it looks about, then toward the world

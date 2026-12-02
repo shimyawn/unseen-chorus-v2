@@ -26,7 +26,7 @@ export const FLOW = {
   leaveGrace: 2.5, walkMax: 20,     // after the click (Hayeon, 9 Nov 14:14): only once they are asked to walk does leaving count, and only
                                     // after 2.5 s out of sight — a flicker no longer ends it; walkMax s after 'walk this way', it ends anyway       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
 };
-export const NEW_STEPS = { reading: 4.6, photo: 3.6, read: 12, readPair: 11 };   // 20 Nov: the reading of the birthday · the photo with the QR · the big reading
+export const NEW_STEPS = { reading: 4.6, photo: 3.6, read: 10, readPair: 10 };   // 2 Dec (QA): ≤ 45 s for one visitor   // 20 Nov: the reading of the birthday · the photo with the QR · the big reading
 const ASKING = new Set(['noticed', 'mission', 'name', 'birth', 'reading']);
 const BEFORE_CLICK = new Set(['noticed', 'mission', 'name', 'birth', 'reading', 'pose', 'count']);
 const AFTER_CLICK = new Set(['click', 'photo', 'reveal', 'meet', 'read', 'card', 'walk']);
