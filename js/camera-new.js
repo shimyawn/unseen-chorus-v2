@@ -1110,9 +1110,9 @@ function step(now, t, dt){
   const cands = people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent).map(p => { const G = geomOf(p); return { id: p.id, x: G ? G.cx : 0 }; });
   lastCands = cands; for (const c of cands) recentSeen.set(c.id, { x: c.x, t: ts }); for (const [id, v] of recentSeen) if (ts - v.t > 5) recentSeen.delete(id);
   seenFaces = cands.length; seenBodies = people.filter(p => p.present && p.geo && !p.nwSent).length;
-  for (const ev of flow.update(dt, ts, cands)) onEvent(ev, ts);
+  const evs = flow.update(dt, ts, cands), done = evs.length; for (let i = 0; i < done; i++) onEvent(evs[i], ts);
   scanPass(now, ts); dwellCheck(dt, ts); blessTick();
-  flow.drain();
+  for (const ev of flow.drain().slice(done)) onEvent(ev, ts);   // a seat made by a QR or by standing still (after the update) is handled too — its 'There you are.' was lost before; each event once
   for (const e of flow.session){ const p = personOf(e.id), r = rec(e.id); if (p && p.present) trackMotion(r.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt); if (!r.name && e.name) r.name = e.name; }
   flash = Math.max(0, flash - dt * 2.4); padErr = Math.max(0, padErr - dt);
   // the pictures' records
