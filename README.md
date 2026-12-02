@@ -5,7 +5,7 @@
 An installation by Shim Yeon (심연) · MFA Creative Media, CityU · CMC, 10 – 18 December 2026. Until 27 Nov the title was CLOSER; before that, Unseen Chorus.
 Folder and window names still say CLOSER on purpose (`scripts/start-mac.command` finds the windows by title).
 
-*This page was brought up to date on 27 Nov 2026, after the mid-term presentation. The day-by-day record is `PROCESS-LOG.md` (one folder up, in `02_design/`).*
+*This page was brought up to date on 2 Dec 2026 (the visit redrawn: `docs/FLOW.md`); the 27 Nov section below is kept as it was. The day-by-day record is `PROCESS-LOG.md` (one folder up, in `02_design/`).*
 
 ## The four things
 
@@ -17,6 +17,18 @@ Folder and window names still say CLOSER on purpose (`scripts/start-mac.command`
 | **Auradex** | The phone. Before the visit: your Auravatar and your pass. After: your photo and who you met. | `me.html` (before) · `name.html`, `keep.html` (after) |
 
 Words, in English, Korean and Chinese: `docs/GLOSSARY.md`.
+
+## Where it stands (2 Dec)
+
+The visit was walked through with a simulated visitor (`scripts/flow-sim.py`, `docs/TEST-CHECKLIST.md` A) and redrawn — **`docs/FLOW.md`** is now the plan:
+- **One QR per visitor**, a link `page#pass~key`. A phone camera opens the visitor's own page; the Aurascope reads the pass from the same QR. A visitor who already shows a QR gets no second code at the end; anyone else gets their own link on screen.
+- **The record goes to the visitor's own page.** The Aurascope hands the photo and a small record to `scripts/serve.py`, which sends them to a Cloudflare Worker (`cloud/worker.js`, deploy guide `cloud/README.md`) or keeps them in its stand-in at `/cloud`. The key (128 random bits) is the only thing that opens a record; nothing is listed; everything expires 18 Jan 2027; the local log keeps a hash of the key, never the key. admin.html: **CLOUD RECORD** switch.
+- **No QR? Stand still.** A face, close enough and still for 3 s, starts a reading by the colour of the clothes. Tune on site: admin.html **STAND STILL** sliders, `aura.html?tune=1` (or `Shift+Alt+V`).
+- **Two seats**: after the first QR, *Came with someone? Show their QR now* with a shrinking ring. A QR shown during someone else's reading waits its turn ("you're next").
+- **The phone page is rebuilt** in three states — before, at the show (the QR first), after (photo, who you were read with, delete) — see `me.html`.
+- One noun per stem on every screen (壬 *the ocean*).
+
+Still to do by Hayeon: deploy the Worker and host `me.html` (both need her accounts), print the notice (`docs/NOTICE.md`), rehearse a real phone at the real camera, and tune *stand still* on site.
 
 ## Where it stands (27 Nov)
 
