@@ -642,7 +642,7 @@ function drawWords(t, people){
 function drawCode(r, i, n, a){
   const txt = qrTextOf(r); if (!txt) return;
   const size = (n > 1 ? 150 : 190) * u, c = ST[r.stem];
-  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); drawQR(q2, txt, size, { dark: hsl(c[2][0], 48, 13), light: null, dots: true }); r.qr = { cv: q2, size: Math.round(size), txt }; }
+  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); try { drawQR(q2, txt, size, { dark: hsl(c[2][0], 48, 13), light: null, dots: true }); } catch (_) { return; } r.qr = { cv: q2, size: Math.round(size), txt }; }
   const P = personOf(r.id), G = P && geomOf(P), xc = n > 1 && G ? G.cx : W - 262 * u + size / 2, x = clamp(xc - size / 2, 30 * u, W - size - 30 * u), y = n > 1 ? H - 230 * u : H - 330 * u;
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .92); g.fillRect(x - 18 * u, y - 18 * u, size + 36 * u, size + 58 * u);
   g.drawImage(r.qr.cv, x, y, size, size);
@@ -764,7 +764,7 @@ function polaroid(cx, cy, w, a, rot, label, dev = 1){
   g.restore(); g.globalAlpha = 1; }
 function drawQRAt(r, x, y, size, a, label = 'YOUR QR · SCAN TO KEEP'){
   const txt = qrTextOf(r); if (!txt || a <= 0) return; const c = ST[r.stem];
-  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); drawQR(q2, txt, size, { dark: hsl(c[2][0], 48, 13), light: null, dots: true }); r.qr = { cv: q2, size: Math.round(size), txt }; }
+  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); try { drawQR(q2, txt, size, { dark: hsl(c[2][0], 48, 13), light: null, dots: true }); } catch (_) { return; } r.qr = { cv: q2, size: Math.round(size), txt }; }
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .94); g.fillRect(x - 16 * u, y - 16 * u, size + 32 * u, size + 54 * u);
   g.drawImage(r.qr.cv, x, y, size, size); g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.textAlign = 'left'; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 26 * u);
   g.globalAlpha = a * .8; g.fillText(label, x - 16 * u, y - 28 * u); g.globalAlpha = 1; }

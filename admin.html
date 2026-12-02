@@ -104,6 +104,15 @@
     <p class="muted">Off by default: the record keeps the day stem, the element balance and the solar term. The three pillars together point back to one birth date. The birth date itself is never kept. In the world: <code>Shift+Alt+O</code> opens the operator menu (reset, backup, teaser, status). See docs/OPERATIONS-NEW.md.</p>
   </section>
 
+  <section>
+    <h2>STAND STILL (NO QR)</h2>
+    <p class="muted">A visitor without a QR starts by standing still, facing the Aurascope (docs/FLOW.md §4). Tune these on site with <code>aura.html?tune=1</code> (or <code>Shift+Alt+V</code> on the Aurascope): it draws the zone, each face's size and its ring.</p>
+    <label>Face at least <b id="vDFace"></b> of the frame wide</label><input type="range" id="sDFace" min="3" max="20" step=".5">
+    <label>Face centre within the middle <b id="vDZone"></b> of the frame</label><input type="range" id="sDZone" min="20" max="100" step="5">
+    <label>Moving less than <b id="vDMove"></b> of the frame</label><input type="range" id="sDMove" min="1" max="10" step=".5">
+    <label>For <b id="vDSec"></b> seconds</label><input type="range" id="sDSec" min="1" max="8" step=".5">
+  </section>
+
   <section style="grid-column:1/-1">
     <h2>CLOUD RECORD</h2>
     <p class="muted">Each visitor's photo and record go to the page they first got (docs/FLOW.md). The screens hand them to this computer's server, which sends them on to the record service (cloud/README.md) — or keeps them here when no service is set. Turning it off stops sending at once and empties the waiting queue.</p>
@@ -310,6 +319,12 @@ nested('NTeaser', vn, 'teaserEveryMin', same);
 nested('NQuiet', vn, 'teaserQuietSec', same);
 nested('NCam', vn, 'camTeaserIdleSec', same);
 nested('NVol', vn, 'soundVolume', v => Math.round(v * 100) + '%', ...percent);
+// stand still (2 Dec): settings.dwell, read by the Aurascope (js/camera-new.js CONFIG.dwell)
+S.dwell = Object.assign({ face: .075, zone: .6, move: .04, sec: 3 }, S.dwell || {}); const pc = [v => v / 100, v => v * 100];
+nested('DFace', () => S.dwell, 'face', v => (v * 100).toFixed(1) + '%', ...pc);
+nested('DZone', () => S.dwell, 'zone', v => Math.round(v * 100) + '%', ...pc);
+nested('DMove', () => S.dwell, 'move', v => (v * 100).toFixed(1) + '%', ...pc);
+nested('DSec', () => S.dwell, 'sec', v => v.toFixed(1));
 $('sNPillars').checked = !!S.vnew.keepPillars;
 $('sNPillars').onchange = () => { S.vnew.keepPillars = $('sNPillars').checked; saveSettings(S); admin.post({ type: 'config', settings: S }); };
 $('bReset').onclick = () => {
