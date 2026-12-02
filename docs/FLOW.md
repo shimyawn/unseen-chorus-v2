@@ -87,3 +87,23 @@ record (`data/<day>/`) keeps a short hash of the key, never the key. admin.html:
 - **After:** photo (save), the day and place, *read with Jun — your water feeds Jun's tree*, *your Auravatar entered the world*,
   **Delete my photo and record**, *Forget me on this phone*.
 - Four languages and the type system as now (`docs/TYPE.md`).
+
+## 6. One way through, for a QR and for standing still (2 Dec, evening)
+
+Hayeon: "딱 얼굴 인식 되면 잠깐 기다리게 한 다음 아우라를 슈우우 하고 보여주는데 너는 어느 계절에 태어난 뭐고 … 음성+자막으로 … 너만의 아우라야
+하고 보여주고. 걸어가게 하고." · "아우라가 수많은 빛의공(블러공)의 합" · "2명이 같이 섰을 때" · "QR스캔했을 때도 … 대기-신호-넘어가기".
+
+| Step | What happens | QR | Standing still |
+|---|---|---|---|
+| **Wait** (idle) | SHOW YOUR QR · or stand still, facing the screen | QR read | a face close and still for 3 s, a ring fills around it |
+| **Signal** (`reading`) | *Hello, Hana.* / *There you are.* (voice: "There you are.") — the second seat with its shrinking ring | 6 s; a friend shows their QR | 3 s; a friend standing still joins (half the wait), and the signal starts again for two ("There you are — both of you.") |
+| **Bloom** | the aura arrives as ~64 blurred balls of light per person, flying out of the heart on curved paths and landing as the aura; a soft flash first; *YOUR AURA IS COMING* | 3.6 s (4.2 s for two) | same |
+| **Blessing** (`bless`) | voice + captions, one line at a time, the line before faint above it, a dot per line | "You were born in spring, and you are a vine in blossom." (the season of the birth term) | "You carry spring in you. You are a vine in blossom." (the season of the element of the colours you wear — never "born") |
+| | then: where your side of the sky is (五方) → who cheers for you (用神, or the element that feeds yours) → what keeps you → what you can do → **"This is your own aura."** | | |
+| **Two** | "You, on the left —" (a label above that head, that aura brighter, the other dimmer) → their season → their power; the same for the right; then their relation ("One of you quietly feeds the other…") while a stream of both colours crosses between them; "These are your own auras — and the light between you." | | |
+| **Photo** | "Let's keep it. One photo." / "One photo, together." → 3-2-1 → the photo with the aura on → Got you. | photo to their page | photo held 30 min; their QR on screen |
+| **Walk** | "Now, walk this way. Your aura goes first." — the Auravatar is born from the heart (for two, each on its own outer side) and hops toward the world | no QR at the end | their QR + *scan it first (30 min)* |
+
+Lines: `js/bless.js` (101 lines: 40 birth-season, 10 colour-season, 30 place/keeps/power, 5 cheering, 6 relations, 10 shared). Voice:
+`scripts/bless-voice.py` → `assets/bless/*.m4a` (Kokoro bf_emma, the pre-show's voice; 1.7 MB). Captions are timed by `assets/bless/index.json`, so the
+screen keeps its pace even if a sound will not play. The keypad path (operator) keeps its older steps.

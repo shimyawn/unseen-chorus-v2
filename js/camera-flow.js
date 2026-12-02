@@ -21,7 +21,7 @@ export const FLOW = {
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
   maxAsk: 4, nameMax: 12,
-  passRead: 6, nextHold: 90,         // 2 Dec: a QR shown while someone else is being read waits this long for its turn                       // QR first (27 Nov): after a pass is read, this long for the greeting — and for a second person to show theirs
+  passRead: 6, nextHold: 90, look: 3, bloom: 3.6, bloomPair: 4.2, blessMax: 48,   // look: the signal for someone standing still (a friend can still join)         // 2 Dec: a QR shown while someone else is being read waits this long for its turn                       // QR first (27 Nov): after a pass is read, this long for the greeting — and for a second person to show theirs
   seatGrace: 15, relinkX: .2,
   leaveGrace: 2.5, walkMax: 20,     // after the click (Hayeon, 9 Nov 14:14): only once they are asked to walk does leaving count, and only
                                     // after 2.5 s out of sight — a flicker no longer ends it; walkMax s after 'walk this way', it ends anyway       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
@@ -35,7 +35,7 @@ export class CameraFlow {
   constructor(cfg = {}){ this.C = { ...FLOW, ...cfg }; this.restUntil = -1e9; this.reset(); }
   tune(cfg = {}){ Object.assign(this.C, cfg); }
   reset(){ this.state = 'idle'; this.t = 0; this.idleT = 0; this.session = []; this.ask = -1; this.events = []; }
-  go(st){ this.state = st; this.t = 0; this.events.push({ type: 'state', state: st }); }
+  go(st){ this.state = st; this.t = 0; if (st === 'bless') this.blessDone = false; this.events.push({ type: 'state', state: st }); }
   entry(id){ return this.session.find(e => e.id === id) || null; }
   /** the person being asked (name / birth), or null */
   current(){ return (this.state === 'name' || this.state === 'birth') ? this.session[this.ask] || null : null; }
@@ -105,11 +105,15 @@ export class CameraFlow {
         if (this.state === 'name') break;
         if (e.askT > e.askLimit){ e.askLimit += C.askExtend; this.events.push({ type: 'fallback', id: e.id }); }
         break; }
-      case 'reading': if (this.t > (this.passMode ? C.passRead : C.reading)) this.go('pose'); break;
+      // 2 Dec (Hayeon): one way through for a QR and for standing still — the signal (who you are, a seat for a friend) → the aura
+      // blooms as a swarm of lights → the blessing, spoken and captioned → one photo → walk. The keypad path keeps the older steps.
+      case 'reading': if (this.t > (this.passMode ? (this.session.every(e => e.still) ? C.look : C.passRead) : C.reading)) this.go(this.passMode ? 'bloom' : 'pose'); break;
+      case 'bloom': if (this.t > (this.session.length > 1 ? C.bloomPair : C.bloom)) this.go('bless'); break;
+      case 'bless': if (this.blessDone || this.t > C.blessMax) this.go('count'); break;
       case 'pose': if (this.t > C.pose && this.session.every(e => e.missing === 0)) this.go('count'); break;   // everyone back in the frame first
       case 'count': if (this.t > C.count){ for (const e of this.session) e.clickAt = now; this.go('click'); } break;
       case 'click': if (this.t > C.click) this.go(C.photo > 0 ? 'photo' : 'reveal'); break;
-      case 'photo': if (this.t > C.photo) this.go('reveal'); break;
+      case 'photo': if (this.t > C.photo) this.go(this.passMode ? 'card' : 'reveal'); break;
       case 'reveal': if (this.t > (this.session.length > 1 ? C.revealPair : C.reveal)) this.go(this.session.length > 1 ? 'meet' : C.read > 0 ? 'read' : 'card'); break;
       case 'read': if (this.t > (this.session.length > 1 ? C.readPair : C.read)) this.go('card'); break;
       // two or more (Hayeon, 9 Nov 13:36): their orbs play their relation, and nothing moves on until it has played (at least 3 s)
@@ -145,13 +149,13 @@ export class CameraFlow {
   /** QR first (27 Nov, docs/QR-FIRST.md): a pass was shown to the camera. The person nearest to it (cand) is seated with the chart and the
    *  name the pass carries: no choosing, no name, no keypad. From Come closer it starts the session; while the first pass is still being
    *  greeted, a second person's pass makes it a pair. → the seat, or null if it cannot be taken now */
-  pass(now, cand, chart, name, stem){   // 2 Dec: a clothes pass (QI0) or a still visitor carries only a stem (chart null); a stem null = read the clothes now
+  pass(now, cand, chart, name, stem, still = false){   // 2 Dec: a clothes pass (QI0) or a still visitor carries only a stem (chart null); a stem null = read the clothes now
     if (!cand || (chart && !chart.pillars)) return null; const st = this.state, C = this.C;
     if (st === 'idle' || st === 'loop' || st === 'choose'){ if (now < this.restUntil) return null; this.session = []; this.ask = -1; this.idleT = 0; this.mode = 'one'; }
     else if (!(st === 'reading' && this.passMode && this.session.length < 2)) return null;
     if (this.entry(cand.id)) return null;
     const st0 = chart ? chart.pillars.day[0] : (stem || null);
-    const e = Object.assign(this._mk(cand), { name: String(name || '').slice(0, C.nameMax), chart: chart || null, stem: st0, born: !!chart, done: true, touched: true, byPass: true });
+    const e = Object.assign(this._mk(cand), { name: String(name || '').slice(0, C.nameMax), chart: chart || null, stem: st0, born: !!chart, done: true, touched: true, byPass: true, still });
     this.session.push(e); this.session.sort((a, b) => a.x - b.x).forEach((x, i) => { x.no = i + 1; }); this.passMode = true; if (this.session.length > 1) this.mode = 'two';
     this.events.push({ type: 'pass', id: e.id }); this.go('reading'); return e;
   }

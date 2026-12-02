@@ -10,6 +10,7 @@
 // Privacy: the birthday is used here only to compute the chart and is dropped at once; the world gets the pillars, not the date.
 import { Vision, frameMatrix } from './vision.js';
 import { readQRText, newKey, passUrl, encodeClothesPass } from './pass.js';
+import { blessing, LINES as BLESS_LINES, seasonOfTerm } from './bless.js';
 import { qiConfig } from './qi-config.js';
 import { readQR } from './pass-reader.js';
 import { createChannel, enterMessage } from './channel.js';
@@ -62,7 +63,7 @@ const CONFIG = {
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
 };
 const STAGES = { veil: [0, .14], above: [.12, .26], sides: [.24, .38], ground: [.36, .5], halo: [.48, .62], hands: [.6, .74], crown: [.7, .82], name: [.78, .95] };
-const STEP_OF = { name: '01', birth: '02', reading: '02', pose: '03', count: '03', click: '03', photo: '03', reveal: '04', meet: '04', read: '04', card: '05', walk: '05' };
+const STEP_OF = { name: '01', birth: '02', reading: '02', bloom: '03', bless: '04', pose: '03', count: '03', click: '03', photo: '03', reveal: '04', meet: '04', read: '04', card: '05', walk: '05' };
 
 const $ = id => document.getElementById(id);
 const cv = $('nw'), g = cv.getContext('2d', { alpha: false });
@@ -307,7 +308,7 @@ function seatPass(Q, sx, ts, text){ const P = Q.P, cands = seenNow(); if (!cands
   rr.layers = makeLayers(P.chart, rr.stem, e.id * 31 + (P.chart ? P.chart.term.i * 7 : 3) + 11); if (P.chart) snd(A => A.UI.date(P.chart)); passFx.used.set(text, ts); passFx.pending = null; passFx.lastName = e.name; passFx.seenAt = ts; nameBuf = ''; pad.clear(); return true; }
 // standing still (2 Dec): seat a visitor with no QR; their stem comes from the colour of their clothes, and they get their QR at the end
 function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id), stem = override || (p.reading && p.reading.stem) || null; if (!c || !stem) return false;
-  const e = flow.pass(ts, c, null, '', stem); if (!e) return false; const rr = rec(e.id); rr.chart = null; rr.stem = stem; rr.born = false; rr.code = rr.code || newNameCode();
+  const e = flow.pass(ts, c, null, '', stem, true); if (!e) return false; const rr = rec(e.id); rr.chart = null; rr.stem = stem; rr.born = false; rr.code = rr.code || newNameCode();
   rr.byStill = true; rr.byClothes = true; rr.key = newKey(); rr.showQR = true; rr.pass = null; rr.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); return true; }
 const isOpen = () => { const st = flow.state; return st === 'idle' || st === 'loop' || st === 'choose' || (st === 'reading' && flow.passMode && flow.session.length < 2); };
 function scanPass(now, ts){ const st = flow.state, open = isOpen();
@@ -323,14 +324,18 @@ window.__pass = (text, xn = .5) => { const Q = readQRText(text); if (!Q) return 
   if (isOpen()) return seatPass(Q, xn * W, ts, text); if (flow.session.length){ passFx.next = { Q, sx: xn * W, at: ts, text }; passFx.nextSaidAt = ts; return 'next'; } return false; };
 // the dwell (2 Dec): per camera person, how long their face has held still in the zone
 const dwell = new Map(); let tuneOn = q.get('tune') === '1';
-function dwellCheck(dt, ts){ const D = CONFIG.dwell, st0 = flow.state, open = (st0 === 'idle' || st0 === 'loop') && ts >= flow.restUntil && !passFx.pending && !passFx.next, live = new Set();   // QA: a friend beside a reading is not taken by standing still — they show their QR
+function dwellCheck(dt, ts){ const D = CONFIG.dwell, st0 = flow.state, ss0 = flow.session;
+  // two friends standing still together: the second joins while the first one's signal is on. A friend beside a QR visitor shows their own QR (QA).
+  const join = st0 === 'reading' && flow.passMode && ss0.length === 1 && ss0[0].still;
+  const open = ((st0 === 'idle' || st0 === 'loop') && ts >= flow.restUntil || join) && !passFx.pending && !passFx.next, live = new Set();   // QA: a friend beside a reading is not taken by standing still — they show their QR
   for (const p of vision.people){ if (!p.present || p.nwSent || !p.geo || !p.geo.faceSeen || flow.entry(p.id)) continue; live.add(p.id);
     const fw = vision.fw || 1, f = p.geo.face, fx = f.x / fw, fy = f.y / fw, size = 2 * f.r / fw, inZone = Math.abs(fx - .5) <= D.zone / 2 && size >= D.face;
     let d = dwell.get(p.id); if (!d){ d = { t: 0, ax: fx, ay: fy, size, inZone }; dwell.set(p.id, d); }
     d.size = size; d.inZone = inZone; d.fx = fx;
     if (!inZone || !open || Math.hypot(fx - d.ax, fy - d.ay) > D.move){ d.t = 0; d.ax = fx; d.ay = fy; continue; }
-    d.t += dt; if (d.t >= D.sec && seatStill(p, ts)){ dwell.clear(); return; } }
+    d.t += join ? dt * 2 : dt; if (d.t >= D.sec && seatStill(p, ts)){ dwell.clear(); return; } }   // joining takes half as long: the first one is already lit
   for (const id of [...dwell.keys()]) if (!live.has(id)) dwell.delete(id); }
+window.__bless = () => { const c = blessFx.steps[blessFx.i]; return c ? c.id : null; };   // test hook: the line being spoken
 window.__dwell = () => [...dwell.entries()].map(([id, d]) => ({ id, t: +d.t.toFixed(2), size: +d.size.toFixed(3), inZone: d.inZone }));
 // the dwell ring around a still face, and (?tune=1 · Shift+Alt+V) the zone and every face's numbers for tuning on site
 function drawDwell(a){ const D = CONFIG.dwell;
@@ -356,7 +361,8 @@ function onEvent(ev, now){
     if (st === 'count') [0, 1, 2].forEach(i => setTimeout(() => snd(A => A.UI.count(3 - i)), i * 1000));
     if (st === 'photo') for (const e of flow.session) cloudRecord(rec(e.id), false);
     if (st === 'click'){ flash = 1; snd(A => A.UI.count(0)); for (const e of flow.session){ const r = rec(e.id); if (r.stem) recordVisit(visitRecord(r, 'shot')); } }
-    if (st === 'reveal'){ const r0 = rec(flow.session[0] && flow.session[0].id); snd(A => r0.chart ? A.UI.reveal(r0.chart) : A.call(r0.stem || '甲', '酉')); }
+    if (st === 'reveal' || st === 'bloom'){ const r0 = rec(flow.session[0] && flow.session[0].id); snd(A => r0.chart ? A.UI.reveal(r0.chart) : A.call(r0.stem || '甲', '酉')); }
+    if (flow.passMode) blessOnState(st);
     if (st === 'walk'){ const r0 = rec(flow.session[0] && flow.session[0].id); if (r0.stem) snd(A => A.UI.walk(r0.stem)); }
     if (st === 'idle'){ pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' }; }
   }
@@ -600,10 +606,12 @@ function drawWords(t, people){
   else if (st === 'pose' && closerK < .05){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
   if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
   // (Hayeon, 16:06) reading two people's chemistry: STAND CLOSER, large, until they do — hoping the two come nearer
-  if (flow.mode === 'two' && flow.session.length === 2 && ['pose', 'count'].includes(st)){   // QA 2 Dec: not over the reveal's words const two = flow.session.map(s2 => people.find(P => P.id === s2.id)).filter(Boolean);
+  if (flow.mode === 'two' && flow.session.length === 2 && ['pose', 'count'].includes(st)){   // QA 2 Dec: not over the reveal's words
+    const two = flow.session.map(s2 => people.find(P => P.id === s2.id)).filter(Boolean);
     const far = two.length === 2 ? closeness(two[0], two[1]) > PAIR.on : true; closerK = lerp(closerK, far ? 1 : 0, .06);
     if (closerK > .02 && st === 'count') mono(g, '→  closer  ←', W / 2, Y(1480), 30 * u, .9 * closerK, 'center');   // the big cue would sit on the 3-2-1
-    else if (closerK > .02){ const br = .72 + .28 * Math.sin(t * 2.6), y = Y(1560);   // QA 2 Dec: below the bodies, not over the heads g.save(); g.globalAlpha = closerK * br; g.fillStyle = INK; g.textAlign = 'center'; g.shadowColor = 'rgba(246,244,239,.95)'; g.shadowBlur = 26 * u; g.font = `600 ${118 * u}px Inter, sans-serif`; g.letterSpacing = `${2 * u}px`;
+    else if (closerK > .02){ const br = .72 + .28 * Math.sin(t * 2.6), y = Y(1560);   // QA 2 Dec: below the bodies, not over the heads
+      g.save(); g.globalAlpha = closerK * br; g.fillStyle = INK; g.textAlign = 'center'; g.shadowColor = 'rgba(246,244,239,.95)'; g.shadowBlur = 26 * u; g.font = `600 ${118 * u}px Inter, sans-serif`; g.letterSpacing = `${2 * u}px`;
       g.fillText('STAND', W / 2, y); g.fillText('CLOSER', W / 2, y + 122 * u); g.letterSpacing = '0px'; g.restore(); mono(g, '→   ←', W / 2, y + 190 * u, 40 * u, .7 * closerK * br, 'center'); mono(g, 'your auras meet when you do', W / 2, y + 236 * u, 22 * u, .7 * closerK, 'center'); }
     else if (closerK <= .02 && !far && (st === 'pose' || st === 'count')) mono(g, 'closer ✓', W / 2, Y(1560), 26 * u, .6, 'center'); }
   else closerK = 0;
@@ -628,7 +636,8 @@ function drawWords(t, people){
     const arrow = CONFIG.worldSide === 'left' ? '←' : '→', walkY = pairN && endQR ? Y(1830) : Y(1800);
     if (st !== 'cool'){ const T = nowSec() - endAt, per = 5, side = Math.floor(T / per) % 2, maxW = pairN ? W - 2 * x : colW;
       const k = a * clamp(Math.min((T % per) / .6, (per - T % per) / .6)), top = pairN && endQR ? Y(1400) : Y(1500);
-      if (side === 0){
+      if (pairN && endQR){}   // two QR codes on screen: only the codes and the way to walk (the names would sit behind the tiles)
+      else if (side === 0){
         if (pairLineOn){ const [l1] = pairState.line || ['']; wrapVoice(l1, x, top + 30 * u, 56 * u, k * pairState.k, 'left', maxW); }
         else if (!pairN && revealed.length === 1){ const r1 = revealed[0].r, nm = displayName(r1); g.font = `italic ${84 * u}px "Instrument Serif", Georgia, serif`;
           voice(g, nm, x, top + 40 * u, Math.min(84 * u, 84 * u * maxW / Math.max(1, g.measureText(nm).width)), k);
@@ -660,7 +669,7 @@ function drawCode(r, i, n, a){
   const P = personOf(r.id), G = P && geomOf(P), xc = n > 1 && G ? G.cx : W - 262 * u + size / 2, x = clamp(xc - size / 2, 30 * u, W - size - 30 * u), y = n > 1 ? H - 560 * u : H - 330 * u;
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .92); g.fillRect(x - 18 * u, y - 18 * u, size + 36 * u, size + 58 * u);
   g.drawImage(r.qr.cv, x, y, size, size);
-  g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 28 * u);
+  g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; { const nm = displayName(r); g.fillText(/^Aura of /.test(nm) ? STEM[r.stem].hanja : `${STEM[r.stem].hanja}  ${nm.length > 12 ? nm.slice(0, 11) + '…' : nm}`, x, y + size + 28 * u); }   // QA: no cut-off name
   g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = a * .75; g.fillText('YOUR QR', x - 18 * u, y - 30 * u); g.globalAlpha = 1;   // the save cue sits on the tile
 }
 // the reveal's captions (Hayeon, 9 Nov 12:57): each one appears beside the part of the aura it names, larger, and they stay — they pile up,
@@ -721,7 +730,86 @@ function seatMarks(t, st){ const cur = flow.current(), ts = nowSec();
   for (const e of flow.session){ const p = personOf(e.id), G = geomOf(p); if (!G || !G.crown) continue; const on = cur ? cur === e : true, a = (on ? .95 : .5) * (e.missing > 0 ? .3 : 1);
     const [ox, oy] = orbAt(G, ts); voice(g, String(e.no), ox, oy + 16 * u, (on && cur ? 54 : 40) * u, a, 'center');
     if (e.done) mono(g, 'ready', ox, oy + 96 * u, 18 * u, .6, 'center'); } }
-function revealK(){ const st = flow.state; if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['meet', 'read', 'card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
+// ───────── 2 Dec (Hayeon): the blessing — after the signal the aura comes in as a swarm of blurred lights ("아우라가 수많은 빛의공의 합"),
+// then a warm voice and its captions tell you who you are, where your side of the sky is, who is cheering for you, what keeps you and
+// what you can do — "너만의 아우라야" — then one photo, and the walk. The same for a QR and for standing still; two people get their own script.
+const blessFx = { steps: [], i: -1, next: 0, idx: null, audio: null, lineAt: 0, hello2: false, swarm: new Map() };
+fetch('assets/bless/index.json').then(r => r.ok ? r.json() : null).then(j => { blessFx.idx = j; }).catch(() => {});
+const lineSec = id => (blessFx.idx && blessFx.idx[id] && blessFx.idx[id].sec) || Math.max(1.2, (BLESS_LINES[id] || '').length / 14);
+function say(id){ try { if (blessFx.audio) blessFx.audio.pause(); const a = new Audio(`assets/bless/${id}.m4a`); a.volume = clamp(CONFIG.soundVolume ?? .7); a.play().catch(() => {}); blessFx.audio = a; } catch (_) {}
+  return lineSec(id); }
+const sessRecs = () => flow.session.map(e => rec(e.id)).filter(r => r.stem);
+function blessOnState(st){ const n = flow.session.length;
+  if (st === 'reading'){ blessFx.hello2 = n > 1; say(n > 1 ? 'hello2' : 'hello'); }
+  else if (st === 'bless'){ const rs = sessRecs(), rel = rs.length > 1 && m0 ? m0.relationWord(relation(rs[0].stem, rs[1].stem), rs[0].stem) : null;
+    blessFx.steps = blessing(rs, rel); blessFx.i = -1; blessFx.next = nowSec() + .45; }
+  else if (st === 'count') say(n > 1 ? 'photo2' : 'photo');
+  else if (st === 'card') say(n > 1 ? 'walk2' : 'walk');
+  else if (st === 'idle' || st === 'cool'){ blessFx.swarm.clear(); } }
+function blessTick(){ const st = flow.state, t = nowSec();
+  if (st === 'reading' && flow.passMode && flow.session.length > 1 && !blessFx.hello2){ blessFx.hello2 = true; say('hello2'); }   // the friend joined
+  if (st !== 'bless') return;
+  if (t < blessFx.next) return;
+  if (blessFx.i < blessFx.steps.length - 1){ const s = blessFx.steps[++blessFx.i], marker = s.id === 'left' || s.id === 'right', last = blessFx.i === blessFx.steps.length - 1;
+    blessFx.lineAt = t; blessFx.next = t + say(s.id) + (marker ? .1 : last ? 1.8 : .62); }
+  else flow.blessDone = true; }
+// the swarm: each person's aura arrives as ~64 blurred balls flying out from the heart along curved paths, slowing as they land, and
+// staying on as a light drift (the aura IS these balls). With two people, a slow stream of balls crosses between them while the voice speaks of both.
+function swarmOf(p){ let S = blessFx.swarm.get(p.id); if (S) return S; const r = rng(p.id * 977 + S_SEED++), R0 = p.bw || 220 * u;
+  const cols = [...paletteOf(p.r), ...energiesOf(p.r).map(e => e.c)], N = 64; S = [];
+  for (let i = 0; i < N; i++){ const a = r() * TAU, rr = .28 + .72 * Math.pow(r(), .7);
+    S.push({ a, rr, d: (i / N) * .95 + r() * .18, dur: 1.05 + r() * .95, size: (10 + r() * r() * 46) * u, c: cols[i % cols.length], sw: (r() - .5) * R0 * 1.4, ph: r() * TAU, sp: .4 + r() * .7 }); }
+  blessFx.swarm.set(p.id, S); return S; }
+let S_SEED = 1;
+const bez = (a, c, b, q) => [(1 - q) * (1 - q) * a[0] + 2 * (1 - q) * q * c[0] + q * q * b[0], (1 - q) * (1 - q) * a[1] + 2 * (1 - q) * q * c[1] + q * q * b[1]];
+function drawSwarm(P, ts){ const st = flow.state, C = flow.C, bl = flow.session.length > 1 ? C.bloomPair : C.bloom, T = st === 'bloom' ? flow.t : bl + (st === 'bless' ? flow.t : 30);
+  const rev = P.filter(p => p.r && p.r.stem && flow.entry(p.id)); if (!rev.length) return;
+  const cur = st === 'bless' ? blessFx.steps[blessFx.i] : null;
+  g.save();
+  for (const p of rev){ const R0 = p.bw || 220 * u, h = p.heart || [p.cx, p.cy], [cx, cy, rx, ry] = auraBox(p, 1), S = swarmOf(p);
+    // the first breath: a soft flash at the heart
+    if (T < .9) dot(g, [0, 0, 100], h[0], h[1], R0 * (.2 + 1.4 * ease(T / .9)), .5 * (1 - T / .9), .02);
+    const idx = rev.indexOf(p), speaking = cur && rev.length > 1 && cur.who === idx;
+    for (const b of S){ const q = clamp((T - b.d) / b.dur); if (q <= 0) continue; const e = 1 - Math.pow(1 - q, 3);
+      const tgt = [cx + Math.cos(b.a) * rx * .62 * b.rr + Math.sin(ts * b.sp + b.ph) * 10 * u, cy + Math.sin(b.a) * ry * .55 * b.rr + Math.cos(ts * b.sp * .8 + b.ph) * 12 * u];
+      const ctl = [(h[0] + tgt[0]) / 2 - Math.sin(b.a) * b.sw, (h[1] + tgt[1]) / 2 + Math.cos(b.a) * b.sw];
+      const [x, y] = bez(h, ctl, tgt, e), land = Math.max(0, T - b.d - b.dur);
+      let a = q < 1 ? .25 + .65 * Math.sin(q * Math.PI * .5) : .9 * Math.exp(-land / 1.4);
+      a = Math.max(a, q >= 1 ? .2 : 0) * (speaking ? 1.25 : 1) * (rev.length > 1 && cur && cur.who >= 0 && !speaking ? .7 : 1);
+      dot(g, b.c, x, y, b.size * (.3 + .7 * e) * (speaking ? 1.1 : 1), a, .05);
+      if (q < 1) dot(g, [0, 0, 100], x, y, 5 * u, .7 * (1 - q), .2); } }   // the bright head of each light while it flies
+  // two people: a slow stream of their lights crossing, stronger while the voice speaks of them together
+  if (rev.length > 1 && (st === 'bless' || st === 'count')){ const [A, B] = rev, ha = A.heart || [A.cx, A.cy], hb = B.heart || [B.cx, B.cy], R0 = Math.max(A.bw || 0, B.bw || 0) || 220 * u;
+    const both = !cur || cur.who < 0, k = (st === 'count' ? .5 : both ? 1 : .45) * ease(clamp((T - bl) / 1.2)), ctl = [(ha[0] + hb[0]) / 2, Math.min(ha[1], hb[1]) - R0 * 1.1];
+    const ca = paletteOf(A.r), cb = paletteOf(B.r);
+    for (let j = 0; j < 18; j++){ const fw = j % 2 === 0, ph = ((ts * .32 + j / 18) % 1), [x, y] = fw ? bez(ha, ctl, hb, ph) : bez(hb, [ctl[0], ctl[1] + R0 * .5], ha, ph);
+      dot(g, (fw ? ca : cb)[j % 4], x, y, (14 + 12 * Math.sin(j * 1.7)) * u, .55 * Math.sin(ph * Math.PI) * k, .05); } }
+  g.restore(); }
+// the captions of the blessing, below the bodies: the line being spoken, the one before it faint above, a small label, and where it is going
+function drawBlessWords(){ const st = flow.state; if (!flow.passMode) return; const x = X(), mw = W - 2 * x, ss = sessRecs(); if (!ss.length) return;
+  if (st === 'bloom'){ const k = clamp(flow.t / .8) * clamp((flow.C.bloom - flow.t) / .6 + .4); mono(g, ss.length > 1 ? 'YOUR AURAS ARE COMING' : 'YOUR AURA IS COMING', x + 4 * u, Y(1600), 24 * u, .9 * k); return; }
+  if (st === 'count'){ voice(g, ss.length > 1 ? 'One photo, together.' : 'Let’s keep it — one photo.', x, Y(1490), 52 * u, ease(flow.t / .5)); return; }
+  if (st !== 'bless') return; const cur = blessFx.steps[blessFx.i]; if (!cur) return;
+  const r0 = ss[0], label = ss.length > 1 ? 'TWO AURAS · LEFT AND RIGHT' : r0.chart ? `READ FROM YOUR BIRTHDAY · ${r0.stem}${ELHZ[EL(r0.stem)]} · BORN IN ${seasonOfTerm(r0.chart.term.i).toUpperCase()}` : `READ FROM THE COLOURS YOU WEAR · ${r0.stem}${ELHZ[EL(r0.stem)]}`;
+  mono(g, label, x + 4 * u, Y(1470), 20 * u, .85);
+  const k = ease((nowSec() - blessFx.lineAt) / .45), prev = blessFx.steps.slice(0, blessFx.i).reverse().find(s => s.id !== 'left' && s.id !== 'right');
+  if (prev && cur.id !== 'left' && cur.id !== 'right') wrapVoice(prev.text, x, Y(1530), 30 * u, .38 * k + .1, 'left', mw);
+  const own = cur.id.startsWith('own'), marker = cur.id === 'left' || cur.id === 'right';
+  if (marker) voice(g, cur.text, x, Y(1610), 44 * u, k);
+  else wrapVoice(cur.text, x, Y(own ? 1640 : 1610), (own ? 74 : 54) * u, k, 'left', mw);
+  // who it is about, for two: a small word above that person's head
+  if (ss.length > 1 && cur.who >= 0){ const e = flow.session[cur.who], pp = e && personOf(e.id), G = pp && geomOf(pp);
+    if (G) mono(g, cur.who === 0 ? 'YOU, ON THE LEFT' : 'YOU, ON THE RIGHT', G.face.x, G.face.y - G.face.ry * 2.1, 22 * u, .9 * k, 'center'); }
+  // where the voice is: one small dot a line
+  const n = blessFx.steps.filter(s => s.id !== 'left' && s.id !== 'right').length, at = blessFx.steps.slice(0, blessFx.i + 1).filter(s => s.id !== 'left' && s.id !== 'right').length;
+  for (let i = 0; i < n; i++){ g.fillStyle = `rgba(20,24,36,${i < at ? .8 : .22})`; g.beginPath(); g.arc(W - x - (n - 1 - i) * 18 * u, Y(1470) - 6 * u, 4 * u, 0, TAU); g.fill(); } }
+
+function revealK(){ const st = flow.state;
+  if (flow.passMode){ const C = flow.C;   // the new path: the swarm brings the aura in, the blessing lets the other energies arrive one by one
+    if (st === 'bloom') return .62 * flow.t / (flow.session.length > 1 ? C.bloomPair : C.bloom);
+    if (st === 'bless') return .62 + .58 * clamp(flow.t / 7);
+    if (['count', 'click', 'photo', 'card', 'walk', 'cool'].includes(st)) return 1.2; }
+  if (st === 'reveal') return flow.t / (flow.session.length > 1 ? flow.C.revealPair : flow.C.reveal); if (['meet', 'read', 'card', 'walk', 'cool'].includes(st)) return 1.2; return 0; }
 const lk = name => { const r = revealK(), [a, b] = STAGES[name]; return ease((r - a) / (b - a)); };
 
 // ───────── 20 Nov (Hayeon): the waiting screen — each person's own colour, particles, and a line that mixes when two stand close ─────────
@@ -819,8 +907,8 @@ function drawReading(t, e){
   let y = Y(1250);
   if (flow.passMode){ const still = ss.length && ss.every(r => r.byStill), nm = ss.map(r => displayName(r)).join(' & ');
     voice(g, ss.length > 1 ? `Got you both${still ? '' : ', ' + nm}.` : still ? 'There you are.' : `Hello, ${r0 ? displayName(r0) : ''}.`, x, y + 20 * u, 64 * u, ease(e / .4)); y += 70 * u;
-    if (ss.length < 2){ const left = clamp(1 - e / flow.C.passRead), k = ease((e - .6) / .5) * (left > 0 ? 1 : 0);   // FLOW §1: the second seat, with a ring that shrinks
-      voice(g, 'Came with someone? Show their QR now.', x, y + 26 * u, 44 * u, k); const rx = W - 130 * u, ry = y + 8 * u, rr = 34 * u;
+    if (ss.length < 2){ const win = flow.session[0] && flow.session[0].still ? flow.C.look : flow.C.passRead, left = clamp(1 - e / win), k = ease((e - .6) / .5) * (left > 0 ? 1 : 0);   // FLOW §1: the second seat, with a ring that shrinks
+      voice(g, flow.session[0] && flow.session[0].still ? 'With a friend? They can stand still beside you.' : 'Came with someone? Show their QR now.', x, y + 26 * u, 44 * u, k); const rx = W - 130 * u, ry = y + 8 * u, rr = 34 * u;
       g.save(); g.globalAlpha = k; g.strokeStyle = 'rgba(20,24,36,.18)'; g.lineWidth = Math.max(2, 4 * u); g.beginPath(); g.arc(rx, ry, rr, 0, TAU); g.stroke();
       g.strokeStyle = 'rgba(20,24,36,.75)'; g.lineCap = 'round'; g.beginPath(); g.arc(rx, ry, rr, -Math.PI / 2, -Math.PI / 2 + TAU * left); g.stroke(); g.restore();
       mono(g, '②', rx, ry + 8 * u, 24 * u, .8 * k, 'center'); y += 60 * u; }
@@ -906,9 +994,11 @@ function drawBlush(p, F, ts, out, faces){ const E = energiesOf(p.r), R0 = p.bw |
     if (k > .01 && flow.session.length === 1){ const x = X(), y = Y(1720); dot(g, names[n][1], x + 22 * u, y - 16 * u, 34 * u, k, .1); mono(g, `${n + 1} / ${names.length}`, x + 70 * u, y - 44 * u, 18 * u, .6 * k); voice(g, names[n][0], x + 68 * u, y, 54 * u, k); } } }
 // (27 Nov 15:03, Hayeon: "아우라바타가 태어나고 월드로 걸어가면") once the aura is whole, the Auravatar is born from the heart, stands beside its person, and hops off toward the world
 function auravatar(p, F, ts, out){ const st = flow.state; if (!['card', 'walk', 'cool'].includes(st) || out <= .01) return; const R0 = p.bw || 220 * u, side = CONFIG.worldSide === 'left' ? -1 : 1, hs = clamp(R0 * 1.7, 340 * u, 600 * u);
-  const hx = p.heart ? p.heart[0] : p.cx, hy = p.heart ? p.heart[1] : p.cy, born = st === 'card' ? clamp(flow.t / 1.3) : 1, sx = clamp(p.cx + side * R0 * 1.45, hs * .65, W - hs * .65), sy = Math.min(H - 430 * u, hy + R0 * 1.0);
+  // two people: each Auravatar is born on its own person's outer side (left one to the left, right one to the right), not between them
+  const ses = flow.session, two = ses.length > 1, mine = two ? (ses.findIndex(e => e.id === p.id) === 0 ? -1 : 1) : side, hs2 = two ? hs * .82 : hs;
+  const hx = p.heart ? p.heart[0] : p.cx, hy = p.heart ? p.heart[1] : p.cy, born = st === 'card' ? clamp(flow.t / 1.3) : 1, sx = clamp(p.cx + mine * R0 * 1.45, hs2 * .65, W - hs2 * .65), sy = Math.min(H - 430 * u, hy + R0 * 1.0);
   if (st === 'card' && !p.r.bornFx){ p.r.bornFx = true; const pal = p.r.pal || paletteOf(p.r); for (let i = 0; i < 36; i++){ const an = Math.random() * TAU, v = (60 + Math.random() * 240) * u; sky.push({ x: hx, y: hy, vx: Math.cos(an) * v, vy: Math.sin(an) * v - 40 * u, life: 0, max: .8 + Math.random() * 1.1, c: pal[(Math.random() * pal.length) | 0], r: (3 + Math.random() * 5) * u, spark: true }); } }
-  const e = ease(born), pop = born < 1 ? 1 + .25 * Math.sin(born * Math.PI) : 1; let x = lerp(hx, sx, e), y = lerp(hy + hs * .35, sy, e) - Math.sin(born * Math.PI) * R0 * .45, S = hs * (.15 + .85 * e) * pop, lean = 0, squash = 1, lift = 0, al = out;
+  const e = ease(born), pop = born < 1 ? 1 + .25 * Math.sin(born * Math.PI) : 1; let x = lerp(hx, sx, e), y = lerp(hy + hs * .35, sy, e) - Math.sin(born * Math.PI) * R0 * .45, S = hs2 * (.15 + .85 * e) * pop, lean = 0, squash = 1, lift = 0, al = out;
   if (st === 'card' && born >= 1){ const w = flow.t - 1.3; lean = side * .1 * Math.sin(w * 2.2) * clamp(w); lift = Math.abs(Math.sin(w * 2.6)) * 10 * u * clamp(w - 1); }   // it looks about, then toward the world
   if (st === 'walk' || st === 'cool'){ const wt = st === 'walk' ? flow.t : 99, edge = side > 0 ? W - hs * .22 : hs * .22, go = clamp(wt / 3.6), hop = .52, ph = (wt % hop) / hop, moving = go < 1;
     x = lerp(sx, edge, go * go * (3 - 2 * go)); lift = moving ? Math.sin(ph * Math.PI) * hs * .3 : Math.abs(Math.sin(wt * 3)) * hs * .1; squash = moving ? 1 + .14 * Math.sin(ph * Math.PI) - .1 * (ph < .12 ? 1 : 0) : 1; lean = side * (moving ? .16 : .1 * Math.sin(wt * 2.4));
@@ -1021,7 +1111,7 @@ function step(now, t, dt){
   lastCands = cands; for (const c of cands) recentSeen.set(c.id, { x: c.x, t: ts }); for (const [id, v] of recentSeen) if (ts - v.t > 5) recentSeen.delete(id);
   seenFaces = cands.length; seenBodies = people.filter(p => p.present && p.geo && !p.nwSent).length;
   for (const ev of flow.update(dt, ts, cands)) onEvent(ev, ts);
-  scanPass(now, ts); dwellCheck(dt, ts);
+  scanPass(now, ts); dwellCheck(dt, ts); blessTick();
   flow.drain();
   for (const e of flow.session){ const p = personOf(e.id), r = rec(e.id); if (p && p.present) trackMotion(r.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt); if (!r.name && e.name) r.name = e.name; }
   flash = Math.max(0, flash - dt * 2.4); padErr = Math.max(0, padErr - dt);
@@ -1056,6 +1146,7 @@ function step(now, t, dt){
   if (snapPending){ snapPending = false; snapshot(); sendPhoto(); }
   const lightNow = LIGHT && revealK() > 0;   // (20 Nov) light and particles in place of the fill
   if (lightNow) drawLight(P, ts, dt);
+  if (flow.passMode && ['bloom', 'bless', 'count'].includes(st)) drawSwarm(P, ts);
   R.draw(g, { t, u, people: lightNow ? P.map(x => ({ ...x, layers: null, k: { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 }, shimmer: 0 })) : P, cloud: CONFIG.cloud, veilRise: revealK() > 0 ? ease(Math.min(1, revealK() / .34)) : 1, hum: !CONFIG.orbsBefore, shimmer: !CONFIG.orbsBefore, mask: maskQ, todayTerm: TODAY_TERM, veilA: lightNow || LIGHT ? 0 : CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16,   /* (27 Nov 15:19, Hayeon: "사람 제외한 배경을 채우는 반투명한 흰색 안개가 없어야") no veil over the room while waiting: the camera picture is shown as it is */ idle: (1 - presence) * (P.length ? (CONFIG.orbsBefore ? 0 : .45) : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (!(st === 'idle' || st === 'loop' || st === 'choose')) idleFx.parts.length = 0;
@@ -1066,7 +1157,7 @@ function step(now, t, dt){
   else if (revealK() === 0 && flow.session.length){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0); seatOrbs(P, ts); }
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
-  R.paper(g, u); R.grain(g); drawWords(t, P);
+  R.paper(g, u); R.grain(g); drawWords(t, P); drawBlessWords();
   if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
 }
 function updatePair(rev, ts, dt){
