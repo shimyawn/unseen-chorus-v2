@@ -323,7 +323,7 @@ window.__pass = (text, xn = .5) => { const Q = readQRText(text); if (!Q) return 
   if (isOpen()) return seatPass(Q, xn * W, ts, text); if (flow.session.length){ passFx.next = { Q, sx: xn * W, at: ts, text }; passFx.nextSaidAt = ts; return 'next'; } return false; };
 // the dwell (2 Dec): per camera person, how long their face has held still in the zone
 const dwell = new Map(); let tuneOn = q.get('tune') === '1';
-function dwellCheck(dt, ts){ const D = CONFIG.dwell, open = isOpen() && ts >= flow.restUntil && !passFx.pending; const live = new Set();
+function dwellCheck(dt, ts){ const D = CONFIG.dwell, st0 = flow.state, open = (st0 === 'idle' || st0 === 'loop') && ts >= flow.restUntil && !passFx.pending && !passFx.next, live = new Set();   // QA: a friend beside a reading is not taken by standing still — they show their QR
   for (const p of vision.people){ if (!p.present || p.nwSent || !p.geo || !p.geo.faceSeen || flow.entry(p.id)) continue; live.add(p.id);
     const fw = vision.fw || 1, f = p.geo.face, fx = f.x / fw, fy = f.y / fw, size = 2 * f.r / fw, inZone = Math.abs(fx - .5) <= D.zone / 2 && size >= D.face;
     let d = dwell.get(p.id); if (!d){ d = { t: 0, ax: fx, ay: fy, size, inZone }; dwell.set(p.id, d); }
@@ -452,7 +452,7 @@ function drawOrbs(P, ts){
   }
   const big = CONFIG.groupOrbs ? 1.7 : 1; for (const p of rev){ const [x, y] = pos.get(p.id); plumb(x, y, p.stem, a0 * p.out, size.get(p.id) * big, ts); }
   if (st === 'meet' && meet.line){ const k = ease(me / .6) * (1 - ease((me - flow.C.meet + .5) / .5)), x = X();
-    g.save(); g.shadowColor = 'rgba(246,244,239,.9)'; g.shadowBlur = 22 * u; const yb = wrapVoice(meet.line[0], x, Y(1500), 88 * u, k); wrapVoice(meet.line[1], x, yb + 78 * u, 58 * u, k * .9); g.restore(); }
+    g.save(); g.shadowColor = 'rgba(246,244,239,.9)'; g.shadowBlur = 22 * u; const yb = wrapVoice(meet.line[0], x, Y(1500), 88 * u, k); void yb; g.restore(); }   // QA: one relation at a time
 }
 function drawExitFills(g, now){
   for (let i = exitFills.length - 1; i >= 0; i--){ const f = exitFills[i], e = now - f.at, L = EXIT.rise + EXIT.hold + EXIT.fade; if (e > L){ exitFills.splice(i, 1); continue; }
@@ -506,7 +506,7 @@ function softGlow(g, f, k){
 const cloudMod = import('./record-cloud.js').catch(() => null);
 // security review (2 Dec): a QI1 pass narrows to one birth date, so it never goes on a screen or into the cloud. The screen's QR and the
 // record carry only the stem (QI0); a QR visitor keeps their own full pass on their phone.
-function passOf(r){ return r.pass && r.pass.startsWith('QI0-') ? r.pass : encodeClothesPass(r.stem, displayName(r)); }
+function passOf(r){ return r.pass && r.pass.startsWith('QI0-') ? r.pass : encodeClothesPass(r.stem, r.name || ''); }   // no 'Anonymous 1' baked in: a shorter link, a larger QR module
 // a visitor who did not bring a QR has not been told about the photo on a phone yet: theirs is HELD by the service and kept only when
 // their QR is scanned within 30 minutes (FLOW §3); otherwise it is deleted
 const held = r => !!r.showQR;
@@ -571,10 +571,10 @@ function drawWords(t, people){
     if (titleK > .02){ const al = fadeIn(1.2) * titleK; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
     if (!anyone) drawGhosts(g, ce, cyc, k === 1, a);
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
-    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'show your QR codes one after the other — or stand still together' : 'show your QR — or stand still, facing the screen'), .8];
-    mono(g, hint[0], x + 4 * u, Y(1560), 22 * u, .6 * hint[1]);
+    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'two of you: show your QRs one after the other' : 'hold still a moment…'), .85];
+    mono(g, hint[0], x + 4 * u, Y(1470), 22 * u, .6 * hint[1]);   // above the start cue (QA 2 Dec)
     startCue(t, 1); drawDwell(1); }
-  if (st === 'loop'){ const beats = [['1', 'Tell us your name,', 'and the day you were born.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
+  if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stand still, facing the screen.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
   if (st === 'noticed'){ const n = flow.session.length; voice(g, n > 1 ? `Hello, ${['', '', 'you two', 'you three', 'all four of you'][Math.min(4, n)]}.` : 'Hello.', x, Y(1680), 120 * u, fadeIn(.6)); }
@@ -589,17 +589,18 @@ function drawWords(t, people){
     const slots = 'YYYYMMDD', d = pad.digits, shake = padErr > 0 ? Math.sin(t * 50) * 10 * u * Math.min(1, padErr) : 0; let xx = x + shake;
     for (let i = 0; i < 8; i++){ const ch = d[i] || slots[i], on = !!d[i]; g.font = `500 ${76 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = on ? .95 : .2; g.fillStyle = INK; g.fillText(ch, xx, Y(1730)); g.globalAlpha = 1;
       g.fillStyle = `rgba(20,24,36,${i === d.length ? .7 : .25})`; g.fillRect(xx, Y(1752), 44 * u, Math.max(1, 2 * u)); xx += (i === 3 || i === 5 ? 96 : 52) * u; }
-    mono(g, padErr > 0 ? padErrText : pad.lunar ? 'lunar calendar  ·  L for solar' : 'year · month · day  ·  no birthday? just stand still', x + 4 * u, Y(1810), 20 * u, padErr > 0 ? .8 : .5); }
+    mono(g, padErr > 0 ? padErrText : pad.lunar ? 'lunar calendar  ·  L for solar' : 'year · month · day  ·  no birthday? press enter', x + 4 * u, Y(1810), 20 * u, padErr > 0 ? .8 : .5); }
   if (st === 'pose' && flow.session.some(s => s.missing > 0)){ const miss = flow.session.filter(s => s.missing > 0).map(s => s.no).join(' & ');
     voice(g, nS > 1 ? 'Everyone into the frame —' : 'Come back into the frame —', x, Y(1620), 80 * u, fadeIn(.4)); mono(g, nS > 1 ? `waiting for ${miss}` : 'waiting for you', x + 4 * u, Y(1690), 22 * u, .6); }
-  else if (st === 'pose'){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
+  else if (st === 'pose' && closerK < .05){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
   if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
   // (Hayeon, 16:06) reading two people's chemistry: STAND CLOSER, large, until they do — hoping the two come nearer
-  if (flow.mode === 'two' && flow.session.length === 2 && ['pose', 'count', 'photo', 'reveal', 'meet'].includes(st)){ const two = flow.session.map(s2 => people.find(P => P.id === s2.id)).filter(Boolean);
+  if (flow.mode === 'two' && flow.session.length === 2 && ['pose', 'count'].includes(st)){   // QA 2 Dec: not over the reveal's words const two = flow.session.map(s2 => people.find(P => P.id === s2.id)).filter(Boolean);
     const far = two.length === 2 ? closeness(two[0], two[1]) > PAIR.on : true; closerK = lerp(closerK, far ? 1 : 0, .06);
-    if (closerK > .02){ const br = .72 + .28 * Math.sin(t * 2.6), y = Y(430); g.save(); g.globalAlpha = closerK * br; g.fillStyle = INK; g.textAlign = 'center'; g.shadowColor = 'rgba(246,244,239,.95)'; g.shadowBlur = 26 * u; g.font = `600 ${118 * u}px Inter, sans-serif`; g.letterSpacing = `${2 * u}px`;
+    if (closerK > .02 && st === 'count') mono(g, '→  closer  ←', W / 2, Y(1480), 30 * u, .9 * closerK, 'center');   // the big cue would sit on the 3-2-1
+    else if (closerK > .02){ const br = .72 + .28 * Math.sin(t * 2.6), y = Y(1560);   // QA 2 Dec: below the bodies, not over the heads g.save(); g.globalAlpha = closerK * br; g.fillStyle = INK; g.textAlign = 'center'; g.shadowColor = 'rgba(246,244,239,.95)'; g.shadowBlur = 26 * u; g.font = `600 ${118 * u}px Inter, sans-serif`; g.letterSpacing = `${2 * u}px`;
       g.fillText('STAND', W / 2, y); g.fillText('CLOSER', W / 2, y + 122 * u); g.letterSpacing = '0px'; g.restore(); mono(g, '→   ←', W / 2, y + 190 * u, 40 * u, .7 * closerK * br, 'center'); mono(g, 'your auras meet when you do', W / 2, y + 236 * u, 22 * u, .7 * closerK, 'center'); }
-    else if (closerK <= .02 && !far && (st === 'pose' || st === 'count')) mono(g, 'closer ✓', W / 2, Y(430), 26 * u, .6, 'center'); }
+    else if (closerK <= .02 && !far && (st === 'pose' || st === 'count')) mono(g, 'closer ✓', W / 2, Y(1560), 26 * u, .6, 'center'); }
   else closerK = 0;
   if (st === 'choose') drawChoose(t, e);
   if (st === 'reading') drawReading(t, e);
@@ -615,47 +616,47 @@ function drawWords(t, people){
       wrapVoice(whoLine(P.r), x, Y(1790), 40 * u, ease((r - .82) / .08) * .9, 'left', W - x - 340 * u); }
     else if (!pairLineOn) revealed.forEach(P => voice(g, displayName(P.r), clamp(P.cx, 160 * u, W - 160 * u), Y(1700), 92 * u, nk, 'center'));
   }
-  const lift = (st === 'card' || st === 'walk' || st === 'cool') ? (pairN ? 150 : 360) : 0, YL = y => Y(y - lift);   // two QR tiles sit low: the words move up
-  if (pairLineOn && st === 'reveal'){ const [l1, l2] = pairState.line || ['', ''], mw = W - 2 * x - (anyQR() ? 260 * u : 0); const yb = wrapVoice(l1, x, YL(1560), 66 * u, pairState.k, 'left', mw); wrapVoice(l2, x, yb + 64 * u, 46 * u, pairState.k * .8, 'left', mw); }
+  // QA 2 Dec: the words stay below the hips (no lift onto the chest); "walk this way" is always on; the rotating line sits above it, beside the QR or photo
+  const YL = y => Y(y), endQR = anyQR(), colW = W - 2 * x - (pairN ? 0 : endQR ? 400 * u : 310 * u);
+  if (pairLineOn && st === 'reveal'){ const [l1] = pairState.line || [''], mw = W - 2 * x - (anyQR() ? 260 * u : 0); wrapVoice(l1, x, YL(1560), 66 * u, pairState.k, 'left', mw); }
   if (st === 'card' || st === 'walk' || st === 'cool'){ const a = st === 'card' ? fadeIn(.8) : st === 'walk' ? 1 : 1 - ease(e / flow.C.cool);
-    if (!pairN) readBand(YL(1440), .4 * a);
-    // the end (Hayeon, 9 Nov 12:57): 'who you are' and 'save your QR and walk this way' take turns, so it never reads as over
-    // the end (Hayeon, 9 Nov 12:57; 20 Nov): who you are → your quest in the world → save your QR and walk — in turn, so it never reads as over
-    if (st !== 'cool'){ const T = nowSec() - endAt, per = 5, side = Math.floor(T / per) % 3, maxW = W - 2 * x;
-      const k = a * clamp(Math.min((T % per) / .6, (per - T % per) / .6));
+    const arrow = CONFIG.worldSide === 'left' ? '←' : '→', walkY = pairN && endQR ? Y(1830) : Y(1800);
+    if (st !== 'cool'){ const T = nowSec() - endAt, per = 5, side = Math.floor(T / per) % 2, maxW = pairN ? W - 2 * x : colW;
+      const k = a * clamp(Math.min((T % per) / .6, (per - T % per) / .6)), top = pairN && endQR ? Y(1400) : Y(1500);
       if (side === 0){
-        if (pairLineOn){ const [l1, l2] = pairState.line || ['', '']; const yb = wrapVoice(l1, x, YL(1560), 64 * u, k * pairState.k, 'left', maxW); wrapVoice(l2, x, yb + 50 * u, 44 * u, k * pairState.k * .8, 'left', maxW); }
-        else if (!pairN && revealed.length === 1){ const r1 = revealed[0].r, nm = displayName(r1); g.font = `italic ${96 * u}px "Instrument Serif", Georgia, serif`;
-          voice(g, nm, x, YL(1540), Math.min(96 * u, 96 * u * maxW / Math.max(1, g.measureText(nm).width)), k);
-          let yy = YL(1614); whoLine(r1).split(' — ').forEach((ln, i) => { yy = wrapVoice(i ? '— ' + ln : ln, x, yy, 40 * u, .9 * k, 'left', maxW) + 48 * u; }); }
-        else revealed.forEach(P => { voice(g, displayName(P.r), clamp(P.cx, 170 * u, W - 170 * u), YL(1600), 80 * u, k, 'center'); mono(g, `${P.r.stem}${ELHZ[EL(P.r.stem)]}  ·  ${SPIRIT[P.r.stem]}`, clamp(P.cx, 170 * u, W - 170 * u), YL(1650), 22 * u, .7 * k, 'center'); });
-      } else if (side === 1){
+        if (pairLineOn){ const [l1] = pairState.line || ['']; wrapVoice(l1, x, top + 30 * u, 56 * u, k * pairState.k, 'left', maxW); }
+        else if (!pairN && revealed.length === 1){ const r1 = revealed[0].r, nm = displayName(r1); g.font = `italic ${84 * u}px "Instrument Serif", Georgia, serif`;
+          voice(g, nm, x, top + 40 * u, Math.min(84 * u, 84 * u * maxW / Math.max(1, g.measureText(nm).width)), k);
+          wrapVoice(whoLine(r1), x, top + 104 * u, 36 * u, .9 * k, 'left', maxW); }
+        else revealed.forEach(P => { voice(g, displayName(P.r), clamp(P.cx, 170 * u, W - 170 * u), top + 40 * u, 64 * u, k, 'center'); mono(g, `${P.r.stem}${ELHZ[EL(P.r.stem)]}  ·  ${SPIRIT[P.r.stem]}`, clamp(P.cx, 170 * u, W - 170 * u), top + 84 * u, 22 * u, .8 * k, 'center'); });
+      } else {
         // the quest (Hayeon, 20 Nov: "find someone with water aura, who will help you grow up")
         const qs = flow.session.map(e => rec(e.id)).filter(r => r.stem).map(r => ({ r, q: questOf(r.stem, r.chart, r.code || String(r.id)) }));
-        mono(g, pairN ? 'YOUR QUESTS IN THE WORLD' : 'YOUR QUEST IN THE WORLD', x + 4 * u, YL(1480), 22 * u, .7 * k);
-        if (qs.length === 1){ const yb = wrapVoice(qs[0].q.line, x, YL(1560), 68 * u, k, 'left', maxW); wrapVoice(qs[0].q.why, x, yb + 56 * u, 42 * u, .85 * k, 'left', maxW); }
-        else { let yy = YL(1540); for (const { r, q } of qs){ mono(g, displayName(r).toUpperCase(), x + 4 * u, yy, 20 * u, .6 * k); yy = wrapVoice(q.line, x, yy + 52 * u, 46 * u, k, 'left', maxW) + 34 * u; } }
-      } else {
-        const arrow = CONFIG.worldSide === 'left' ? '←' : '→', fs = pairN ? 88 : 76;
-        const l1 = anyQR() ? (pairN ? 'Scan your QR codes,' : 'Scan your QR,') : 'Your photo is on your page.';
-        voice(g, l1, x, YL(1570), (anyQR() ? fs : fs * .62) * u, k); voice(g, CONFIG.worldSide === 'left' ? `${arrow} and walk this way` : `and walk this way ${arrow}`, x, YL(1570 + fs + 4), fs * u, k);
-        mono(g, pairN ? 'your auras go first, into the world' : 'your aura goes first, into the world', x + 4 * u, YL(1570 + fs * 2 - 30), 22 * u, .65 * k); } }
-    if (st === 'cool' && !pairLineOn){ voice(g, 'Your aura is in the world now.', x, YL(1620), 64 * u, a); voice(g, 'Come back with a friend.', x, YL(1700), 64 * u, a * .85); }
+        mono(g, pairN ? 'YOUR QUESTS IN THE WORLD' : 'YOUR QUEST IN THE WORLD', x + 4 * u, top, 22 * u, .8 * k);
+        if (qs.length === 1){ const yb = wrapVoice(qs[0].q.line, x, top + 60 * u, 56 * u, k, 'left', maxW); wrapVoice(qs[0].q.why, x, yb + 46 * u, 34 * u, .85 * k, 'left', maxW); }
+        else { let yy = top + 44 * u; for (const { r, q } of qs){ mono(g, displayName(r).toUpperCase(), x + 4 * u, yy, 20 * u, .7 * k); yy = wrapVoice(q.line, x, yy + 44 * u, 40 * u, k, 'left', maxW) + 26 * u; } } }
+      // always on: where to go (QA: visitors were not told to leave)
+      voice(g, CONFIG.worldSide === 'left' ? `${arrow} Walk this way` : `Walk this way ${arrow}`, x, walkY, 76 * u, a);
+      mono(g, endQR ? (pairN ? 'scan your QRs first (30 min)' : 'scan your QR first (30 min)') : (pairN ? 'your photos are on your pages' : 'your photo is waiting on your page'), x + 4 * u, walkY + 44 * u, 22 * u, .85 * a); }
+    if (st === 'cool' && !pairLineOn){ voice(g, 'Your aura is in the world now.', x, Y(1620), 64 * u, a); voice(g, 'Come back with a friend.', x, Y(1700), 64 * u, a * .85); }
     const show = flow.session.map(e => rec(e.id)).filter(r => r.stem && !r.sent);
-    if (show.length === 1){ const r1 = show[0], qs = 200 * u; polaroid(x + 150 * u, H - 255 * u, 250 * u, a, -.045, displayName(r1));   // the photo, now with its aura, beside the code
-      drawQRAt(r1, W - 90 * u - qs, H - 110 * u - qs, qs, a); }
+    if (show.length === 1){ const r1 = show[0], qs = 340 * u;
+      if (qrTextOf(r1)) drawQRAt(r1, W - 70 * u - qs, H - 120 * u - qs, qs, a);
+      else polaroid(W - 210 * u, H - 330 * u, 250 * u, a, .045, displayName(r1)); }   // a QR visitor: the photo, which is on their page now
     else show.forEach((r, i) => drawCode(r, i, show.length, a));
   }
 }
+// QA 2 Dec: square modules, dark on white, a quiet zone — scannable at 1–1.5 m
+const QR_OPT = { dark: '#141824', light: '#fff', dots: false };
 function drawCode(r, i, n, a){
   const txt = qrTextOf(r); if (!txt) return;
-  const size = (n > 1 ? 150 : 190) * u, c = ST[r.stem];
-  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); const qo = { dark: hsl(c[2][0], 48, 13), light: null, dots: true }; let okq = false; try { drawQR(q2, txt, size, qo); okq = true; } catch (_) { okq = qrLinkOK && drawQRLink(q2, txt, size, qo) !== false; } if (!okq) return; r.qr = { cv: q2, size: Math.round(size), txt }; }
-  const P = personOf(r.id), G = P && geomOf(P), xc = n > 1 && G ? G.cx : W - 262 * u + size / 2, x = clamp(xc - size / 2, 30 * u, W - size - 30 * u), y = n > 1 ? H - 230 * u : H - 330 * u;
+  const size = (n > 1 ? 260 : 340) * u, c = ST[r.stem];
+  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); const qo = QR_OPT; let okq = false; try { drawQR(q2, txt, size, qo); okq = true; } catch (_) { okq = qrLinkOK && drawQRLink(q2, txt, size, qo) !== false; } if (!okq) return; r.qr = { cv: q2, size: Math.round(size), txt }; }
+  const P = personOf(r.id), G = P && geomOf(P), xc = n > 1 && G ? G.cx : W - 262 * u + size / 2, x = clamp(xc - size / 2, 30 * u, W - size - 30 * u), y = n > 1 ? H - 560 * u : H - 330 * u;
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .92); g.fillRect(x - 18 * u, y - 18 * u, size + 36 * u, size + 58 * u);
   g.drawImage(r.qr.cv, x, y, size, size);
   g.font = `500 ${16 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 28 * u);
-  g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = a * .75; g.fillText(n > 1 ? 'YOUR QR' : 'YOUR QR · SCAN TO KEEP', x - 18 * u, y - 30 * u); g.globalAlpha = 1;   // the save cue sits on the tile
+  g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.globalAlpha = a * .75; g.fillText('YOUR QR', x - 18 * u, y - 30 * u); g.globalAlpha = 1;   // the save cue sits on the tile
 }
 // the reveal's captions (Hayeon, 9 Nov 12:57): each one appears beside the part of the aura it names, larger, and they stay — they pile up,
 // so the screen can be read: the season is the whole background, 'where you come from' points at the lights above, and so on
@@ -679,7 +680,7 @@ function captions(P, r, t, a0){
     mono(g, lab, tx, ty - 44 * u, 18 * u, .6 * kk, align); voice(g, txt, tx, ty, 46 * u, kk, align); }
   g.restore(); }
 // 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
-function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1680), x = X();
+function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1560), x = X();   // QA: everything ends ≥ 80 px above the bottom edge
   g.save(); g.globalAlpha = a * br; g.fillStyle = INK; g.font = `500 ${54 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${6 * u}px`;
   g.fillText('SHOW YOUR QR', x, y); g.fillText('TO THE CAMERA', x, y + 70 * u); g.restore();   // 2 Dec: one QR (docs/FLOW.md); the space bar stays an operator key
   g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 560 * u, Math.max(1, 2.5 * u));
@@ -687,8 +688,9 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   const sy = y + 150 * u; mono(g, '①  ALONE — ONE QR', x + 4 * u, sy, 20 * u, .7 * a); mono(g, '②  TOGETHER — TWO QRs, ONE AFTER THE OTHER', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);
   if (nowSec() - passFx.hintAt < 4) mono(g, 'QR read — lower your phone a little, so we can see your face', x + 4 * u, sy + 78 * u, 22 * u, .9);
   else if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, sy + 78 * u, 22 * u, .75);
-  else { mono(g, 'no QR? stand still for a moment, facing the screen  ·  or scan the banner', x + 4 * u, sy + 78 * u, 20 * u, .55 * a);
-    mono(g, 'one photo is taken — kept only if you scan the QR you are given', x + 4 * u, sy + 106 * u, 18 * u, .45 * a); } }
+  else { mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 78 * u, 24 * u, .9 * a);
+    mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 112 * u, 18 * u, .8 * a);
+    mono(g, 'one photo is taken — kept only if you scan your QR', x + 4 * u, sy + 140 * u, 18 * u, .8 * a); } }
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
 let titleK = 0;
 function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
@@ -699,7 +701,7 @@ function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t 
   // 20 Nov (Hayeon): say what the work does — an aura reader: your birthday, read through the five elements of saju, painted as an artwork for you alone
   g.font = `500 ${24 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${3 * u}px`; g.globalAlpha = a * .9; g.fillText('AURASCOPE · AN AURA READER', x + 2 * u, y + 150 * u);
   g.letterSpacing = '0px'; g.globalAlpha = a * .8; g.font = `italic ${36 * u}px "Instrument Serif", Georgia, serif`;
-  g.fillText('We read the day you were born through the five elements', x, y + 200 * u); g.fillText('of saju (四柱 · 五行), and paint the aura it shows —', x, y + 242 * u); g.fillText('an artwork made for you alone. Yours to keep.', x, y + 284 * u);
+  g.fillText('We read your aura — from the day you were born,', x, y + 200 * u); g.fillText('or the colours you wear — and paint it:', x, y + 242 * u); g.fillText('an artwork made for you alone. Yours to keep.', x, y + 284 * u);
   g.globalAlpha = a * .6; g.font = `500 ${20 * u}px "IBM Plex Mono", "Noto Sans KR", monospace`; g.letterSpacing = `${2 * u}px`; g.fillText('SHIM YEON  심연', x + 2 * u, y + 336 * u); g.restore(); }
 // each seat's number floats above its head while there are two or more: bright for the one being asked, faint for the others
 // whose turn it is (Hayeon, 9 Nov 13:50): the orb of the person being asked lights up — a pop of warm yellow-green — the others stay pale;
@@ -771,9 +773,9 @@ function polaroid(cx, cy, w, a, rot, label, dev = 1){
   if (dev < 1){ g.globalAlpha = a * (1 - dev); g.fillStyle = '#f4f1ea'; g.fillRect(-w / 2, -fh / 2 + pad, w, ih); g.globalAlpha = a; }   // it develops
   if (label){ g.fillStyle = INK; g.textAlign = 'center'; g.font = `italic ${bot * .42}px "Instrument Serif", Georgia, serif`; g.fillText(label, 0, fh / 2 - bot * .4); }
   g.restore(); g.globalAlpha = 1; }
-function drawQRAt(r, x, y, size, a, label = 'YOUR QR · SCAN TO KEEP'){
+function drawQRAt(r, x, y, size, a, label = 'YOUR QR'){
   const txt = qrTextOf(r); if (!txt || a <= 0) return; const c = ST[r.stem];
-  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); const qo = { dark: hsl(c[2][0], 48, 13), light: null, dots: true }; let okq = false; try { drawQR(q2, txt, size, qo); okq = true; } catch (_) { okq = qrLinkOK && drawQRLink(q2, txt, size, qo) !== false; } if (!okq) return; r.qr = { cv: q2, size: Math.round(size), txt }; }
+  if (!r.qr || r.qr.size !== Math.round(size) || r.qr.txt !== txt){ const q2 = document.createElement('canvas'); const qo = QR_OPT; let okq = false; try { drawQR(q2, txt, size, qo); okq = true; } catch (_) { okq = qrLinkOK && drawQRLink(q2, txt, size, qo) !== false; } if (!okq) return; r.qr = { cv: q2, size: Math.round(size), txt }; }
   g.globalAlpha = a; g.fillStyle = hsl(...lt(c[1], 8), .94); g.fillRect(x - 16 * u, y - 16 * u, size + 32 * u, size + 54 * u);
   g.drawImage(r.qr.cv, x, y, size, size); g.font = `500 ${15 * u}px "IBM Plex Mono", monospace`; g.fillStyle = INK; g.textAlign = 'left'; g.fillText(`${STEM[r.stem].hanja}  ${displayName(r).slice(0, 10)}`, x, y + size + 26 * u);
   g.globalAlpha = a * .8; g.fillText(label, x - 16 * u, y - 28 * u); g.globalAlpha = 1; }
@@ -820,7 +822,7 @@ function drawReading(t, e){
     y += 40 * u; }
   const anyBorn = ss.some(r => r.chart);
   const steps = [[anyBorn ? 'Reading the day you were born' : 'Reading the colours you wear', r => r.chart ? pillarsOf(r.chart) : `${r.stem}${ELHZ[EL(r.stem)]} · from your clothes`],
-    ['Finding the season you were born into', r => r.chart ? SAJU.TERMS_PLAIN[r.chart.term.i] : 'today’s season'],
+    ...(anyBorn ? [['Finding the season you were born into', r => r.chart ? SAJU.TERMS_PLAIN[r.chart.term.i] : null]] : []),
     ['Weighing your five elements  木 火 土 金 水', null],
     ['Painting your aura — for you alone', r => ss.length > 1 ? null : `${r.stem}${ELHZ[EL(r.stem)]}  ·  ${SPIRIT[r.stem]}`]];
   if (!flow.passMode) y = Y(1250);
@@ -831,7 +833,7 @@ function drawReading(t, e){
     y += 22 * u; });
 }
 const QR_S = () => 200 * u;
-function keepQR(a){ const ss = flow.session.map(s => rec(s.id)).filter(r => r.stem && !r.sent), qs = (ss.length > 1 ? 160 : 200) * u; ss.forEach((r, i) => drawQRAt(r, W - 90 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, a, i ? 'YOUR QR' : 'YOUR QR · YOUR PHOTO + MORE')); }
+function keepQR(a){ const ss = flow.session.map(s => rec(s.id)).filter(r => r.stem && !r.sent && qrTextOf(r)), qs = (ss.length > 1 ? 240 : 300) * u; ss.forEach((r, i) => drawQRAt(r, W - 90 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, a, i ? 'YOUR QR' : 'YOUR QR · YOUR PHOTO + MORE')); }
 // right after the click: the photo, developing, beside the QR to keep it
 function drawPhoto(t, e){
   const ss = flow.session.map(s => rec(s.id)).filter(r => r.stem), x = X(), drop = ease(e / .7), dev = ease((e - .3) / 1.4);
@@ -839,12 +841,12 @@ function drawPhoto(t, e){
   polaroid(cx, cy, pw, drop, -.05 + (1 - drop) * .12, ss.map(r => displayName(r)).join(' & '), dev);
   voice(g, 'Got you.', x, Y(1020), 96 * u, ease((e - .5) / .5));
   const qs = (ss.length > 1 ? 160 : 200) * u, qa = ease((e - .9) / .6);
-  ss.forEach((r, i) => drawQRAt(r, W - 90 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, qa, i ? 'YOUR QR' : 'YOUR QR · YOUR PHOTO'));
+  ss.forEach((r, i) => drawQRAt(r, W - 70 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, qa, 'YOUR QR'));
   mono(g, anyQR() ? 'scan within 30 min to keep your photo — or it is deleted' : 'your photo goes to your page — the one your QR opens', W - 90 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 19 * u, .7 * qa, 'right');
 }
 // after the reveal (Hayeon, 20 Nov): the reading itself, large and clear over the camera — the season, the aura, who keeps you
 function drawRead(t, e){
-  const x = X(), ss = flow.session.map(s => rec(s.id)).filter(r => r.stem), out = 1 - ease((e - (ss.length > 1 ? flow.C.readPair : flow.C.read) + .6) / .6), one = ss.length === 1, y0 = Y(one ? 1380 : 1050);
+  const x = X(), ss = flow.session.map(s => rec(s.id)).filter(r => r.stem), out = 1 - ease((e - (ss.length > 1 ? flow.C.readPair : flow.C.read) + .6) / .6), one = ss.length === 1, y0 = Y(one ? 1380 : 1400);   // QA 2 Dec: the pair's reading stays below the bodies too
   // (27 Nov 15:03, Hayeon: "아래 자막 영역이 너무 넓어서 얼굴도 안 보이고") one person: the band starts two thirds down and holds three things — who you are, what that means, what to do; the rest is on the phone
   readBand(y0, ease(e / .6) * out, one ? 120 : 220); const step = (i, d = 1.1) => ease((e - .3 - i * d) / .6) * out, mw = W - 2 * x;
   if (one){ const r = ss[0], fl = fateLine(r.stem), qu = questOf(r.stem, r.chart, r.code || String(r.id)), nw = mw - QR_S() - 70 * u;   // the last lines keep clear of the QR
@@ -855,13 +857,12 @@ function drawRead(t, e){
     mono(g, 'NOW — IN THE WORLD', x + 4 * u, y - 34 * u, 17 * u, .6 * step(2)); y = wrapVoice(qu.line + ' ' + qu.why, x, y + 6 * u, 38 * u, step(2), 'left', nw) + 60 * u;
     mono(g, qrTextOf(r) ? 'scan → your page (photo kept only if you scan, 30 min)' : 'your photo and the whole story — on your page', x + 4 * u, Math.min(y, H - 70 * u), 19 * u, .65 * step(3, 1));
   } else if (ss.length >= 2){ const [A, B] = ss, ch = chemistryOf({ stem: A.stem, key: A.code }, { stem: B.stem, key: B.code }), ln = meet.line || pairState.line || ['', ''];
-    mono(g, 'YOUR CHEMISTRY · READ FROM YOUR TWO BIRTHDAYS', x + 4 * u, y0, 20 * u, .7 * step(0, 0));
-    let y = y0 + 90 * u;
-    y = wrapVoice(`${ch.name} — ${ln[0]}`, x, y, 72 * u, step(0), 'left', mw) + 60 * u;
-    y = wrapVoice(ch.gist, x, y, 42 * u, .9 * step(1), 'left', mw) + 76 * u;
-    mono(g, 'DO THIS TOGETHER', x + 4 * u, y - 34 * u, 18 * u, .6 * step(2)); y = wrapVoice(ch.acts[0], x, y + 6 * u, 42 * u, .9 * step(2), 'left', mw - 240 * u) + 76 * u;
-    mono(g, 'ASK EACH OTHER', x + 4 * u, y - 34 * u, 18 * u, .6 * step(3)); y = wrapVoice(ch.questions[0], x, y + 6 * u, 42 * u, .9 * step(3), 'left', mw - 240 * u) + 70 * u;
-    mono(g, 'more on your pages — and try your QR with others', x + 4 * u, Math.min(y, H - 90 * u), 20 * u, .65 * step(4)); }
+    mono(g, `YOUR CHEMISTRY · ${ch.name.toUpperCase()}`, x + 4 * u, y0, 20 * u, .8 * step(0, 0));   // QA: the relation's name once, as a label — not 'Feed — …'
+    let y = y0 + 80 * u;
+    y = wrapVoice(ln[0], x, y, 60 * u, step(0), 'left', mw) + 54 * u;
+    y = wrapVoice(ch.gist, x, y, 38 * u, .9 * step(1), 'left', mw) + 70 * u;
+    mono(g, 'DO THIS TOGETHER', x + 4 * u, y - 32 * u, 18 * u, .8 * step(2)); y = wrapVoice(ch.acts[0], x, y + 6 * u, 38 * u, .9 * step(2), 'left', mw) + 60 * u;
+    mono(g, 'more on your pages — and try your QR with others', x + 4 * u, Math.min(y, H - 70 * u), 20 * u, .85 * step(3)); }
   void 0;
 }
 

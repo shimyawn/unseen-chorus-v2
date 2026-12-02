@@ -136,7 +136,7 @@ def rec_of(key):
 def _text(v, n):
     if not isinstance(v, str):
         return ""
-    v = re.sub(r"[\x00-\x1f\x7f<>]", "", v).strip()
+    v = re.sub(r"[\x00-\x1f\x7f<>\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]", "", v).strip()   # QA 2 Dec: no bidi controls (U+202E reversed names)
     return v[:n]
 
 

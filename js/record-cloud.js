@@ -30,7 +30,7 @@ function localIso(d = new Date()) {
   const p = n => String(Math.abs(n)).padStart(2, '0'), off = -d.getTimezoneOffset();
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}${off >= 0 ? '+' : '-'}${p(Math.trunc(off / 60))}:${p(off % 60)}`;
 }
-const short = (v, n) => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f<>]/g, '').trim()].slice(0, n).join('') : '';
+const short = (v, n) => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f<>\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim()].slice(0, n).join('') : '';
 
 /** the v1 record of docs/FLOW.md §3 (the server and the service drop anything else) */
 export function buildRecord({ stem, name, pass, byClothes, with: others, entered, at } = {}) {

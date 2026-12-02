@@ -5,7 +5,7 @@
 import { SAJU } from './saju.js';
 const S = [...SAJU.STEMS], B = [...SAJU.BRANCHES], ELS = ['wood', 'fire', 'earth', 'metal', 'water'], b36 = n => n.toString(36), un = c => parseInt(c, 36);
 export const PASS_VERSION = 'QI1', NAME_MAX = 12;
-export const cleanPassName = s => [...String(s || '').replace(/[\u0000-\u001f\u007f<>~#]/g, '').trim()].slice(0, NAME_MAX).join('');
+export const cleanPassName = s => [...String(s || '').replace(/[\u0000-\u001f\u007f<>~#\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim()].slice(0, NAME_MAX).join('');
 export function encodePass(chart, name = '') { const p = chart.pillars, idx = [S.indexOf(p.year[0]), B.indexOf(p.year[1]), S.indexOf(p.month[0]), B.indexOf(p.month[1]), S.indexOf(p.day[0]), B.indexOf(p.day[1]), chart.term.i];
   if (idx.some(i => i < 0)) return null; const bal = ELS.map(e => String(Math.max(0, Math.min(99, Math.round((chart.balance?.[e] || 0) * 10)))).padStart(2, '0')).join(''), u = S.indexOf(chart.useful);
   return `${PASS_VERSION}-${idx.map(b36).join('')}-${bal}${chart.strong ? 1 : 0}${u < 0 ? 'x' : u}-${encodeURIComponent(cleanPassName(name))}`; }

@@ -417,7 +417,7 @@ function smallMeetings(g, t) {
 // with the slogan; (2) every aura off, one line about the work; (3) every aura on again with the visitors' names above them, and the invitation.
 // Then the world returns as it was. Timings are tenths of CFG.teaserLen (14 s).
 const TEASER_LINES = [
-  [0.5, 3.6, 'slogan'], [3.9, 6.3, 'Everyone carries an aura. Most of us never see it.'], [6.5, 8.0, 'Find the camera. Tell it your birthday. Walk in.'],
+  [0.5, 3.6, 'slogan'], [3.9, 6.3, 'Everyone carries an aura. Most of us never see it.'], [6.5, 8.0, 'Find the Aurascope. Show your QR — or just stand still. Walk in.'],
   [8.0, 8.95, 'dates'], [8.95, 10, 'artist'] ];   // the end, one card at a time (Hayeon, 9 Nov 09:40): the invitation / the dates / SHIM YEON ⏎ 심연
 function teaserMix(t) { if (!W.teaser.on) return null; const e = t - W.teaser.t0, L = CFG.teaserLen / 10;
   return { e, dress: Math.min(1, win(e, .2 * L, 3.7 * L, .9 * L) + win(e, 6.3 * L, 10 * L, .9 * L)), strip: win(e, 3.8 * L, 6.3 * L, .6 * L), names: win(e, 6.6 * L, 9.8 * L, .7 * L) }; }
@@ -446,7 +446,7 @@ function drawWelcome(g, t) {
   g.globalAlpha = k; g.fillStyle = INK(); g.textAlign = 'center';
   g.font = `italic ${Math.round(64 * s)}px "Instrument Serif"`; g.fillText(name ? `${name}, your aura is in the world.` : 'A new aura is in the world.', UW / 2, cy);
   g.globalAlpha = k * win(e, .8, L, .7); g.font = `italic ${Math.round(42 * s)}px "Instrument Serif"`; g.fillText((ROLE[w.day] || {}).en || 'Look into the auras around you — meet one.', UW / 2, cy + 62 * s);
-  g.globalAlpha = k * win(e, 1.6, L, .7); g.font = `500 ${Math.round(18 * s)}px "IBM Plex Mono"`; g.fillText('COME BACK WITH A FRIEND · STAND TOGETHER AT THE CAMERA', UW / 2, cy + 112 * s);
+  g.globalAlpha = k * win(e, 1.6, L, .7); g.font = `500 ${Math.round(28 * s)}px "IBM Plex Mono"`; g.fillText('COME BACK WITH A FRIEND · STAND TOGETHER AT THE AURASCOPE', UW / 2, cy + 112 * s);
   g.textAlign = 'left'; g.globalAlpha = 1;
 }
 function playTeaser() { if (W.teaser.on) return; W.teaser.on = true; W.teaser.t0 = W.t; const r = W.r; for (const p of W.people) p.tStem = p.kind === 'aura' ? p.day : KEYS[Math.floor(r() * 10)]; onEvent('teaser', true); }
@@ -454,7 +454,7 @@ function playTeaser() { if (W.teaser.on) return; W.teaser.on = true; W.teaser.t0
 // the words at the centre (Hayeon, 9 Nov 09:45): the two names, what their meeting means, and one line chosen from a few — warm, never a verdict.
 // {A} {B}: the two; {G}/{R}: who gives / who receives (生); {W}/{L}: who holds / who is held (剋); {I}: what two become (合).
 const NOUN_W = { '甲': 'a great tree', '乙': 'a vine in blossom', '丙': 'the sun', '丁': 'a candle flame', '戊': 'a mountain', '己': 'a garden', '庚': 'a rock', '辛': 'a jewel', '壬': 'the ocean', '癸': 'a drop of rain' };
-const INTO_W = { wood: 'a forest', fire: 'a fire', earth: 'a field', metal: 'a blade of light', water: 'the sea' };
+const INTO_W = { wood: 'a forest', fire: 'a fire', earth: 'a field', metal: 'a blade of light', water: 'the ocean' };
 const MEANING = {   // short on purpose (Hayeon, 9 Nov 09:48: not too big, not too long)
   '生': ['ONE GIVES LIFE TO THE OTHER', ['{G} keeps {R} alight.', '{R} blooms beside {G}.', 'What {G} gives, {R} grows from.']],
   '剋': ['ONE GIVES THE OTHER ITS SHAPE', ['{W} holds {L} together.', '{L} finds its shape in {W}.', 'Held, not defeated.']],
@@ -493,7 +493,7 @@ function drawStageWords(g, t) {
   if (S._wordsKey !== S.pick) { S._words = stageWords(S); S._wordsKey = S.pick; } const w = S._words; if (!w) return;
   g.textAlign = 'center'; g.fillStyle = INK();
   const [L, Rr] = S.a.x <= S.b.x ? [S.a, S.b] : [S.b, S.a], ny = Math.min(L.y - H_OF(L) * (L.fx?.scale || 1), Rr.y - H_OF(Rr) * (Rr.fx?.scale || 1)) * 1 - 22;
-  g.globalAlpha = .85 * k; g.font = 'italic 30px "Instrument Serif"';   // the two names, handwritten, above them — each leaning outward so they never sit on each other
+  g.globalAlpha = .85 * k; g.font = 'italic 40px "Instrument Serif"';   // QA 2 Dec: 40 px for the projection   // the two names, handwritten, above them — each leaning outward so they never sit on each other
   { const mid = (L.x + Rr.x) / 2, gap = 16;   // (27 Nov) the two names never run together ("a candlejewel"): each keeps to its own side of the middle
     g.textAlign = 'right'; g.fillText(whoOf(L), Math.min(L.x + 24, mid - gap), ny); g.textAlign = 'left'; g.fillText(whoOf(Rr), Math.max(Rr.x - 24, mid + gap), ny); } g.textAlign = 'center';
   S.wordsA = (S.wordsA ?? 0) + ((W.welcome ? 0 : 1) - (S.wordsA ?? 0)) * .06; k *= S.wordsA;   // after the welcome, never under it
@@ -593,7 +593,7 @@ function drawScene(g, t, RS = 1) {
   drawActs(g, t);
   drawStage(g, t, 'air');
   // notes: a newcomer's name, handwritten, for a few seconds; and when they ask the phone to "find me"
-  const notes = [], tzN = W.teaser.on ? teaserMix(t).names : 0; g.font = 'italic 30px "Instrument Serif"';   // the teaser's third cut: every visitor's name
+  const notes = [], tzN = W.teaser.on ? teaserMix(t).names : 0; g.font = 'italic 40px "Instrument Serif"';   // the teaser's third cut: every visitor's name
   for (const p of W.people) { if (p.kind !== 'aura' || !p.name || ((p === W.stage.a || p === W.stage.b) && (W.stage.state === 'meet' || W.stage.state === 'part'))) continue; const age = t - (p.noteAt ?? -99), k = Math.max(win(age, 0, 7), p.findUntil > t ? 1 : 0, tzN); if (!k) continue;
     const w = g.measureText(p.name).width; let y = p.y - H_OF(p) * 1.3 - 14; while (notes.some(n => Math.abs(n.x - p.x) < (n.w + w) / 2 + 12 && Math.abs(n.y - y) < 32)) y -= 34; notes.push({ x: p.x, y, w, k, name: p.name }); }
   notes.forEach(n => { g.globalAlpha = .8 * n.k; g.fillStyle = INK(); g.textAlign = 'center'; g.fillText(n.name, n.x, n.y); }); g.textAlign = 'left'; g.globalAlpha = 1;

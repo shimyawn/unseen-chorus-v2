@@ -381,8 +381,9 @@ let liveAt = 0;
 createChannel({ name: 'unseen-chorus-admin', onMessage: m => {
   if (m.type !== 'cv-live') return;
   liveAt = Date.now();
-  $('cvStat').textContent = `Aura screen ${m.fps} fps · pose ${m.detectMs.toFixed(1)} ms · light ${m.gains ? m.gains.map(v => v.toFixed(2)).join(' ') : '-'} · smile ${m.smile}`;
-  $('cvPeople').innerHTML = m.people.map(p => {
+  $('cvStat').textContent = `Aura screen ${m.fps} fps · pose ${(m.detectMs || 0).toFixed(1)} ms · light ${m.gains ? m.gains.map(v => v.toFixed(2)).join(' ') : '-'} · smile ${m.smile}`;
+  $('cvPeople').innerHTML = (m.people || []).map(p => {   // QA 2 Dec: the new Aurascope posts cv-live without people
+
     const el = p.shares ? [0, 1, 2, 3, 4].map(i => p.shares[i * 2] + p.shares[i * 2 + 1]) : [];
     const st = STEM[p.stem], rd = STEM[p.read];
     return `<div class="who">#${p.id} · spirit <span class="hz">${st ? st.hanja : '··'}</span>${p.born ? ' · from birthday' : ''} · colours read <span class="hz">${rd ? rd.hanja : '··'}</span> · skin left out ${p.skin}% · smile ${p.smile}% · seen ${p.seen} s<div class="bar">${el.map((v, i) => `<b title="${v}%" style="width:${v}%;background:hsl(${EL_HUE[i][0]},${EL_HUE[i][1]}%,${EL_HUE[i][2]}%)"></b>`).join('')}</div></div>`;

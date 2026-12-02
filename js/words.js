@@ -12,10 +12,10 @@ export const W = () => WORDS[LANG];
 export function josa(word, withFinal, without) { const c = String(word).trim().slice(-1).charCodeAt(0); if (c < 0xac00 || c > 0xd7a3) return without; return (c - 0xac00) % 28 ? withFinal : without; }
 
 const EN = {
-  SPIRIT: { 甲: 'Spirit of the Great Tree', 乙: 'Spirit of Vine and Blossom', 丙: 'Spirit of the Sun', 丁: 'Spirit of Candle and Starlight', 戊: 'Spirit of the Mountain', 己: 'Spirit of Field and Garden', 庚: 'Spirit of Rock and Iron', 辛: 'Spirit of the Jewel', 壬: 'Spirit of Ocean and Great River', 癸: 'Spirit of Rain and Dew' },
+  SPIRIT: { 甲: 'Spirit of the Great Tree', 乙: 'Spirit of Vine and Blossom', 丙: 'Spirit of the Sun', 丁: 'Spirit of Candle and Starlight', 戊: 'Spirit of the Mountain', 己: 'Spirit of Field and Garden', 庚: 'Spirit of Rock and Iron', 辛: 'Spirit of the Jewel', 壬: 'Spirit of the Ocean', 癸: 'Spirit of Rain and Dew' },
   EL: { wood: 'Wood', fire: 'Fire', earth: 'Earth', metal: 'Metal', water: 'Water' },
   YANG: ['yin', 'yang'],
-  IMAGE: { 甲: 'the tree', 乙: 'the flower', 丙: 'the sun', 丁: 'the flame', 戊: 'the mountain', 己: 'the field', 庚: 'the iron', 辛: 'the jewel', 壬: 'the sea', 癸: 'the rain' },
+  IMAGE: { 甲: 'the tree', 乙: 'the flower', 丙: 'the sun', 丁: 'the flame', 戊: 'the mountain', 己: 'the field', 庚: 'the iron', 辛: 'the jewel', 壬: 'the ocean', 癸: 'the rain' },
   SEASON_NAME: { spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter' },
   TERM: ['the first days of spring', 'early spring, when the rain comes', 'spring, as the earth wakes', 'the middle of spring', 'bright spring days', 'the last rains of spring',
     'the first days of summer', 'early summer, as the grain fills', 'early summer, when seeds are sown', 'the middle of summer', 'the first heat', 'the great heat',
@@ -84,13 +84,13 @@ const EN = {
     己: { earth: 'You are good earth on good earth: nothing planted in you is ever lost.', wood: 'You are a garden full of roots: you hold more life than you can see.', fire: 'You are a field in the sun: warmth has been gathering in you all along.', metal: 'You are the earth that hides a pearl: what is precious in you is safe.', water: 'You are a garden after rain: soft, and ready for anything to grow.' },
     庚: { metal: 'You are iron among iron: your strength is shared, not lonely.', wood: 'You are the blade that clears a path through the forest: others walk where you have been.', fire: 'You are iron in the forge: the heat is not a punishment, it is how you become yourself.', earth: 'You are ore inside the mountain: you are being kept until you are ready.', water: 'You are a blade washed in a spring: the water keeps you bright.' },
     辛: { metal: 'You are a jewel among jewels: beside the others you shine more, not less.', wood: 'You are a jewel hung from a branch: you catch the light each time the wind moves you.', fire: 'You are a jewel near the fire: the heat is hard — but look how you glow.', earth: 'You are a pearl in the earth: the dark only keeps you clean until you are found.', water: 'You are a jewel in clear water: the more you are washed, the brighter you become.' },
-    壬: { water: 'You are the sea every river runs to: everything finds its way to you.', wood: 'You are a river through a forest: wherever you pass, things turn green.', fire: 'You are the sea at sunset: deep enough to hold the whole burning sky.', earth: 'You are a river held by its banks: the walls around you are what give you a course.', metal: 'You are water from a spring in the rock: you began somewhere pure.' },
+    壬: { water: 'You are the ocean every stream runs to: everything finds its way to you.', wood: 'You are a river through a forest: wherever you pass, things turn green.', fire: 'You are the sea at sunset: deep enough to hold the whole burning sky.', earth: 'You are a river held by its banks: the walls around you are what give you a course.', metal: 'You are water from a spring in the rock: you began somewhere pure.' },
     癸: { water: 'You are rain falling into the sea: you are never lost, only joined.', wood: 'You are rain on young leaves: something is growing because of you.', fire: 'You are rain on a hot day: you are the relief everyone was waiting for.', earth: 'You are rain soaking into the ground: unseen, and everything depends on you.', metal: 'You are dew on cold metal: the cold only makes you shine.' },
   },
   // who keeps you (the useful element, 用神), by its stem
   GUARD: { 甲: 'A great tree is standing behind you.', 乙: 'Something green keeps growing toward you.', 丙: 'The sun is keeping an eye on you.', 丁: 'Somewhere, a small lamp is always lit for you.',
     戊: 'A mountain is holding you from behind.', 己: 'Soft ground is waiting to catch you.', 庚: 'Something strong is standing guard at your door.', 辛: 'A small, clear light is being kept for you.',
-    壬: 'The sea is watching over you.', 癸: 'Gentle rain follows you wherever you go.' },
+    壬: 'The ocean is watching over you.', 癸: 'Gentle rain follows you wherever you go.' },
   TIER: ['Born out of your season, you shine against it — and that is your beauty.', 'Your season feeds you: you grow easily, carried by it.', 'Born in your own season, you are at your full strength.'],
   NEED: { wood: 'a little wood — something to grow toward', fire: 'a little fire — a warmth that wakes you', earth: 'a little earth — ground to stand on', metal: 'a little metal — an edge that gives you shape', water: 'a little water — a rest that cools and restores' },
   needLine: x => `What you need is ${x}.`,

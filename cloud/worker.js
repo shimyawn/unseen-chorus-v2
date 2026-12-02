@@ -52,7 +52,7 @@ const uploadedMs = o => { const u = o && o.uploaded; return u instanceof Date ? 
 const enc = new TextEncoder();
 
 /** a short text: no control characters, no angle brackets, at most n characters */
-const text = (v, n) => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f<>]/g, '').trim()].slice(0, n).join('') : '';
+const text = (v, n) => typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f<>\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').trim()].slice(0, n).join('') : '';
 const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** the v1 record of docs/FLOW.md §3, keeping only known fields; until is never later than the service's own */

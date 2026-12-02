@@ -328,7 +328,8 @@ export class CameraAura {
     g.fillStyle = this.grainPat; g.fillRect(0, 0, this.W, this.H); }
 }
 export function voice(g, txt, x, y, size, a = 1, align = 'left', col = INK){ if (a <= 0 || !txt) return; g.globalAlpha = clamp(a); g.fillStyle = col; g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; g.textAlign = align; g.fillText(txt, x, y); g.globalAlpha = 1; g.textAlign = 'left'; }
-export function mono(g, txt, x, y, size = 22, a = .7, align = 'left'){ if (a <= 0 || !txt) return; g.globalAlpha = clamp(a); g.fillStyle = INK; g.font = `500 ${size}px "IBM Plex Mono", monospace`; g.textAlign = align; g.fillText(txt, x, y); g.globalAlpha = 1; g.textAlign = 'left'; }
+// QA 2 Dec: small grey type was ~3:1 on the paper — alpha is scaled up (.55 now reads at .85); fades keep their shape
+export function mono(g, txt, x, y, size = 22, a = .7, align = 'left'){ if (a <= 0 || !txt) return; g.globalAlpha = clamp(a / .65); g.fillStyle = INK; g.font = `500 ${size}px "IBM Plex Mono", monospace`; g.textAlign = align; g.fillText(txt, x, y); g.globalAlpha = 1; g.textAlign = 'left'; }
 
 /** the one line under two people who are close (the prototype's pairLine) */
 export function pairLine(ev, na, nb, sa, sb){

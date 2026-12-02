@@ -21,7 +21,7 @@ export const FLOW = {
   lostGrace: 1.2,                    // missing this long (after vision's own grace) counts as gone
   returnSec: 6, autoSendSec: 60,     // settings flow.returnSec / flow.autoSendSec
   maxAsk: 4, nameMax: 12,
-  passRead: 6, nextHold: 20,         // 2 Dec: a QR shown while someone else is being read waits this long for its turn                       // QR first (27 Nov): after a pass is read, this long for the greeting — and for a second person to show theirs
+  passRead: 6, nextHold: 90,         // 2 Dec: a QR shown while someone else is being read waits this long for its turn                       // QR first (27 Nov): after a pass is read, this long for the greeting — and for a second person to show theirs
   seatGrace: 15, relinkX: .2,
   leaveGrace: 2.5, walkMax: 20,     // after the click (Hayeon, 9 Nov 14:14): only once they are asked to walk does leaving count, and only
                                     // after 2.5 s out of sight — a flicker no longer ends it; walkMax s after 'walk this way', it ends anyway       // the pose waits this long for a hidden seat; a returning body within this share of the screen width takes its seat back
