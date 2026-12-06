@@ -7,7 +7,7 @@ import sys, json, asyncio, os, urllib.request
 from playwright.async_api import async_playwright
 PORT, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 BASE = f'http://127.0.0.1:{PORT}'; JSQR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vendor', 'jsqr.js')
-PAGE = 'https://shimhayeon.com/qi/'
+PAGE = 'https://shimyawn.github.io/unseen-chorus-v2/me.html'
 fails, notes = [], []
 def mock(key, body):
     req = urllib.request.Request(f'{BASE}/mock/{key}', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'}, method='POST'); urllib.request.urlopen(req).read()

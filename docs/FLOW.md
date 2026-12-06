@@ -27,7 +27,7 @@ Total at the screen: aim ≤ 45 s solo (was 50–72 s). Reveal + big reading + c
 
 ```
 <page>#<pass>~<key>
-  page  = qiConfig().page            (js/qi-config.js; default https://shimhayeon.com/qi/)
+  page  = qiConfig().page            (js/qi-config.js; default https://shimyawn.github.io/unseen-chorus-v2/me.html — GitHub Pages, 6 Dec)
   pass  = QI1-…  (chart from a birthday, made on the phone)   or   QI0-<stem 0–9>-<name>  (clothes reading, made by the Aurascope)
   key   = 22 base64url characters = 128 random bits (newKey()), made once with the first pass and kept for good
 ```

@@ -14,7 +14,7 @@ bucket_name = "qi-record"
 
 [vars]
 # the page's own address(es), comma separated — the only sites allowed to ask from a browser
-QI_ORIGIN = "https://shimhayeon.com"
+QI_ORIGIN = "https://shimyawn.github.io"
 # the last day anything is read or written (18 Dec + 31 days). Keep it the same as js/record-cloud.js QI_UNTIL
 QI_UNTIL = "2027-01-18"
 

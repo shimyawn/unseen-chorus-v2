@@ -15,7 +15,7 @@ export const qrReady = globalThis.qrcode ? Promise.resolve(true) : typeof docume
 
 /** the modules of a QR for `text` (UTF-8 bytes, error correction M, smallest version that fits) → boolean[][], or null */
 export function qrModules(text){ const Q = globalThis.qrcode; if (!Q) return null;
-  const q = Q(0, 'M'); q.addData(unescape(encodeURIComponent(String(text))), 'Byte'); q.make();   // bytes as Latin-1 chars = UTF-8 on the wire
+  const q = Q(0, 'L'); q.addData(unescape(encodeURIComponent(String(text))), 'Byte'); q.make();   // bytes as Latin-1 chars = UTF-8 on the wire
   const n = q.getModuleCount(); return Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => q.isDark(y, x))); }
 
 /** drawQR's twin (js/qr.js): same arguments, same quiet zone (4), same dots option (round data modules, solid corner squares) */

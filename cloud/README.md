@@ -63,7 +63,7 @@ You do the account steps yourself. Nothing here signs you up for anything.
    The address must start with `https://`: the server refuses to send the token anywhere else.
    The server says *Visitors' records go to the record service (…)*. If it says *kept on this computer*, the URL was not set.
 
-10. **Tell the phones.** In `admin.html` → *CLOUD RECORD*: put the visitor page (`https://shimhayeon.com/qi/`) and the record
+10. **Tell the phones.** In `admin.html` → *CLOUD RECORD*: put the visitor page (`https://shimyawn.github.io/unseen-chorus-v2/me.html`) and the record
     service address, press *Save*, reload the two screens. Also put the service address in `js/qi-config.js` (`cloud: '…'`) before
     you upload `me.html`, so phones that never saw admin.html know it too.
 
