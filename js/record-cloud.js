@@ -3,7 +3,7 @@
 // them and forwards them to the record service (cloud/worker.js), or keeps them as the service's stand-in. Nothing here throws.
 //
 //   import { buildRecord, sendRecord, sendPhoto, relationWord } from './record-cloud.js';
-//   sendPhoto(key, blob);                                  // the photo at the click (and again with the aura, it replaces it)
+//   sendPhoto(key, blob, { vid });                         // the photo at the click (and again with the aura, it replaces it)
 //   sendRecord(key, buildRecord({ stem, name, pass, byClothes, with: [{ name, stem, relation }], entered }));
 export const QI_UNTIL = '2027-01-18';   // the last day anything is kept: 18 Dec + 31 days (the service and serve.py hold the same)
 export const KEY_RE = /^[A-Za-z0-9_-]{22}$/;
@@ -52,18 +52,21 @@ export function buildRecord({ stem, name, pass, byClothes, with: others, entered
 
 /** → true when the server took it (queued for the cloud, or kept by the stand-in) */
 // { hold: true } for a visitor who did not arrive with their own QR: the service keeps it on hold until their phone opens it (docs/FLOW.md §3)
-export async function sendRecord(key, record, { hold = false } = {}) {
+// { vid } names the visit (6 Dec): one QR keeps every visit made with it, each with its own record and photo
+export const VID_RE = /^[0-9]{1,16}$/;
+const vq = vid => VID_RE.test(String(vid ?? '')) ? `&v=${vid}` : '';
+export async function sendRecord(key, record, { hold = false, vid } = {}) {
   try {
     if (!KEY_RE.test(key || '') || !record) return false;
-    const res = await fetch(`/api/cloud/record?k=${encodeURIComponent(key)}${hold ? '&hold=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
+    const res = await fetch(`/api/cloud/record?k=${encodeURIComponent(key)}${hold ? '&hold=1' : ''}${vq(vid)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) });
     return res.ok;
   } catch (_) { return false; }
 }
 
-export async function sendPhoto(key, blob, { hold = false } = {}) {
+export async function sendPhoto(key, blob, { hold = false, vid } = {}) {
   try {
     if (!KEY_RE.test(key || '') || !blob) return false;
-    const res = await fetch(`/api/cloud/photo?k=${encodeURIComponent(key)}${hold ? '&hold=1' : ''}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+    const res = await fetch(`/api/cloud/photo?k=${encodeURIComponent(key)}${hold ? '&hold=1' : ''}${vq(vid)}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
     return res.ok;
   } catch (_) { return false; }
 }

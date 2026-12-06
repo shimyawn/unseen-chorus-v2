@@ -110,7 +110,9 @@ QI_UNTIL = os.environ.get("QI_UNTIL", "2027-01-18")
 RELATIONS = {"feeds", "fed", "sharpens", "sharpened", "twin", "union", "wake", "signature"}
 CLOUD_RATE = 120                  # phone calls to the stand-in that find nothing, per address per minute
 HOLD_MIN = float(os.environ.get("QI_HOLD_MIN", "30"))     # a visitor without their own QR: minutes their upload waits to be scanned
-REWRITE_MIN = 30                  # a record older than this cannot be overwritten (a leaked key cannot put another photo there)
+REWRITE_MIN = 30                  # a visit older than this cannot be overwritten (a leaked key cannot replace a photo there)
+MAX_VISITS = 12                   # visits one QR can hold (6 Dec): a later visit with the same QR is added beside the first
+VID_RE = re.compile(r"^[0-9]{1,16}$")
 RETRY_CODES = {401, 403, 408, 425, 429}      # and every 5xx: kept and tried again (a wrong token or a WAF rule must not lose a day)
 DROP_CODES = {400, 409, 410, 413, 415}       # refused for good: dropped and counted
 DELETED_POLL = float(os.environ.get("QI_DELETED_POLL", "600"))   # seconds between asks: which visitors deleted their record (to delete our copy too)
@@ -283,31 +285,31 @@ class Cloud:
                 "lastSent": self.last_sent, "sent": self.sent, "dropped": self.dropped, "droppedCodes": self.dropped_codes,
                 "urlError": self.url_error, "until": QI_UNTIL, "holdMin": HOLD_MIN, "pillow": Image is not None,
                 "localDeleted": self.local_deleted, "lastDeletedPoll": self.last_deleted_poll,
-                "standIn": len([p for p in glob.glob(os.path.join(self.sdir, "*", "*.json")) if not p.endswith(".hold.json")]) if not self.url else None}
+                "standIn": len(glob.glob(os.path.join(self.sdir, "*", "*", "[0-9]*.json"))) - len(glob.glob(os.path.join(self.sdir, "*", "*", "*.hold.json"))) if not self.url else None}
 
     # ── from the screens ──
-    def put(self, key, kind, payload, hold=False):
+    def put(self, key, kind, payload, hold=False, vid="0"):
         """kind 'photo' (bytes) or 'record' (dict, already clean). hold: a visitor without their own QR (kept on hold until their
         phone opens it). → 'queued' | 'stored' | 'held' | 'deleted' | 'kept' | 'off'"""
         if not self.enabled():
             return "off"
         if not self.url:
-            return {200: "stored", 202: "held", 409: "kept", 410: "deleted"}.get(self.stand_put(key, kind, payload, hold), "stored")
+            return {200: "stored", 202: "held", 409: "kept", 410: "deleted"}.get(self.stand_put(key, kind, payload, hold, vid), "stored")
         body = payload if kind == "photo" else json.dumps(payload, ensure_ascii=False).encode("utf-8")
         h = key_hash(key)[:12]
         with self.lock:
             os.makedirs(self.qdir, exist_ok=True)
             if kind == "record":       # only the latest record of a visitor needs to go
-                for old in glob.glob(os.path.join(self.qdir, f"*-{h}-record*.job")):
+                for old in glob.glob(os.path.join(self.qdir, f"*-{h}-{vid}-record*.job")):
                     try:
                         os.remove(old)
                     except OSError:
                         pass
             self.seq = (self.seq + 1) % 10000
-            name = f"{int(time.time() * 1000):013d}-{self.seq:04d}-{h}-{kind}{'-hold' if hold else ''}.job"
+            name = f"{int(time.time() * 1000):013d}-{self.seq:04d}-{h}-{vid}-{kind}{'-hold' if hold else ''}.job"
             path = os.path.join(self.qdir, name)
             with open(path + ".part", "wb") as f:
-                f.write(json.dumps({"k": key, "kind": kind, "hold": bool(hold)}).encode("ascii") + b"\n" + body)
+                f.write(json.dumps({"k": key, "kind": kind, "hold": bool(hold), "v": vid}).encode("ascii") + b"\n" + body)
             os.replace(path + ".part", path)
         self.wake.set()
         return "queued"
@@ -326,13 +328,13 @@ class Cloud:
                 with open(path, "rb") as f:
                     head, _, body = f.read().partition(b"\n")
                 meta = json.loads(head.decode("ascii"))
-                key, kind, hold = meta["k"], meta["kind"], bool(meta.get("hold"))
-                if not KEY_RE.fullmatch(key) or kind not in ("photo", "record"):
+                key, kind, hold, vid = meta["k"], meta["kind"], bool(meta.get("hold")), str(meta.get("v", "0"))
+                if not KEY_RE.fullmatch(key) or kind not in ("photo", "record") or not VID_RE.fullmatch(vid):
                     raise ValueError("bad job")
             except (OSError, ValueError, KeyError):
                 self._remove(path)
                 continue
-            outcome = self._send(key, kind, body, hold)
+            outcome = self._send(key, kind, body, hold, vid)
             if outcome in ("sent", "drop"):
                 self._remove(path)
                 delay = 0
@@ -347,8 +349,8 @@ class Cloud:
         except OSError:
             pass
 
-    def _send(self, key, kind, body, hold=False):
-        url = f"{self.url}/r/{key}" + ("/photo" if kind == "photo" else "")
+    def _send(self, key, kind, body, hold=False, vid="0"):
+        url = f"{self.url}/r/{key}" + ("/photo" if kind == "photo" else "") + f"?v={vid}"
         headers = {"Authorization": "Bearer " + self.token, "Content-Type": "image/jpeg" if kind == "photo" else "application/json",
                    "User-Agent": "qi-record-pc/1"}
         if hold:
@@ -426,33 +428,46 @@ class Cloud:
             time.sleep(DELETED_POLL)
 
     # ── the stand-in (no QI_CLOUD_URL): the same record, kept on this computer, with the service's rules (cloud/worker.js) ──
-    def _paths(self, key):
+    # 6 Dec (Hayeon: "추후 촬영 사진까지 같은 QR에"): one key holds every visit made with that QR, as the service does:
+    #   data/cloud/<h[:2]>/<h>/<visit>.json + <visit>.jpg (held: <visit>.hold.json / .hold.jpg), the tombstone <h[:2]>/<h>.tomb
+    def _folder(self, key):
         h = key_hash(key)
-        folder = os.path.join(self.sdir, h[:2])
-        return folder, os.path.join(folder, h + ".jpg"), os.path.join(folder, h + ".json")
+        return os.path.join(self.sdir, h[:2], h)
+
+    def _tombpath(self, key):
+        return self._folder(key) + ".tomb"
 
     @staticmethod
     def _held(path):
         return path[:-len(os.path.splitext(path)[1])] + ".hold" + os.path.splitext(path)[1]
 
     @staticmethod
-    def _tomb(jpg):
-        return jpg[:-4] + ".tomb"
+    def _vid(name):
+        m = re.fullmatch(r"([0-9]{1,16})\.(json|jpg)", name)
+        return m.group(1) if m else None
 
-    def stand_put(self, key, kind, payload, hold=False):
-        """→ 200 kept live · 202 kept on hold · 409 an old record is not rewritten · 410 the visitor deleted it"""
-        folder, jpg, js = self._paths(key)
+    def _lives(self, folder):
+        try:
+            return [n for n in os.listdir(folder) if self._vid(n)]
+        except OSError:
+            return []
+
+    def stand_put(self, key, kind, payload, hold=False, vid="0"):
+        """→ 200 kept live · 202 kept on hold · 409 an old visit is not rewritten, or the QR is full · 410 the visitor deleted it"""
+        folder = self._folder(key)
+        live = os.path.join(folder, f"{vid}.{'jpg' if kind == 'photo' else 'json'}")
         with self.lock:
-            if os.path.exists(self._tomb(jpg)):
+            if os.path.exists(self._tombpath(key)):
                 return 410
-            live, other = (jpg, js) if kind == "photo" else (js, jpg)
             try:
                 if time.time() - os.path.getmtime(live) > REWRITE_MIN * 60:
                     return 409
-                exists = True
             except OSError:
-                exists = False
-            target = self._held(live) if hold and not exists and not os.path.exists(other) else live
+                pass
+            lives = self._lives(folder)
+            if vid not in {self._vid(n) for n in lives} and len({self._vid(n) for n in lives}) >= MAX_VISITS:
+                return 409
+            target = self._held(live) if hold and not lives else live
             os.makedirs(folder, exist_ok=True)
             data = payload if kind == "photo" else json.dumps(payload, ensure_ascii=False).encode("utf-8")
             with open(target + ".part", "wb") as f:
@@ -462,20 +477,16 @@ class Cloud:
 
     def _claim(self, key):
         """the first read of a held upload within HOLD_MIN makes it live; an older hold is deleted"""
-        _, jpg, js = self._paths(key)
+        folder = self._folder(key)
         with self.lock:
-            for live in (jpg, js):
-                held = self._held(live)
+            for held in glob.glob(os.path.join(folder, "*.hold.*")):
                 try:
-                    age = time.time() - os.path.getmtime(held)
-                except OSError:
-                    continue
-                try:
-                    if age > HOLD_MIN * 60:
+                    if time.time() - os.path.getmtime(held) > HOLD_MIN * 60:
                         os.remove(held)
                     else:
+                        live = held.replace(".hold.", ".")
                         os.replace(held, live)
-                        os.utime(live)          # its age as a live record starts now
+                        os.utime(live)          # its age as a live visit starts now
                 except OSError:
                     pass
 
@@ -485,7 +496,7 @@ class Cloud:
             shutil.rmtree(self.sdir, ignore_errors=True)
             return
         now = time.time()
-        for held in glob.glob(os.path.join(self.sdir, "*", "*.hold.*")):
+        for held in glob.glob(os.path.join(self.sdir, "*", "*", "*.hold.*")):
             try:
                 if now - os.path.getmtime(held) > HOLD_MIN * 60:
                     os.remove(held)
@@ -498,45 +509,49 @@ class Cloud:
             time.sleep(180)
 
     def stand_get(self, key):
-        """→ (status, record dict or None)"""
+        """→ (status, { visits: [record + vid + photo, oldest first], ...the newest } or None)"""
         self._claim(key)
-        _, jpg, js = self._paths(key)
-        rec = None
-        try:
-            with open(js, encoding="utf-8") as f:
-                rec = json.load(f)
-        except (OSError, ValueError):
-            rec = None
-        has_photo = os.path.exists(jpg)
-        if rec is None and not has_photo:
+        folder = self._folder(key)
+        names = self._lives(folder)
+        if not names:
             return 404, None
-        rec = rec if isinstance(rec, dict) else {"v": 1}
-        if min(rec.get("until") or QI_UNTIL, QI_UNTIL) < hk_today():
-            self.stand_delete(key, tomb=False)
-            return 410, None
-        return 200, {**rec, "photo": has_photo}
+        vids = sorted({self._vid(n) for n in names}, key=lambda v: (int(v), v))
+        visits = []
+        for v in vids:
+            try:
+                with open(os.path.join(folder, v + ".json"), encoding="utf-8") as f:
+                    rec = json.load(f)
+            except (OSError, ValueError):
+                rec = None
+            rec = rec if isinstance(rec, dict) else {"v": 1}
+            if min(rec.get("until") or QI_UNTIL, QI_UNTIL) < hk_today():
+                self.stand_delete(key, tomb=False)
+                return 410, None
+            visits.append({**rec, "vid": v, "photo": os.path.exists(os.path.join(folder, v + ".jpg"))})
+        return 200, {**visits[-1], "v": 2, "visits": visits}
 
-    def stand_photo(self, key):
+    def stand_photo(self, key, vid=None):
         self._claim(key)
-        _, jpg, _ = self._paths(key)
+        folder = self._folder(key)
+        if vid is None:
+            shots = sorted((self._vid(n) for n in self._lives(folder) if n.endswith(".jpg")), key=lambda v: (int(v), v))
+            if not shots:
+                return None
+            vid = shots[-1]
         try:
-            with open(jpg, "rb") as f:
+            with open(os.path.join(folder, vid + ".jpg"), "rb") as f:
                 return f.read()
         except OSError:
             return None
 
     def stand_delete(self, key, tomb=True):
-        """removes photo and record, held or live, and leaves a marker so that nothing waiting can bring them back"""
-        folder, jpg, js = self._paths(key)
+        """removes every visit, held or live, and leaves a marker so that nothing waiting can bring them back"""
+        folder = self._folder(key)
         with self.lock:
-            for path in (jpg, js, self._held(jpg), self._held(js)):
-                try:
-                    os.remove(path)
-                except OSError:
-                    pass
+            shutil.rmtree(folder, ignore_errors=True)
             if tomb and hk_today() <= QI_UNTIL:
-                os.makedirs(folder, exist_ok=True)
-                with open(self._tomb(jpg), "w") as f:
+                os.makedirs(os.path.dirname(folder), exist_ok=True)
+                with open(self._tombpath(key), "w") as f:
                     f.write("deleted by the visitor\n")
         if tomb:
             self.deleted(key_hash(key)[:12])      # and this computer's own copy of the photo, at once
@@ -1131,7 +1146,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.post_photo(query.get("c", [""])[0], query.get("stem", [""])[0], "keep" in query)
         if path.path in ("/api/cloud/photo", "/api/cloud/record"):
             q = urllib.parse.parse_qs(path.query)
-            return self.post_cloud(path.path.rsplit("/", 1)[1], q.get("k", [""])[0], q.get("hold", [""])[0] == "1")
+            return self.post_cloud(path.path.rsplit("/", 1)[1], q.get("k", [""])[0], q.get("hold", [""])[0] == "1", q.get("v", ["0"])[0])
         if path.path == "/api/cloud/switch":
             data = self.read_json()
             if data is None:
@@ -1209,6 +1224,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if QI_UNTIL < hk_today() and not deleting:          # deleting is always allowed (it removes whatever is left)
             self.cloud_reply(410, {"error": "the record has been closed after the show"})
             return None
+        vid = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("v", [None])[0]
+        if vid is not None and not VID_RE.fullmatch(vid):
+            self.cloud_reply(400, {"error": "bad visit"})
+            return None
+        self.vid = vid
         return m.group(1), bool(m.group(2))
 
     def cloud_miss(self, body):
@@ -1229,7 +1249,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.cloud_reply(status, {"error": "deleted after the show"})
         if not is_photo:
             return self.cloud_reply(200, rec)
-        data = cloud.stand_photo(key)
+        data = cloud.stand_photo(key, self.vid)
         if data is None:
             return self.cloud_miss({"error": "none"})
         return self.cloud_reply(200, body=data, ctype="image/jpeg")
@@ -1272,7 +1292,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if is_photo:
             if not body.startswith(b"\xff\xd8\xff"):
                 return self.cloud_reply(415, {"error": "not a jpeg"})
-            st = cloud.stand_put(key, "photo", body, hold)
+            st = cloud.stand_put(key, "photo", body, hold, self.vid or "0")
         else:
             try:
                 rec = clean_record(json.loads(body.decode("utf-8")))
@@ -1280,7 +1300,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 rec = None
             if rec is None:
                 return self.cloud_reply(400, {"error": "bad record"})
-            st = cloud.stand_put(key, "record", rec, hold)
+            st = cloud.stand_put(key, "record", rec, hold, self.vid or "0")
         if st == 410:
             return self.cloud_reply(410, {"error": "deleted by the visitor"})
         if st == 409:
@@ -1297,9 +1317,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return None
         return self.rfile.read(length)
 
-    def post_cloud(self, kind, key, hold=False):
+    def post_cloud(self, kind, key, hold=False, vid="0"):
         """Screens only: the Aurascope's photo or record for one visitor, queued for the cloud (or kept by the stand-in)."""
-        if not KEY_RE.fullmatch(key or ""):
+        if not KEY_RE.fullmatch(key or "") or not VID_RE.fullmatch(vid or ""):
             return self.cloud_reply(400, {"error": "bad key"})
         if kind == "photo":
             body = self.read_body(MAX_PHOTO)
@@ -1308,7 +1328,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             data = clean_photo(body)
             if data is None:
                 return self.cloud_reply(415 if not body.startswith(b"\xff\xd8\xff") else 413, {"error": "not a usable jpeg"})
-            return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "photo", data, hold)})
+            return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "photo", data, hold, vid)})
         body = self.read_body(MAX_CLOUD_RECORD)
         if body is None:
             return None
@@ -1318,7 +1338,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             rec = None
         if rec is None:
             return self.cloud_reply(400, {"error": "bad record"})
-        return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "record", rec, hold)})
+        return self.cloud_reply(200, {"ok": True, "result": cloud.put(key, "record", rec, hold, vid)})
 
     def post_photo(self, code, stem, keep):
         """Screens only: the picture taken at the shutter."""

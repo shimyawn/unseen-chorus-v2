@@ -61,7 +61,12 @@ Record (v1):
 - No birthday and no QI1 pass (its pillars narrow to one date — security review, 2 Dec): records carry only `QI0-<stem>-<name>`. No face colour, no video.
 - **Held photos:** a visitor who came without a QR has not been told on a phone. Their photo and record are sent with `hold`; the service keeps them
   for 30 minutes and only the first look from their QR claims them; otherwise they are deleted (hourly cron).
-- **Delete is final:** a tombstone refuses any later write for that key. A record older than 30 minutes cannot be overwritten (a leaked QR cannot be reused at the camera).
+- **Delete is final:** a tombstone refuses any later write for that key; Delete removes every visit at once.
+- **Every visit, one QR (6 Dec, Hayeon: "추후 촬영 사진까지 같은 QR에"):** each reading is one visit, named by the exhibition computer
+  (`?v=<ms it was seated>`), stored as `r/<hash>/<visit>.json` + `p/<hash>/<visit>.jpg`. Showing the same QR again another day adds a
+  visit beside the first (at most 12). A visit older than 30 minutes cannot be overwritten (a leaked QR cannot replace a photo).
+  `GET C/r/<key>` answers `{ v: 2, visits: [ …record, vid, photo ], …the newest }`; `GET C/r/<key>/photo?v=<visit>`. The phone page
+  lists the visits newest first, each with its photo. Tested end to end by `tests/qr-e2e.py`.
 - The partner's name is written into your record only when the partner came with their own QR. A photo taken together goes to both pages.
 - On the phone, the service address comes only from the code (`qiConfig({ phone: true })`), never from the link.
 

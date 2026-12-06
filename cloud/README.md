@@ -113,14 +113,15 @@ The exhibition's own record in `data/<day>/` keeps only 12 characters of each ke
   deleted. Nobody can be left online without knowing it.
 - **Deleted stays deleted.** *Delete* leaves a marker; an upload still waiting on the exhibition computer can no longer bring the
   record back.
-- **No rewriting later.** A record older than 30 minutes cannot be overwritten, so a photographed QR cannot be used at the
-  Aurascope to put someone else's photo on another person's page.
+- **No rewriting later.** A visit older than 30 minutes cannot be overwritten, so a photographed QR cannot be used at the
+  Aurascope to replace the photo on another person's page. Showing the same QR again later adds a new visit beside it (6 Dec),
+  up to 12 visits a QR.
 - **Delete always works**, even after 18 Jan 2027.
 - **No birth date.** Only a clothes pass (`QI0`, a stem and a name) is stored. A birthday pass (`QI1`) holds the birth pillars,
   which point back to one date, so it is never sent; the visitor's own link already has it.
 
 ## What is kept, exactly
-For each visitor, under a name made from a hash of their key (not the key):
+For each visitor, under a name made from a hash of their key (not the key), and for each visit made with that QR (`<hash>/<visit>`):
 - one photo (at most 1080 px, re-saved so it has no camera or location metadata, ≤ 600 KB);
 - the record: day stem, the name they chose, a clothes pass if they had no birthday pass, whether it came from clothes, who they
   were read with and how their elements meet, whether they entered the world, the time, and the last day it is kept.

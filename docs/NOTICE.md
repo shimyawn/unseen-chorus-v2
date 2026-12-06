@@ -11,13 +11,13 @@ draft for a native speaker to correct. Fill in the contact line and check the da
 
 **What the camera sees.** The camera picture is shown on the screen and is **not recorded**. When the screen counts 3-2-1, **one photo** is taken.
 
-**Where that photo goes.** To **your own page** — the page your QR opens — so you can save it. It is stored on a service in the cloud under a random key that only your QR holds. Nobody can browse or list the photos.
+**Where that photo goes.** To **your own page** — the page your QR opens — so you can save it. Come back with the same QR and the new photo is added there too. It is stored on a service in the cloud under a random key that only your QR holds. Nobody can browse or list the photos.
 
 **What is never kept.** Your birthday (your phone works out your chart and forgets the date), video, voice, your skin tone.
 
 **What the exhibition keeps.** For the record of the show: your Auravatar's element, the name you chose, the clothing colour, whether you entered the world, and the photo — on the exhibition computer.
 
-**How long.** **Delete** on your page removes your photo and record at any time — from the cloud at once, and from the exhibition computer within about 10 minutes. Everything left is deleted automatically on **18 January 2027**.
+**How long.** **Delete** on your page removes your photos and record at any time — from the cloud at once, and from the exhibition computer within about 10 minutes. Everything left is deleted automatically on **18 January 2027**.
 
 **If you came without a QR.** Your photo waits 30 minutes for you to scan the QR the screen gives you; if you don't, it is deleted.
 

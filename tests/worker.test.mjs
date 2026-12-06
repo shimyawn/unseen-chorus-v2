@@ -45,7 +45,7 @@ await test('photo and record go in and come back; objects are named by sha256, n
   assert.equal((await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg')).status, 200);
   assert.equal((await put(e, `/r/${KEY}`, JSON.stringify({ v: 1, stem: '壬', name: 'Hana', pass: 'QI0-8-Hana', byClothes: false, entered: true, at: '2026-12-10T14:03:00+08:00', with: [{ name: 'Jun', stem: '甲', relation: 'fed' }] }), 'application/json')).status, 200);
   for (const k of e.REC.m.keys()) assert.ok(!k.includes(KEY), 'object name carries the key: ' + k);
-  const h = await sha256hex(KEY); assert.ok(e.REC.m.has(`p/${h}.jpg`) && e.REC.m.has(`r/${h}.json`));
+  const h = await sha256hex(KEY); assert.ok(e.REC.m.has(`p/${h}/0.jpg`) && e.REC.m.has(`r/${h}/0.json`));
   const r = await call(e, 'GET', `/r/${KEY}`); assert.equal(r.status, 200); const j = await r.json();
   assert.equal(j.stem, '壬'); assert.equal(j.name, 'Hana'); assert.equal(j.photo, true); assert.deepEqual(j.with, [{ name: 'Jun', stem: '甲', relation: 'fed' }]);
   assert.equal(r.headers.get('Cache-Control'), 'no-store'); assert.match(r.headers.get('X-Robots-Tag'), /noindex/); assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
@@ -74,12 +74,12 @@ await test('#3 a held upload waits under h/, the first read within the hold clai
   const e = env(), h = await sha256hex(KEY), hold = { 'X-Qi-Hold': '1' };
   assert.equal((await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg', hold)).status, 200);
   assert.equal((await put(e, `/r/${KEY}`, '{"stem":"庚","name":"Anonymous 1"}', 'application/json', hold)).status, 200);
-  assert.ok(e.REC.m.has(`h/${h}.jpg`) && e.REC.m.has(`h/${h}.json`) && !e.REC.m.has(`p/${h}.jpg`) && !e.REC.m.has(`r/${h}.json`));
+  assert.ok(e.REC.m.has(`h/${h}/0.jpg`) && e.REC.m.has(`h/${h}/0.json`) && !e.REC.m.has(`p/${h}/0.jpg`) && !e.REC.m.has(`r/${h}/0.json`));
   const r = await call(e, 'GET', `/r/${KEY}`); assert.equal(r.status, 200); const j = await r.json(); assert.equal(j.name, 'Anonymous 1'); assert.equal(j.photo, true);
-  assert.ok(e.REC.m.has(`p/${h}.jpg`) && e.REC.m.has(`r/${h}.json`) && !e.REC.m.has(`h/${h}.jpg`) && !e.REC.m.has(`h/${h}.json`));
+  assert.ok(e.REC.m.has(`p/${h}/0.jpg`) && e.REC.m.has(`r/${h}/0.json`) && !e.REC.m.has(`h/${h}/0.jpg`) && !e.REC.m.has(`h/${h}/0.json`));
   // claimed: a later held write is a live write
   assert.equal((await put(e, `/r/${KEY}`, '{"stem":"庚","entered":true}', 'application/json', hold)).status, 200);
-  assert.ok(!e.REC.m.has(`h/${h}.json`)); assert.equal((await (await call(e, 'GET', `/r/${KEY}`)).json()).entered, true);
+  assert.ok(!e.REC.m.has(`h/${h}/0.json`)); assert.equal((await (await call(e, 'GET', `/r/${KEY}`)).json()).entered, true);
   // never scanned: after the hold time it is gone, unread
   const e2 = env({ QI_HOLD_MIN: '30' }); await put(e2, `/r/${KEY}/photo`, JPEG, 'image/jpeg', hold); await put(e2, `/r/${KEY}`, '{"stem":"甲"}', 'application/json', hold);
   e2.REC.age('h/', 31);
@@ -115,6 +115,36 @@ await test('#7 a record older than 30 minutes is not rewritten (409); a fresh on
   assert.equal((await put(e, `/r/${KEY}`, '{"stem":"庚","name":"Mallory"}', 'application/json')).status, 409);
   assert.equal((await put(e, `/r/${KEY}/photo`, new Uint8Array([0xff, 0xd8, 0xff, 9, 9]), 'image/jpeg')).status, 409);
   assert.equal((await (await call(e, 'GET', `/r/${KEY}`)).json()).name, 'Hana');
+});
+
+await test('6 Dec: one QR holds every visit — a later visit is added beside the first, each with its own photo', async () => {
+  const e = env(), h = await sha256hex(KEY), J2 = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 7, 7, 0xff, 0xd9]);
+  await put(e, `/r/${KEY}?v=1765350000000`, '{"stem":"壬","name":"Hana","at":"2026-12-10T14:03:00+08:00"}', 'application/json');
+  await put(e, `/r/${KEY}/photo?v=1765350000000`, JPEG, 'image/jpeg');
+  e.REC.age('r/', 60 * 24); e.REC.age('p/', 60 * 24);   // the next day
+  assert.equal((await put(e, `/r/${KEY}?v=1765350000000`, '{"stem":"庚","name":"Mallory"}', 'application/json')).status, 409);   // the old visit stays as it was
+  assert.equal((await put(e, `/r/${KEY}?v=1765436400000`, '{"stem":"壬","name":"Hana","at":"2026-12-11T15:00:00+08:00","entered":true}', 'application/json')).status, 200);
+  assert.equal((await put(e, `/r/${KEY}/photo?v=1765436400000`, J2, 'image/jpeg')).status, 200);
+  assert.ok(e.REC.m.has(`p/${h}/1765350000000.jpg`) && e.REC.m.has(`p/${h}/1765436400000.jpg`));
+  const j = await (await call(e, 'GET', `/r/${KEY}`)).json();
+  assert.equal(j.v, 2); assert.deepEqual(j.visits.map(v => [v.vid, v.name, v.photo]), [['1765350000000', 'Hana', true], ['1765436400000', 'Hana', true]]);
+  assert.equal(j.vid, '1765436400000'); assert.equal(j.entered, true); assert.equal(j.photo, true);   // the newest stands at the top level
+  assert.deepEqual(new Uint8Array(await (await call(e, 'GET', `/r/${KEY}/photo?v=1765350000000`)).arrayBuffer()), JPEG);
+  assert.deepEqual(new Uint8Array(await (await call(e, 'GET', `/r/${KEY}/photo`)).arrayBuffer()), J2);
+  assert.equal((await call(e, 'GET', `/r/${KEY}/photo?v=12`)).status, 404); assert.equal((await call(e, 'GET', `/r/${KEY}?v=abc`)).status, 400);
+  assert.equal((await call(e, 'DELETE', `/r/${KEY}`)).status, 200); assert.deepEqual(e.REC.live(), []);   // delete takes every visit
+});
+
+await test('6 Dec: a QR holds at most MAX_VISITS visits; a held first visit and a later own-QR visit share the key', async () => {
+  const e = env();
+  for (let i = 1; i <= 12; i++) assert.equal((await put(e, `/r/${KEY}?v=${i}`, '{"stem":"甲"}', 'application/json')).status, 200);
+  assert.equal((await put(e, `/r/${KEY}?v=13`, '{"stem":"甲"}', 'application/json')).status, 409);
+  assert.equal((await put(e, `/r/${KEY}?v=12`, '{"stem":"甲","entered":true}', 'application/json')).status, 200);   // an existing visit can still be finished
+  const e2 = env(), hold = { 'X-Qi-Hold': '1' };
+  await put(e2, `/r/${KEY}/photo?v=100`, JPEG, 'image/jpeg', hold); await put(e2, `/r/${KEY}?v=100`, '{"stem":"庚"}', 'application/json', hold);
+  assert.equal((await (await call(e2, 'GET', `/r/${KEY}`)).json()).visits.length, 1);   // scanned: claimed
+  await put(e2, `/r/${KEY}?v=200`, '{"stem":"庚","entered":true}', 'application/json', hold);   // live already, so not held
+  const j = await (await call(e2, 'GET', `/r/${KEY}`)).json(); assert.deepEqual(j.visits.map(v => [v.vid, v.photo]), [['100', true], ['200', false]]);
 });
 
 await test('#10 delete works even after the last day; reads and writes do not; days are Hong Kong days', async () => {

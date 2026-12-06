@@ -198,8 +198,8 @@ export class CameraAura {
       const a = P.k.hands * P.out, hu = P.handUp || [0, 0];   // in the hand; a raised (posing) hand lets its object go for a while
       if (P.chart){ handObject(g, P.chart.useful, P.hands.L[0], P.hands.L[1], t, a * (1 - hu[0]), u, fkFace); handObject(g, P.chart.pillars.month[0], P.hands.R[0], P.hands.R[1], t, a * (1 - hu[1]), u, fkFace); }
     }
-    if (F.finder > 0) this._finder(g, F.finder, u, t);
-    if (F.flash > 0){ g.fillStyle = `rgba(255,252,246,${.42 * F.flash})`; g.fillRect(0, 0, W, H); }
+    if (F.finder > 0 && !F.noShutter) this._finder(g, F.finder, u, t);   // noShutter: the one frame the photo is taken from (6 Dec)
+    if (F.flash > 0 && !F.noShutter){ g.fillStyle = `rgba(255,252,246,${.42 * F.flash})`; g.fillRect(0, 0, W, H); }
   }
 
   // blush (Hayeon, 9 Nov 10:19): a few soft dots on each cheek in the day stem's colour, warmed toward pink — the only thing ever drawn on a face

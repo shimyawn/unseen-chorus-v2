@@ -168,7 +168,7 @@ def unknown_fields_dropped():
                                                  "with": [{"name": "A", "relation": "loves", "x": 1}], "until": "2099-01-01"})
     st, j, _ = S.json("GET", f"/cloud/r/{KEY2}")
     assert st == 200
-    assert set(j) <= {"v", "at", "stem", "name", "pass", "byClothes", "with", "entered", "until", "photo"}, j
+    assert set(j) <= {"v", "at", "stem", "name", "pass", "byClothes", "with", "entered", "until", "photo", "vid", "visits"}, j
     assert "<" not in j["name"] and len(j["name"]) <= 24 and j["until"] == "2027-01-18" and j["with"] == [{"name": "A"}], j
 
 
@@ -251,7 +251,7 @@ KEY4 = "HoLdHoLdHoLdHoLdHoLd_2"
 def stand_paths(key):
     import hashlib
     h = hashlib.sha256(key.encode()).hexdigest()
-    return os.path.join(data, "cloud", h[:2], h)
+    return os.path.join(data, "cloud", h[:2], h, "0")      # 6 Dec: <h>/<visit>.json — a call without ?v= is visit 0
 
 
 def held_until_scanned():
@@ -302,6 +302,28 @@ def old_record_not_rewritten():
 
 
 test("#7 a record older than 30 minutes is not rewritten", old_record_not_rewritten)
+
+
+def later_visits_join_the_same_qr():
+    """6 Dec (Hayeon): a photo taken on a later visit with the same QR goes to the same page, beside the first"""
+    K = "SaMeQrSaMeQrSaMeQrSa01"
+    S.json("POST", f"/api/cloud/record?k={K}&v=1765350000000", {"stem": "壬", "name": "Hana"})
+    S.call("POST", f"/api/cloud/photo?k={K}&v=1765350000000", jpeg(), {"Content-Type": "image/jpeg"})
+    folder = os.path.dirname(stand_paths(K))
+    old = time.time() - 24 * 3600
+    for n in os.listdir(folder):
+        os.utime(os.path.join(folder, n), (old, old))
+    assert S.json("POST", f"/api/cloud/record?k={K}&v=1765350000000", {"stem": "庚", "name": "Mallory"})[1]["result"] == "kept"
+    assert S.json("POST", f"/api/cloud/record?k={K}&v=1765436400000", {"stem": "壬", "name": "Hana", "entered": True})[1]["result"] == "stored"
+    S.call("POST", f"/api/cloud/photo?k={K}&v=1765436400000", jpeg(), {"Content-Type": "image/jpeg"})
+    st, j, _ = S.json("GET", f"/cloud/r/{K}")
+    assert st == 200 and j["v"] == 2 and [(v["vid"], v["name"], v["photo"]) for v in j["visits"]] == [("1765350000000", "Hana", True), ("1765436400000", "Hana", True)], j
+    assert S.call("GET", f"/cloud/r/{K}/photo?v=1765350000000")[0] == 200 and S.call("GET", f"/cloud/r/{K}/photo?v=99")[0] == 404
+    assert S.call("GET", f"/cloud/r/{K}?v=x")[0] == 400 and S.json("POST", f"/api/cloud/record?k={K}&v=x", {"stem": "甲"})[0] == 400
+    assert S.call("DELETE", f"/cloud/r/{K}")[0] == 200 and S.call("GET", f"/cloud/r/{K}")[0] == 404 and not os.path.exists(folder)
+
+
+test("6 Dec: a later visit with the same QR is added beside the first, with its own photo", later_visits_join_the_same_qr)
 
 
 def only_misses_count():
@@ -407,9 +429,9 @@ def queue_survives_restart():
             time.sleep(.1)
         assert B.json("GET", "/api/cloud/status")[1]["queue"] == 0
         paths = sorted(p for p, *_ in got)
-        assert paths == sorted([f"/r/{KEY}", f"/r/{KEY}/photo"]), paths
+        assert paths == sorted([f"/r/{KEY}?v=0", f"/r/{KEY}/photo?v=0"]), paths
         assert all(a == "Bearer " + TOKEN for _, a, _, _ in got)
-        rec = json.loads([b for p, _, _, b in got if p == f"/r/{KEY}"][0])
+        rec = json.loads([b for p, _, _, b in got if p == f"/r/{KEY}?v=0"][0])
         assert rec["entered"] is True and rec["name"] == "Hana", rec
         assert set(agents) == {"qi-record-pc/1"}, agents
     finally:
