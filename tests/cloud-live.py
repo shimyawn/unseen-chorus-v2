@@ -33,7 +33,8 @@ def wait(url, sec=60):
 procs = []
 def real_jpeg():
     """a small real photo, made here (no camera image is ever used by a test)"""
-    from PIL import Image
+    try: from PIL import Image
+    except ImportError: return b'\xff\xd8\xff\xe0' + b'\0' * 4000 + b'\xff\xd9'   # without Pillow the server only checks the JPEG start
     import io
     im = Image.new('RGB', (480, 640), (120, 140, 170)); b = io.BytesIO(); im.save(b, 'JPEG', quality=80); return b.getvalue()
 def main():

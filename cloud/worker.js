@@ -72,7 +72,9 @@ export default {
     // 6 Dec (Hayeon: "추후 촬영 사진까지 같은 QR에"): one key holds every visit made with that QR. A visit is named by the
     // exhibition computer (?v=, the time it was seated, in ms); each visit has its own record and photo.
     const vq = url.searchParams.get('v'); if (vq !== null && !VID_RE.test(vq)) return reply(400, { error: 'bad visit' }, {}, cors);
-    const h = await sha256hex(key), tk = `t/${h}`, vid = vq || '0';
+    const h = await sha256hex(key), tk = `t/${h}`, kk = `k/${h}`, vid = vq || '0';
+    // 7 Dec (Hayeon: "누가 공격하진 않겠지?"): k/<hash> marks a key that was ever written. A read of any other key is answered
+    // with one cheap HEAD and never lists the bucket, so guessing addresses costs the account next to nothing.
     const pk = v => `p/${h}/${v}.jpg`, rk = v => `r/${h}/${v}.json`, hk = (v, photo) => `h/${h}/${v}.${photo ? 'jpg' : 'json'}`;
     const liveAll = async () => [...await listAll(env, `r/${h}/`), ...await listAll(env, `p/${h}/`)];
 
@@ -81,6 +83,7 @@ export default {
       const all = [...await liveAll(), ...await listAll(env, `h/${h}/`)].map(o => o.key);
       const gone = isPhoto ? all.filter(k => k.endsWith('.jpg') && (vq === null || vidOf(k) === vq)) : all;
       if (gone.length) await env.REC.delete(gone);
+      if (!isPhoto) await env.REC.delete(kk);
       if (!isPhoto && !closed) await env.REC.put(tk, '1', { customMetadata: { until, deletedAt: String(Date.now()) } });   // nothing can bring it back
       return reply(200, { ok: true }, {}, cors);
     }
@@ -102,6 +105,7 @@ export default {
         if (!buf) return reply(413, { error: 'too large' }, {}, cors);
         if (buf.byteLength < 4 || buf[0] !== 0xff || buf[1] !== 0xd8 || buf[2] !== 0xff) return reply(415, { error: 'not a jpeg' }, {}, cors);
         await env.REC.put(target, buf, { httpMetadata: { contentType: 'image/jpeg' }, customMetadata: { until } });
+        await env.REC.put(kk, '', { customMetadata: { until } });
         return reply(200, { ok: true, held: isHeld }, {}, cors);
       }
       const buf = await readLimited(req, MAX_RECORD);
@@ -110,10 +114,12 @@ export default {
       const rec = cleanRecord(data, until);
       if (!rec) return reply(400, { error: 'bad record' }, {}, cors);
       await env.REC.put(target, JSON.stringify(rec), { httpMetadata: { contentType: 'application/json' }, customMetadata: { until: rec.until } });
+      await env.REC.put(kk, '', { customMetadata: { until } });
       return reply(200, { ok: true, held: isHeld }, {}, cors);
     }
 
     if (req.method === 'GET') {
+      if (!await env.REC.head(kk)) return notFound({ error: 'none' });
       await claim(env, h, holdMin(env));
       const lives = await liveAll(), photos = new Set(lives.filter(o => o.key.endsWith('.jpg')).map(o => vidOf(o.key)));
       if (!lives.length) return notFound({ error: 'none' });
@@ -122,7 +128,7 @@ export default {
       for (const v of vids) {
         let r = { v: 1 }; const o = await env.REC.get(rk(v));
         if (o) { try { r = await o.json(); } catch (_) { r = { v: 1 }; } }
-        if ((r.until || until) < today()) { await env.REC.delete(lives.map(x => x.key)); return reply(410, { error: 'deleted after the show' }, {}, cors); }
+        if ((r.until || until) < today()) { await env.REC.delete([...lives.map(x => x.key), kk]); return reply(410, { error: 'deleted after the show' }, {}, cors); }
         recs.push({ ...r, vid: v, photo: photos.has(v) });
       }
       if (isPhoto) {
