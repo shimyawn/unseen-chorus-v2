@@ -612,6 +612,49 @@ test("8 Dec: health says offline while the service is unreachable or cuts answer
 test("8 Dec: a port already in use gets a clear sentence, not a traceback; the status command says when nothing runs", port_in_use)
 
 
+def stuck_job_does_not_block():
+    """8 Dec (QA round 1b): a job the service keeps answering 500 waits on its own; later jobs go out; after QI_QUEUE_DAYS it is given up"""
+    d = tempfile.mkdtemp()
+    got = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_PUT(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            bad = KEY in self.path
+            if not bad:
+                got.append(self.path)
+            self.send_response(500 if bad else 200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    C = Server(d, {"QI_CLOUD_URL": f"http://127.0.0.1:{srv.server_address[1]}", "QI_CLOUD_TOKEN": TOKEN, "QI_CLOUD_ALLOW_HTTP": "1",
+                   "QI_QUEUE_DAYS": str(4 / 86400)})       # four seconds, for the test
+    try:
+        C.json("POST", f"/api/cloud/record?k={KEY}", {"stem": "甲"})
+        time.sleep(.3)
+        C.json("POST", f"/api/cloud/record?k={KEY2}", {"stem": "乙"})
+        for _ in range(40):
+            if got:
+                break
+            time.sleep(.1)
+        assert got == [f"/r/{KEY2}?v=0"], got                           # the later job went out while the first one waits
+        s = wait_status(C, lambda s: s["queue"] == 0, n=120)
+        assert s["queue"] == 0 and s["droppedCodes"].get("expired") == 1, s
+    finally:
+        text = C.stop()
+        logs.append(text)
+        srv.shutdown()
+        shutil.rmtree(d, ignore_errors=True)
+    assert "given up" in text, text
+
+
+test("8 Dec: one job the service keeps refusing (500) does not hold back the others, and is given up after QI_QUEUE_DAYS", stuck_job_does_not_block)
+
+
 
 def after_the_last_day():
     """#10: once QI_UNTIL has passed, the stand-in and the queue are wiped at start; a visitor can still delete"""

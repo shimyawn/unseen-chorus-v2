@@ -123,6 +123,7 @@ RETRY_CODES = {401, 403, 408, 425, 429}      # and every 5xx: kept and tried aga
 DROP_CODES = {400, 409, 410, 413, 415}       # refused for good: dropped and counted
 DELETED_POLL = float(os.environ.get("QI_DELETED_POLL", "600"))   # seconds between asks: which visitors deleted their record (to delete our copy too)
 STARTED = time.time()
+QUEUE_GIVEUP_DAYS = float(os.environ.get("QI_QUEUE_DAYS", "7"))   # a job still unsent after this many days is given up (logged; the local copy stays)
 QUEUE_WARN_SEC = 600              # a job older than this in the queue: the status says the record service is not being reached
 
 
@@ -264,6 +265,7 @@ class Cloud:
         self.local_deleted = 0
         self.last_deleted_poll = None
         self.delay = 0
+        self.job_retry = {}              # job path → (tries, not before): a job the service answered busy waits on its own
         self.last_contact = None         # the last time the service answered at all (a send, a refusal, the deleted list)
         self.reachable = None            # None until the first try
         if hk_today() > QI_UNTIL:          # after the last day nothing of a visitor's record stays on this computer either
@@ -396,14 +398,31 @@ class Cloud:
         safe_loop("record sender", self._send_next)
 
     def _send_next(self):
-        """one job from the queue, oldest first; offline or busy → wait (2 s doubling to 5 min) and try the same job again"""
+        """one job from the queue, oldest first. 8 Dec (QA): the service unreachable (or refusing the token) → wait for everything
+        (2 s doubling to 5 min) and try the same job again; one job answered busy (5xx, 429) → that job alone waits (its own
+        backoff) and the others go ahead, so one stuck job cannot hold back every later visitor; a job unsent for
+        QUEUE_GIVEUP_DAYS is given up with a log line."""
         jobs = sorted(glob.glob(os.path.join(self.qdir, "*.job")))
         if not jobs or not self.enabled():
             self.wake.wait(30)
             self.wake.clear()
             return
-        path = jobs[0]
+        now = time.time()
+        self.job_retry = {p: v for p, v in self.job_retry.items() if p in jobs}
+        due = [p for p in jobs if self.job_retry.get(p, (0, 0))[1] <= now]
+        if not due:
+            self.wake.wait(max(1, min(30, min(v[1] for v in self.job_retry.values()) - now)))
+            self.wake.clear()
+            return
+        path = due[0]
         try:
+            if now - os.path.getmtime(path) > QUEUE_GIVEUP_DAYS * 86400:
+                self._remove(path)
+                self.dropped += 1
+                self.dropped_codes["expired"] = self.dropped_codes.get("expired", 0) + 1
+                print(f"[{stamp()}] A queued upload waited more than {QUEUE_GIVEUP_DAYS:g} days and was given up "
+                      "(the photo stays in this computer's record).", flush=True)
+                return
             with open(path, "rb") as f:
                 head, _, body = f.read().partition(b"\n")
             meta = json.loads(head.decode("ascii"))
@@ -416,7 +435,12 @@ class Cloud:
         outcome = self._send(key, kind, body, hold, vid)
         if outcome in ("sent", "drop"):
             self._remove(path)
+            self.job_retry.pop(path, None)
             self.delay = 0
+            return
+        if outcome == "busy":                  # this job only: it waits, the next one is tried at once
+            tries = self.job_retry.get(path, (0, 0))[0] + 1
+            self.job_retry[path] = (tries, now + min(300, 2 ** min(tries, 9)))
             return
         self.delay = min(300, max(2, self.delay * 2))
         self.wake.wait(self.delay)
@@ -467,16 +491,16 @@ class Cloud:
                 return "drop"
             if err.code in (401, 403):
                 self.last_error += " — check QI_CLOUD_TOKEN and any Cloudflare rule; kept and tried again"
-            return "retry"                # 401, 403, 408, 425, 429, 5xx, anything else: kept, tried again later
+            return "offline" if err.code in (401, 403) else "busy"     # 401/403 hold everything back; 408, 425, 429, 5xx: this job waits
         except (urllib.error.URLError, OSError, ValueError) as err:
             reason = getattr(err, "reason", err)
             self.last_error = f"{kind}: offline ({type(reason).__name__})"
             self._reached(False, type(reason).__name__)
-            return "retry"
+            return "offline"
         except http.client.HTTPException as err:          # a connection cut half-way through an answer
             self.last_error = f"{kind}: the answer was cut off ({type(err).__name__})"
             self._reached(False, type(err).__name__)
-            return "retry"
+            return "offline"
 
     # ── a visitor deleted their record: our own copy goes too (2 Dec: the Delete button reaches this computer) ──
     def deleted(self, rec):
