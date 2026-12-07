@@ -25,8 +25,8 @@ Exit code: 0 all well, 1 needs a person, 2 not running. The command never prints
 
 **If the Wi-Fi drops.** Nothing to do: the screens, the reading and the photo do not need the internet. Photos and records
 wait on this computer in `data/cloud-queue/` (a restart keeps them) and go out by themselves, oldest first, when the internet is back
-(retries from 2 s up to every 5 min). The server log says *cannot be reached* when it drops and *reachable again* when it returns.
-Visitors' phones show *Your photo is on its way* or *You are offline* and fill in by themselves when both ends are back online.
+(retries from 2 s up to every 5 min; one upload the service keeps refusing waits on its own and no longer holds back the rest; after 7 days unsent it is given up, `QI_QUEUE_DAYS`). The server log says *cannot be reached* when it drops and *reachable again* when it returns.
+Visitors' phones show *Your photo is on its way* or *You are offline* and fill in by themselves when both ends are back online (a page left open keeps looking, once a minute when untouched).
 One limit: a visitor **without their own QR** (read from their clothes) has 30 minutes from when the photo **reaches the cloud** to
 open it — so a long outage does not cost them their photo, as long as they keep the page open or open it again later that day.
 To speed things up after a long outage: `python3 scripts/qi-status.py 8000 --watch` until `queue : 0 waiting`.

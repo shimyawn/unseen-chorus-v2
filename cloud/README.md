@@ -70,13 +70,14 @@ You do the account steps yourself. Nothing here signs you up for anything.
 11. **Try it once.** Make a pass on your phone, show it at the Aurascope, walk away, and open your page: the photo should appear
     within a minute. Then press *Delete* on the page and check it is gone.
 
-## A real rate limit (recommended)
-The Worker slows down an address that asks too often, but only inside one Cloudflare machine. For a real limit:
-Cloudflare dashboard → your account → *Security* → *WAF* → *Rate limiting rules* → *Create rule*: if the URI path starts with `/r/`
-**and the request method is GET or DELETE**, more than **60 requests per 10 seconds** from one IP → *Block* for 1 minute.
-(Available on the free plan, one rule.) **It must not match PUT**: at the venue the exhibition computer and many phones may share
-one internet address, and a rule that counts the computer's uploads would block them. The Worker itself never slows down a
-request that carries the write token, and only counts answers of *not found* toward its own limit.
+## A real rate limit (optional — mind the venue's Wi-Fi)
+The Worker keeps two limits per address and minute, inside each Cloudflare machine (8 Dec, after QA): **120** for what no page ever
+sends (unknown paths, malformed keys, writes without the token, Deletes of keys never written) and **3000** for reads of a key that
+has no record yet — a phone waiting for its photo asks every 8 s, and the venue's Wi-Fi puts hundreds of phones behind **one**
+address. Neither limit ever stands in front of a record that exists, or in front of the exhibition computer's token.
+A Cloudflare WAF rate-limiting rule would count every phone in the venue as one visitor, so if you add one, keep it far above
+that: URI path starts with `/r/`, method GET or DELETE, more than **1000 requests per 10 seconds** from one IP → Block 1 minute.
+It must never match PUT. Without a rule the Worker's own limits are enough for the show.
 
 ## Cost
 Free tier (Dec 2026, check the Cloudflare pricing page): Workers 100,000 requests a day; R2 10 GB stored, 1 million writes and
@@ -86,7 +87,8 @@ Free tier (Dec 2026, check the Cloudflare pricing page): Workers 100,000 request
 ## Updating the Worker (8 Dec)
 `cloud/worker.js` changed on 8 Dec: `GET /health` (for `scripts/qi-status.py`), a failure inside the Worker answers `503` in JSON
 with the page's CORS header (the phone says *trying again*, the exhibition computer keeps the upload and retries), and a Delete of a
-key that was never written costs one HEAD and counts toward the address's limit. Nothing the page or serve.py sends changes.
+key that was never written costs one HEAD and counts toward the address's limit; phones waiting behind the venue's one address are
+no longer locked out (see *A real rate limit*). Nothing the page or serve.py sends changes.
 Put it live from this folder, on Hayeon's Mac (already logged in to Cloudflare):
 
     cd cloud && npx wrangler deploy
