@@ -53,6 +53,7 @@ const CONFIG = {
   // its centre within the middle `zone` of the frame, moving less than `move` (share of the frame) for `sec` seconds starts a clothes reading.
   // Tuned on site: admin.html sliders (settings.dwell) and aura.html?tune=1 (Shift+Alt+V) draws the zone, each face and its ring.
   dwell: { face: .075, zone: .6, move: .04, sec: 3 },
+  still: q.get('still') === '1',   // (7 Dec 21:44, Hayeon: no birthday → no reading, only the face's aura around each face) ?still=1 = standing still starts a reading again
   forgetSec: 15,            // someone who entered and is still standing here this long is read as someone new (Version B)
   pairWithinSec: 4,         // connected this recently when leaving = arriving together
   maskEvery: 50,            // ms between rebuilds of the people masks and edges
@@ -351,7 +352,7 @@ window.__pass = (text, xn = .5) => { const Q = readQRText(text); if (!Q) return 
   if (isOpen()) return seatPass(Q, xn * W, ts, text); if (flow.session.length){ passFx.next = { Q, sx: xn * W, at: ts, text }; passFx.nextSaidAt = ts; return 'next'; } return false; };
 // the dwell (2 Dec): per camera person, how long their face has held still in the zone
 const dwell = new Map(); let tuneOn = q.get('tune') === '1';
-function dwellCheck(dt, ts){ const D = CONFIG.dwell, st0 = flow.state, ss0 = flow.session;
+function dwellCheck(dt, ts){ if (!CONFIG.still){ dwell.clear(); return; } const D = CONFIG.dwell, st0 = flow.state, ss0 = flow.session;
   // two friends standing still together: the second joins while the first one's signal is on. A friend beside a QR visitor shows their own QR (QA).
   const join = st0 === 'reading' && flow.passMode && ss0.length === 1 && ss0[0].still;
   const open = ((st0 === 'idle' || st0 === 'loop') && ts >= flow.restUntil || join) && !passFx.pending && !passFx.next, live = new Set();   // QA: a friend beside a reading is not taken by standing still — they show their QR
@@ -732,12 +733,15 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   g.fillText('SHOW YOUR QR', x, y); g.fillText('TO THE CAMERA', x, y + 70 * u); g.restore();   // 2 Dec: one QR (docs/FLOW.md); the space bar stays an operator key
   g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 560 * u, Math.max(1, 2.5 * u));
   // the two seats (FLOW §4): one QR = my aura · two QRs = our chemistry
-  const sy = y + 150 * u; mono(g, '①  ALONE — ONE QR  ·  ②  TOGETHER — ONE AFTER THE OTHER', x + 4 * u, sy, 20 * u, .7 * a); mono(g, 'hold it close: about 30 cm from the camera', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
-  if (nowSec() - passFx.hintAt < 4) mono(g, 'QR read — lower your phone slightly so we can see you', x + 4 * u, sy + 78 * u, 22 * u, .9);
-  else if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, sy + 78 * u, 22 * u, .75);
-  else { mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 78 * u, 24 * u, .9 * a);
-    mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 112 * u, 18 * u, .8 * a);
-    mono(g, 'one photo is taken — kept only if you scan your QR', x + 4 * u, sy + 140 * u, 18 * u, .8 * a); } }
+  // (21:44, Hayeon: the first line was cut at the right edge) one seat a line
+  const sy = y + 150 * u; mono(g, '①  ALONE — ONE QR', x + 4 * u, sy, 20 * u, .7 * a); mono(g, '②  TOGETHER — ONE AFTER THE OTHER', x + 4 * u, sy + 30 * u, 20 * u, .7 * a);
+  mono(g, 'hold it close: about 30 cm from the camera', x + 4 * u, sy + 62 * u, 20 * u, .7 * a);   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
+  if (nowSec() - passFx.hintAt < 4) mono(g, 'QR read — lower your phone slightly so we can see you', x + 4 * u, sy + 108 * u, 22 * u, .9);
+  else if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, sy + 108 * u, 22 * u, .75);
+  else if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
+    mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 142 * u, 18 * u, .8 * a); }
+  else { mono(g, 'No QR yet? Scan the code at the bottom right.', x + 4 * u, sy + 108 * u, 22 * u, .9 * a);
+    mono(g, 'your birthday, your aura — then show it here', x + 4 * u, sy + 140 * u, 18 * u, .8 * a); } }
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
 let titleK = 0;
 function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
@@ -894,7 +898,43 @@ function idleHue(id){ let h = idleFx.hues.get(id); if (h == null){ const used = 
 const idleCol = h => [[h, 92, 56], [h, 96, 70], [h, 74, 86]];
 const hueMix = (a, b) => { const x = Math.cos(a * Math.PI / 180) + Math.cos(b * Math.PI / 180), y = Math.sin(a * Math.PI / 180) + Math.sin(b * Math.PI / 180); return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360; };
 const inFace = (x, y, faces) => faces.some(f => { const dx = (x - f.x) / (f.rx * 1.25), dy = (y - f.y) / (f.ry * 1.3); return dx * dx + dy * dy < 1; });
+// (7 Dec 21:44, Hayeon: "생년월일 없이 앞에 서면 — 아우라 측정보다는 얼굴에 따라 감지된 랜덤 아우라가 얼굴 주위 효과로 · 친구가 옆에 서도 · 5명 정도까지")
+// everyone in the picture wears an aura chosen from their face (and clothes) — faceStem — settled after a moment so it does not flicker,
+// drawn as the idle screen's orbs around the head (a halo behind and a few small orbs drifting), never over a face
+function idleStemOf(p){ const v = vision.people.find(q => q.id === p.id) || p; if (v.idleStem) return v.idleStem;
+  const st = faceStem(v); if (st && v.faceN >= 30) v.idleStem = st; return st || STEM_ORDER[((p.id || 0) * 7) % 10]; }
+const haloCv = document.createElement('canvas'), haloG = haloCv.getContext('2d');
+function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face); if (!live.length) return;
+  if (haloCv.width !== W || haloCv.height !== H){ haloCv.width = W; haloCv.height = H; } haloG.setTransform(1, 0, 0, 1, 0, 0); haloG.clearRect(0, 0, W, H);
+  for (const p of live){ const stem = idleStemOf(p), av = avColors({ stem }), f = p.face, R = Math.max(f.rx, f.ry), k = Math.min(1, p.shimmer);
+    const big = orbSprite(av[0], av[1], av[2]), small = orbSprite(av[1], av[0], av[3]), bob = Math.sin(ts * 1.1 + p.id) * 6 * u;
+    const ka = haloG.globalAlpha; haloG.globalAlpha = .85 * k; haloG.drawImage(big, f.x - R * 3.1, f.y - R * 3.1 + bob, R * 6.2, R * 6.2);
+    for (let i = 0; i < 7; i++){ const an = ts * (.25 + i * .03) + i * 0.9 + p.id, rr = R * (1.9 + .5 * Math.sin(ts * .7 + i)), sz = R * (.22 + .14 * ((i * 37) % 5) / 5);
+      haloG.globalAlpha = .9 * k; haloG.drawImage(i % 2 ? small : big, f.x + Math.cos(an) * rr * 1.1 - sz, f.y + Math.sin(an) * rr - sz, sz * 2, sz * 2); }
+    haloG.globalAlpha = ka; }
+  clearFaces(haloG, live, 1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(haloCv, 0, 0); g.restore(); }
+// (21:44, Hayeon: "화면에 잡힌 사람끼리의 궁합 점수가 우측 하단에 퍼센티지로 연하게 (계속 바뀌면)") everyone in the picture, two or more: their
+// spirits' relation sets the score (合 the highest, 沖 the lowest), standing closer raises it, and it breathes a little; one number for all
+const REL_SCORE = { '合': 93, '生': 84, '比和': 76, '剋': 63, '沖': 57 }; let chemShown = 0, chemK = 0;
+function chemistryNow(live, ts){ let sum = 0, n = 0;
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++){ const a = idleStemOf(live[i]), b = idleStemOf(live[j]); let base = 70;
+    try { const r = relation(a, b); base = REL_SCORE[r.type] ?? (r.rank <= 2 ? 88 : 70); } catch (_) {}
+    const near = clamp(1 - (closeness(live[i], live[j]) - 1) / 3); sum += base + 7 * near + 3 * Math.sin(ts * .8 + i * 1.3 + j * 2.1); n++; }
+  return n ? clamp(sum / n, 1, 99) : 0; }
+function drawChemistry(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face), on = live.length >= 2;
+  chemK = clamp(chemK + (on ? .03 : -.05)); if (chemK <= .01) return; if (on){ const v = chemistryNow(live, ts); chemShown += (v - chemShown) * (chemShown ? .04 : 1); }
+  const x = W - 60 * u, y = H - 60 * u - IDLE_QR_PX * u - 40 * u, a = .5 * ease(chemK);
+  mono(g, live.length > 2 ? `CHEMISTRY OF ${live.length}` : 'CHEMISTRY', x, y - 64 * u, 18 * u, a, 'right');
+  g.save(); g.globalAlpha = a; g.fillStyle = INK; g.textAlign = 'right'; g.font = `italic ${64 * u}px "Instrument Serif", Georgia, serif`; g.fillText(`${Math.round(chemShown)}%`, x, y); g.restore(); }
+// (21:44, Hayeon: "대기화면에서는 생년월일 입력하세요 페이지 QR이 상시로, 투명 배경으로 우측 하단에 작게") the visitor page's QR, ink on nothing
+const IDLE_QR_PX = 150; let idleQR = null;
+function idleQRCanvas(){ if (idleQR) return idleQR; const c = document.createElement('canvas'); try { if (!drawQRLink(c, QI.page, IDLE_QR_PX * 2, { dark: 'rgba(20,24,36,.82)', light: 'rgba(0,0,0,0)', minCell: 3 })) return null; } catch (_) { return null; } return (idleQR = c); }
+function drawIdleQR(){ const c = idleQRCanvas(); if (!c) return; const S = IDLE_QR_PX * u, x = W - 60 * u - S, y = H - 60 * u - S;
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .9; g.drawImage(c, x, y, S, S); g.restore();
+  mono(g, 'your birthday → your aura', x + S, y - 14 * u, 16 * u, .55, 'right'); }
 function drawIdle(P, ts, dt){
+  drawIdleQR();
+  if (!CONFIG.still){ drawFaceAuras(P, ts); drawChemistry(P, ts); return; }
   const live = P.filter(p => p.shimmer > 0 && p.crown), faces = live.map(p => p.face).filter(Boolean), orb = new Map();
   for (const p of live){ const [x, y] = orbAt(p, ts); orb.set(p.id, [x, y - 30 * u]); }
   // close pairs: a line between their orbs that blends their colours; the orbs lean toward each other
@@ -1195,7 +1235,7 @@ function movedLately(){ const n = performance.now(); if (n - mvAt > 250 && video
       if (mvPrev && (big >= 6 || sum / 576 > 7)) mvLast = n; mvPrev = cur; } catch (e){} }
   return n - mvLast < 2500; }
 let cameraEmpty = false;   // nobody in front, no session: after a few minutes the quiet-moment screen comes (js/idle-screen.js)
-mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer' });
+qrReady.then(() => mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer', corner: () => idleQRCanvas() }));   // after the QR library, so its corner QR can be drawn
 function stepField(dt){
   const st = flow.state;
   const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length; cameraEmpty = empty && seenFaces === 0 && !movedLately();

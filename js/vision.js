@@ -5,7 +5,7 @@
 import { STEM_ORDER, ELEMENT_ORDER, ELEMENT_HUES } from './elements.js';
 
 export const CONFIG = {
-  maxPeople: 4,          // Step 1 limit (CLAUDE.md): 1–4 people, best 2
+  maxPeople: 5,          // Step 1 limit: up to 5 faces wear their aura on the idle screen (Hayeon, 7 Dec 21:44); a reading is still for 1–2
   detectW: 384,          // width the pose model sees (frame is scaled down to this)
   sampleW: 128,          // width of the colour-sampling grid and the label map
   minVis: 0.5,           // keypoint visibility needed to trust it

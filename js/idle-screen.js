@@ -76,12 +76,15 @@ export function createAuraIdle(canvas, opt = {}) {
   return { frame, setPeople, N, setDissolve(k) { dis = Math.max(0, Math.min(1, k)); } };
 }
 
-export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null } = {}) {
+export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null, corner = null } = {}) {
   const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 3 : +q; if (!now && !(min > 0)) return null;
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%'; wrap.appendChild(cv);
   if (caption){ const c = document.createElement('div'); c.textContent = caption; c.style.cssText = 'position:absolute;left:0;right:0;bottom:4.2vh;text-align:center;color:#1A1E2B;font:500 clamp(15px,2.2vmin,44px)/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase'; wrap.appendChild(c); }
+  if (corner){ const c = corner(); if (c){ const q = document.createElement('img'); q.src = c.toDataURL(); q.style.cssText = 'position:absolute;right:3.2vmin;bottom:3.2vmin;width:clamp(90px,7.5vmin,170px);height:auto;opacity:.9';
+    const t = document.createElement('div'); t.textContent = 'your birthday → your aura'; t.style.cssText = 'position:absolute;right:3.2vmin;bottom:calc(3.2vmin + clamp(90px,7.5vmin,170px) + 8px);color:#1A1E2B;opacity:.6;font:500 clamp(11px,1.1vmin,20px)/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em';
+    wrap.appendChild(q); wrap.appendChild(t); } }   // the visitor page's QR stays in its corner on the quiet screen too
   document.body.appendChild(wrap);
   let idle = null; try { idle = createAuraIdle(cv); } catch (e){ console.warn('[idle]', e); } if (!idle){ wrap.remove(); return null; }
   let ch = null; try { ch = new BroadcastChannel('unseen-chorus-idle'); } catch (e){}

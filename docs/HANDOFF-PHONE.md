@@ -65,3 +65,12 @@ names the visitor's record. The key is never shown as text. The birthday never l
 Birthday never stored or sent; the key never shown as text; no video or face data stored; visitor data (`data/`) is never
 opened, copied or committed; Hayeon pushes or approves pushes; commits as `Shim Hayeon <hayeonhayeon0@gmail.com>`;
 docs and code comments in English, replies to Hayeon in Korean.
+
+## 7 Dec 21:44 — from the camera session (Hayeon's request for the phone page)
+"아우라 측정 돼서 QR로 들어가니까 생년월일 입력도 안 되고 무슨 QR이 떠버리고 … 기대했던 방금 찍힌 사진이나 내 아우라바타가 바로 안 떠서 당황.
+저장된 QR은 필요 없고, 생년월일 안 썼을 때는 내 사진을 바로 보고 싶을 것 같으니 QR 페이지 코딩에서 바꿔주면 좋겠어."
+- A record without a chart (`byStill` / `byClothes`, opened from the QR on the Aurascope's screen): open straight on the newest photo
+  (and the visit), not on the pass QR or the birthday form. No "save this QR" for these visitors.
+- On the Aurascope, standing still no longer starts a reading by default (?still=1 brings it back): visitors without a birthday now
+  only wear a face-based aura on the camera screen; the always-on corner QR on the camera's idle screen opens me.html for the birthday.
+  So this path is rarer, but keep it right for ?still=1 and for old records.
