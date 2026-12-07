@@ -165,7 +165,9 @@ export function startWorld() {
   // ?field=0 turns it off; not on the dark theme
   // the ground: the aura-orb field (Hayeon 13:05). ?field=ink: aura ink (js/aura-ink.js, 7 Dec, judged too busy at 14:19); ?field=threads
   const fk = QS.get('field');
-  if (fk !== '0' && !dark){ try { field = fk === 'ink' ? createAuraInk(fc, { fixed: [UW, UH], orbs: false }) : createQiField(fc, { mode: 'world', fixed: [UW, UH], style: fk === 'threads' ? 'threads' : 'orbs', calm: fk !== 'busy' }); }   /* Hayeon 14:19: the ink was too busy — back to the orb field she liked (13:05) */
+  // (15:04, Hayeon: "왜 저 그래픽이 상시 진행중 … 회색개체랑 같이 진행되면 안되고 돌아가면서 나와야") no colour field under the walking world any more:
+  // the world is its own paper picture again, and the aura graphic is only the quiet-moment screen (js/idle-screen.js). ?field=orbs | ink | threads to see the tries.
+  if (fk && fk !== '0' && !dark){ try { field = fk === 'ink' ? createAuraInk(fc, { fixed: [UW, UH], orbs: false }) : createQiField(fc, { mode: 'world', fixed: [UW, UH], style: fk === 'threads' ? 'threads' : 'orbs', calm: fk !== 'busy' }); }   /* Hayeon 14:19: the ink was too busy — back to the orb field she liked (13:05) */
     catch (e) { console.warn('[world] field off', e); field = null; }
     if (field) world.setUnderlay(g => g.drawImage(fc, 0, 0, UW, UH)); }
   window.__fieldWarm = n => { if (field) for (let i = 0; i < n; i += 6){ field.setSources(world.fieldSources(world.W.t, 32)); if (field.setPushers){ field.setPushers(world.fieldPushers()); field.setStream(world.fieldStream()); } field.frame(1 / 60, field.setPushers ? 6 : 1); } };   // tests and stills: the trails as they are after n frames at 60 fps
