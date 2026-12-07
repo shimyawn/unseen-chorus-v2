@@ -1,0 +1,12 @@
+#!/bin/bash
+# 氣色 — every automated check in one go (7 Dec). Run from the repo: bash scripts/check-all.sh [--e2e]
+#   node unit tests · the record service (worker, stand-in, serve) · with --e2e also the whole QR loop in a browser
+#   (needs Playwright's Chromium: PLAYWRIGHT_BROWSERS_PATH, or `python3 -m playwright install chromium`).
+cd "$(dirname "$0")/.." || exit 1
+fail=0; ok(){ printf '  ok   %s\n' "$1"; }; bad(){ printf '  FAIL %s\n' "$1"; fail=1; }
+echo "syntax"; for f in js/*.js cloud/worker.js; do cp "$f" /tmp/_chk.mjs && node --check /tmp/_chk.mjs 2>/dev/null || bad "$f does not parse"; done; ok "all js parses"
+python3 -m py_compile scripts/serve.py && ok "serve.py compiles" || bad "serve.py"
+echo "unit tests"; for t in tests/*.test.mjs; do node "$t" >/tmp/_t.log 2>&1 && ok "$t" || { bad "$t"; tail -5 /tmp/_t.log; }; done
+echo "record service"; for t in tests/cloud_test.py tests/serve_test.py; do timeout 600 python3 "$t" >/tmp/_t.log 2>&1 && ok "$t" || { bad "$t"; tail -8 /tmp/_t.log; }; done
+if [ "$1" = "--e2e" ]; then echo "the whole QR loop"; timeout 600 python3 tests/qr-e2e.py /tmp/qr-e2e-check >/tmp/_t.log 2>&1 && grep -q "ALL PASSED" /tmp/_t.log && ok "tests/qr-e2e.py" || { bad "tests/qr-e2e.py"; tail -12 /tmp/_t.log; }; fi
+[ $fail = 0 ] && echo "ALL CHECKS PASSED" || { echo "SOME CHECKS FAILED"; exit 1; }

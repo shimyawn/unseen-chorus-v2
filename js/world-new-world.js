@@ -34,7 +34,7 @@ const ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
 const back = k => { k = Math.max(0, Math.min(1, k)); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };   // snap with a small overshoot
 const win = (e, a, b, r = .5) => ease((e - a) / r) * (1 - ease((e - (b - r)) / r));
 // ─────────────── people ───────────────
-let W = null, clearPaper = false;
+let W = null, clearPaper = false, underlay = null;   // underlay(g): paints the ground instead of the paper (the field of qi, js/qi-field.js, 7 Dec)
 function newId(prefix) { return prefix + (W.nextId++).toString(36); }
 function makeGrey(x, y, ang) { const r = W.r;
   return { kind: 'grey', id: newId('g'), x, y, ang, v: CFG.walk[0] + r() * (CFG.walk[1] - CFG.walk[0]), s: .95 + r() * .25, sT: 1, state: 'wander', seed: Math.floor(r() * 1e9),
@@ -578,7 +578,7 @@ function drawActs(g, t) { const ell = (x, y, r, c, a, lw = 2) => { if (a <= .01)
 function drawScene(g, t, RS = 1) {
   // with the projector colour lift on (a CSS filter on the canvas), the paper is left transparent so the page's own #F6F4EF shows through
   // unchanged — the same cream as the poster (10:46); exports and ?grade=0 paint the paper as before
-  if (clearPaper && !W.exportMode) g.clearRect(0, 0, UW, UH); else { g.fillStyle = isDark() ? '#040508' : '#F6F4EF'; g.fillRect(0, 0, UW, UH); }
+  if (underlay && !W.exportMode && !isDark()) underlay(g); else if (clearPaper && !W.exportMode) g.clearRect(0, 0, UW, UH); else { g.fillStyle = isDark() ? '#040508' : '#F6F4EF'; g.fillRect(0, 0, UW, UH); }
   const S = W.stage, on = S.a && S.b && (S.state === 'meet' || S.state === 'part');
   const gap = 150, seg = (p0, p1, c) => { g.strokeStyle = c; g.lineWidth = 1.2; g.beginPath(); g.moveTo(...p0); g.lineTo(...p1); g.stroke(); };
   seg(LINE_A, [MEET[0] - DIR[0] * (SPOT + gap), MEET[1] - DIR[1] * (SPOT + gap) * SQ], on ? hsl(P[S.a.day][0], P[S.a.day][1], 42, .5) : INK(.14));
@@ -630,6 +630,19 @@ function find(key) { return W.people.find(p => p.kind === 'aura' && (p.code === 
 function findMe(key, sec = 5) { const p = find(key); if (!p || W.teaser.on) return false; p.findUntil = W.t + sec; p.noteAt = Math.max(p.noteAt ?? -99, W.t - 1); return true; }
 function rename(key, name) { const p = find(key); if (!p) return false; p.name = String(name || '').slice(0, 24) || null; p.noteAt = W.t; return true; }
 function hide(id) { const p = find(id); if (!p) return false; if (W.stage.a === p || W.stage.b === p) endStage(); W.queue = W.queue.filter(x => x !== p.id); leave(p); return true; }
+// 7 Dec: where the colour is, for the field of qi (js/qi-field.js): every aura in the room, and during the teaser everyone who wears
+// one for a moment; the two on the stage first, then newcomers, then the rest — at most `max`. Only a place and a colour leave here.
+function fieldSources(t, max = 24) {
+  const tz = teaserMix(t), S = W.stage, on = S.a && S.b && (S.state === 'meet' || S.state === 'part'), out = [];
+  for (const p of W.people) {
+    let day = p.kind === 'aura' && p.state !== 'convert' ? p.day : null, w = 1;
+    if (!day && tz && tz.dress > .05 && p.tStem) { day = p.tStem; w = tz.dress; }
+    if (!day || !P[day]) continue;
+    const star = p === S.a || p === S.b || (S.mode === 'solo' && p === S.a), sc = p.s * (p.fx?.scale || 1);
+    out.push({ x: p.x / UW, y: (p.y - H_OF(p) * .35) / UH, r: (star && on ? .085 : .05) * sc, w: w * (p.state === 'leave' ? .4 : star ? 1 : .75), c: P[day],
+      pri: star ? 3 : p.state === 'new' || p.state === 'wait' ? 2 : 1, born: p.born || 0 }); }
+  out.sort((a, b) => b.pri - a.pri || b.born - a.born); return out.slice(0, max); }
+function fieldBusy() { const S = W.stage; return S.a && S.b && (S.state === 'meet' || S.state === 'part') ? 1 : 0; }
 function stats() { const nA = auraHolders().length; return { t: W.t, aura: nA, grey: W.people.length - nA, queue: W.queue.length, held: W.pending.length, stage: W.stage.state, teaser: W.teaser.on, errors: W.errors.length, lod: W.lod }; }
 function recover() { endStage(); W.people.forEach(p => { if (p.state === 'stage') p.state = 'wander'; p.fx = null; }); }
 function applySettings(o = {}) { for (const k of Object.keys(o)) if (k in CFG && typeof o[k] === typeof CFG[k] && Number.isFinite(o[k])) CFG[k] = o[k]; }
@@ -638,5 +651,5 @@ function applyVnew(v = {}) { const n = x => (typeof x === 'number' && Number.isF
   applySettings({ auraCap: n(v.auraCap), lifetime: v.lifetimeMin != null ? n(v.lifetimeMin * 60) : undefined, greyMin: n(v.greyMin), greyMax: n(v.greyMax), totalCap: n(v.totalCap),
     meet: n(v.meetSec), meetBusy: n(v.meetBusySec), crowdMeet: n(v.crowdMeetSec), queueCap: n(v.queueCap), idleWait: n(v.idleWaitSec),
     teaserGap: v.teaserEveryMin != null ? n(v.teaserEveryMin * 60) : undefined, teaserQuiet: n(v.teaserQuietSec) }); }
-return { CFG, dbg, get W() { return W; }, setClearPaper(v) { clearPaper = !!v; }, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
+return { CFG, dbg, get W() { return W; }, setClearPaper(v) { clearPaper = !!v; }, setUnderlay(f) { underlay = f || null; }, fieldSources, fieldBusy, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
 }

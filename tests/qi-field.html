@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>qi-field test</title>
+<style>html,body{margin:0;background:#F6F4EF}canvas{width:100vw;height:100vh;display:block}</style></head><body><canvas id="f"></canvas>
+<script type="module">
+// tests/qi-field.html?mode=world|portrait&src=N&frames=F — renders F frames as fast as it can, then sets window.done (for tests/qi-field-render.py)
+import { createQiField } from '../js/qi-field.js';
+const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'world', n = +(Q.get('src') ?? 8), frames = +(Q.get('frames') ?? 240);
+const F = createQiField(document.getElementById('f'), { mode, paper: mode === 'portrait' ? [255, 255, 255] : [246, 244, 239] });
+window.info = F ? F.size : null;
+const P = [[158,52,46],[96,52,58],[8,84,60],[26,92,64],[40,86,56],[46,78,64],[212,30,62],[36,62,72],[202,70,52],[186,66,62]];
+let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+const src = Array.from({ length: n }, (_, i) => ({ x: .08 + rnd() * .84, y: .12 + rnd() * .8, r: .05 + rnd() * .05, w: 1, c: P[i % 10] }));
+if (F) F.setSources(src);
+(async () => { const t0 = performance.now(); for (let i = 0; i < frames; i++){ F.frame(1 / 60); if (i % 20 === 19) await new Promise(r => setTimeout(r)); }
+  window.ms = (performance.now() - t0) / frames; window.done = true; })();
+</script></body></html>
