@@ -5,6 +5,7 @@ import { createWorld } from './world-new-world.js';
 import { UW, UH, setDark, P as PAL, KEYS as STEMS } from './world-new-art.js';
 import { createQiField } from './qi-field.js';
 import { createAuraInk } from './aura-ink.js';
+import { mountIdle } from './idle-screen.js';
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
 import { createChannel } from './channel.js';
@@ -176,6 +177,12 @@ export function startWorld() {
   if (QS.has('debug')) world.dbg.on = true;
   const fpsCap = QS.get('fps') === '0' ? 0 : 1000 / 61;
   let prev = performance.now(), acc = 0, last = 0, fpsT = performance.now(), frames = 0;
+  // the quiet-moment screen (Hayeon 14:38): when the camera has been empty a few minutes and nothing is arriving, the TV shows the layered
+  // auras of whoever is in the world now; it goes the moment anyone comes
+  mountIdle({ role: 'world', caption: '氣色 The Colour of Qi · everybody has their own aura',
+    quiet: () => { const s = world.stats(); return !s.queue && !s.held && !s.teaser; },
+    people: () => world.W.people.filter(p => p.kind === 'aura' && p.day).map(p => ({ day: p.day, month: p.month, age: world.W.t - (p.born || 0) })),
+    sinceArrival: () => { let m = 1e9; for (const p of world.W.people) if (p.kind === 'aura' && p.isNew !== undefined && p.born > 0) m = Math.min(m, world.W.t - p.born); return m; } });
   const loop = now => {
     requestAnimationFrame(loop); if (window.__exporting) return;
     if (now - last < fpsCap) return; const dt = Math.min(.25, (now - prev) / 1000); prev = now; last = now;

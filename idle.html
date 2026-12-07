@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>CLOSER — idle preview</title>
+<style>html,body{margin:0;height:100%;background:#F3EFE6;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+// idle.html — a preview of the quiet-moment screen on its own (js/idle-screen.js), with the ten spirits standing in for people.
+// On aura.html and world.html it comes by itself after ?idle=3 minutes of quiet, with the people now in the world. ?t=seconds · ?seed=N
+import { createAuraIdle } from './js/idle-screen.js';
+const Q = new URLSearchParams(location.search), I = createAuraIdle(document.getElementById('c'), { keep: true, t: +Q.get('t') || 0, seed: +(Q.get('seed') ?? 5) });
+let last = performance.now(); (function loop(t){ I.frame((t - last) / 1000); last = t; requestAnimationFrame(loop); })(last);
+</script></body></html>

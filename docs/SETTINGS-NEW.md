@@ -33,3 +33,7 @@ The screens call `tellPhone(code, fields)` (js/names.js). scripts/serve.py merge
 | `waiting` | world | true while the visitor's avatar waits below the stage |
 | `met` | world | the newest first: `[{ name, stem, chart?, outer, inner?, extra?, me: 'A'\|'B', at }]`. `outer` and `extra` are `SAJU.meet()` output; `me` says which side the visitor was on. The phone shows a small picture of the two characters and one line (`js/reading.js meetLine`). Send at most 6. |
 | `teaser` | world | true while the teaser plays. "Find me" waits. |
+
+
+## The quiet-moment screen (7 Dec)
+After `?idle=3` minutes with nobody in front of the camera and nothing arriving (default 3; `?idle=0` off; `?idle=now` for a test), both the Aurascope and the World TV fade to the layered auras (`js/idle-screen.js`, preview `idle.html`). Each aura is one Auravatar now in the world: heart = day stem, ring = month stem; the longest here are widest. It goes within half a second when someone steps in front of the camera or arrives in the world. Put the same `?idle=` on both pages.

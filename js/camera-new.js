@@ -30,6 +30,7 @@ import { questOf, fateLine } from './quest.js';
 import { chemistryOf } from './chemistry.js';
 import { identityOf } from './poems.js';
 import { figureOf, drawBody } from './figure.js';
+import { mountIdle } from './idle-screen.js';
 import { createQiField } from './qi-field.js';   // 7 Dec: the empty screen's ground (or js/aura-ink.js when it is there, see fieldSources)
 import { createAuravatarFX } from './camera-avatar.js';   // 7 Dec: the Auravatar of fine dots after the photo
 import { drawElementFace } from './camera-face.js';
@@ -1118,7 +1119,8 @@ let qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
 const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
 const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
 if (CONFIG.field && qfCv){
-  import('./aura-ink.js').then(m => m && m.createAuraInk ? m.createAuraInk(qfCv, { mode: 'portrait', paper: [255, 255, 255] }) : null).catch(() => null)
+  // (14:19, Hayeon: the ink was too busy) the ground is the orb field again; the ink stays only as ?ground=ink
+  (q.get('ground') === 'ink' ? import('./aura-ink.js').then(m => m.createAuraInk(qfCv, { mode: 'portrait', paper: [255, 255, 255] })).catch(() => null) : Promise.resolve(null))
     .then(ink => { if (ink){ qiField = ink; groundKind = 'aura-ink'; return; }
       try { qiField = createQiField(qfCv, { mode: 'portrait', paper: [255, 255, 255] }); groundKind = qiField ? 'qi-field' : 'none'; } catch (e){ console.warn('[ground]', e); qiField = null; }
       if (!qiField) qfCv.style.display = 'none'; }); }
@@ -1128,9 +1130,12 @@ function fieldSources(){   // auras only: who was just here (lingering where the
   for (const a of recentAuras){ const age = ts - a.at, w = Math.max(.35, 1 - age / 600); out.push({ x: a.x, y: .58, r: .14, w, stem: a.stem, ring: GEN[a.stem], c: QI_SRC_HSL(a.stem) }); }
   STEM_ORDER.forEach((st, i) => { const x = .06 + i / 9 * .88, y = .9 + .04 * Math.sin(i * 1.7 + ts * .2); out.push({ x, y, r: .055, w: .55, stem: st, ring: GEN[st], c: QI_SRC_HSL(st) }); });
   return out; }
+let cameraEmpty = false;   // nobody in front, no session: after a few minutes the quiet-moment screen comes (js/idle-screen.js)
+mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer' });
 function stepField(dt){
-  if (!qiField) return; const st = flow.state;
-  const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length;
+  const st = flow.state;
+  const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length; cameraEmpty = empty;
+  if (!qiField) return;
   fieldT = empty ? fieldT + dt : 0;
   fieldK = empty && fieldT > .6 ? Math.min(1, fieldK + dt / 1.8) : Math.max(0, fieldK - dt / .25);   // in slowly, out at once
   qfCv.style.opacity = ease(fieldK).toFixed(3);

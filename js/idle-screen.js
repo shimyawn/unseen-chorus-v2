@@ -1,0 +1,94 @@
+// js/idle-screen.js — the quiet-moment screen, on both the Aurascope and the World TV (Hayeon, 7 Dec 14:36–14:38: "D가 훨 낫네 · 실시간으로 월드에
+// 들어가있는 아우라바타 데이터를 바탕으로 · 카메라 화면이랑 월드 티비 둘 다 사람 없고 조용한 순간에 · 마지막 체험한지 몇 분 이상 지나면 전환").
+// The picture is idle.html's layered auras (her Pinterest board: overlapping gradient spheres, concentric bands, translucent rims, grain).
+// Each aura is one Auravatar now in the world: heart = the day stem's pigment (the world's palette), body = the poster's disc colour,
+// ring = the month stem, tinted by the neighbours' light. The longest here are the wide ones at the back, the newest small and in front.
+// With fewer people than auras, the ten spirits fill in, so it is never empty.
+//   camera: mountIdle({ role: 'camera', quiet: () => true when nobody is in front and no session runs })  → decides, tells the world
+//   world:  mountIdle({ role: 'world', quiet: () => queue empty and stage calm, people: () => [{ day, month, age }], sinceArrival: () => s })
+// The two talk on their own BroadcastChannel ('unseen-chorus-idle'): camera → { idle: bool }, world → { people: [[stemIndex, ringIndex], …] }.
+// Only stem indices cross; no dates, no names. ?idle=3 minutes (default 3) · ?idle=0 off · ?idle=now straight away (tests).
+// It goes at once (0.4 s) when someone steps in front of the camera or anyone arrives in the world.
+const KEYS = '甲乙丙丁戊己庚辛壬癸';
+const POSTER = [[150, 52, 62], [100, 52, 68], [6, 78, 68], [24, 88, 70], [46, 80, 68], [22, 78, 76], [222, 48, 76], [350, 52, 86], [186, 70, 70], [212, 62, 72]];   // poster.html PAL
+const WORLD = [[158, 52, 46], [96, 52, 58], [8, 84, 60], [26, 92, 64], [40, 86, 56], [46, 78, 64], [212, 30, 62], [36, 62, 72], [202, 70, 52], [186, 66, 62]];    // world-new-art.js P
+const hsl2rgb = ([h, s, l]) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0), f(8), f(4)]; };
+const BODY = POSTER.map(hsl2rgb), CORE = WORLD.map(hsl2rgb), ORDER = [8, 2, 4, 0, 7, 3, 9, 1, 6, 5];
+const VS = `#version 300 es
+in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
+const fsOf = N => `#version 300 es
+precision highp float; out vec4 o;
+uniform vec2 uR; uniform float uT, uGrain;
+uniform vec4 uO[${N}]; uniform vec3 uA[${N}], uB[${N}], uC[${N}];
+float h(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+void main(){
+  vec2 uv = gl_FragCoord.xy / uR.y; uv.y = 1.0 - uv.y;
+  vec3 f = vec3(0.0); float sw = 0.0;   /* the ground: the light of the seven wide auras, each leading where it is nearest */
+  for (int i = 0; i < 7; i++){ float d = length(uv - uO[i].xy) / (uO[i].z * 1.5); float w = exp(-d * d * 3.0) + 1e-6; f += uB[i] * w; sw += w; }
+  f /= sw; { float l = dot(f, vec3(0.299, 0.587, 0.114)); f = clamp(mix(vec3(l), f, 1.35), 0.0, 1.0); }
+  vec3 c = f;
+  for (int i = 0; i < ${N}; i++){ float t = length(uv - uO[i].xy) / uO[i].z; if (t > 1.0) continue;
+    vec3 col = mix(uA[i], uB[i], smoothstep(0.14, 0.46, t));              /* heart pigment → the poster's disc colour */
+    col = mix(col, mix(uC[i], f, 0.3), smoothstep(0.52, 0.8, t));        /* → the ring, tinted by the neighbours' light */
+    col = mix(col, vec3(1.0, 0.97, 0.88), exp(-t * t / 0.004) * 0.85);   /* the glowing heart, as on the poster */
+    float a = uO[i].w * (1.0 - smoothstep(0.8, 1.0, t)) * mix(1.0, 0.6, smoothstep(0.5, 0.9, t));   /* rims translucent: what is behind shows through */
+    c = mix(c, col, a); }
+  vec2 g = floor(gl_FragCoord.xy / uGrain); float n = h(g + floor(uT * 14.0) * 0.371) - 0.5;
+  c += n * 0.1; o = vec4(clamp(c, 0.0, 1.0), 1.0); }`;
+
+export function createAuraIdle(canvas, opt = {}) {
+  const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: !!opt.keep }); if (!gl) return null;
+  let seed = opt.seed ?? 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ORBS = []; const add = (n, r0, r1, al) => { for (let i = 0; i < n; i++) ORBS.push({ x: rnd(), y: rnd(), r: r0 + rnd() * (r1 - r0), al, ph: rnd() * 6.28, sp: .012 + rnd() * .02, dir: rnd() * 6.28, amp: .05 + rnd() * .08 }); };
+  add(7, .24, .38, .78); add(10, .1, .17, .86); add(12, .035, .065, .95);   // far and wide → near and small, drawn in that order
+  const N = ORBS.length;
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
+  const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, fsOf(N))); gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P);
+  const U = {}; for (const n of ['uR', 'uT', 'uGrain', 'uO', 'uA', 'uB', 'uC']) U[n] = gl.getUniformLocation(P, n);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const O4 = new Float32Array(N * 4), A3 = new Float32Array(N * 3), B3 = new Float32Array(N * 3), C3 = new Float32Array(N * 3), tA = new Float32Array(N * 3), tB = new Float32Array(N * 3), tC = new Float32Array(N * 3);
+  let t = opt.t || 0, first = true;
+  function setPeople(list) {   // [[stemIndex, ringIndex], …] oldest first; the ten spirits fill what is left
+    for (let i = 0; i < N; i++){ const p = list && list[i], s = p ? p[0] : ORDER[i % 10], g = p ? (p[1] ?? ORDER[(i + 3) % 10]) : ORDER[(i + 3) % 10];
+      tA.set(CORE[s] || CORE[0], i * 3); tB.set(BODY[s] || BODY[0], i * 3); tC.set(BODY[g] || BODY[0], i * 3); }
+    if (first){ A3.set(tA); B3.set(tB); C3.set(tC); first = false; } }
+  setPeople(null);
+  function frame(dt) {
+    dt = Math.min(.1, Math.max(0, dt || 1 / 60)); t += dt;
+    const cap = opt.maxSide || 2560, d = Math.min(devicePixelRatio || 1, 2), cw = (canvas.clientWidth || innerWidth) * d, ch = (canvas.clientHeight || innerHeight) * d, k = Math.min(1, cap / Math.max(cw, ch)), W = opt.fixed ? opt.fixed[0] : Math.round(cw * k), H = opt.fixed ? opt.fixed[1] : Math.round(ch * k);
+    if (canvas.width !== W || canvas.height !== H){ canvas.width = W; canvas.height = H; }
+    const A = W / H, e = Math.min(1, dt * .6); for (let i = 0; i < N * 3; i++){ A3[i] += (tA[i] - A3[i]) * e; B3[i] += (tB[i] - B3[i]) * e; C3[i] += (tC[i] - C3[i]) * e; }   // a colour changes slowly when the people do
+    const tall = A < 1, sz = tall ? 1 / Math.max(.5, A) * .62 : 1;   // portrait (the Aurascope): the same auras, a little larger against the short side
+    ORBS.forEach((o, i) => O4.set([(((o.x + Math.cos(o.dir) * Math.sin(t * o.sp + o.ph) * o.amp * 2 + t * .004 * (i % 2 ? 1 : -1)) % 1.1 + 1.1) % 1.1 - .05) * A, o.y + Math.sin(o.dir) * Math.sin(t * o.sp * 1.3 + o.ph) * o.amp, o.r * sz * (1 + .07 * Math.sin(t * .35 + o.ph)), o.al], i * 4));
+    gl.viewport(0, 0, W, H); gl.useProgram(P); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform2f(U.uR, W, H); gl.uniform1f(U.uT, t); gl.uniform1f(U.uGrain, Math.max(1, Math.round(Math.min(W, H) / 1080)));
+    gl.uniform4fv(U.uO, O4); gl.uniform3fv(U.uA, A3); gl.uniform3fv(U.uB, B3); gl.uniform3fv(U.uC, C3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+  return { frame, setPeople, N };
+}
+
+export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '' } = {}) {
+  const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 3 : +q; if (!now && !(min > 0)) return null;
+  const wrap = document.createElement('div'); wrap.id = 'idle-screen';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease;background:#F3EFE6';
+  const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%'; wrap.appendChild(cv);
+  if (caption){ const c = document.createElement('div'); c.textContent = caption; c.style.cssText = 'position:absolute;left:0;right:0;bottom:4.2vh;text-align:center;color:#1A1E2B;font:500 clamp(15px,2.2vmin,44px)/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase'; wrap.appendChild(c); }
+  document.body.appendChild(wrap);
+  let idle = null; try { idle = createAuraIdle(cv); } catch (e){ console.warn('[idle]', e); } if (!idle){ wrap.remove(); return null; }
+  let ch = null; try { ch = new BroadcastChannel('unseen-chorus-idle'); } catch (e){}
+  let on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0;
+  if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people) idle.setPeople(m.people); };
+  const stemsOf = () => { const l = (people ? people() : []).slice().sort((a, b) => b.age - a.age).slice(0, idle.N); return l.map(p => [Math.max(0, KEYS.indexOf(p.day)), p.month && KEYS.indexOf(p.month) >= 0 ? KEYS.indexOf(p.month) : null]); };
+  function tick(t) {
+    requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
+    const isQ = !!quiet(); if (!isQ) quietSince = null; else if (quietSince === null) quietSince = t;
+    const waited = quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
+    let want;
+    if (role === 'camera') want = waited;
+    else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60)); }
+    if (want !== on){ on = want; wrap.style.transition = on ? 'opacity 2.4s ease' : 'opacity .4s ease'; wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }
+    if (t - postAt > 1000 && ch){ postAt = t; if (role === 'camera') ch.postMessage({ idle: on }); else { const s = stemsOf(); idle.setPeople(s); ch.postMessage({ people: s }); } }
+    if (on || t - shownAt < 3000 && shownAt) idle.frame(dt);   // drawn only while it shows (and through the fade out)
+  }
+  requestAnimationFrame(tick);
+  return { get on() { return on; }, idle };
+}
