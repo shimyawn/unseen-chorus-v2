@@ -40,6 +40,31 @@ The design target is `design/version-new/camera-proto.html` and BRIEF-2026-11-09
   - `tellPhone`, `recordVisit` with the B fields, the photo POST, the day number
   - the forget rule (someone who has entered and stays 15 s is read as someone new), and `returnSec`
 
+## 7 Dec: the field of qi on the empty screen, and the Auravatar of dots
+
+Hayeon (7 Dec): the idle screen must be graphic design + lobby LED-wall media art, sharp at 4K, rich saturated colour ("희끄무레하고
+밍밍한 색채는 안된다"), fine dots only; and after the photo the visitor's own figure becomes their Auravatar and follows them precisely
+(reference: people on a white LED wall as silhouettes of many small coloured marks).
+
+| Layer | File | What it does | Off |
+| --- | --- | --- | --- |
+| `#qf` | `js/qi-field.js` (unchanged) | With nobody in front of the camera (`idle`/`loop`, no body seen, no session, no exit wash) for 0.6 s, the field of qi fades in over 1.8 s: ~92 000 fine threads at the panel's own pixels (2160×3840), the ten spirits' deep colours in slow bands. *Come closer* is shown by the colours themselves: one colour (or two, on the *with a friend* beat) rises from the floor and grows, and the threads turn around it (`fieldGhosts`, in step with the idle words). The camera picture under it is covered by paper. Anyone seen → it is gone in 0.25 s, so no coloured light sits on a face. A CSS mask keeps it calmer behind the title and the start cue. | `?field=0` |
+| `#avf` | `js/camera-avatar.js` (new) | From `card` (right after the photo) to the walk: each visitor's silhouette, from the person mask (`vision.labels`), re-drawn as fine dots (cell 8 px at 4K, dots ~2–7 px across) in their colours (day stem ×2, 用神 or the stem's third colour, the birth season), born from the heart outward over 1.8 s. Motion: where the body has just been the dots linger as a trail that drifts up; a fast move scatters them; standing still they settle onto a quiet grid and twinkle. Two people: their own colours, and while connected (`pairState`) a stream of both colours flows between their hearts, from the giver (生/剋 `from`). On `walk` a wake of dots streams toward the world. No dots over the QR tiles or the photo. | `?avatarfx=0` (the older hopping Auravatar) |
+
+Both canvases sit over `#nw` with `mix-blend-mode: multiply`: the words stay ink and the colour reads as pigment on paper. Both return
+null without WebGL2 and the page carries on as before.
+
+**The face (decision, 7 Dec).** The photo is taken before this phase and is unchanged. In the Auravatar phase the camera picture fades to
+paper (`?ghost=` share stays, default 0.06), a soft paper oval covers the real face and the element face (`drawElementFace`, as on the
+character in the world) takes its place; the dots keep off it. Nothing is lit on a face — it is replaced by the Auravatar's own.
+`?avatarface=0` = dots on the head as well.
+
+**Cost.** GPU only. JS per frame: the field ~0.1 ms, the Auravatar one 30 KB texture upload + uniforms (~0.3–0.9 ms measured headless,
+where GL calls are slower than on a real GPU); the light aura (`drawLight`, the swarm) is not drawn once the Auravatar has taken over,
+which saves more than the new layer costs. GPU: the field draws ~92 000 points + 2 full-screen passes; the Auravatar 3 passes, the last
+one at 2160×3840 with 9 cell look-ups a pixel. The D panel shows both (`qi` line). Measure on the exhibition Mac; if needed,
+`?field=0` and `?avatarfx=0` are the kill switches.
+
 ## The state machine (`js/camera-flow.js`)
 
 ```

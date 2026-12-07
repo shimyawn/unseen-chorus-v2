@@ -107,7 +107,17 @@ Hayeon: "딱 얼굴 인식 되면 잠깐 기다리게 한 다음 아우라를 �
 | | then: where your side of the sky is (五方) → who cheers for you (用神, or the element that feeds yours) → what keeps you → what you can do → **"This is your own aura."** | | |
 | **Two** | "You, on the left —" (a label above that head, that aura brighter, the other dimmer) → their season → their power; the same for the right; then their relation ("One of you quietly feeds the other…") while a stream of both colours crosses between them; "These are your own auras — and the light between you." | | |
 | **Photo** | "Let's keep it. One photo." / "One photo, together." → 3-2-1 → the photo with the aura on → Got you. | photo to their page | photo held 30 min; their QR on screen |
-| **Walk** | "Now, walk this way. Your aura goes first." — the Auravatar is born from the heart (for two, each on its own outer side) and hops toward the world | no QR at the end | their QR + *scan it first (30 min)* |
+| **Auravatar** (7 Dec) | right after the photo (`card`): the camera picture fades to paper and **the visitor's own silhouette becomes their Auravatar** — a dense figure of fine dots in their spirit's colours that moves exactly with them (trail and scatter when they move, a quiet grid when still); their head becomes the element face the world gives them; *YOUR AURAVATAR · MOVE — IT MOVES WITH YOU*. Two people: two figures, each their own colours, and while they stand close a stream of both colours flows between their hearts, the giver's colour leading | the QR visitor's photo is already on their page | their QR stays on screen; no dots cross it |
+| **Walk** | "Now, walk this way. Your aura goes first." — the dots stream out of the figure toward the world; leaving the frame sends them (with `?avatarfx=0`: the older hopping Auravatar born from the heart) | no QR at the end | their QR + *scan it first (30 min)* |
+
+**The face in the Auravatar phase (7 Dec).** The rule so far was "no light ever crosses a face". The photo is taken before this phase and is
+unchanged. In this phase the person deliberately becomes their Auravatar, so the camera picture fades to paper (`?ghost=0.1` of it stays),
+a soft paper oval covers the real face, and the element face (`drawElementFace`, the same picture as on their character in the world) sits
+there; the dots keep off it. So nothing is lit on a face: the face is replaced by the Auravatar's own. `?avatarface=0` keeps the head as dots.
+
+**The empty screen (7 Dec).** With nobody in front of the camera the screen is the field of qi (`js/qi-field.js`): tens of thousands of fine
+threads in the ten spirits' deep colours, and one colour (or two, *with a friend*) rising from the floor and coming closer. The moment
+anyone is seen it is gone within a quarter of a second and the camera picture returns, so no coloured light sits on a face. `?field=0` turns it off.
 
 Lines: `js/bless.js` (101 lines: 40 birth-season, 10 colour-season, 30 place/keeps/power, 5 cheering, 6 relations, 10 shared). Voice:
 `scripts/bless-voice.py` → `assets/bless/*.m4a` (Kokoro bf_emma, the pre-show's voice; 1.7 MB). Captions are timed by `assets/bless/index.json`, so the

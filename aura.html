@@ -123,6 +123,11 @@
   /* Version NEW (js/camera-new.js): one canvas, words on the picture. Version B's layers stay for ?v=b. */
   #nw { position:fixed; inset:0; width:100vw; height:100vh; display:none; background:#d8d2c8; }
   body.vnew { background:#d8d2c8; }
+  /* 7 Dec: the field of qi (idle, nobody there) and the Auravatar of dots (after the photo), at the panel's own pixels, multiplied over the
+     camera canvas: ink stays ink, colour reads as pigment on paper. js/camera-new.js fades them; ?field=0 / ?avatarfx=0 turn them off. */
+  #qf, #avf { position:fixed; inset:0; width:100vw; height:100vh; display:none; pointer-events:none; mix-blend-mode:multiply; }
+  #qf { opacity:0; -webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,.78) 0%, rgba(0,0,0,.78) 30%, #000 42%, #000 68%, rgba(0,0,0,.42) 78%, rgba(0,0,0,.42) 100%); mask-image:linear-gradient(to bottom, rgba(0,0,0,.78) 0%, rgba(0,0,0,.78) 30%, #000 42%, #000 68%, rgba(0,0,0,.42) 78%, rgba(0,0,0,.42) 100%); }   /* calmer behind the title and the start cue, so the words read */
+  body.vnew #qf, body.vnew #avf { display:block; }
   body.vnew #nw { display:block; }
   body.vnew #cv, body.vnew #gl, body.vnew #art, body.vnew #people, body.vnew #top, body.vnew #scrim, body.vnew #joined, body.vnew #caption,
   body.vnew #count, body.vnew #pad, body.vnew #soundNote, body.vnew #flash { display:none !important; }
@@ -133,6 +138,8 @@
 <video id="cam" playsinline autoplay muted></video>
 <canvas id="cv"></canvas>
 <canvas id="nw"></canvas>
+<canvas id="qf"></canvas>
+<canvas id="avf"></canvas>
 <canvas id="gl"></canvas>
 <canvas id="art"></canvas>
 <div id="count"></div>
