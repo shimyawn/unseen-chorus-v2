@@ -15,7 +15,11 @@ const KEYS = '甲乙丙丁戊己庚辛壬癸';
 const POSTER = [[150, 52, 62], [100, 52, 68], [6, 78, 68], [24, 88, 70], [46, 80, 68], [22, 78, 76], [222, 48, 76], [350, 52, 86], [186, 70, 70], [212, 62, 72]];   // poster.html PAL
 const WORLD = [[158, 52, 46], [96, 52, 58], [8, 84, 60], [26, 92, 64], [40, 86, 56], [46, 78, 64], [212, 30, 62], [36, 62, 72], [202, 70, 52], [186, 66, 62]];    // world-new-art.js P
 const hsl2rgb = ([h, s, l]) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0), f(8), f(4)]; };
-const BODY = POSTER.map(hsl2rgb), CORE = WORLD.map(hsl2rgb), ORDER = [8, 2, 4, 0, 7, 3, 9, 1, 6, 5];
+// (15:01, Hayeon: "너무 연하고 파스텔 … 좀더 오색 위주, 살짝 더 진하게") the body is the world's pigment now, a step deeper, and the yin stem of each
+// element sits close to its yang, so the screen reads as five colours (green, red, yellow, white-pink metal, blue), not ten pastels
+const deep = ([h, s, l], ds, dl) => [h, Math.min(92, s + ds), Math.max(30, l + dl)];
+const FIVE = [[152, 52, 48], [124, 48, 54], [4, 74, 60], [18, 80, 62], [42, 82, 60], [36, 76, 66], [222, 42, 70], [344, 56, 78], [212, 66, 56], [194, 64, 58]];
+const BODY = FIVE.map(hsl2rgb), CORE = FIVE.map(c => hsl2rgb(deep(c, 8, -14))), ORDER = [8, 2, 4, 0, 7, 3, 9, 1, 6, 5];
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const fsOf = N => `#version 300 es
@@ -27,7 +31,7 @@ void main(){
   vec2 uv = gl_FragCoord.xy / uR.y; uv.y = 1.0 - uv.y;
   vec3 f = vec3(0.0); float sw = 0.0;   /* the ground: the light of the seven wide auras, each leading where it is nearest */
   for (int i = 0; i < 7; i++){ float d = length(uv - uO[i].xy) / (uO[i].z * 1.5); float w = exp(-d * d * 3.0) + 1e-6; f += uB[i] * w; sw += w; }
-  f /= sw; { float l = dot(f, vec3(0.299, 0.587, 0.114)); f = clamp(mix(vec3(l), f, 1.35), 0.0, 1.0); }
+  f /= sw; { float l = dot(f, vec3(0.299, 0.587, 0.114)); f = clamp(mix(vec3(l), f, 1.2), 0.0, 1.0); }
   vec3 c = f;
   for (int i = 0; i < ${N}; i++){ float t = length(uv - uO[i].xy) / uO[i].z; if (t > 1.0) continue;
     vec3 col = mix(uA[i], uB[i], smoothstep(0.14, 0.46, t));              /* heart pigment → the poster's disc colour */
