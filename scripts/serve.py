@@ -29,6 +29,7 @@ import functools
 import glob
 import hashlib
 import hmac
+import http.client
 import http.server
 import io
 import json
@@ -54,7 +55,12 @@ PHONE_FILES = {"/name.html", "/me.html", "/js/pass.js", "/js/qi-config.js", "/js
                "/gallery.css", "/js/gallery.js", "/js/aura-art.js", "/js/poems.js", "/js/story.js", "/js/words.js", "/js/camera-aura.js", "/js/camera-face.js", "/js/card.js", "/js/keep.js", "/js/quest.js", "/js/chemistry.js", "/js/gifts.js", "/js/figure.js", "/js/figure-story.js",
                "/vendor/fonts/Inter-400-latin.woff2", "/vendor/fonts/Inter-400-latin-ext.woff2", "/vendor/fonts/Inter-600-latin.woff2", "/vendor/fonts/Inter-600-latin-ext.woff2",
                "/vendor/fonts/ibm-plex-mono-latin-400-normal.woff2", "/vendor/fonts/ibm-plex-mono-latin-500-normal.woff2",
-               "/vendor/fonts/instrument-serif-latin-400-normal.woff2", "/vendor/fonts/instrument-serif-latin-400-italic.woff2", "/vendor/fonts/qi-title.woff2"}
+               "/vendor/fonts/instrument-serif-latin-400-normal.woff2", "/vendor/fonts/instrument-serif-latin-400-italic.woff2", "/vendor/fonts/qi-title.woff2",
+               # 8 Dec: me.html (the QR's page) served by this computer to a phone on the venue Wi-Fi — the offline fallback — needs these too
+               "/js/copy.js", "/js/me-field.js", "/js/me-stage.js",
+               "/vendor/fonts/familjen-grotesk-latin-500-normal.woff2", "/vendor/fonts/familjen-grotesk-latin-700-normal.woff2",
+               "/vendor/fonts/Gaegu-400-latin.woff2", "/vendor/fonts/Gaegu-700-latin.woff2", "/vendor/fonts/Inter-300-latin.woff2", "/vendor/fonts/Inter-300-latin-ext.woff2",
+               "/vendor/fonts/Inter-700-latin.woff2", "/vendor/fonts/Inter-700-latin-ext.woff2", "/vendor/fonts/NotoSerifKR-600-hanja.woff2", "/vendor/fonts/NotoSerifKR-900-hanja.woff2"}
 MAX_BODY = 2048
 MAX_PHOTO = 4 * 1024 * 1024
 MAX_NAME = 40          # rough limit here; js/names.js applies the real rules
@@ -116,6 +122,27 @@ VID_RE = re.compile(r"^[0-9]{1,16}$")
 RETRY_CODES = {401, 403, 408, 425, 429}      # and every 5xx: kept and tried again (a wrong token or a WAF rule must not lose a day)
 DROP_CODES = {400, 409, 410, 413, 415}       # refused for good: dropped and counted
 DELETED_POLL = float(os.environ.get("QI_DELETED_POLL", "600"))   # seconds between asks: which visitors deleted their record (to delete our copy too)
+STARTED = time.time()
+QUEUE_WARN_SEC = 600              # a job older than this in the queue: the status says the record service is not being reached
+
+
+def stamp():
+    return time.strftime("%H:%M:%S")
+
+
+def safe_loop(name, body, pause=5):
+    """8 Dec: run body() for ever. One unexpected error (a malformed answer, http.client.IncompleteRead, a full disk) used to end a
+    background thread for the rest of the day without a word; now it is printed once per kind and the loop goes on."""
+    seen = set()
+    while True:
+        try:
+            body()
+        except Exception as err:          # noqa: BLE001 — the exhibition must keep running
+            kind = f"{type(err).__name__}: {err}"[:160]
+            if kind not in seen:
+                seen.add(kind)
+                print(f"[{stamp()}] {name}: unexpected error ({kind}). Carrying on.", flush=True)
+            time.sleep(pause)
 
 
 def hk_today(now=None):
@@ -236,6 +263,9 @@ class Cloud:
         self.on_deleted = None          # set by main(): archive.forget_rec — a visitor's Delete also removes this computer's copy
         self.local_deleted = 0
         self.last_deleted_poll = None
+        self.delay = 0
+        self.last_contact = None         # the last time the service answered at all (a send, a refusal, the deleted list)
+        self.reachable = None            # None until the first try
         if hk_today() > QI_UNTIL:          # after the last day nothing of a visitor's record stays on this computer either
             for d in (self.sdir, self.qdir):
                 shutil.rmtree(d, ignore_errors=True)
@@ -279,8 +309,55 @@ class Cloud:
                         pass
         self.wake.set()
 
+    def probe(self):
+        """ask the service once, now (GET /health; an older Worker without it answers 404, which still proves it is reached)
+        → { ok, status, ms, error }. Sends no key and no token."""
+        if not self.url or self.url_error:
+            return {"ok": False, "error": self.url_error or "no record service configured (stand-in)"}
+        t0 = time.time()
+        try:
+            req = urllib.request.Request(f"{self.url}/health", headers={"User-Agent": "qi-record-pc/1"})
+            with urllib.request.urlopen(req, timeout=8) as res:
+                info = json.loads(res.read().decode("utf-8") or "{}")
+                status = res.status
+        except urllib.error.HTTPError as err:
+            info, status = {}, err.code
+        except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as err:
+            self._reached(False, type(getattr(err, "reason", err)).__name__)
+            return {"ok": False, "error": f"not reached ({type(getattr(err, 'reason', err)).__name__})", "ms": int((time.time() - t0) * 1000)}
+        ok = status < 500
+        self._reached(ok, f"it answered {status}")
+        out = {"ok": ok, "status": status, "ms": int((time.time() - t0) * 1000)}
+        if isinstance(info, dict):
+            out.update({k: info[k] for k in ("until", "closed", "holdMin", "writable") if k in info})
+        return out
+
+    def queue_age(self):
+        """seconds the oldest queued job has waited (0 when the queue is empty)"""
+        jobs = sorted(glob.glob(os.path.join(self.qdir, "*.job")))
+        if not jobs:
+            return 0
+        try:
+            return max(0, int(time.time() - os.path.getmtime(jobs[0])))
+        except OSError:
+            return 0
+
+    def health(self):
+        """one word for the operator: ok · queued (waiting, normal) · offline (the service is not reached; records wait) ·
+        error (a wrong address or token) · off (switched off) · stand-in (no service configured: kept on this computer)"""
+        if not self.enabled():
+            return "off"
+        if not self.url:
+            return "stand-in"
+        if self.url_error or "401" in (self.last_error or "") or "403" in (self.last_error or ""):
+            return "error"
+        if self.reachable is False or self.queue_age() > QUEUE_WARN_SEC:
+            return "offline"
+        return "queued" if self.queue_age() else "ok"
+
     def status(self):
-        return {"configured": bool(self.url), "mode": "cloud" if self.url else "stand-in", "on": self.on, "envOff": self.env_off,
+        return {"health": self.health(), "queueOldestSec": self.queue_age(), "lastContact": self.last_contact, "reachable": self.reachable,
+                "configured": bool(self.url), "mode": "cloud" if self.url else "stand-in", "on": self.on, "envOff": self.env_off,
                 "enabled": self.enabled(), "queue": len(glob.glob(os.path.join(self.qdir, "*.job"))), "lastError": self.last_error,
                 "lastSent": self.last_sent, "sent": self.sent, "dropped": self.dropped, "droppedCodes": self.dropped_codes,
                 "urlError": self.url_error, "until": QI_UNTIL, "holdMin": HOLD_MIN, "pillow": Image is not None,
@@ -316,32 +393,47 @@ class Cloud:
 
     # ── the sender ──
     def _run(self):
-        delay = 0
-        while True:
-            jobs = sorted(glob.glob(os.path.join(self.qdir, "*.job")))
-            if not jobs or not self.enabled():
-                self.wake.wait(30)
-                self.wake.clear()
-                continue
-            path = jobs[0]
-            try:
-                with open(path, "rb") as f:
-                    head, _, body = f.read().partition(b"\n")
-                meta = json.loads(head.decode("ascii"))
-                key, kind, hold, vid = meta["k"], meta["kind"], bool(meta.get("hold")), str(meta.get("v", "0"))
-                if not KEY_RE.fullmatch(key) or kind not in ("photo", "record") or not VID_RE.fullmatch(vid):
-                    raise ValueError("bad job")
-            except (OSError, ValueError, KeyError):
-                self._remove(path)
-                continue
-            outcome = self._send(key, kind, body, hold, vid)
-            if outcome in ("sent", "drop"):
-                self._remove(path)
-                delay = 0
-                continue
-            delay = min(300, max(2, delay * 2))     # offline or the service is busy: try again later, same job first
-            self.wake.wait(delay)
+        safe_loop("record sender", self._send_next)
+
+    def _send_next(self):
+        """one job from the queue, oldest first; offline or busy → wait (2 s doubling to 5 min) and try the same job again"""
+        jobs = sorted(glob.glob(os.path.join(self.qdir, "*.job")))
+        if not jobs or not self.enabled():
+            self.wake.wait(30)
             self.wake.clear()
+            return
+        path = jobs[0]
+        try:
+            with open(path, "rb") as f:
+                head, _, body = f.read().partition(b"\n")
+            meta = json.loads(head.decode("ascii"))
+            key, kind, hold, vid = meta["k"], meta["kind"], bool(meta.get("hold")), str(meta.get("v", "0"))
+            if not KEY_RE.fullmatch(key) or kind not in ("photo", "record") or not VID_RE.fullmatch(vid):
+                raise ValueError("bad job")
+        except (OSError, ValueError, KeyError, UnicodeDecodeError):
+            self._remove(path)
+            return
+        outcome = self._send(key, kind, body, hold, vid)
+        if outcome in ("sent", "drop"):
+            self._remove(path)
+            self.delay = 0
+            return
+        self.delay = min(300, max(2, self.delay * 2))
+        self.wake.wait(self.delay)
+        self.wake.clear()
+
+    def _reached(self, ok, why=None):
+        """remember whether the service answered; print one line when that changes, so the log tells the operator when the
+        venue's internet dropped and when it came back"""
+        if ok:
+            self.last_contact = time.time()
+        if ok != self.reachable:
+            if ok and self.reachable is False:
+                print(f"[{stamp()}] The record service is reachable again; queued records are going out.", flush=True)
+            elif not ok:
+                print(f"[{stamp()}] The record service cannot be reached ({why}). Records wait in the queue and are sent "
+                      "when it is back. The exhibition carries on.", flush=True)
+            self.reachable = ok
 
     def _remove(self, path):
         try:
@@ -362,9 +454,11 @@ class Cloud:
             self.sent += 1
             self.last_sent = time.time()
             self.last_error = None
+            self._reached(True)
             return "sent"
         except urllib.error.HTTPError as err:
             self.last_error = f"{kind}: the service answered {err.code}"
+            self._reached(err.code < 500, f"it answered {err.code}")
             if err.code in DROP_CODES:
                 # refused for good (bad record, too large, deleted by the visitor, kept and not to be rewritten, closed): do not loop
                 self.dropped += 1
@@ -377,6 +471,11 @@ class Cloud:
         except (urllib.error.URLError, OSError, ValueError) as err:
             reason = getattr(err, "reason", err)
             self.last_error = f"{kind}: offline ({type(reason).__name__})"
+            self._reached(False, type(reason).__name__)
+            return "retry"
+        except http.client.HTTPException as err:          # a connection cut half-way through an answer
+            self.last_error = f"{kind}: the answer was cut off ({type(err).__name__})"
+            self._reached(False, type(err).__name__)
             return "retry"
 
     # ── a visitor deleted their record: our own copy goes too (2 Dec: the Delete button reaches this computer) ──
@@ -406,9 +505,15 @@ class Cloud:
         try:
             with urllib.request.urlopen(req, timeout=20) as res:
                 data = json.loads(res.read().decode("utf-8"))
-        except (urllib.error.URLError, OSError, ValueError) as err:
-            self.last_error = f"deleted: could not ask the service ({type(getattr(err, 'reason', err)).__name__})"
+        except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as err:
+            why = f"it answered {err.code}" if isinstance(err, urllib.error.HTTPError) else type(getattr(err, "reason", err)).__name__
+            self.last_error = f"deleted: could not ask the service ({why})"
+            if not isinstance(err, urllib.error.HTTPError) or err.code >= 500:
+                self._reached(False, type(getattr(err, "reason", err)).__name__)
             return None
+        self._reached(True)
+        if (self.last_error or "").startswith("deleted:"):
+            self.last_error = None
         recs = [r for r in (data.get("recs") or []) if isinstance(r, str) and REC_RE.fullmatch(r)]
         for rec in recs:
             self.deleted(rec)
@@ -422,10 +527,11 @@ class Cloud:
         return len(recs)
 
     def _deleted_poller(self):
-        while True:
+        def once():
             if self.token and hk_today() <= QI_UNTIL:
                 self.poll_deleted()
             time.sleep(DELETED_POLL)
+        safe_loop("deleted-records poller", once, DELETED_POLL)
 
     # ── the stand-in (no QI_CLOUD_URL): the same record, kept on this computer, with the service's rules (cloud/worker.js) ──
     # 6 Dec (Hayeon: "추후 촬영 사진까지 같은 QR에"): one key holds every visit made with that QR, as the service does:
@@ -504,9 +610,10 @@ class Cloud:
                 pass
 
     def _sweeper(self):
-        while True:
+        def once():
             self.sweep()
             time.sleep(180)
+        safe_loop("stand-in sweeper", once, 180)
 
     def stand_get(self, key):
         """→ (status, { visits: [record + vid + photo, oldest first], ...the newest } or None)"""
@@ -1069,6 +1176,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return None
         if url.path == "/api/cloud/status":
             return self.reply(200, cloud.status())
+        if url.path == "/api/health":
+            return self.reply(200, health("probe" in query))
         if url.path == "/api/lan":
             open_to_phones = self.server.server_address[0] != "127.0.0.1"
             return self.reply(200, {"ip": lan_ip() if open_to_phones else None, "port": self.server.server_address[1]})
@@ -1470,6 +1579,60 @@ class Server(http.server.ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
+def disk_free(path):
+    try:
+        return shutil.disk_usage(path if os.path.isdir(path) else ROOT).free
+    except OSError:
+        return None
+
+
+def writable(path):
+    """can this server write there now? (a USB drive pulled out, a folder made read-only)"""
+    try:
+        os.makedirs(path, exist_ok=True)
+        probe = os.path.join(path, ".write-test")
+        with open(probe, "w") as f:
+            f.write("ok")
+        os.remove(probe)
+        return True
+    except OSError:
+        return False
+
+
+def health(probe=False):
+    """8 Dec: one answer for the operator (scripts/qi-status.py, admin.html): is everything that keeps the record working?
+    problems = what needs a person; the exhibition itself keeps running whatever this says."""
+    c = cloud.status()
+    free = disk_free(archive.root)
+    out = {"ok": True, "problems": [], "uptimeSec": int(time.time() - STARTED), "now": time.time(),
+           "data": {"folder": archive.root, "writable": writable(archive.root), "freeBytes": free,
+                    "mirror": archive.mirror, "mirrorWritable": writable(archive.mirror) if archive.mirror else None,
+                    "queuedEvents": archive.q.qsize(), "dropped": archive.dropped},
+           "phones": {"connections": Server.active, "turnedAway": Server.turned_away, "watching": len(watching)},
+           "cloud": c}
+    p = out["problems"]
+    if not out["data"]["writable"]:
+        p.append(f"the record folder cannot be written: {archive.root}")
+    if free is not None and free < MIN_FREE_BYTES:
+        p.append(f"less than {MIN_FREE_BYTES // 1024 ** 3} GB free on the record's disk: photos are no longer kept")
+    if archive.mirror and not out["data"]["mirrorWritable"]:
+        p.append(f"the second copy (UC_BACKUP_DIR) cannot be written: {archive.mirror}")
+    if c["health"] == "error":
+        p.append("the record service refuses this computer (address or token): " + str(c.get("urlError") or c.get("lastError")))
+    elif c["health"] == "offline":
+        p.append(f"the record service is not reached; {c['queue']} item(s) waiting, the oldest {c['queueOldestSec'] // 60} min. "
+                 "Visitors' photos reach their phones once the internet is back")
+    if c["dropped"]:
+        out["notes"] = [f"{c['dropped']} upload(s) refused for good by the service: {c['droppedCodes']} "
+                        "(410 = the visitor had deleted it, 409 = an old visit not rewritten; these are normal)"]
+    if probe:
+        out["probe"] = cloud.probe()
+        if cloud.url and not out["probe"].get("ok"):
+            p.append("the record service did not answer just now: " + str(out["probe"].get("error") or out["probe"].get("status")))
+    out["ok"] = not p
+    return out
+
+
 def vpn_on():
     """All traffic through a tunnel? Then phones usually can't reach this computer."""
     try:
@@ -1498,7 +1661,18 @@ def main():
     print(f"Phones on the same Wi-Fi can reach only the visitor page: http://{ip}:{port}/name.html" if ip else "The phone page is off.")
     if ip and vpn_on():
         print("A VPN is on. It will probably stop phones from connecting: turn it off, or allow local network access in it.", flush=True)
-    Server((bind, port), handler).serve_forever()
+    if not writable(archive.root):
+        print(f"WARNING: the record folder {archive.root} cannot be written. Set UC_DATA to a folder that can.", flush=True)
+    if archive.mirror and not writable(archive.mirror):
+        print(f"WARNING: the second copy {archive.mirror} (UC_BACKUP_DIR) cannot be written; only the first copy is kept.", flush=True)
+    print(f"Status at any time: python3 scripts/qi-status.py {port}   (or http://localhost:{port}/api/health)", flush=True)
+    try:
+        httpd = Server((bind, port), handler)
+    except OSError as err:
+        print(f"Port {port} cannot be used ({err.strerror or err}). Is the server already running? "
+              f"Check with: python3 scripts/qi-status.py {port} — or start on another port: python3 scripts/serve.py {port + 1}", flush=True)
+        sys.exit(2)
+    httpd.serve_forever()
 
 
 if __name__ == "__main__":

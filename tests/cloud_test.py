@@ -525,6 +525,93 @@ test("#8 a 403 (wrong token, a Cloudflare rule) is kept and tried again; the com
 test("#12 a record service that is not https:// gets nothing", http_service_refused)
 
 
+def flaky_service():
+    """8 Dec: a fake record service whose behaviour the test changes: 'down' (refuses connections by not existing yet is not
+    possible on a fixed port, so 'cut' answers half a response and hangs up), 'ok' answers 200 and 404 on /health"""
+    state = {"mode": "cut", "puts": 0}
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_PUT(self):
+            self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            if state["mode"] == "cut":          # promises 100 bytes, sends 5, hangs up: http.client.IncompleteRead in the sender
+                self.send_response(200)
+                self.send_header("Content-Length", "100")
+                self.end_headers()
+                self.wfile.write(b"{\"ok\"")
+                self.wfile.flush()
+                self.close_connection = True
+                return
+            state["puts"] += 1
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def do_GET(self):                       # an older Worker without /health: 404 still means it is reached
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, state
+
+
+def health_and_recovery():
+    d = tempfile.mkdtemp()
+    srv, state = flaky_service()
+    C = Server(d, {"QI_CLOUD_URL": f"http://127.0.0.1:{srv.server_address[1]}", "QI_CLOUD_TOKEN": TOKEN, "QI_CLOUD_ALLOW_HTTP": "1"})
+    try:
+        C.json("POST", f"/api/cloud/record?k={KEY}", {"stem": "甲"})
+        s = wait_status(C, lambda s: s["health"] == "offline")
+        assert s["health"] == "offline" and s["queue"] == 1 and s["reachable"] is False and "cut off" in s["lastError"], s
+        h = C.json("GET", "/api/health")[1]
+        assert not h["ok"] and any("not reached" in p for p in h["problems"]) and h["data"]["writable"], h
+        out = subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "qi-status.py"), str(C.port)], capture_output=True, text=True, timeout=30)
+        assert out.returncode == 1 and "NOT REACHED" in out.stdout and KEY not in out.stdout and TOKEN not in out.stdout, out.stdout
+        # the service is back: the same sender thread (it survived the broken answers) sends the job
+        state["mode"] = "ok"
+        C.json("POST", f"/api/cloud/record?k={KEY2}", {"stem": "乙"})      # a new job wakes the sender
+        s = wait_status(C, lambda s: s["queue"] == 0, n=150)
+        assert s["queue"] == 0 and s["health"] == "ok" and s["reachable"] is True and s["sent"] == 2 and not s["lastError"], s
+        h = C.json("GET", "/api/health?probe=1")[1]
+        assert h["ok"] and h["probe"]["ok"] and h["probe"]["status"] == 404, h
+        out = subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "qi-status.py"), str(C.port)], capture_output=True, text=True, timeout=30)
+        assert out.returncode == 0 and "all well" in out.stdout, out.stdout
+        ip = lan_ip()
+        if ip:
+            assert C.call("GET", "/api/health", host=ip)[0] == 403, "a phone cannot read the health"
+    finally:
+        text = C.stop()
+        logs.append(text)
+        srv.shutdown()
+        shutil.rmtree(d, ignore_errors=True)
+    assert "cannot be reached" in text and "reachable again" in text, text
+
+
+def port_in_use():
+    d = tempfile.mkdtemp()
+    C = Server(d)
+    try:
+        e = {k: v for k, v in os.environ.items() if not k.startswith("QI_")}
+        e.update({"UC_DATA": d})
+        out = subprocess.run([sys.executable, SERVE, str(C.port)], env=e, capture_output=True, text=True, timeout=20)
+        assert out.returncode == 2 and "cannot be used" in out.stdout and "Traceback" not in out.stdout + out.stderr, (out.stdout, out.stderr)
+    finally:
+        logs.append(C.stop())
+        shutil.rmtree(d, ignore_errors=True)
+    out = subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "qi-status.py"), str(free_port())], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 2 and "does not answer" in out.stdout, out.stdout
+
+
+test("8 Dec: health says offline while the service is unreachable or cuts answers off, the sender survives it, and recovers", health_and_recovery)
+test("8 Dec: a port already in use gets a clear sentence, not a traceback; the status command says when nothing runs", port_in_use)
+
+
 
 def after_the_last_day():
     """#10: once QI_UNTIL has passed, the stand-in and the queue are wiped at start; a visitor can still delete"""

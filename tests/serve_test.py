@@ -173,15 +173,16 @@ def phone_files():
     assert not [f for f in serve.PHONE_FILES if "data" in f or f.endswith(".py")], "phones never reach the record or the server"
     # everything name.html loads, followed through its imports, is reachable from a phone
     import re
-    seen, todo = set(), ["/name.html"]
+    # 8 Dec: also me.html (the QR's page), with its scripts and the fonts its style sheets name — the venue-Wi-Fi fallback
+    seen, todo = set(), ["/name.html", "/me.html"]
     while todo:
         f = todo.pop(); seen.add(f)
         text = open(os.path.join(base, f.lstrip("/")), encoding="utf-8").read()
-        refs = re.findall(r"(?:from|import)\s*['\"](\./[^'\"]+)['\"]|href=\"([^\"#:]+\.css)\"", text)
-        for a, b in refs:
-            r = os.path.normpath(os.path.join(os.path.dirname(f), a or b)).replace(os.sep, "/")
+        refs = re.findall(r"(?:from|import)\s*['\"](\.\.?/[^'\"]+)['\"]|href=\"([^\"#:]+\.css)\"|src=\"([^\"#:]+\.js)\"|url\(['\"]?([^'\")]+\.woff2)['\"]?\)", text)
+        for a, b, c, d in refs:
+            r = os.path.normpath(os.path.join(os.path.dirname(f), a or b or c or d)).replace(os.sep, "/")
             assert r in serve.PHONE_FILES, (f, r)
-            if r not in seen and r.endswith((".js", ".html")):
+            if r not in seen and r.endswith((".js", ".html", ".css")):
                 todo.append(r)
 
 
