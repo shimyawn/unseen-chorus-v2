@@ -28,7 +28,7 @@ const ORB_VS = `#version 300 es
 precision highp float;
 in vec2 aQ;
 out vec2 vUv; out vec3 vA; out vec3 vB; out float vAl; out float vRing; out float vCore;
-uniform float uT, uAspect, uFade, uPortrait; uniform int uCh, uPass, uN; uniform vec3 uTen[10];
+uniform float uT, uAspect, uFade, uPortrait, uCalm; uniform int uCh, uPass, uN; uniform vec3 uTen[10];
 uniform vec4 uSrc[${MAX_SRC}]; uniform vec3 uCol[${MAX_SRC}]; uniform vec3 uCol2[${MAX_SRC}];
 ${COMMON}
 vec3 ten(float f){ f = fract(f) * 10.0; int i = int(floor(f)); return uTen[i]; }
@@ -37,9 +37,10 @@ void main(){
   float i = float(gl_InstanceID), h1 = hash(i * 1.7 + 0.3), h2 = hash(i * 3.1 + 1.1), h3 = hash(i * 5.3 + 2.7), h4 = hash(i * 7.9 + 4.2), t = uT;
   vec2 c = vec2(0.5 * uAspect, 0.5); float r = 0.1, al = 0.9, ring = 0.55, core = 0.0; vec3 A, B;
   if (uPass == 2){   // the wash under every picture: big, deep, slow — the paper never shows through (Hayeon: "희끄무레는 절대 안되고")
-    float gx = mod(i, 6.0), gy = floor(i / 6.0); if (gy > 3.0){ gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
-    c = vec2((gx + 0.5) / 6.0 * uAspect, (gy + 0.5) / 4.0) + vec2(vnoise(vec2(i, t * 0.03)), vnoise(vec2(i + 9.0, t * 0.03))) * 0.12;
-    r = 0.42 + 0.12 * h1; A = ten(h2 * 0.6 + gx * 0.08 + t * 0.004); B = ten(h2 * 0.6 + gx * 0.08 + 0.1 + t * 0.004); B = mix(B, A, 0.4); al = 1.0; ring = 0.7; core = 0.0;
+    float nx = uCalm > 0.5 ? 4.0 : 6.0, ny = uCalm > 0.5 ? 3.0 : 4.0;   // calm (the world, Hayeon 14:19): a few huge soft fields, like her orb-with-grain crop
+    float gx = mod(i, nx), gy = floor(i / nx); if (gy > ny - 1.0){ gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
+    c = vec2((gx + 0.5) / nx * uAspect, (gy + 0.5) / ny) + vec2(vnoise(vec2(i, t * 0.03)), vnoise(vec2(i + 9.0, t * 0.03))) * (uCalm > 0.5 ? 0.2 : 0.12);
+    r = uCalm > 0.5 ? 0.62 + 0.18 * h1 : 0.42 + 0.12 * h1; A = ten(h2 * 0.6 + gx * 0.08 + t * 0.004); B = ten(h2 * 0.6 + gx * 0.08 + 0.1 + t * 0.004); B = mix(B, A, 0.4); al = 1.0; ring = 0.7; core = 0.0;
   } else if (uPass == 1){   // people
     if (gl_InstanceID >= uN){ gl_Position = vec4(2.0, 2.0, 0.0, 1.0); return; }
     vec4 S = uSrc[gl_InstanceID]; c = vec2(S.x, S.y); r = S.z * (1.0 + 0.06 * sin(t * 1.3 + i)); A = uCol[gl_InstanceID]; B = uCol2[gl_InstanceID]; al = S.w; ring = 0.5; core = 1.0;
@@ -89,12 +90,12 @@ const PAPER_FS = `#version 300 es
 precision highp float; uniform vec4 uPaper; out vec4 o; void main(){ o = uPaper; }`;
 // at the panel's own pixels: the light, sampled smoothly, broken into very fine grain — a 4K screen shows it is made of dots
 const SHOW_FS = `#version 300 es
-precision highp float; in vec2 vUv; uniform sampler2D uTex; uniform vec3 uPaper; uniform float uLevel, uT, uGrain; out vec4 o;
+precision highp float; in vec2 vUv; uniform sampler2D uTex; uniform vec3 uPaper; uniform float uLevel, uT, uGrain, uGrainK; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){ vec3 c = texture(uTex, vUv).rgb;
   vec2 g = floor(gl_FragCoord.xy / uGrain); float n = h(g + floor(uT * 12.0) * 0.37) - 0.5;   // fine grain, alive
   float lum = dot(c, vec3(0.299, 0.587, 0.114)); c = clamp(mix(vec3(lum), c, 1.06), 0.0, 1.0);
-  c += n * 0.07 * (0.6 + 0.4 * (1.0 - lum)); c = mix(uPaper, c, uLevel);
+  c += n * uGrainK * (0.6 + 0.4 * (1.0 - lum)); c = mix(uPaper, c, uLevel);
   o = vec4(c, 1.0); }`;
 
 function prog(gl, vs, fs) {
@@ -146,13 +147,13 @@ export function createAuraField(canvas, opt = {}) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(orb.p); gl.uniform1f(orb.U.uT, t); gl.uniform1f(orb.U.uAspect, aspect); gl.uniform1f(orb.U.uPortrait, O.mode === 'portrait' ? 1 : 0);
     gl.uniform3fv(orb.U.uTen, tenF); gl.uniform1i(orb.U.uN, n); gl.uniform4fv(orb.U.uSrc, srcF); gl.uniform3fv(orb.U.uCol, colF); gl.uniform3fv(orb.U.uCol2, col2F);
-    gl.uniform1i(orb.U.uCh, 0); orbs(0, 1, 2);
-    if (chA !== chB && mix < 1) orbs(chA, 1, 0);
-    orbs(chB, chA !== chB ? mix : 1, 0);
+    gl.uniform1f(orb.U.uCalm, O.calm ? 1 : 0); gl.uniform1i(orb.U.uCh, 0); orbs(0, 1, 2);
+    if (!O.calm){ if (chA !== chB && mix < 1) orbs(chA, 1, 0);
+      orbs(chB, chA !== chB ? mix : 1, 0); }   // calm: no chapter patterns — only the wide fields and the people's own auras
     if (n) orbs(0, 1, 1);   // the people's own auras, on top
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
     gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(show.U.uTex, 0);
-    gl.uniform3f(show.U.uPaper, paper[0], paper[1], paper[2]); gl.uniform1f(show.U.uLevel, level); gl.uniform1f(show.U.uT, t); gl.uniform1f(show.U.uGrain, Math.max(1, Math.round(Math.max(W, H) / 1920))); quadDraw();
+    gl.uniform3f(show.U.uPaper, paper[0], paper[1], paper[2]); gl.uniform1f(show.U.uLevel, level); gl.uniform1f(show.U.uT, t); gl.uniform1f(show.U.uGrain, Math.max(1, Math.round(Math.max(W, H) / 1920)) * (O.calm ? 2 : 1)); gl.uniform1f(show.U.uGrainK, O.calm ? 0.13 : 0.07); quadDraw();
     gl.bindVertexArray(null);
   }
   return {

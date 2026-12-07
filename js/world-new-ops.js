@@ -162,9 +162,9 @@ export function startWorld() {
   const g0 = cv.getContext('2d'); const started = performance.now();
   // the field of qi (js/qi-field.js, 7 Dec): fine threads of colour drawn by the auras in the room, as the ground under everyone;
   // ?field=0 turns it off; not on the dark theme
-  // (13:03) the ground is aura ink — the colour that comes out of each person's own aura (js/aura-ink.js); ?field=orbs | threads for the earlier tries
+  // the ground: the aura-orb field (Hayeon 13:05). ?field=ink: aura ink (js/aura-ink.js, 7 Dec, judged too busy at 14:19); ?field=threads
   const fk = QS.get('field');
-  if (fk !== '0' && !dark){ try { field = fk === 'orbs' || fk === 'threads' ? createQiField(fc, { mode: 'world', fixed: [UW, UH], style: fk }) : createAuraInk(fc, { fixed: [UW, UH], orbs: false }); }
+  if (fk !== '0' && !dark){ try { field = fk === 'ink' ? createAuraInk(fc, { fixed: [UW, UH], orbs: false }) : createQiField(fc, { mode: 'world', fixed: [UW, UH], style: fk === 'threads' ? 'threads' : 'orbs', calm: fk !== 'busy' }); }   /* Hayeon 14:19: the ink was too busy — back to the orb field she liked (13:05) */
     catch (e) { console.warn('[world] field off', e); field = null; }
     if (field) world.setUnderlay(g => g.drawImage(fc, 0, 0, UW, UH)); }
   window.__fieldWarm = n => { if (field) for (let i = 0; i < n; i += 6){ field.setSources(world.fieldSources(world.W.t, 32)); if (field.setPushers){ field.setPushers(world.fieldPushers()); field.setStream(world.fieldStream()); } field.frame(1 / 60, field.setPushers ? 6 : 1); } };   // tests and stills: the trails as they are after n frames at 60 fps
