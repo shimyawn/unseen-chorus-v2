@@ -575,7 +575,7 @@ function drawGhosts(g, ce, cyc, two, a){
 }
 function drawWords(t, people){
   const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
-  if (st !== 'idle' && nowSec() - passFx.nextSaidAt < 5) mono(g, 'QR SEEN — YOU’RE NEXT. WAIT FOR THIS READING TO FINISH', W / 2, 150 * u, 22 * u, .9 * clamp((5 - (nowSec() - passFx.nextSaidAt)) / .6), 'center');
+  if (st !== 'idle' && nowSec() - passFx.nextSaidAt < 5) mono(g, 'QR RECEIVED · YOU’RE NEXT — PLEASE WAIT A MOMENT', W / 2, 150 * u, 22 * u, .9 * clamp((5 - (nowSec() - passFx.nextSaidAt)) / .6), 'center');
   if (st !== 'idle'){ mono(g, 'THE COLOUR OF QI', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); } if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
@@ -589,13 +589,13 @@ function drawWords(t, people){
     const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'two of you: show your QRs one after the other' : 'hold still a moment…'), .85];
     mono(g, hint[0], x + 4 * u, Y(1470), 22 * u, .6 * hint[1]);   // above the start cue (QA 2 Dec)
     startCue(t, 1); drawDwell(1); }
-  if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stand still, facing the screen.'], ['2', 'Stand easy,', 'just as you are.'], ['3', 'Then walk into the world', '— your aura goes first.']], L = flow.C.loop;
+  if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stand still, facing the screen.'], ['2', 'Stand comfortably,', 'just as you are.'], ['3', 'Then step into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
   if (st === 'noticed'){ const n = flow.session.length; voice(g, n > 1 ? `Hello, ${['', '', 'you two', 'you three', 'all four of you'][Math.min(4, n)]}.` : 'Hello.', x, Y(1680), 120 * u, fadeIn(.6)); }
   if (st === 'loop') startCue(t, .55);
   if (['noticed', 'mission', 'name', 'birth', 'pose'].includes(st) && flow.session.length > 1) seatMarks(t, st);
-  if (st === 'mission'){ voice(g, 'There is an aura', x, Y(1600), 100 * u, fadeIn(.7)); voice(g, 'asleep in you.', x, Y(1700), 100 * u, fadeIn(1.1)); mono(g, 'we read it from the day you were born —', x + 4 * u, Y(1780), 22 * u, .65 * fadeIn(1.8)); mono(g, 'the five elements of your saju (五行)', x + 4 * u, Y(1814), 22 * u, .65 * fadeIn(2.1)); }
+  if (st === 'mission'){ voice(g, 'Your aura is waking', x, Y(1600), 100 * u, fadeIn(.7)); voice(g, 'asleep in you.', x, Y(1700), 100 * u, fadeIn(1.1)); mono(g, 'we read it from the day you were born —', x + 4 * u, Y(1780), 22 * u, .65 * fadeIn(1.8)); mono(g, 'the five elements of your saju (五行)', x + 4 * u, Y(1814), 22 * u, .65 * fadeIn(2.1)); }
   const cur = flow.current(), nS = flow.session.length, who = nS > 1 && cur ? `${cur.no} of ${nS}  ·  ${cur.no === 1 ? 'on the left' : cur.no === nS ? 'on the right' : 'in the middle'}` : '';
   if (st === 'name'){ if (who) mono(g, who, x + 4 * u, Y(1500), 22 * u, .6); voice(g, 'What should we call you?', x, Y(1590), 76 * u, fadeIn(.5));
     voice(g, nameBuf, x, Y(1720), 120 * u, 1); g.font = `italic ${120 * u}px "Instrument Serif", Georgia, serif`; const w = g.measureText(nameBuf).width; if (Math.floor(t * 2) % 2) voice(g, '|', x + w + 6 * u, Y(1716), 110 * u, .55);
@@ -606,8 +606,8 @@ function drawWords(t, people){
       g.fillStyle = `rgba(20,24,36,${i === d.length ? .7 : .25})`; g.fillRect(xx, Y(1752), 44 * u, Math.max(1, 2 * u)); xx += (i === 3 || i === 5 ? 96 : 52) * u; }
     mono(g, padErr > 0 ? padErrText : pad.lunar ? 'lunar calendar  ·  L for solar' : 'year · month · day  ·  no birthday? press enter', x + 4 * u, Y(1810), 20 * u, padErr > 0 ? .8 : .5); }
   if (st === 'pose' && flow.session.some(s => s.missing > 0)){ const miss = flow.session.filter(s => s.missing > 0).map(s => s.no).join(' & ');
-    voice(g, nS > 1 ? 'Everyone into the frame —' : 'Come back into the frame —', x, Y(1620), 80 * u, fadeIn(.4)); mono(g, nS > 1 ? `waiting for ${miss}` : 'waiting for you', x + 4 * u, Y(1690), 22 * u, .6); }
-  else if (st === 'pose' && closerK < .05){ voice(g, 'Stand easy —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
+    voice(g, nS > 1 ? 'Step into the frame together —' : 'Step back into the frame —', x, Y(1620), 80 * u, fadeIn(.4)); mono(g, nS > 1 ? `waiting for ${miss}` : 'waiting for you', x + 4 * u, Y(1690), 22 * u, .6); }
+  else if (st === 'pose' && closerK < .05){ voice(g, 'Stand comfortably —', x, Y(1620), 92 * u, fadeIn(.6)); voice(g, 'the way you feel', x, Y(1710), 92 * u, fadeIn(.9)); voice(g, 'most like yourself.', x, Y(1800), 92 * u, fadeIn(1.2)); }
   if (st === 'count'){ const n = 3 - Math.floor(e), k = e % 1; voice(g, String(Math.max(1, n)), x, Y(1760), 220 * u, (1 - k * .6) * .9); mono(g, 'hold still', x + 150 * u, Y(1740), 22 * u, .5); }
   // (Hayeon, 16:06) reading two people's chemistry: STAND CLOSER, large, until they do — hoping the two come nearer
   if (flow.mode === 'two' && flow.session.length === 2 && ['pose', 'count'].includes(st)){   // QA 2 Dec: not over the reveal's words
@@ -650,7 +650,7 @@ function drawWords(t, people){
       } else {
         // the quest (Hayeon, 20 Nov: "find someone with water aura, who will help you grow up")
         const qs = flow.session.map(e => rec(e.id)).filter(r => r.stem).map(r => ({ r, q: questOf(r.stem, r.chart, r.code || String(r.id)) }));
-        mono(g, pairN ? 'YOUR QUESTS IN THE WORLD' : 'YOUR QUEST IN THE WORLD', x + 4 * u, top, 22 * u, .8 * k);
+        mono(g, pairN ? 'WHO TO MEET IN THE WORLD' : 'WHO TO MEET IN THE WORLD', x + 4 * u, top, 22 * u, .8 * k);
         if (qs.length === 1){ const yb = wrapVoice(qs[0].q.line, x, top + 60 * u, 56 * u, k, 'left', maxW); wrapVoice(qs[0].q.why, x, yb + 46 * u, 34 * u, .85 * k, 'left', maxW); }
         else { let yy = top + 44 * u; for (const { r, q } of qs){ mono(g, displayName(r).toUpperCase(), x + 4 * u, yy, 20 * u, .7 * k); yy = wrapVoice(q.line, x, yy + 44 * u, 40 * u, k, 'left', maxW) + 26 * u; } } }
       // always on: where to go (QA: visitors were not told to leave)
@@ -704,7 +704,7 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 560 * u, Math.max(1, 2.5 * u));
   // the two seats (FLOW §4): one QR = my aura · two QRs = our chemistry
   const sy = y + 150 * u; mono(g, '①  ALONE — ONE QR  ·  ②  TOGETHER — ONE AFTER THE OTHER', x + 4 * u, sy, 20 * u, .7 * a); mono(g, 'hold it close: about 30 cm from the camera', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
-  if (nowSec() - passFx.hintAt < 4) mono(g, 'QR read — lower your phone a little, so we can see your face', x + 4 * u, sy + 78 * u, 22 * u, .9);
+  if (nowSec() - passFx.hintAt < 4) mono(g, 'QR read — lower your phone slightly so we can see you', x + 4 * u, sy + 78 * u, 22 * u, .9);
   else if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, sy + 78 * u, 22 * u, .75);
   else { mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 78 * u, 24 * u, .9 * a);
     mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 112 * u, 18 * u, .8 * a);
@@ -717,9 +717,9 @@ function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t 
   g.letterSpacing = '0px'; g.font = `600 ${40 * u}px Inter, "Qi Title", sans-serif`; g.fillText('기색 · The Colour of Qi', x, y + 6 * u);
   g.letterSpacing = '0px'; g.font = `400 ${44 * u}px Inter, sans-serif`; g.fillText('Everybody has their own aura.', x, y + 74 * u);
   // 20 Nov (Hayeon): say what the work does — an aura reader: your birthday, read through the five elements of saju, painted as an artwork for you alone
-  g.font = `500 ${24 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${3 * u}px`; g.globalAlpha = a * .9; g.fillText('AURASCOPE · AN AURA READER', x + 2 * u, y + 150 * u);
+  g.font = `500 ${24 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${3 * u}px`; g.globalAlpha = a * .9; g.fillText('AURASCOPE · AURA MIRROR', x + 2 * u, y + 150 * u);
   g.letterSpacing = '0px'; g.globalAlpha = a * .8; g.font = `italic ${36 * u}px "Instrument Serif", Georgia, serif`;
-  g.fillText('We read your aura — from the day you were born,', x, y + 200 * u); g.fillText('or the colours you wear — and paint it:', x, y + 242 * u); g.fillText('an artwork made for you alone. Yours to keep.', x, y + 284 * u);
+  g.fillText('Reading your aura from the day you were born', x, y + 200 * u); g.fillText('or the colours you wear — and paint it:', x, y + 242 * u); g.fillText('an artwork made for you alone. Yours to keep.', x, y + 284 * u);
   g.globalAlpha = a * .6; g.font = `500 ${20 * u}px "IBM Plex Mono", "Noto Sans KR", monospace`; g.letterSpacing = `${2 * u}px`; g.fillText('SHIM YEON  심연', x + 2 * u, y + 336 * u); g.restore(); }
 // each seat's number floats above its head while there are two or more: bright for the one being asked, faint for the others
 // whose turn it is (Hayeon, 9 Nov 13:50): the orb of the person being asked lights up — a pop of warm yellow-green — the others stay pale;
@@ -797,7 +797,7 @@ function drawSwarm(P, ts){ const st = flow.state, C = flow.C, bl = flow.session.
 // the captions of the blessing, below the bodies: the line being spoken, the one before it faint above, a small label, and where it is going
 function drawBlessWords(){ const st = flow.state; if (!flow.passMode) return; const x = X(), mw = W - 2 * x, ss = sessRecs(); if (!ss.length) return;
   if (st === 'bloom'){ const k = clamp(flow.t / .8) * clamp((flow.C.bloom - flow.t) / .6 + .4); mono(g, ss.length > 1 ? 'YOUR AURAS ARE COMING' : 'YOUR AURA IS COMING', x + 4 * u, Y(1600), 24 * u, .9 * k); return; }
-  if (st === 'count'){ voice(g, ss.length > 1 ? 'One photo, together.' : 'Let’s keep it — one photo.', x, Y(1490), 52 * u, ease(flow.t / .5)); return; }
+  if (st === 'count'){ voice(g, ss.length > 1 ? 'One photo, together.' : 'Let’s keep this moment — one photo.', x, Y(1490), 52 * u, ease(flow.t / .5)); return; }
   if (st !== 'bless') return; const cur = blessFx.steps[blessFx.i]; if (!cur) return;
   const r0 = ss[0], label = ss.length > 1 ? 'TWO AURAS · LEFT AND RIGHT' : r0.chart ? `READ FROM YOUR BIRTHDAY · ${r0.stem}${ELHZ[EL(r0.stem)]} · BORN IN ${seasonOfTerm(r0.chart.term.i).toUpperCase()}` : `READ FROM THE COLOURS YOU WEAR · ${r0.stem}${ELHZ[EL(r0.stem)]}`;
   mono(g, label, x + 4 * u, Y(1470), 20 * u, .85);
@@ -897,7 +897,7 @@ function readBand(y0, a, up = 220){ const q = g.createLinearGradient(0, y0 - up 
 function drawChoose(t, e){
   const x = X(), a = ease(e / .5), n = seenNow().length, two = n >= 2;
   readBand(Y(1300), a);
-  voice(g, 'What shall we read?', x, Y(1330), 88 * u, a);
+  voice(g, 'How would you like to begin?', x, Y(1330), 88 * u, a);
   const opts = [['1', 'My aura', 'just me — even if a friend', 'is in the frame', 'one'], ['2', 'Our chemistry', 'the two of us —', 'how our auras meet', 'two']];
   opts.forEach(([num, title, l1, l2, mode], i) => {
     const ox = x + i * 470 * u, on = chooseSel === mode, dim = mode === 'two' && !two, al = a * (on ? 1 : .42) * (dim ? .6 : 1), br = on ? .85 + .15 * Math.sin(t * 4) : 1;
@@ -925,7 +925,7 @@ function drawReading(t, e){
   const anyBorn = ss.some(r => r.chart);
   const steps = [[anyBorn ? 'Reading the day you were born' : 'Reading the colours you wear', r => r.chart ? pillarsOf(r.chart) : `${r.stem}${ELHZ[EL(r.stem)]} · from your clothes`],
     ...(anyBorn ? [['Finding the season you were born into', r => r.chart ? SAJU.TERMS_PLAIN[r.chart.term.i] : null]] : []),
-    ['Weighing your five elements  木 火 土 金 水', null],
+    ['Balancing your five elements  木 火 土 金 水', null],
     ['Painting your aura — for you alone', r => ss.length > 1 ? null : `${r.stem}${ELHZ[EL(r.stem)]}  ·  ${SPIRIT[r.stem]}`]];
   if (!flow.passMode) y = Y(1250);
   steps.forEach(([label, val], i) => { const at = i * L / 4.6, k = ease((e - at) / .45), done = e > at + .9; if (k <= 0) return;
@@ -961,7 +961,7 @@ function drawRead(t, e){
     mono(g, 'NOW — IN THE WORLD', x + 4 * u, y - 34 * u, 17 * u, .6 * step(2)); y = wrapVoice(qu.line + ' ' + qu.why, x, y + 6 * u, 38 * u, step(2), 'left', nw) + 60 * u;
     mono(g, qrTextOf(r) ? 'scan → your page (photo kept only if you scan, 30 min)' : 'your photo and the whole story — on your page', x + 4 * u, Math.min(y, H - 70 * u), 19 * u, .65 * step(3, 1));
   } else if (ss.length >= 2){ const [A, B] = ss, ch = chemistryOf({ stem: A.stem, key: A.code }, { stem: B.stem, key: B.code }), ln = meet.line || pairState.line || ['', ''];
-    mono(g, `YOUR CHEMISTRY · ${ch.name.toUpperCase()}`, x + 4 * u, y0, 20 * u, .8 * step(0, 0));   // QA: the relation's name once, as a label — not 'Feed — …'
+    mono(g, `YOUR CHEMISTRY · ${ch.name.toUpperCase()}`, x + 4 * u, y0, 20 * u, .8 * step(0, 0));   // QA: the relation's name once, as a label — not 'Nourishes — …'
     let y = y0 + 80 * u;
     y = wrapVoice(ln[0], x, y, 60 * u, step(0), 'left', mw) + 54 * u;
     y = wrapVoice(ch.gist, x, y, 38 * u, .9 * step(1), 'left', mw) + 70 * u;

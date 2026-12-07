@@ -52,6 +52,7 @@ def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     dry = '--dry' in sys.argv; now = dump(); copy = read_copy(); changes, refused, unknown = [], [], []
     files = {}
+    ckp = os.path.join(ROOT, 'scripts', 'copy-cam-keys.json'); camkeys = json.load(open(ckp, encoding='utf8')) if os.path.exists(ckp) else {}
     for r in read_sheet(sys.argv[1]):
         key = str(r['key']).strip(); cur = now.get(key)
         if not cur: unknown.append(key); continue
@@ -59,14 +60,14 @@ def main():
             new = r.get(l)
             if new is None: continue
             new = str(new).strip()
-            if not new or new == (cur[l] or '').strip(): continue
+            if not new or new == (cur[l] or '').strip() or (key.startswith('cam.') and new.replace("'", '’') == (cur[l] or '').strip()): continue
             if not cur[l] and key.startswith(('cam.', 'bless.')): refused.append((key, l, 'this line has English only')); continue
             if blanks(new) != blanks(cur[l]): refused.append((key, l, f'blanks {blanks(new)} ≠ {blanks(cur[l])}')); continue
             if key.startswith('cam.'):
                 f = os.path.join(ROOT, 'js', cur['where'].split('· ')[-1]); s = files.get(f) or open(f, encoding='utf8').read()
                 old = "'" + cur[l] + "'"
                 if s.count(old) != 1: refused.append((key, l, f'found {s.count(old)} times in {os.path.basename(f)}')); continue
-                files[f] = s.replace(old, "'" + new.replace("'", '’') + "'")
+                files[f] = s.replace(old, "'" + new.replace("'", '’') + "'"); camkeys[new.replace("'", '’')] = key   # the line keeps its key in the sheet
             else:
                 copy.setdefault(key, {})[l] = new
             changes.append((key, l, cur[l], new))
@@ -76,9 +77,10 @@ def main():
     if dry or not changes: print(f'{len(changes)} change(s){" (dry run)" if dry else ""}'); return
     write_copy(copy)
     for f, s in files.items(): open(f, 'w', encoding='utf8').write(s)
+    if camkeys: json.dump(camkeys, open(ckp, 'w', encoding='utf8'), ensure_ascii=False, indent=0)
     after = dump(); bad = [(k, l) for k, l, a, b in changes if not k.startswith('cam.') and (after[k][l] or '').strip() != b]
     if bad: sys.exit(f'did not land: {bad}')
-    print(f'{len(changes)} change(s) applied. Camera lines get new keys: export the sheet again (docs/COPY.md).')
+    print(f'{len(changes)} change(s) applied.')
     if any(k.startswith('bless.') for k, *_ in changes): print('  The blessing captions changed: run scripts/bless-voice.py so the voice says the new words.')
 
 if __name__ == '__main__': main()

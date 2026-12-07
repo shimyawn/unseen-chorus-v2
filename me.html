@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F6F4EF">
+<meta name="theme-color" content="#E7E3DD">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>氣色 The Colour of Qi — meet your Auravatar</title>
@@ -20,185 +20,186 @@
      Before: consent → birthday → the result, whose first screen already holds the QR. At the show: the QR first. After: the photo and
      the visit, read from the record service with the visitor's own key (js/pass.js passUrl: page#pass~key). The key is never shown. -->
 <style>
-  /* Look B, "almanac card" (Hayeon, 27 Nov 17:31: "B가 좋네 기본 디자인은 … 영문/중문도 레퍼런스 서치 확실하게 한 다음 폰트 자간 행간까지 제대로").
-     One serif per language, a typewriter face for captions, thin rules, a framed plate. Numbers are set per language (docs/TYPE.md):
-       en  EB Garamond · display 500 44/1.08 −.012em · sentence italic 26/1.3 · text 18/1.42 · captions Courier Prime 11/1.5 +.12em caps
-       ko  Gowun Batang · display 700 36/1.28 −.03em · sentence 700 22/1.5 −.02em · text 15.5/1.75 −.01em keep-all · captions 11.5/1.6 +.06em
-       zh  Noto Serif HK · display 700 34/1.32 +.04em · sentence 700 21/1.6 +.04em · text 15.5/1.8 +.03em · captions 11.5/1.6 +.14em
-     Spacing steps: 8 · 16 · 24 · 40 · 64. */
-  :root{ --paper:#F6F4EF; --ink:#141824; --soft:rgba(20,24,36,.64); --line:rgba(20,24,36,.2); --rule:#141824; --a:hsl(16 96% 70%); --b:hsl(172 78% 62%);
-    --serif:"EB Garamond","Gowun Batang","Qi HK","Noto Serif KR",Georgia,serif; --cap:"Courier Prime","Gowun Batang","Qi HK",ui-monospace,monospace;
-    --d-size:44px; --d-lh:1.08; --d-ls:-.012em; --d-w:500; --s-size:26px; --s-lh:1.3; --s-ls:0; --s-w:400; --s-style:italic; --t-size:18px; --t-lh:1.42; --t-ls:0; --c-size:11px; --c-lh:1.5; --c-ls:.12em; --c-case:uppercase; --h2-size:27px; --h2-lh:1.26; }
-  html[lang=ko]{ --serif:"Gowun Batang","EB Garamond","Noto Serif KR",serif; --cap:"Courier Prime","Gowun Batang",monospace; --d-size:36px; --d-lh:1.28; --d-ls:-.03em; --d-w:700; --s-size:22px; --s-lh:1.5; --s-ls:-.02em; --s-w:700; --s-style:normal; --t-size:15.5px; --t-lh:1.75; --t-ls:-.01em; --c-size:11.5px; --c-lh:1.6; --c-ls:.06em; --h2-size:22px; --h2-lh:1.5; }
-  html[lang=zh-Hans]{ --serif:"Qi SC","EB Garamond","Songti SC","Noto Serif SC","SimSun",serif; --cap:"Courier Prime","Qi SC","Songti SC",monospace; --d-size:34px; --d-lh:1.32; --d-ls:.04em; --d-w:700; --s-size:21px; --s-lh:1.6; --s-ls:.04em; --s-w:700; --s-style:normal; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --c-size:11.5px; --c-lh:1.6; --c-ls:.14em; --h2-size:21px; --h2-lh:1.6; }
-  html[lang=zh-Hant]{ --serif:"Qi HK","EB Garamond","Songti TC","Noto Serif TC","PMingLiU",serif; --cap:"Courier Prime","Qi HK","Songti TC",monospace; --d-size:34px; --d-lh:1.32; --d-ls:.04em; --d-w:700; --s-size:21px; --s-lh:1.6; --s-ls:.04em; --s-w:700; --s-style:normal; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --c-size:11.5px; --c-lh:1.6; --c-ls:.14em; --h2-size:21px; --h2-lh:1.6; }
-  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; } html,body{ margin:0; background:var(--paper); color:var(--ink); overflow-x:hidden; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
-  body{ font-family:var(--serif); font-size:var(--t-size); line-height:var(--t-lh); letter-spacing:var(--t-ls); font-variant-numeric:oldstyle-nums; font-kerning:normal; } html[lang=ko] body{ word-break:keep-all; overflow-wrap:break-word; } html[lang=zh-Hant] body, html[lang=zh-Hans] body{ line-break:strict; } html[lang=zh-Hant] :is(.hero, .sheet, #s1, #s2) p:not(.cap), html[lang=zh-Hans] :is(.hero, .sheet, #s1, #s2) p:not(.cap), html[lang^=zh] ol.notice li{ text-align:justify; text-justify:inter-character; }
-  .lights{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; } .lights i{ position:absolute; left:50%; top:42%; width:92vmin; height:92vmin; margin:-46vmin 0 0 -46vmin; border-radius:50%; filter:blur(46px); mix-blend-mode:multiply; opacity:0; transition:background 1.6s ease, transform 1.8s cubic-bezier(.2,.8,.2,1), opacity 1.2s ease; }
-  .lights .la{ background:radial-gradient(closest-side, var(--a), transparent 72%); transform:scale(.18); } .lights .lb{ background:radial-gradient(closest-side, var(--b), transparent 72%); transform:scale(.18); }
-  body.open .lights i{ opacity:.9; } body.open .lights .la{ transform:translate(-24vmin,-13vmin) scale(1); animation:fa 9s ease-in-out 1.8s infinite alternate; } body.open .lights .lb{ transform:translate(24vmin,14vmin) scale(1); animation:fb 11s ease-in-out 1.8s infinite alternate; }
-  body.calm .lights i{ opacity:.4; } body.calm .lights .la{ transform:translate(-34vmin,-48vmin) scale(1.1); animation:none; } body.calm .lights .lb{ transform:translate(36vmin,40vmin) scale(1.2); animation:none; }
-  body.merge .lights .la, body.merge .lights .lb{ transform:translate(0,0) scale(.8); opacity:1; animation:none; }
-  @keyframes fa{ to{ transform:translate(-18vmin,-20vmin) scale(1.12); } } @keyframes fb{ to{ transform:translate(18vmin,20vmin) scale(.92); } }
-  .grain{ position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.22; mix-blend-mode:multiply; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .5 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
-  main{ position:relative; z-index:2; max-width:480px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 24px calc(40px + env(safe-area-inset-bottom)); min-height:100svh; display:flex; flex-direction:column; }
-  .cap{ font-family:var(--cap); font-size:var(--c-size); line-height:var(--c-lh); letter-spacing:var(--c-ls); text-transform:var(--c-case, none); font-variant-numeric:lining-nums; margin:0; text-align:left; } .cap.c{ text-align:center; } .soft{ color:var(--soft); }
-  header{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; } .mark{ display:flex; align-items:baseline; gap:8px; } .mark b{ font:700 24px "Qi Title","Noto Serif KR",serif; letter-spacing:.08em; } .mark span{ white-space:nowrap; font:400 9.5px "Courier Prime",monospace; letter-spacing:.14em; }
-  .langs{ display:flex; } .langs button{ background:none; border:0; padding:6px 5px; font:400 11.5px "Courier Prime","Gowun Batang","Qi HK","Qi SC",monospace; letter-spacing:.02em; color:var(--soft); cursor:pointer; border-bottom:1px solid transparent; } .langs button.on{ color:var(--ink); border-bottom-color:var(--ink); }
-  section{ flex:1; display:flex; flex-direction:column; } section[hidden]{ display:none !important; }
-  h1{ font-size:var(--d-size); line-height:var(--d-lh); letter-spacing:var(--d-ls); font-weight:var(--d-w); margin:0; text-wrap:balance; } h2{ font-size:var(--h2-size); line-height:var(--h2-lh); letter-spacing:var(--s-ls); font-weight:var(--s-w); font-style:var(--s-style); margin:0; text-wrap:balance; }
-  p{ margin:0 0 16px; text-wrap:pretty; } .sent{ font-size:var(--s-size); line-height:var(--s-lh); letter-spacing:var(--s-ls); font-weight:var(--s-w); font-style:var(--s-style); }
-  .hero{ margin-top:auto; padding-top:30vh; } .hero h1 span{ display:inline-block; opacity:0; transform:translateY(16px); filter:blur(6px); transition:opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1), filter .9s ease; } body.open .hero h1 span{ opacity:1; transform:none; filter:none; } html[lang=en] .hero h1{ font-size:52px; font-style:italic; font-weight:400; letter-spacing:-.015em; }
-  .swap{ position:relative; min-height:calc(var(--d-size) * var(--d-lh) * 2.2); display:flex; align-items:flex-end; } html[lang=en] .swap{ min-height:124px; } .swap h1{ transition:opacity 1s ease, filter 1s ease, transform 1s cubic-bezier(.2,.8,.2,1); }
-  .lockup{ position:absolute; left:0; bottom:4px; display:flex; align-items:flex-end; gap:14px; opacity:0; filter:blur(8px); transform:translateY(10px); transition:opacity 1s ease, filter 1s ease, transform 1s cubic-bezier(.2,.8,.2,1); pointer-events:none; } .lockup b{ font:700 78px/1 "Qi Title","Noto Serif KR",serif; letter-spacing:.05em; } .lockup span{ display:flex; flex-direction:column; gap:5px; padding-bottom:7px; } .lockup i{ font:600 20px/1.1 Inter,"Noto Sans KR",sans-serif; font-style:normal; letter-spacing:0; white-space:nowrap; }
-  body.logo .swap h1{ opacity:0; filter:blur(8px); transform:translateY(-10px); } body.logo .lockup{ opacity:1; filter:none; transform:none; }
-  .late{ opacity:0; transform:translateY(10px); transition:opacity .8s ease 2.1s, transform .8s ease 2.1s; margin-top:16px; } body.open .late{ opacity:1; transform:none; }
-  .go{ appearance:none; border:1px solid var(--ink); border-radius:999px; background:var(--ink); color:var(--paper); font-family:var(--serif); font-size:18px; font-weight:var(--s-w); letter-spacing:var(--s-ls); padding:14px 28px 15px; cursor:pointer; } html[lang=en] .go{ font-weight:500; font-size:19px; }
-  .ghost{ appearance:none; border:1px solid var(--ink); border-radius:999px; background:rgba(255,255,255,.5); color:var(--ink); font-family:var(--serif); font-size:17px; padding:14px 22px 15px; cursor:pointer; } .link{ background:none; border:0; color:var(--soft); padding:12px 0; font-family:var(--serif); font-size:14.5px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; text-align:left; }
-  .acts{ display:flex; gap:12px; flex-wrap:wrap; margin-top:24px; align-items:center; } .rule{ border:0; border-top:1px solid var(--rule); margin:0; } .rule2{ border:0; border-top:3px double var(--rule); margin:40px 0 16px; }
-  .sheet{ border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:16px 0 8px; margin-top:24px; } ol.notice{ list-style:none; counter-reset:n; padding:0; margin:12px 0 0; } ol.notice li{ counter-increment:n; padding:0 0 12px 34px; position:relative; font-size:calc(var(--t-size) - 1px); } ol.notice li::before{ content:counter(n, decimal-leading-zero); position:absolute; left:0; top:.25em; font:400 11px "Courier Prime",monospace; letter-spacing:.08em; font-variant-numeric:lining-nums; }
-  details{ color:var(--soft); font-size:calc(var(--t-size) - 2px); } details summary{ cursor:pointer; padding:4px 0 8px; } details p{ margin:0 0 8px; }
-  .date{ display:grid; grid-template-columns:1.25fr 1.25fr .9fr; gap:0; margin:24px 0 8px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); } .date label{ padding:10px 10px 8px 0; } .date label+label{ border-left:1px solid var(--line); padding-left:12px; }
-  label{ display:block; text-align:left; } label span{ display:block; font-family:var(--cap); font-size:var(--c-size); letter-spacing:var(--c-ls); text-transform:var(--c-case, none); color:var(--soft); margin-bottom:2px; }
-  input,select{ width:100%; font-family:"Courier Prime","Gowun Batang","Qi HK",monospace; font-size:24px; line-height:1.3; font-variant-numeric:lining-nums; color:var(--ink); background:transparent; border:0; border-radius:0; padding:4px 0; -webkit-appearance:none; appearance:none; outline:none; letter-spacing:.02em; } input::placeholder{ color:rgba(20,24,36,.28); }
-  .nameL{ margin-top:16px; border-bottom:1px solid var(--rule); padding-bottom:6px; } input.name{ font-family:var(--serif); font-style:var(--s-style); font-size:24px; } .err{ color:#a3271f; font-size:15px; min-height:24px; margin:8px 0 0; }
-  #s3{ justify-content:center; text-align:center; } #s3 p{ font-size:var(--s-size); line-height:var(--s-lh); font-style:var(--s-style); font-weight:var(--s-w); letter-spacing:var(--s-ls); margin:0 0 8px; opacity:0; transform:translateY(8px); transition:opacity .6s ease, transform .6s ease; text-align:center; } #s3 p.on{ opacity:1; transform:none; } #s3 p.done{ opacity:.32; }
-  #s4{ text-align:center; } .band{ display:flex; justify-content:space-between; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:7px 0 6px; margin-top:24px; } .band .cap{ display:flex; align-items:center; gap:8px; } .band i{ width:10px; height:10px; border-radius:50%; background:var(--a); display:inline-block; }
-  #title{ margin-top:24px; text-align:center; } #sub{ font-size:calc(var(--t-size) + 1px); margin:6px 0 0; text-align:center; color:var(--soft); letter-spacing:.02em; }
-  figure{ margin:16px 0 0; border:1px solid var(--rule); padding:8px 8px 0; background:rgba(255,255,255,.5); } figure canvas{ width:100%; height:auto; display:block; } figcaption{ padding:8px 4px; }
-  #you{ margin:24px 0 8px; text-align:center; } #so{ text-align:center; color:var(--soft); margin:0 auto; max-width:30em; } #words{ margin:16px 0 0; text-align:center; font-family:var(--serif); font-size:calc(var(--t-size) - .5px); letter-spacing:.04em; } #words span+span::before{ content:"·"; margin:0 .7em; opacity:.5; }
-  .blk h2{ margin:8px 0 8px; text-align:center; } .blk>p:not(.cap){ text-align:center; color:var(--soft); font-size:calc(var(--t-size) - 1px); max-width:30em; margin:0 auto; }
-  .els{ display:grid; grid-template-columns:repeat(5,1fr); margin-top:16px; border-top:1px solid var(--line); } .els div{ padding:10px 0 0; border-left:1px solid var(--line); text-align:center; } .els div:first-child{ border-left:0; } .els b{ display:block; font:700 20px "Qi Title","Qi HK","Noto Serif KR",serif; line-height:1.2; } .els small{ display:block; font-family:var(--cap); font-size:10.5px; letter-spacing:.08em; text-transform:var(--c-case, none); color:var(--soft); } .els i{ display:block; width:0; height:4px; margin:8px auto 6px; border-radius:2px; transition:width 1.3s cubic-bezier(.2,.8,.2,1); } .els em{ font:400 13px "Courier Prime",monospace; font-style:normal; font-variant-numeric:lining-nums; }
-  dl.rel{ margin:12px 0 0; text-align:left; } dl.rel div{ display:flex; align-items:baseline; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); } dl.rel i{ width:10px; height:10px; border-radius:50%; flex:none; transform:translateY(-1px); } dl.rel dt{ font-weight:var(--s-w); flex:none; } html[lang=en] dl.rel dt{ font-weight:500; font-style:italic; } dl.rel dd{ margin:0 0 0 auto; text-align:right; color:var(--soft); font-size:calc(var(--t-size) - 1.5px); }
-  .dex{ display:grid; grid-template-columns:repeat(5,1fr); margin-top:16px; border-top:1px solid var(--rule); border-left:1px solid var(--rule); } .dex div{ aspect-ratio:1; border-right:1px solid var(--rule); border-bottom:1px solid var(--rule); display:grid; place-items:center; position:relative; overflow:hidden; font:400 11px "Courier Prime",monospace; color:rgba(20,24,36,.34); font-variant-numeric:lining-nums; }
-  .dex div.me{ color:var(--ink); font:700 19px "Qi Title","Qi HK","Noto Serif KR",serif; } .dex div.me::before{ content:""; position:absolute; inset:-25%; background:radial-gradient(closest-side, var(--a), transparent 68%); opacity:.75; } .dex div span{ position:relative; }
-  .pass{ margin:40px 0 8px; padding:20px 16px 16px; border:1px dashed var(--rule); background:#fff; text-align:center; position:relative; } .pass::before,.pass::after{ content:""; position:absolute; top:50%; width:18px; height:18px; margin-top:-9px; border-radius:50%; background:var(--paper); border:1px dashed var(--rule); } .pass::before{ left:-10px; } .pass::after{ right:-10px; }
-  .pass canvas{ display:block; margin:12px auto; image-rendering:pixelated; } .pass .cap{ letter-spacing:.06em; } .pass h2{ margin:6px 0 0; font-weight:400; } .pass p{ margin:0; text-align:center; font-size:calc(var(--t-size) - 1.5px); }
-  #s4 .acts{ justify-content:center; } #s4 .link{ display:block; margin:8px auto 0; text-align:center; }
-  .rise{ animation:rise .8s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(16px); } }
-  /* ── 2 Dec (Hayeon: "폰 페이지도 완전 재구성", docs/FLOW.md §5): one page, three states — before (make your aura and your QR),
-     at the show (the QR first), after (your photo and your visit). The tabs appear once a QR exists. ── */
-  nav.tabs{ display:flex; margin-top:12px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); } nav.tabs[hidden]{ display:none; }
-  nav.tabs button{ flex:1; background:none; border:0; border-left:1px solid var(--line); padding:9px 4px 8px; font-family:var(--cap); font-size:var(--c-size); line-height:1.3; letter-spacing:var(--c-ls); text-transform:var(--c-case, none); color:var(--soft); cursor:pointer; white-space:nowrap; } nav.tabs button:first-child{ border-left:0; }
-  nav.tabs button.on{ color:var(--ink); background:rgba(255,255,255,.6); } nav.tabs b{ display:inline-block; width:6px; height:6px; border-radius:50%; background:#d2452f; margin-left:6px; vertical-align:2px; } nav.tabs b[hidden]{ display:none; }
-  #s4{ text-align:left; } #s4 .band{ margin-top:16px; }
-  .duo{ display:grid; grid-template-columns:40% 1fr; gap:16px; align-items:center; margin-top:16px; } .duo figure{ margin:0; padding:6px 6px 0; } .duo figure canvas{ max-height:34svh; width:auto; max-width:100%; margin:0 auto; } .duo figcaption{ padding:5px 2px 6px; font-size:9.5px; letter-spacing:.06em; }
-  .duo #title{ margin:0; text-align:left; font-size:calc(var(--d-size) * .78); line-height:var(--d-lh); } .duo #sub{ text-align:left; margin:6px 0 0; font-size:calc(var(--t-size) - 2px); } .duo #you{ margin:12px 0 0; text-align:left; font-size:calc(var(--s-size) * .76); line-height:var(--s-lh); }
-  .pass{ margin:20px 0 0; padding:14px 16px 12px; } .pass canvas{ margin:8px auto 6px; } .pass h2{ font-size:calc(var(--h2-size) * .9); }
-  .more{ display:block; margin:18px auto 0; text-align:center; } .more::after{ content:" ↓"; }
-  #moreA{ scroll-margin-top:16px; } #moreA>h2{ text-align:center; margin-top:8px; } #moreA #so, #moreA #words{ text-align:center; }
-  .clothes{ text-align:center; margin:24px 0 0; } .clothes[hidden]{ display:none; }
-  .ctl{ display:flex; flex-direction:column; align-items:center; gap:4px; margin-top:24px; } .ctl .acts{ justify-content:center; margin-top:0; }
-  body.show .lights i{ opacity:.22; }
-  .showcard{ margin-top:20px; padding:20px 16px 18px; background:#fff; border:1px solid var(--rule); text-align:center; } .showcard canvas{ display:block; margin:12px auto 14px; image-rendering:pixelated; }
-  .showcard h2{ margin:4px 0 0; } .showcard p{ margin:0; text-align:center; } .showcard .big{ font-size:var(--t-size); font-weight:var(--s-w); } html[lang=en] .showcard .big{ font-weight:500; } .showcard .cap{ margin-top:8px; }
-  .other{ margin-top:16px; padding:12px 14px; border:1px dashed var(--rule); background:rgba(255,255,255,.6); text-align:center; } .other[hidden]{ display:none; } .other p{ margin:0 0 8px; font-size:calc(var(--t-size) - 1.5px); text-align:center; } .other .acts{ justify-content:center; margin-top:4px; }
-  .note{ margin-top:16px; text-align:center; } .note[hidden]{ display:none; } .note button{ appearance:none; border:0; background:var(--ink); color:var(--paper); border-radius:999px; padding:10px 18px 11px; font-family:var(--serif); font-size:16px; cursor:pointer; }
-  .tolink{ display:block; margin:14px auto 0; text-align:center; }
-  #s6{ text-align:center; } #s6 .band{ margin-top:16px; }
-  figure.photo{ margin:16px auto 0; padding:8px 8px 0; background:#fff; max-width:340px; } figure.photo img{ display:block; width:100%; height:auto; min-height:120px; background:rgba(20,24,36,.05); } figure.photo figcaption{ padding:8px 4px 9px; }
-  .visit h2{ margin:20px 0 0; } .visit + .visit{ border-top:3px double var(--rule); margin-top:40px; padding-top:16px; } .visit .vk{ margin-top:4px; } .visit .acts{ justify-content:center; } ul.withs{ list-style:none; padding:0; margin:16px 0 0; text-align:left; } ul.withs li{ padding:10px 0; border-top:1px solid var(--line); } ul.withs li:last-child{ border-bottom:1px solid var(--line); } ul.withs .cap{ display:block; color:var(--soft); margin-bottom:2px; }
-  .visit .ent{ margin:16px auto 0; max-width:28em; } #s6 .acts{ justify-content:center; }
-  .msg{ margin:24px auto 0; max-width:26em; color:var(--soft); text-align:center; } .msg:empty{ display:none; } .msg.big{ font-size:var(--s-size); line-height:var(--s-lh); font-style:var(--s-style); font-weight:var(--s-w); color:var(--ink); margin-top:56px; }
-  .confirm{ margin:12px auto 0; padding:14px; border:1px solid #a3271f; background:#fff; max-width:340px; } .confirm[hidden]{ display:none; } .confirm p{ margin:0 0 4px; font-size:calc(var(--t-size) - 1px); text-align:center; } .confirm .acts{ margin-top:12px; } .go.warn{ background:#a3271f; border-color:#a3271f; }
-  .fine{ margin:4px auto 0; max-width:28em; text-align:center; }
-  [hidden]{ display:none !important; }
-  .mark b, .langs button{ white-space:nowrap; }
-  figure.photo img{ max-height:56svh; width:auto; max-width:100%; margin:0 auto; }   /* the sentence about the visit stays in view under the photo */
-  @media (max-width:380px){ header .mark span{ display:none; } .langs button{ padding:6px 4px; } .band .cap{ letter-spacing:.03em; } .pass .cap{ letter-spacing:.03em; } }
+  /* 7 Dec — the phone in the camera's and the world's language (Hayeon: "카메라/월드 컨셉이랑 맞춰야지"; canvas "氣色 폰 페이지 — 시안", v1/v2).
+     Paper: the camera's warm grey. Ink #141824. Colour only where an aura is: the bloom, the figure, one pill, the QR's ink and eyes.
+     Labels: IBM Plex Mono capitals, as on the camera, in every language. The voice: Instrument Serif italic (en) · Gowun Batang (ko) · Qi HK (繁) · Qi SC (简).
+     No cards, no shadows but the polaroid's (a real object). Spacing 8 · 16 · 24 · 40 · 64. docs/TYPE.md. */
+  :root{ --paper:#EFECE7; --ink:#141824; --soft:rgba(20,24,36,.7); --line:rgba(20,24,36,.22); --a:hsl(208 78% 60%); --tint:#D3E9F7; --warn:#8A2A22;
+    --mono:"IBM Plex Mono","Gowun Batang","Qi HK","Qi SC",ui-monospace,monospace;
+    --voice:"Instrument Serif","Gowun Batang","Qi HK",Georgia,serif; --v-style:italic; --v-w:400; --v-ls:-.005em; --v-lh:1.06;
+    --text:"Instrument Serif","Gowun Batang","Qi HK",Georgia,serif; --t-size:17px; --t-lh:1.5; --t-ls:0;
+    --h1:42px; --h2:30px; }
+  html[lang=ko]{ --voice:"Instrument Serif","Gowun Batang","Noto Serif KR",serif; --v-style:normal; --v-w:700; --v-ls:-.03em; --v-lh:1.34; --text:"Gowun Batang",serif; --t-size:15.5px; --t-lh:1.75; --t-ls:-.01em; --h1:31px; --h2:24px; }
+  html[lang=zh-Hant]{ --voice:"Instrument Serif","Qi HK","Noto Serif HK","Songti TC",serif; --v-style:normal; --v-w:700; --v-ls:.04em; --v-lh:1.42; --text:"Qi HK","Noto Serif HK",serif; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --h1:29px; --h2:23px; }
+  html[lang=zh-Hans]{ --voice:"Instrument Serif","Qi SC","Noto Serif SC","Songti SC",serif; --v-style:normal; --v-w:700; --v-ls:.04em; --v-lh:1.42; --text:"Qi SC","Noto Serif SC",serif; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --h1:29px; --h2:23px; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; color:var(--ink); background:#E7E3DD; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+  body{ background:linear-gradient(180deg,#E7E3DD 0,#EFECE7 420px,#F2F0EB 100%) fixed; font-family:var(--text); font-size:var(--t-size); line-height:var(--t-lh); letter-spacing:var(--t-ls); }
+  html[lang=ko] body{ word-break:keep-all; overflow-wrap:break-word; } html[lang^=zh] body{ line-break:strict; }
+  ::selection{ background:var(--tint); color:var(--ink); } :focus-visible{ outline:2px solid var(--ink); outline-offset:3px; }
+  main{ position:relative; max-width:480px; margin:0 auto; padding:calc(16px + env(safe-area-inset-top)) 24px calc(32px + env(safe-area-inset-bottom)); min-height:100svh; display:flex; flex-direction:column; }
+  .cap{ font:500 10.5px/1.5 var(--mono); letter-spacing:.08em; text-transform:uppercase; margin:0; } .soft{ color:var(--soft); }
+  html[lang^=zh] .cap, html[lang=ko] .cap{ letter-spacing:.04em; font-size:11px; }
+  header{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; } .mark{ display:flex; align-items:baseline; gap:10px; } .mark b{ font:700 22px "Qi Title","Noto Serif KR",serif; letter-spacing:.06em; } .mark span{ font:500 10px var(--mono); letter-spacing:.1em; white-space:nowrap; }
+  .langs{ display:flex; } .langs button{ background:none; border:0; padding:6px 5px; min-height:32px; font:500 11px var(--mono); color:var(--soft); cursor:pointer; border-bottom:1px solid transparent; white-space:nowrap; } .langs button.on{ color:var(--ink); border-bottom-color:var(--ink); }
+  nav.tabs{ display:flex; gap:18px; margin-top:14px; } nav.tabs[hidden]{ display:none; } nav.tabs button{ background:none; border:0; padding:8px 0; min-height:36px; font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--soft); cursor:pointer; border-bottom:1px solid transparent; } nav.tabs button.on{ color:var(--ink); border-bottom-color:var(--ink); }
+  nav.tabs b{ display:inline-block; width:6px; height:6px; border-radius:50%; background:#d2452f; margin-left:6px; vertical-align:2px; } nav.tabs b[hidden]{ display:none; }
+  section{ flex:1; display:flex; flex-direction:column; } section[hidden], [hidden]{ display:none !important; }
+  h1, .voice{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); letter-spacing:var(--v-ls); line-height:var(--v-lh); font-size:var(--h1); margin:0; text-wrap:balance; }
+  h2{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); letter-spacing:var(--v-ls); line-height:1.15; font-size:var(--h2); margin:0; text-wrap:balance; }
+  p{ margin:0 0 16px; text-wrap:pretty; }
+  .go{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:54px; padding:0 20px; border:0; border-radius:4px; background:var(--ink); color:#F2F0EB; font:500 12px var(--mono); letter-spacing:.08em; text-transform:uppercase; cursor:pointer; text-decoration:none; } .go::after{ content:"→"; }
+  .go:active{ transform:translateY(1px); } .go:disabled{ opacity:.4; }
+  .ghost{ display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; padding:0 16px; border:1px solid var(--ink); border-radius:4px; background:transparent; color:var(--ink); font:500 12px var(--mono); letter-spacing:.08em; text-transform:uppercase; cursor:pointer; }
+  .link{ background:none; border:0; padding:12px 0; min-height:44px; color:var(--ink); font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; text-decoration:underline; text-underline-offset:3px; cursor:pointer; text-align:left; }
+  .link.warn{ color:var(--warn); } .acts{ display:flex; flex-direction:column; gap:10px; margin-top:24px; }
+  .rule{ border:0; border-top:1px solid var(--line); margin:40px 0 14px; }
+  .rise{ animation:rise .5s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(10px); } }
+  /* s0 — the grey crowd */
+  #crowd{ position:absolute; inset:64px 0 300px; width:100%; height:calc(100% - 364px); pointer-events:none; }
+  .hero{ margin-top:auto; position:relative; } .hero h1{ font-size:calc(var(--h1) + 6px); } .hero h1 span{ display:inline-block; opacity:0; transform:translateY(12px); transition:opacity .8s ease, transform .8s cubic-bezier(.2,.8,.2,1); } body.open .hero h1 span{ opacity:1; transform:none; }
+  .hero p{ margin:14px 0 0; max-width:30em; } .hero .go{ margin-top:24px; } .hero .cap{ margin-top:12px; }
+  /* s1 — consent */
+  ol.notice{ list-style:none; padding:0; margin:20px 0 0; border-bottom:1px solid var(--line); } ol.notice li{ padding:12px 0; border-top:1px solid var(--line); }
+  details{ margin-top:12px; } details summary{ cursor:pointer; font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; text-decoration:underline; text-underline-offset:3px; padding:6px 0; } details p{ margin:10px 0 0; color:var(--soft); font-size:calc(var(--t-size) - 1px); }
+  /* s2 — the birthday, in the camera keypad's digits */
+  .date{ display:grid; grid-template-columns:1.4fr 1fr 1fr; gap:18px; margin-top:28px; } .date label span, .nameL span{ display:block; font:500 10.5px var(--mono); letter-spacing:.08em; color:var(--soft); margin-bottom:6px; }
+  input, select{ width:100%; font:500 30px/1.25 "IBM Plex Mono",monospace; color:var(--ink); background:transparent; border:0; border-bottom:2px solid var(--ink); border-radius:0; padding:2px 0 4px; -webkit-appearance:none; appearance:none; outline:none; } input::placeholder{ color:rgba(20,24,36,.25); }
+  select{ font-size:20px; padding-bottom:10px; } .nameL{ display:block; margin-top:26px; } input.name{ font:var(--v-style) var(--v-w) 26px var(--voice); border-bottom-width:1px; }
+  .err{ color:var(--warn); font-size:15px; min-height:24px; margin:10px 0 0; } .wait{ position:relative; height:240px; margin:8px -24px 0; } .wait canvas{ width:100%; height:100%; display:block; }
+  /* s3 — reading: the grey figure takes its colour */
+  #s3 .wait{ height:min(54svh,460px); } #s3 .lines{ margin-top:auto; } #s3 p{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); font-size:22px; line-height:1.25; margin:0 0 6px; opacity:0; transition:opacity .5s ease, font-size .5s ease; } #s3 p.on{ opacity:1; font-size:30px; } #s3 p.done{ opacity:.28; font-size:22px; }
+  /* s4 — your aura */
+  .stage{ position:relative; height:min(30svh,280px); min-height:190px; margin:0 -24px; } .stage canvas{ width:100%; height:100%; display:block; }
+  .pill{ display:inline-flex; align-items:center; gap:8px; align-self:flex-start; min-height:30px; padding:0 14px 0 10px; border-radius:15px; background:var(--tint); font:400 16px var(--voice); font-style:normal; } .pill::before{ content:""; width:10px; height:10px; border-radius:50%; background:var(--a); }
+  html[lang=en] .pill{ font-family:"Instrument Serif",serif; font-size:17px; }
+  #stemK{ margin-top:12px; } #role{ margin-top:10px; font-size:calc(var(--h1) - 14px); } #pname{ margin-top:10px; }
+  .pass{ display:grid; grid-template-columns:auto 1fr; gap:16px; align-items:end; margin-top:16px; } .tile{ padding:10px; background:var(--tint); } .tile canvas{ display:block; image-rendering:pixelated; }
+  .pass p{ margin:0; } .pass .voice{ font-size:22px; line-height:1.15; margin-top:6px; }
+  #moreA{ scroll-margin-top:16px; } #you{ margin-top:16px; font-size:24px; line-height:1.2; } #so{ color:var(--soft); margin-top:8px; } #words{ margin:8px 0 0; } #words span+span::before{ content:"·"; margin:0 .6em; opacity:.5; }
+  .els{ display:grid; grid-template-columns:repeat(5,1fr); margin-top:8px; } .els div{ display:flex; flex-direction:column; align-items:center; gap:6px; } .els i{ display:block; border-radius:50%; } .els i.zero{ border:1px dashed var(--ink); opacity:.45; }
+  .els .dot{ height:46px; display:flex; align-items:center; } .els b{ font:700 15px "Qi Title","Qi HK",serif; } .els em{ font:500 10.5px var(--mono); font-style:normal; font-variant-numeric:tabular-nums; }
+  #pill{ margin-top:12px; text-transform:none; } #role2{ margin-top:6px; }
+  dl.rel{ margin:8px 0 0; } dl.rel div{ display:flex; align-items:baseline; gap:10px; padding:10px 0; border-top:1px solid var(--line); } dl.rel i{ width:10px; height:10px; border-radius:50%; flex:none; } dl.rel dt{ font-family:var(--voice); font-style:var(--v-style); font-size:19px; } dl.rel dd{ margin:0 0 0 auto; text-align:right; color:var(--soft); font-size:calc(var(--t-size) - 1.5px); }
+  .dex{ display:grid; grid-template-columns:repeat(2,1fr); column-gap:16px; margin-top:12px; } .dex div{ display:flex; flex-direction:column; align-items:center; justify-content:flex-end; min-height:150px; border-top:1px solid var(--line); padding-top:6px; }
+  .dex img{ width:96px; height:auto; } .dex div.no img{ width:56px; opacity:.6; } .dex span{ font:500 10.5px var(--mono); letter-spacing:.06em; margin-top:4px; text-align:center; } .dex span.who{ color:var(--soft); min-height:16px; margin-top:0; }
+  .clothes{ margin:16px 0 0; } .ctl{ margin-top:40px; } .fine{ font-size:10.5px; color:var(--soft); margin:4px 0 0; } .more{ margin-top:8px; }
+  /* s5 — at the show */
+  #s5 .tile{ align-self:flex-start; margin-top:8px; padding:14px; } #s5 .show{ margin-top:auto; } #sname{ margin-top:10px; } #s5 h1{ margin-top:24px; font-size:calc(var(--h1) - 14px); line-height:1.12; } #s5 .show p{ margin:12px 0 0; }
+  .eyes{ display:flex; gap:16px; flex-wrap:wrap; margin-top:14px; } .eyes i{ display:inline-block; width:9px; height:9px; margin-right:6px; vertical-align:-1px; }
+  .other{ margin-top:20px; padding-top:14px; border-top:1px solid var(--line); } .other p{ margin:0 0 6px; } .note{ margin-top:16px; } .tolink{ align-self:flex-start; }
+  /* s6 — your visits: the camera's own polaroids */
+  #s6 h1{ margin-top:30px; } .visits{ display:grid; grid-template-columns:repeat(2,1fr); gap:18px 14px; margin-top:24px; align-items:start; } .visits.one{ grid-template-columns:1fr; }
+  .visit{ min-width:0; } .visit:nth-child(even){ margin-top:22px; } .visits.one .visit{ max-width:280px; }
+  figure.photo{ margin:0; padding:8px 8px 0; background:#FBFAF7; box-shadow:0 8px 18px -10px rgba(20,24,36,.45); transform:rotate(-2deg); } .visit:nth-child(even) figure.photo{ transform:rotate(2.5deg); }
+  figure.photo img{ display:block; width:100%; aspect-ratio:4/5; object-fit:cover; background:rgba(20,24,36,.06); } figure.photo figcaption{ padding:8px 2px 10px; text-align:center; font:italic 400 16px "Instrument Serif",serif; }
+  .visit .cap{ margin-top:12px; } ul.withs{ list-style:none; padding:0; margin:6px 0 0; } ul.withs li{ margin:0 0 6px; } ul.withs .cap{ display:block; margin:0; }
+  ul.withs li span:last-child{ font-family:var(--voice); font-style:var(--v-style); font-size:18px; line-height:1.25; } .visit .ent{ font-size:14px; color:var(--soft); margin:6px 0 0; } .visit .go{ margin-top:10px; min-height:44px; }
+  .msg{ margin-top:auto; } .msg:empty{ display:none; } .msg.big{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); font-size:30px; line-height:1.12; margin-top:56px; }
+  .confirm{ margin-top:12px; padding:14px 0; border-top:1px solid var(--warn); } .confirm p{ margin:0 0 10px; } .go.warn{ background:var(--warn); }
+  @media (max-width:360px){ .mark span{ display:none; } :root{ --h1:36px; } }
   @media (prefers-reduced-motion: reduce){ *{ transition-duration:.01s !important; animation:none !important; } }
-
 </style>
 </head>
 <body>
-<div class="lights"><i class="la"></i><i class="lb"></i></div><div class="grain"></div>
 <main>
   <header><div class="mark"><b>氣色</b><span>THE COLOUR OF QI</span></div><div class="langs"><button data-l="en">EN</button><button data-l="zh">繁體</button><button data-l="cn">简体</button><button data-l="ko">한국어</button></div></header>
   <nav class="tabs" id="tabs" hidden><button data-go="s5" data-t="tabQR"></button><button data-go="s4" data-t="tabAura"></button><button data-go="s6"><span data-t="tabVisit"></span><b id="visitDot" hidden></b></button></nav>
 
-  <!-- BEFORE -->
+  <!-- BEFORE: you are one of the world's grey figures, not yet read -->
   <section id="s0">
+    <canvas id="crowd" aria-hidden="true"></canvas>
     <div class="hero">
-      <!-- (27 Nov 17:37, Hayeon: "첫 화면에서 슬로건 / 우리 포스터에서 추출한 로고 번갈아가며") the slogan and the poster's title lockup take turns -->
-      <div class="swap"><h1 id="heroH"></h1><div class="lockup" aria-hidden="true"><b>氣色</b><span><i>기색</i><i>The Colour of Qi</i></span></div></div>
-      <div class="late"><p data-t="heroP"></p><div class="acts"><button class="go" id="start" data-t="start"></button></div><p class="cap soft" style="margin-top:16px" data-t="heroMeta"></p></div>
+      <h1 id="heroH"></h1>
+      <p data-t="heroP"></p>
+      <button class="go" id="start" data-t="start"></button>
+      <p class="cap soft" data-t="heroMeta"></p>
     </div>
   </section>
 
   <section id="s1" hidden>
     <div style="margin-top:auto">
       <h1 data-t="agreeH"></h1>
-      <div class="sheet"><p class="cap soft" data-t="noticeK"></p><ol class="notice"><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li></ol>
-        <details><summary data-t="moreS"></summary><p data-t="n4"></p><p data-t="n5"></p><p data-t="n6"></p></details></div>
+      <p class="cap soft" style="margin-top:20px" data-t="noticeK"></p>
+      <ol class="notice"><li data-t="n1"></li><li data-t="n2"></li><li data-t="n3"></li></ol>
+      <details><summary data-t="moreS"></summary><p data-t="n4"></p><p data-t="n5"></p><p data-t="n6"></p></details>
       <div class="acts"><button class="go" id="agree" data-t="agree"></button><button class="ghost" id="no" data-t="no"></button></div>
       <p id="noMsg" class="soft" style="margin-top:16px" hidden data-t="noMsg"></p>
     </div>
   </section>
 
   <section id="s2" hidden>
+    <div class="wait"><canvas id="grey2" aria-hidden="true"></canvas></div>
     <div style="margin-top:auto">
       <p class="cap soft" id="stepK" data-t="step1"></p>
       <h1 data-t="bornH" style="margin-top:8px"></h1>
-      <p class="soft" data-t="bornP" style="margin-top:8px"></p>
+      <p class="soft" data-t="bornP" style="margin:10px 0 0"></p>
       <div class="date"><label><span data-t="yy"></span><input id="y" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="1995" autocomplete="off"></label><label><span data-t="mm"></span><select id="m"></select></label><label><span data-t="dd"></span><select id="d"></select></label></div>
       <label class="nameL" id="nameL"><span data-t="nameL"></span><input id="nm" class="name" maxlength="12" autocomplete="off"></label>
       <p id="err" class="err"></p>
-      <div class="acts"><button class="go" id="read" data-t="read"></button></div>
+      <button class="go" id="read" data-t="read"></button>
     </div>
   </section>
 
-  <section id="s3" hidden><p data-t="r1"></p><p data-t="r2"></p><p data-t="r3"></p><p data-t="r4"></p></section>
+  <section id="s3" hidden><div class="wait"><canvas id="fig3" aria-hidden="true"></canvas></div><div class="lines" aria-live="polite"><p data-t="r1"></p><p data-t="r2"></p><p data-t="r3"></p><p data-t="r4"></p></div></section>
 
-  <!-- the result: the first screen holds the Auravatar, its name, one line and the QR; the long card follows below the fold -->
+  <!-- the result: the figure has its colour; its name, its line and the QR on the first screen; the rest below -->
   <section id="s4" hidden>
-    <div class="band"><p class="cap" id="kicker"></p><p class="cap" id="stemK"></p></div>
-    <div class="duo">
-      <figure><canvas id="fig" width="900" height="1273"></canvas><figcaption class="cap c soft" id="figcap"></figcaption></figure>
-      <div><h1 id="title"></h1><p id="sub"></p><p class="sent" id="you"></p></div>
-    </div>
-    <div class="pass"><p class="cap c soft" data-t="passK"></p><canvas id="qr"></canvas><h2 id="pname"></h2><p data-t="passP"></p><p class="cap c soft" style="margin-top:6px" data-t="passMeta"></p></div>
+    <div class="stage"><canvas id="fig" role="img"></canvas></div>
+    <span class="pill" id="title"></span>
+    <p class="cap" id="stemK"></p>
+    <p class="voice" id="role"></p>
+    <p class="cap soft" id="pname"></p>
+    <div class="pass"><div class="tile"><canvas id="qr"></canvas></div><div><p class="cap soft" data-t="passK"></p><p class="voice" data-t="passP"></p><p class="cap soft" style="margin-top:8px" data-t="passMeta"></p></div></div>
     <button class="link more" id="toMore" data-t="moreA"></button>
 
     <div id="moreA">
-      <hr class="rule2"><h2 data-t="moreA"></h2>
+      <hr class="rule"><p class="cap" data-t="moreA"></p>
       <div class="clothes" id="clothes" hidden><p class="soft" data-t="clothesLine"></p><button class="go" id="addBirth" data-t="addBirth"></button></div>
-      <p id="so" style="margin-top:16px"></p>
-      <p id="words"></p>
-      <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="roleK"></p><h2 id="role"></h2><p data-t="roleP"></p></div>
-      <div class="blk" id="elBlk"><hr class="rule2"><p class="cap c soft" data-t="elK"></p><div class="els" id="els"></div><p class="cap c soft" id="pill" style="margin-top:16px; text-transform:none"></p></div>
-      <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="relK"></p><dl class="rel" id="rel"></dl></div>
-      <div class="blk"><hr class="rule2"><p class="cap c soft" data-t="dexK"></p><div class="dex" id="dex"></div><p style="margin-top:16px" data-t="dexP"></p></div>
+      <p class="voice" id="you"></p><p id="so"></p><p class="cap" id="words"></p>
+      <div id="elBlk"><hr class="rule"><p class="cap" data-t="elK"></p><div class="els" id="els"></div><p class="cap soft" id="pill"></p></div>
+      <hr class="rule"><p class="cap" data-t="roleK"></p><p class="soft" id="role2" data-t="roleP"></p>
+      <hr class="rule"><p class="cap" data-t="relK"></p><dl class="rel" id="rel"></dl>
+      <hr class="rule"><p class="cap" data-t="dexK"></p><h2 id="dexH" style="margin-top:6px"></h2><p class="soft" style="margin-top:8px" data-t="dexP"></p><div class="dex" id="dex"></div>
       <div class="ctl"><div class="acts"><button class="go" id="save" data-t="save"></button><button class="ghost" id="again" data-t="again"></button></div>
-        <button id="forget" class="link" data-t="forget"></button><p class="cap soft fine" data-t="forgetNote"></p></div>
+        <button id="forget" class="link" data-t="forget"></button><p class="cap fine" data-t="forgetNote"></p></div>
     </div>
   </section>
 
-  <!-- AT THE SHOW: the QR first -->
+  <!-- AT THE SHOW: the QR first, in the camera's own tile -->
   <section id="s5" hidden>
-    <div class="showcard"><p class="cap c soft" data-t="showK"></p><h2 id="sname"></h2><canvas id="bigqr"></canvas><p class="big" data-t="showP"></p><p class="cap c soft" data-t="showTwo"></p></div>
+    <p class="cap soft" style="margin-top:28px" data-t="showK"></p>
+    <div class="tile"><canvas id="bigqr"></canvas></div>
+    <p class="cap" id="sname"></p>
+    <div class="show">
+      <h1 data-t="showP"></h1>
+      <p data-t="showTwo"></p>
+      <div class="eyes cap soft" id="eyes"></div>
+    </div>
     <div class="other" id="other" hidden><p data-t="otherP"></p><div class="acts"><button class="go" id="keepLink" data-t="otherSave"></button><button class="ghost" id="backMine" data-t="otherBack"></button></div></div>
-    <p class="note" id="photoHere" hidden><button id="toVisit" data-t="photoHere"></button></p>
+    <p class="note" id="photoHere" hidden><button class="go" id="toVisit" data-t="photoHere"></button></p>
     <button class="link tolink" id="toAura" data-t="toAura"></button>
   </section>
 
-  <!-- AFTER: the photo and the visit, from the record the Aurascope sent (docs/FLOW.md §3) -->
+  <!-- AFTER: every visit, as the polaroid the camera showed (docs/FLOW.md §3) -->
   <section id="s6" hidden>
-    <div class="band"><p class="cap" data-t="visitK"></p><p class="cap" id="vdate"></p></div>
+    <p class="cap soft" style="margin-top:28px"><span data-t="visitK"></span> · <span id="vdate"></span></p>
     <div id="vrec" hidden>
-      <div id="visits"></div>   <!-- 6 Dec: one QR keeps every visit made with it, newest first (renderVisit) -->
-      <p id="vkept" class="cap soft fine" hidden></p>
-      <hr class="rule2">
-      <button class="ghost" id="vdel" data-t="del"></button>
+      <div class="visits" id="visits"></div>   <!-- one QR keeps every visit made with it, newest first (renderVisit) -->
+      <p id="vkept" class="soft" style="margin-top:24px" hidden></p>
+      <hr class="rule">
+      <button class="link warn" id="vdel" data-t="del"></button>
       <div class="confirm" id="vconfirm" hidden><p data-t="delQ"></p><div class="acts"><button class="go warn" id="vyes" data-t="delYes"></button><button class="ghost" id="vno" data-t="delNo"></button></div></div>
     </div>
     <p class="msg" id="vmsg"></p>
-    <div class="ctl"><button id="vforget" class="link" data-t="forget"></button><p class="cap soft fine" data-t="forgetNote"></p></div>
+    <div class="ctl"><button id="vforget" class="link" data-t="forget"></button><p class="cap fine" data-t="forgetNote"></p></div>
   </section>
 </main>
 <script src="vendor/qrcode-generator.js"></script>
 <script type="module">
 import { SAJU } from './js/saju.js';
-import { animateFigure } from './js/figure.js';
+import { stage, crowd, figureURL, bloomOn } from './js/me-stage.js';
+import { figureOf, drawBody } from './js/figure.js';
 import { fateLine } from './js/quest.js';
 import { encodePass, decodePass, decodeClothesPass, cleanPassName, newKey, passUrl, readQRText, KEY_RE } from './js/pass.js';
 import { qiConfig } from './js/qi-config.js';
@@ -298,6 +299,7 @@ const WORDS = { en: { 甲: ['upright', 'pioneering', 'keeps growing'], 乙: ['su
   zh: { 甲: ['挺直', '開路', '不停生長'], 乙: ['柔韌', '總能找到路', '讓事物開花'], 丙: ['慷慨', '明亮', '遠遠就看見'], 丁: ['溫暖', '細心', '一次照亮一個人'], 戊: ['穩重', '可靠', '守住大地'], 己: ['滋養', '耐心', '把種下的養大'], 庚: ['直接', '果斷', '切中真相'], 辛: ['精緻', '準確', '保持光澤'], 壬: ['寬廣', '不停歇', '帶著一切前行'], 癸: ['安靜', '敏銳', '慢慢滲入'] },
   cn: { 甲: ['挺直', '开路', '不停生长'], 乙: ['柔韧', '总能找到路', '让事物开花'], 丙: ['慷慨', '明亮', '远远就看见'], 丁: ['温暖', '细心', '一次照亮一个人'], 戊: ['稳重', '可靠', '守住大地'], 己: ['滋养', '耐心', '把种下的养大'], 庚: ['直接', '果断', '切中真相'], 辛: ['精致', '准确', '保持光泽'], 壬: ['宽广', '不停歇', '带着一切前行'], 癸: ['安静', '敏锐', '慢慢渗入'] } };
 const EL = [['wood', '木', { en: 'Wood', ko: '나무', zh: '木', cn: '木' }, '#3FAE6A'], ['fire', '火', { en: 'Fire', ko: '불', zh: '火', cn: '火' }, '#E5533D'], ['earth', '土', { en: 'Earth', ko: '흙', zh: '土', cn: '土' }, '#D9A441'], ['metal', '金', { en: 'Metal', ko: '쇠', zh: '金', cn: '金' }, '#B9BEC6'], ['water', '水', { en: 'Water', ko: '물', zh: '水', cn: '水' }, '#3B82C4']];
+const INK = { wood: '#1B4D3A', fire: '#7A2214', earth: '#5E3A0E', metal: '#2E3440', water: '#183E6E' }, PUPIL = { wood: '#1E6B4A', fire: '#9A2C1A', earth: '#8A5410', metal: '#4E5866', water: '#1F4E8C' }, TINT = { wood: '#D5EEDD', fire: '#F6DAD2', earth: '#F3E6C6', metal: '#E2E5EA', water: '#D3E9F7' };
 const HSL = { wood: [146, 60, 58], fire: [10, 90, 66], earth: [40, 82, 62], metal: [214, 22, 76], water: [208, 78, 60] }, STEMS = [...SAJU.STEMS], elOf = s => SAJU.stemEl(s), ELI = e => EL.findIndex(x => x[0] === e);
 const NOUNS = { en: ['a quiet lamp', 'first frost', 'a river at noon', 'the last bus', 'a paper kite', 'warm bread', 'a blue door', 'slow thunder', 'the long way', 'a small bell'], ko: ['조용한 등불', '첫서리', '한낮의 강', '마지막 버스', '종이 연', '따뜻한 빵', '파란 문', '느린 천둥', '돌아가는 길', '작은 종'], zh: ['安靜的燈', '初霜', '正午的河', '尾班車', '紙風箏', '暖麵包', '藍色的門', '慢雷', '遠路', '小鈴'], cn: ['安静的灯', '初霜', '正午的河', '末班车', '纸风筝', '暖面包', '蓝色的门', '慢雷', '远路', '小铃'] };
 const CN_TERM = { 驚蟄: '惊蛰', 穀雨: '谷雨', 小滿: '小满', 芒種: '芒种', 處暑: '处暑' };
@@ -333,33 +335,67 @@ function applyLang(){ document.documentElement.lang = TAG(); for (const b of doc
 let wake = null;
 function show(id){ screen = id; for (const s of ['s0', 's1', 's2', 's3', 's4', 's5', 's6']) $(s).hidden = s !== id; $(id).classList.remove('rise'); void $(id).offsetWidth; $(id).classList.add('rise'); scrollTo(0, 0);
   $('tabs').hidden = !view || !['s4', 's5', 's6'].includes(id); for (const b of $('tabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.go === id);
-  document.body.classList.toggle('calm', ['s1', 's2', 's4', 's6'].includes(id)); document.body.classList.toggle('merge', id === 's3'); document.body.classList.toggle('show', id === 's5');
   if (id === 's5'){ renderShow(); if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } else if (wake){ wake.release().catch(() => {}); wake = null; }   // the screen stays awake while the QR is up
+  stopFx(); const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (id === 's0') crowdFx = crowd($('crowd'), [[.16, .62, .8, .45], [.84, .55, .75, .4], [.5, .74, 1.15, .9], [.3, .3, .6, .3], [.72, .24, .55, .28]]);
+  if (id === 's2') waitFx = stage($('grey2'), null, { still });
   if (id === 's4') renderAura(); if (id === 's6'){ renderVisit(); $('visitDot').hidden = true; } }
-const setLights = (a, b) => { document.documentElement.style.setProperty('--a', `hsl(${a[0]} ${a[1]}% ${a[2]}%)`); document.documentElement.style.setProperty('--b', `hsl(${b[0]} ${b[1]}% ${b[2]}%)`); };
+const setLights = (a, b, el) => { document.documentElement.style.setProperty('--a', `hsl(${a[0]} ${a[1]}% ${Math.min(a[2], 52)}%)`); document.documentElement.style.setProperty('--tint', el ? TINT[el] : '#E2E5EA'); };
+let stg = null, crowdFx = null, waitFx = null;   // the canvases that move (js/me-stage.js)
+const stopFx = () => { for (const f of [stg, crowdFx, waitFx]) if (f) f.stop(); stg = crowdFx = waitFx = null; };
+const pupilsOf = P => P && P.chart ? ['year', 'month', 'day'].map(k => PUPIL[elOf(P.chart.pillars[k][0])]) : null;
+const qrOpts = P => ({ ink: P ? INK[elOf(P.stem)] : '#141824', pupils: pupilsOf(P) });
 
 // ── BEFORE / my aura ──
 function renderAura(relang = false){ if (!view) return; const P = decodeAny(view.pass); if (!P) return; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];
-  const no = String(STEMS.indexOf(stem) + 1).padStart(2, '0'), yin = STEMS.indexOf(stem) % 2; $('kicker').textContent = `${t('kicker')} · Nº ${no}`; $('stemK').innerHTML = `<i></i>${stem}${hz} · ${lang === 'en' ? t('yy2')[yin] + ' ' + EL[ei][2].en : t('yy2')[yin] + hz}`;
-  $('title').textContent = t('auraOf')(sp); $('sub').textContent = lang === 'en' ? `${stem}${hz}` : `Aura of ${SP.en[stem]}`; $('figcap').textContent = t('fig')(no); $('you').textContent = fl.you; $('so').textContent = fl.so;
-  $('words').innerHTML = WORDS[lang][stem].map(w => `<span>${w}</span>`).join(''); $('role').textContent = ROLE[stem][lang];
+  const no = String(STEMS.indexOf(stem) + 1).padStart(2, '0'), yin = STEMS.indexOf(stem) % 2;
+  const season = chart ? (lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : lang === 'cn' ? (CN_TERM[chart.term.hz] || chart.term.hz) : chart.term.hz) : '';
+  $('title').textContent = t('auraOf')(sp);
+  $('stemK').textContent = [`${stem}${hz}`, lang === 'en' ? `${t('yy2')[yin]} ${EL[ei][2].en}` : t('yy2')[yin] + hz, chart ? t('bornIn')('', season).replace(/^\s*·\s*/, '') : t('clothesLine')].filter(Boolean).join(' · ');
+  $('role').textContent = ROLE[stem][lang]; $('pname').textContent = `${name} · Nº ${no} / 10`; $('fig').setAttribute('aria-label', t('auraOf')(sp));
+  $('you').textContent = fl.you; $('so').textContent = fl.so; $('words').innerHTML = WORDS[lang][stem].map(w => `<span>${w}</span>`).join('');
   $('elBlk').hidden = !chart; $('clothes').hidden = !!chart; $('again').hidden = !chart;
-  if (chart){ const season = lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : lang === 'cn' ? (CN_TERM[chart.term.hz] || chart.term.hz) : chart.term.hz; $('pill').textContent = t('bornIn')(`${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}`, season);
-    const mx = Math.max(...EL.map(([k]) => chart.balance[k] || 0), .1); $('els').innerHTML = EL.map(([k, h, n, c]) => `<div><b>${h}</b><small>${ZH() ? '&nbsp;' : n[lang]}</small><i style="background:${c}" data-w="${Math.round(8 + 44 * (chart.balance[k] || 0) / mx)}"></i><em>${(Math.round((chart.balance[k] || 0) * 10) / 10).toFixed(1)}</em></div>`).join('');
-    requestAnimationFrame(() => requestAnimationFrame(() => { for (const i of $('els').querySelectorAll('i')) i.style.width = i.dataset.w + 'px'; })); }
+  if (chart){ $('pill').textContent = t('bornIn')(`${chart.pillars.year.join('')} · ${chart.pillars.month.join('')} · ${chart.pillars.day.join('')}`, season);
+    const tot = EL.reduce((a, [k]) => a + (chart.balance[k] || 0), 0) || 1;
+    $('els').innerHTML = EL.map(([k, h, n, c]) => { const pc = Math.round(100 * (chart.balance[k] || 0) / tot), d = Math.max(6, Math.round(8 + pc * 1.05));
+      return `<div><span class="dot"><i class="${pc ? '' : 'zero'}" style="width:${d}px;height:${d}px;${pc ? `background:${c};opacity:.85` : ''}"></i></span><b>${h}</b><em>${pc}%</em></div>`; }).join(''); }
   const rel = [[(ei + 4) % 5, 'feeds'], [(ei + 1) % 5, 'fed'], [(ei + 3) % 5, 'spark'], [ei, 'twin']]; $('rel').innerHTML = rel.map(([j, k]) => { const ss = STEMS.filter(s => elOf(s) === EL[j][0] && s !== (k === 'twin' ? stem : '')); return `<div><i style="background:${EL[j][3]}"></i><dt>${EL[j][1]}${ZH() ? '' : ' ' + EL[j][2][lang]}　${t(k)}</dt><dd>${ss.map(s => SP[lang][s]).join(' · ')}</dd></div>`; }).join('');
-  $('dex').innerHTML = STEMS.map(s => `<div class="${s === stem ? 'me' : ''}"><span>${s === stem ? s + EL[ELI(elOf(s))][1] : String(STEMS.indexOf(s) + 1).padStart(2, '0')}</span></div>`).join('');
-  const useful = chart && chart.useful && elOf(chart.useful) !== el ? HSL[elOf(chart.useful)] : HSL[EL[(ei + 4) % 5][0]]; setLights(HSL[el], useful);
-  $('pname').textContent = name; drawLinkQR($('qr'), qrText(view), Math.min(176, innerWidth - 120), Math.min(3, devicePixelRatio || 1));
-  if (!relang || !anim){ if (anim) anim.stop(); anim = animateFigure($('fig'), { stem, chart }, 7); anim.dance(3); }
-  $('save').onclick = async () => { const c = anim.card({ title: t('auraOf')(sp), line: name, cjk: lang !== 'en' }), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); shareOrSave(blob, 'my-auravatar.jpg', `${t('auraOf')(sp)} — 氣色 The Colour of Qi`); }; }
+  // the Auradex is the world's crowd: yours and everyone you were read with have their colour, the rest are still grey
+  const met = new Map([[stem, t('you') || '']]); for (const v of visitsOf(rec)) for (const w of (Array.isArray(v.with) ? v.with : [])) if (STEMS.includes(w.stem) && !met.has(w.stem)) met.set(w.stem, w.name || '');
+  $('dexH').textContent = lang === 'en' ? `${met.size} of 10 auras met.` : lang === 'ko' ? `열 가지 아우라 중 ${met.size}` : lang === 'cn' ? `十种气场，已遇见 ${met.size}` : `十種氣場，已遇見 ${met.size}`;
+  $('dex').textContent = ''; for (const s2 of STEMS){ const on = met.has(s2), d = document.createElement('div'), im = document.createElement('img'), a = document.createElement('span'), w = document.createElement('span');
+    d.className = on ? '' : 'no'; im.alt = ''; im.src = figureURL(on ? { stem: s2, chart: s2 === stem ? chart : null } : null, on ? 200 : 120); a.textContent = `${s2}${EL[ELI(elOf(s2))][1]} · ${on ? SP[lang][s2] : '—'}`;
+    w.className = 'who'; w.textContent = s2 === stem ? name : (met.get(s2) || ''); d.append(im, a, w); $('dex').append(d); }   // textContent: names come from other visitors
+  const useful = chart && chart.useful && elOf(chart.useful) !== el ? HSL[elOf(chart.useful)] : HSL[EL[(ei + 4) % 5][0]]; setLights(HSL[el], useful, el);
+  drawLinkQR($('qr'), qrText(view), Math.min(124, innerWidth - 230), Math.min(3, devicePixelRatio || 1), qrOpts(P));
+  if (!relang || !stg){ if (stg) stg.stop(); stg = stage($('fig'), { stem, chart }, { still: matchMedia('(prefers-reduced-motion: reduce)').matches }); }
+  $('save').onclick = async () => { const c = storyCard({ P, title: t('auraOf')(sp), line: ROLE[stem][lang] }), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); shareOrSave(blob, 'my-auravatar.jpg', `${t('auraOf')(sp)} — 氣色 The Colour of Qi`); }; }
+// the saved picture (9:16): the paper, the bloom, the Auravatar on its ring — or the camera's polaroid of a visit — and one line
+function storyCard({ P, title, line, photo = null }){ const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, '#E7E3DD'); bg.addColorStop(.5, '#EFECE7'); bg.addColorStop(1, '#F2F0EB'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const F = figureOf({ stem: P.stem, chart: P.chart || null }, 7); bloomOn(g, F, W / 2, H * .42, 470);
+  if (photo){ g.save(); g.translate(W / 2, H * .43); g.rotate(-.035); const pw = 640, ph = 800; g.shadowColor = 'rgba(20,24,36,.35)'; g.shadowBlur = 40; g.shadowOffsetY = 18; g.fillStyle = '#FBFAF7'; g.fillRect(-pw / 2 - 30, -ph / 2 - 30, pw + 60, ph + 170); g.shadowColor = 'transparent';
+    const k = Math.max(pw / photo.width, ph / photo.height), sw = pw / k, sh = ph / k; g.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) / 2, sw, sh, -pw / 2, -ph / 2, pw, ph);
+    g.fillStyle = '#141824'; g.font = 'italic 58px "Instrument Serif", Georgia, serif'; g.textAlign = 'center'; g.fillText(title, 0, ph / 2 + 92); g.restore(); }
+  else { g.save(); g.translate(W / 2, H * .56); g.scale(1, .32); for (const [k, a] of [[1, .14], [.72, .18], [.46, .26]]){ g.strokeStyle = `rgba(120,126,142,${a})`; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 360 * k, 0, Math.PI * 2); g.stroke(); } g.restore();
+    drawBody(g, F, W / 2, H * .55, 330, 7.3, { pool: 0 }); }
+  g.fillStyle = '#141824'; g.textAlign = 'left'; g.font = '700 66px "Qi Title", "Noto Serif KR", serif'; g.fillText('氣色', 90, 150); g.font = '500 28px "IBM Plex Mono", monospace'; g.fillText('THE COLOUR OF QI', 260, 140);
+  const cjk = lang !== 'en', vf = cjk ? (lang === 'ko' ? '"Gowun Batang"' : lang === 'cn' ? '"Qi SC"' : '"Qi HK"') : '"Instrument Serif"';
+  g.font = `${cjk ? '700' : 'italic 400'} ${cjk ? 54 : 74}px ${vf}, Georgia, serif`; const words = cjk ? [...String(line)] : String(line).split(' '), lines = []; let cur = '';
+  for (const w of words){ const tr = cur ? cur + (cjk ? '' : ' ') + w : w; if (g.measureText(tr).width > W - 180 && cur){ lines.push(cur); cur = w; } else cur = tr; } if (cur) lines.push(cur);
+  const lh = cjk ? 80 : 78; lines.slice(-4).forEach((l, i, a) => g.fillText(l, 90, H - 200 - (a.length - 1 - i) * lh));
+  g.font = '500 26px "IBM Plex Mono", monospace'; g.fillText(`${P.stem}${EL[ELI(elOf(P.stem))][1]} · ${(P.name || '').toUpperCase()}`, 90, H - 100); g.textAlign = 'right'; g.fillText('CMC, CITYU · DEC 2026', W - 90, H - 100);
+  return c; }
 async function shareOrSave(blob, fileName, text){ const file = new File([blob], fileName, { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [file] })){ try { await navigator.share({ files: [file], title: '氣色 The Colour of Qi', text }); return; } catch (_) {} }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileName; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 
 // ── AT THE SHOW: the QR first ──
-function renderShow(){ if (!view) return; const P = decodeAny(view.pass); $('sname').textContent = P ? P.name : '';
-  drawLinkQR($('bigqr'), qrText(view), Math.min(340, innerWidth - 84), Math.min(3, devicePixelRatio || 1)); $('other').hidden = !other; }
+function renderShow(){ if (!view) return; const P = decodeAny(view.pass);
+  drawLinkQR($('bigqr'), qrText(view), Math.min(330, innerWidth - 76), Math.min(3, devicePixelRatio || 1), qrOpts(P)); $('other').hidden = !other;
+  if (P){ $('sname').textContent = `${P.stem}${EL[ELI(elOf(P.stem))][1]}  ${P.name || ''}`; setLights(HSL[elOf(P.stem)], HSL[elOf(P.stem)], elOf(P.stem)); }
+  const pu = pupilsOf(P), lab = lang === 'en' ? ['year', 'month', 'day'] : lang === 'ko' ? ['해', '달', '날'] : ['年', '月', '日'];
+  $('eyes').innerHTML = pu ? ['year', 'month', 'day'].map((k, i) => `<span><i style="background:${pu[i]}"></i>${P.chart.pillars[k][0]} ${lab[i]}</span>`).join('') : ''; }
 
 // ── AFTER: the record in the cloud (docs/FLOW.md §3) ──
 const cloudBase = () => CFG.cloud === null ? null : (CFG.cloud || (location.origin + '/cloud'));
@@ -396,20 +432,20 @@ function renderVisit(){ const msg = $('vmsg'); msg.classList.remove('big');
   msg.textContent = ''; $('vrec').hidden = false; const P = decodeAny(view.pass) || {}, vs = visitsOf(rec), fmt = new Intl.DateTimeFormat(TAG(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Hong_Kong' });
   const when = v => { const d = v.at ? new Date(v.at) : null; return d && !isNaN(d) ? fmt.format(d) : ''; };
   $('vdate').textContent = vs.length > 1 ? t('visitsN')(vs.length) : when(vs[vs.length - 1] || {});
-  const box = $('visits'); box.textContent = '';
+  const box = $('visits'); box.textContent = ''; box.classList.toggle('one', vs.length < 2);
   vs.slice().reverse().forEach((v, i) => { const n = vs.length - i, stem = STEMS.includes(v.stem) ? v.stem : P.stem, art = document.createElement('article'); art.className = 'visit';   // newest first
     const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; art.append(e); return e; };
-    if (vs.length > 1) add('p', 'cap c soft vk', [t('visitN')(n), when(v)].filter(Boolean).join(' · '));
-    const shot = shots.get(shotKey(v));
-    if (v.photo){ const f = add('figure', 'photo'), img = document.createElement('img'), cap = document.createElement('figcaption'); img.alt = ''; if (shot) img.src = shot.url;
-      cap.className = 'cap c soft'; cap.textContent = vs.length > 1 ? t('place') : [t('place'), when(v)].filter(Boolean).join(' · '); f.append(img, cap); }
-    { const nm = /^Aura of /.test(v.name || '') ? '' : (v.name || P.name || ''); add('h2', '', `${t('auraOf')(SP[lang][stem])}${nm ? ' · ' + nm : ''}`); }   // a nameless visitor's record is named by the aura already
+    const shot = shots.get(shotKey(v)), title = t('auraOf')(SP[lang][stem]);
+    if (v.photo){ const f = add('figure', 'photo'), img = document.createElement('img'), cap = document.createElement('figcaption'); img.alt = title; if (shot) img.src = shot.url;
+      cap.textContent = SP.en[stem] ? `Aura of ${SP.en[stem]}` : ''; f.append(img, cap); }
+    { const nm = /^Aura of /.test(v.name || '') ? '' : (v.name || P.name || ''); add('p', 'cap', [vs.length > 1 ? t('visitN')(n) : '', when(v), nm].filter(Boolean).join(' · ')); }   // a nameless visitor's record is named by the aura already
     const ul = add('ul', 'withs'); for (const w of (Array.isArray(v.with) ? v.with : []).slice(0, 3)){ const st = relSentence(stem, w); if (!st) continue; const li = document.createElement('li'), k = document.createElement('span'), p = document.createElement('span');
       k.className = 'cap'; k.textContent = t('readWith')(w.name || t('someone')); p.textContent = st; li.append(k, p); ul.append(li); }   // textContent only: names come from other visitors
     if (!ul.children.length) ul.remove();
     if (v.entered) add('p', 'soft ent', t('entered'));
-    if (v.photo && shot){ const acts = add('div', 'acts'), bt = document.createElement('button'); bt.className = 'go'; bt.textContent = t('savePhoto');
-      bt.onclick = () => shareOrSave(shot.blob, `my-colour-of-qi-${n}.jpg`, '氣色 The Colour of Qi'); acts.append(bt); }
+    if (v.photo && shot){ const acts = add('div', ''), bt = document.createElement('button'); bt.className = 'go'; bt.textContent = t('savePhoto');
+      bt.onclick = async () => { const im = new Image(); im.src = shot.url; await im.decode().catch(() => {}); const c = storyCard({ P: { ...P, stem }, title: `Aura of ${SP.en[stem]}`, line: t('hero').join(ZH() ? '' : ' '), photo: im });
+        const b2 = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); shareOrSave(b2, `my-colour-of-qi-${n}.jpg`, '氣色 The Colour of Qi'); }; acts.append(bt); }
     box.append(art); });
   $('vkept').textContent = t('kept'); $('vkept').hidden = !(vs.some(v => v.photo) && /^QI0-/.test(view.pass)); }
 function applyRecord(r){ const was = recState === 'ok'; recState = r.state; if (r.state === 'ok'){ rec = r.rec; loadPhotos(); } else if (r.state !== 'offline' && r.state !== 'err'){ rec = null; }
@@ -427,7 +463,7 @@ addEventListener('online', poll);
 for (const b of document.querySelectorAll('.langs button')) b.onclick = () => { lang = b.dataset.l; ls.set(LKEY, lang); applyLang(); };
 for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => show(b.dataset.go);
 $('start').onclick = () => show('s1'); $('agree').onclick = () => { addMode = false; $('stepK').textContent = t('step1'); $('nameL').hidden = false; show('s2'); }; $('no').onclick = () => { $('noMsg').hidden = false; };
-$('toMore').onclick = () => $('moreA').scrollIntoView({ behavior: 'smooth' }); $('toAura').onclick = () => show('s4'); $('toVisit').onclick = () => show('s6');
+$('toMore').onclick = () => window.scrollTo({ top: $('moreA').offsetTop - 8, behavior: 'smooth' }); $('toAura').onclick = () => show('s4'); $('toVisit').onclick = () => show('s6');
 $('addBirth').onclick = () => { addMode = true; $('stepK').textContent = t('stepAdd'); $('nameL').hidden = true; show('s2'); };   // a clothes reading gets its full chart; the key and the name stay
 $('read').onclick = async () => { const y = +$('y').value, m = +$('m').value, d = +$('d').value, now = new Date(), ok = Number.isInteger(y) && y >= 1900 && y <= now.getFullYear() && m >= 1 && d >= 1 && new Date(y, m - 1, d).getDate() === d && new Date(y, m - 1, d) <= now;
   if (!ok){ $('err').textContent = t('bad'); return; } $('err').textContent = '';
@@ -435,12 +471,13 @@ $('read').onclick = async () => { const y = +$('y').value, m = +$('m').value, d 
   const chart = SAJU.chart(y, m, d), name = (keep && oldName) || cleanPassName($('nm').value) || NOUNS[lang][(y * 7 + m * 13 + d * 3) % 10], pass = encodePass(chart, name);
   $('y').value = ''; $('m').value = ''; $('d').value = '';   // the birthday is gone from the page as soon as the chart is made
   me = { pass, key: keep ? keep.key : newKey(), made: keep ? keep.made : Date.now() }; saveMe(me); view = me; other = null; addMode = false;
-  const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]]);
+  const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]], el);
   const ps = [...$('s3').querySelectorAll('p')]; ps.forEach(p => p.className = ''); const quick = matchMedia('(prefers-reduced-motion: reduce)').matches || window.__fast;
-  for (let i = 0; i < ps.length; i++){ ps[i].classList.add('on'); if (i) ps[i - 1].classList.add('done'); await new Promise(r => setTimeout(r, quick ? 30 : 720)); }   // ≤ 4 s
-  await new Promise(r => setTimeout(r, quick ? 30 : 400)); if (anim){ anim.stop(); anim = null; } show('s4'); poll(); };
+  waitFx = stage($('fig3'), { stem: chart.pillars.day[0], chart }, { still: quick }); waitFx.set(0);
+  for (let i = 0; i < ps.length; i++){ ps[i].classList.add('on'); if (i) ps[i - 1].classList.add('done'); if (waitFx) waitFx.set((i + 1) / ps.length); await new Promise(r => setTimeout(r, quick ? 30 : 900)); }   // ≤ 4 s: grey → colour
+  await new Promise(r => setTimeout(r, quick ? 30 : 400)); show('s4'); poll(); };
 $('again').onclick = () => { addMode = false; $('stepK').textContent = t('step1'); $('nameL').hidden = false; show('s2'); };
-const forget = () => { ls.del(ME); ls.del(OLD); me = view = other = null; rec = null; recState = 'idle'; deleted = false; clearTimeout(pollT); dropShots(); seenVisits = 0; if (anim) anim.stop(); anim = null; $('nm').value = ''; setLights([16, 96, 70], [172, 78, 62]); show('s0'); };
+const forget = () => { ls.del(ME); ls.del(OLD); me = view = other = null; rec = null; recState = 'idle'; deleted = false; clearTimeout(pollT); dropShots(); seenVisits = 0; stopFx(); $('nm').value = ''; setLights([208, 78, 60], [208, 78, 60]); show('s0'); };
 $('forget').onclick = forget; $('vforget').onclick = forget;
 $('vdel').onclick = () => { $('vconfirm').hidden = false; $('vdel').hidden = true; }; $('vno').onclick = () => { $('vconfirm').hidden = true; $('vdel').hidden = false; };
 $('vyes').onclick = async () => { $('vyes').disabled = true;
@@ -448,11 +485,11 @@ $('vyes').onclick = async () => { $('vyes').disabled = true;
     deleted = true; rec = null; clearTimeout(pollT); if (view === me){ me.deleted = Date.now(); saveMe(me); } dropShots(); $('visits').textContent = ''; }
   catch (_) { $('vmsg').textContent = t('delFail'); }
   $('vyes').disabled = false; $('vconfirm').hidden = true; $('vdel').hidden = false; if (deleted) renderVisit(); };
-$('keepLink').onclick = () => { me = { pass: other.pass, key: other.key, made: Date.now() }; saveMe(me); view = me; other = null; rec = null; recState = 'idle'; deleted = false; dropShots(); seenVisits = 0; renderShow(); if (anim){ anim.stop(); anim = null; } poll(); };
-$('backMine').onclick = () => { view = me; other = null; rec = null; recState = 'idle'; deleted = false; dropShots(); seenVisits = 0; if (anim){ anim.stop(); anim = null; } renderShow(); poll(); };
+$('keepLink').onclick = () => { me = { pass: other.pass, key: other.key, made: Date.now() }; saveMe(me); view = me; other = null; rec = null; recState = 'idle'; deleted = false; dropShots(); seenVisits = 0; renderShow(); if (stg){ stg.stop(); stg = null; } poll(); };
+$('backMine').onclick = () => { view = me; other = null; rec = null; recState = 'idle'; deleted = false; dropShots(); seenVisits = 0; if (stg){ stg.stop(); stg = null; } renderShow(); poll(); };
 
 applyLang();
-await Promise.all(['500 44px "EB Garamond"', 'italic 26px "EB Garamond"', '700 24px "Qi Title"', '400 11px "Courier Prime"', ...(lang === 'ko' ? ['700 36px "Gowun Batang"', '400 16px "Gowun Batang"'] : lang === 'zh' ? ['700 34px "Qi HK"', '400 16px "Qi HK"'] : lang === 'cn' ? ['700 34px "Qi SC"', '400 16px "Qi SC"'] : [])].map(f => document.fonts.load(f).catch(() => {})));
+await Promise.all(['italic 42px "Instrument Serif"', '400 17px "Instrument Serif"', '700 24px "Qi Title"', '500 11px "IBM Plex Mono"', ...(lang === 'ko' ? ['700 36px "Gowun Batang"', '400 16px "Gowun Batang"'] : lang === 'zh' ? ['700 34px "Qi HK"', '400 16px "Qi HK"'] : lang === 'cn' ? ['700 34px "Qi SC"', '400 16px "Qi SC"'] : [])].map(f => document.fonts.load(f).catch(() => {})));
 // a link from a QR (page#pass~key) opens this visitor's page; the address is then cleaned so the key does not sit in the address bar
 const link = location.hash.length > 1 ? readQRText(location.href) : null;
 if (link){ history.replaceState(null, '', location.pathname + location.search);
@@ -460,8 +497,7 @@ if (link){ history.replaceState(null, '', location.pathname + location.search);
   if (!me){ me = view = { pass: link.pass, key: key || newKey(), made: Date.now() }; saveMe(me); }
   else if (key && key !== me.key){ other = { pass: link.pass, key }; view = other; } }
 if (view){ landing = true; show('s5'); poll(); } else show('s0');
-requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('open')));   // the two lights open
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setTimeout(() => setInterval(() => { if (screen === 's0') document.body.classList.toggle('logo'); else document.body.classList.remove('logo'); }, 4600), 1400);   // slogan 6 s, then the lockup and the slogan in turn
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('open')));   // the hero's words rise
 window.__me = { show, state: () => ({ screen, me, view, other, recState, rec, deleted }) };
 </script>
 </body>

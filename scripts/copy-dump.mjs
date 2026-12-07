@@ -41,11 +41,11 @@ for (let i = 0; i < 10; i++) add('noun.' + (i + 1), '이름을 안 적었을 때
 
 // the camera screen's words: literals in its source (English only), replaced in place by scripts/copy-apply.py
 const JUNK = /^(VIDEO|IMAGE|Backspace|Space|Enter|NumpadEnter|Escape|QI0-|Anonymous 1|POST|Content-Type|YYYYMMDD|CLOSER|STAND|SHIM YEON  심연|THE COLOUR OF QI|Key\w|Numpad\w|Arrow\w)/;
-const seen = new Set();
+const seen = new Set(), CAMKEYS = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts', 'copy-cam-keys.json'), 'utf8')); } catch (_) { return {}; } })();   // text → the key it had in the sheet before a rewrite
 for (const f of ['js/camera-new.js', 'js/camera-flow.js']) fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').forEach((line, i) => {
   if (f === 'js/camera-new.js' && i + 1 >= 230 && i + 1 <= 250) return;   // the operator menu
   for (const m of line.matchAll(/'((?:[A-Z]|No |Show|Your|One|Let|Now|Stand|Come|With|There|Then|What|Hello|Walk|Got|Keep|Hold|Two)[^'\\]{3,110})'/g)) {
     const t = m[1]; if (seen.has(t) || JUNK.test(t) || /[{}<>=;]|\.js|http|Arial|Inter|Plex|Serif|rgba|px/.test(t) || t.startsWith('Aura of')) continue;
-    seen.add(t); add('cam.' + crypto.createHash('sha1').update(t).digest('hex').slice(0, 8), '아우라스코프 화면 문구', `카메라 (영어만) · ${f.split('/')[1]}`, { en: t }); } });
+    seen.add(t); add(CAMKEYS[t] || 'cam.' + crypto.createHash('sha1').update(t).digest('hex').slice(0, 8), '아우라스코프 화면 문구', `카메라 (영어만) · ${f.split('/')[1]}`, { en: t }); } });
 
 process.stdout.write(JSON.stringify(rows, null, 1));

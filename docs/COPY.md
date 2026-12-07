@@ -6,6 +6,9 @@ Every visitor-facing line is in the Claude Sheet **氣色 대사 전체 목록 �
 the character lines (roles), the ten aura names and their keywords, the Aurascope's blessing (voice + captions), the camera screen's words,
 the phone page's words and the pair sentences — 292 lines, with a column per language (한국어 · English · 繁體中文 · 简体中文).
 
+Hayeon's working copy is a Google Sheet with the same columns (7 Dec): download it (or paste its values) as CSV and apply it the same way.
+The first rewrite (7 Dec, 301 lines across all four languages) is in `js/copy.js`; the blessing's voice was re-recorded for it (Kokoro v1.0, bf_emma).
+
 ## Rewriting
 - Rewrite a line in its language cell. A blank cell changes nothing.
 - `{n}` is a name, `{a}` `{b}` an element word, `{a:이/가}` the Korean particle that fits `{a}`. A rewrite must keep exactly the same blanks.
@@ -18,7 +21,7 @@ the phone page's words and the pair sentences — 292 lines, with a column per l
 2. `python3 scripts/copy-apply.py <sheet.csv | sheet.xlsx | rows.json>` (`--dry` first to see the changes). It writes the rewrites into `js/copy.js`
    (which `me.html`, `js/roles.js` and `js/bless.js` read first) and replaces the camera's words where they stand in `js/camera-*.js`.
    A rewrite that drops or invents a blank is refused and listed; nothing of it lands.
-3. `node scripts/copy-dump.mjs` lists every line as the code shows it now: put it back into the sheet after an apply (the camera's lines take new keys).
+3. `node scripts/copy-dump.mjs` lists every line as the code shows it now. A camera line keeps its key after a rewrite (`scripts/copy-cam-keys.json`), so the sheet stays valid.
 4. Run the tests (`node tests/*.test.mjs`, `tests/me-render.py`) and push.
 
 `js/copy.js` is written by the script only. The drafts stay in their files, so emptying `COPY` brings every first draft back.
