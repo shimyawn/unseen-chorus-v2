@@ -140,13 +140,12 @@ Hayeon asked for a 4K screen made of fine dots, with deep colour and nothing whi
   - Each figure has `figureSprite(F, q, { fine: true })` (js/figure.js `o.fine`): a halftone of 1–2 device px dots in the element's pattern (木 upright, 火 chevrons, 土 level bands, 金 rings, 水 waves), plus a hairline contour in the self's deepest colour.
   - The phone and camera don't pass `fine`, so their figures are unchanged.
 - **The grey crowd ("not yet")** is a stippled ink figure (`inkCrowdSprite` in world-new-art.js). It stands on a small ink shadow with one hairline ripple, with no pale disc. The dark theme keeps its dusk silhouettes.
-- **Discs are aura orbs.** Each disc has a colour core, a ring of the second pool colour and a soft edge. From a distance it is a smooth glow; up close it is a halftone of fine dots. The colours are deepened (L 36–56) and the centre is never paper white.
+- **Discs are aura orbs.** Each avatar's disc is the aura its colour flows from: the day stem's colour at the core, the month stem's colour as the ring, a soft edge and a small light heart (13:03). From a distance it is a smooth glow; up close it is a halftone of fine dots. The colours are deepened (L 36–56) and the centre is never paper white.
   - Size buckets are 128, 256 and 512 px.
   - At most two new orbs or teaser sprites are built per frame (`W.figBudget`).
 - **Ripples** are hairline strokes at device pixels, replacing the 128 px ring bitmaps that a 4K panel magnified up to 6×.
 - **Depth behind each figure.** Over the field, a pool of the self's deepest colour (`VIVID` at L 24) is multiplied in behind the body, on top of the floor discs, so a figure of light always stands on depth.
-- **Field colours.** `VIVID` (world-new-art.js) holds the ten spirits in 丹靑 pigments: deep green, jade, clean red, vermilion, earth yellow, ochre, slate, peony, cobalt and ink. `fieldSources` sends these to the field.
-- **A quiet room.** With fewer than 8 auras, up to 8 slow phantom sources in the spirits' colours drift through the field. They fade out as real auras arrive.
+- **Field colours.** `VIVID` (world-new-art.js) holds the ten spirits in 丹靑 pigments: deep green, jade, clean red, vermilion, earth yellow, ochre, slate, peony, cobalt and ink. They colour the pools behind the figures. `fieldSources` is unchanged; the ground now belongs to js/aura-ink.js.
 - **The teaser.** The grey crowd also wears figures of light. These are shared sprites, one per stem and size, made ahead in quiet frames. The teaser's words are light type over a deep, multiplied glow instead of a paper glow.
 - **CPU.** In headless software rendering, `drawScene` without the field takes ≈2.3 ms at 3840×2160, so the CPU cost of these changes is small. Copying the field canvas dominates headless timings, and that copy runs on the GPU on the exhibition Mac.
 - js/qi-field.js is left as it was: the main session is replacing it with an orb renderer.

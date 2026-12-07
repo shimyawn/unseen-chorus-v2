@@ -214,7 +214,8 @@ function spotFloor(g, p, a) {
 // a disc of light with a clear edge lying on the floor, bright at the feet, in the visitor's own two colours (their figure's pool: the solar term),
 // with a thin ring per element in the chart. The crowd's is plain: white on the dark floor, a pale disc with a grey rim on paper.
 const discC = new Map();
-// 7 Dec (Hayeon 12:38, her board "CLOSER — aura screen & warm inner light": orbs of light, a colour core, a ring of another colour, a soft edge;
+// 7 Dec (Hayeon 12:38 and 13:03: each avatar's own aura is where the colour of the ground flows from): a layered aura — the day stem's core,
+// the month stem's ring, a soft edge and a small light heart, as on the poster;
 // 丹靑 pigments, deep but never fluorescent, never whitish). Each disc is an aura orb: a smooth glow for the distance, and over it a halftone
 // of fine dots (one to two device pixels) for the close look at 4K. Painted at about the size it is shown (size buckets), never magnified.
 const orbCol = c => [c[0], Math.min(96, c[1] + 12), Math.max(36, Math.min(56, c[2] - 6))];   // the pool's colours, deepened: no pastel
@@ -232,6 +233,7 @@ function discSprite(key, c0, c1, rings, px = 256) {
       const core = Math.max(0, 1 - u / .42), ring = Math.exp(-(((u - .64) / .1) ** 2)), edge = 1 - u ** 3, v = Math.max(core * .95, ring * .85, .22 * edge);
       const r = .3 + .75 * v; if (r < .42) continue; const P2 = core > ring ? (core > .6 ? dL : dA) : dB; P2.moveTo(x + r, y); P2.arc(x, y, r, 0, TAU); } }
   g.fillStyle = h([A[0], Math.min(100, A[1] + 6), Math.min(62, A[2] + 4)], .85); g.fill(dA); g.fillStyle = h([B[0], Math.min(100, B[1] + 8), B[2]], .9); g.fill(dB); g.fillStyle = h([hot[0], 90, 78], .8); g.fill(dL);
+  const hg = g.createRadialGradient(M, M, 0, M, M, M * .2); hg.addColorStop(0, h([A[0], 80, 82], .9)); hg.addColorStop(.45, h([A[0], 90, 70], .45)); hg.addColorStop(1, h(A, 0)); g.fillStyle = hg; g.fillRect(M - M * .2, M - M * .2, M * .4, M * .4);   // the small light heart, as on the poster
   for (let i = 1; i <= rings; i++) { g.strokeStyle = h([A[0], 60, 86], .5 - i * .06); g.lineWidth = 1.2 * N / 512 + .4; g.beginPath(); g.arc(M, M, (M - 2) * (.26 + i * .12), 0, TAU); g.stroke(); }
   if (discC.size > 300) discC.clear(); discC.set(k, c); return c; }
 const figF = p => { if (!p.figF || p.figFk !== p.day) { const c = p.chart, pl = c && c.pillars; p.figFk = p.day; p.figF = figureOf({ stem: p.day, chart: pl ? { year: pl.year, month: pl.month, day: pl.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : { year: [p.year, null], month: [p.month, null] } }, p.seed % 9973); } return p.figF; };
@@ -256,7 +258,7 @@ function drawFloor(g, p, t, alpha = 1) {
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
   // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
   envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv * (FIG && underlay ? .45 : 1), W.lod, t + p.ph);   // over the field of qi the wide pastel coin steps back (7 Dec: no washed-out patches)
-  if (FIG) { const F = figF(p); const dr = R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)); disc(g, discSprite('a' + F.pool[0].join() + F.pool[1].join() + F.rings, F.pool[0], F.pool[1], F.rings, dr * curRS), p.x, p.y - 3 * p.s, dr, .95 * a * conv);
+  if (FIG) { const F = figF(p); const dr = R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)); disc(g, discSprite('a' + F.me.join() + F.ground.join() + F.rings, F.me, F.ground, F.rings, dr * curRS),   /* 13:03: the aura the ink flows from — the day stem's core, the month's ring */ p.x, p.y - 3 * p.s, dr, .95 * a * conv);
     if (W.lod < 2) ripple(g, ringSprite('a' + F.pool[0].join(), [F.pool[0][0], 70, 88]), p, p.y - 3 * p.s, R * .5, R * (p.state === 'stage' ? 2.9 : 2.1), .6 * a * conv, t, 2, .22); }   // the poster's disc of light, in their own colours
   if (!p.env || !p.env.side) floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);   // without a day branch (clothes only), the self's light at the feet
   if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(seasonCol(p.env, P[p.month]), 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });
@@ -677,13 +679,8 @@ function fieldSources(t, max = 24) {
     if (!day && tz && tz.dress > .05 && p.tStem) { day = p.tStem; w = tz.dress; }
     if (!day || !P[day]) continue;
     const star = p === S.a || p === S.b || (S.mode === 'solo' && p === S.a), sc = p.s * (p.fx?.scale || 1);
-    out.push({ x: p.x / UW, y: (p.y - H_OF(p) * .35) / UH, r: (star && on ? .085 : .05) * sc, w: w * (p.state === 'leave' ? .4 : star ? 1 : .75), c: VIVID[day] || P[day],
+    out.push({ x: p.x / UW, y: (p.y - H_OF(p) * .35) / UH, r: (star && on ? .085 : .05) * sc, w: w * (p.state === 'leave' ? .4 : star ? 1 : .75), c: P[day],
       pri: star ? 3 : p.state === 'new' || p.state === 'wait' ? 2 : 1, born: p.born || 0 }); }
-  // 7 Dec (Hayeon: the empty room must be the most beautiful moment): while few auras are in the room, the ten spirits drift through the
-  // field as slow, wide whorls of their own colour, like auras still asleep in the crowd; they give way as real auras arrive
-  const quiet = Math.max(0, 1 - out.length / 8);
-  if (quiet > 0) for (let i = 0; i < 8; i++) { const k = (t * .011 + i * .37) % 1, stem = KEYS[(i * 3 + Math.floor(t / 47)) % 10];
-    out.push({ x: .5 + .44 * Math.sin(t * .021 * (1 + i * .23) + i * 1.9), y: .5 + .4 * Math.sin(t * .017 * (1 + i * .31) + i * 2.7), r: .11 + .05 * Math.sin(i + t * .05), w: quiet * Math.sin(k * Math.PI) ** .5, c: VIVID[stem], pri: 0, born: -1e9 }); }
   out.sort((a, b) => b.pri - a.pri || b.born - a.born); return out.slice(0, max); }
 function fieldBusy() { const S = W.stage; return S.a && S.b && (S.state === 'meet' || S.state === 'part') ? 1 : 0; }
 function stats() { const nA = auraHolders().length; return { t: W.t, aura: nA, grey: W.people.length - nA, queue: W.queue.length, held: W.pending.length, stage: W.stage.state, teaser: W.teaser.on, errors: W.errors.length, lod: W.lod }; }
