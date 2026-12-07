@@ -30,7 +30,12 @@ echo "  saved to ~/.qi-cloud.env (this user only); scripts/start-mac.command rea
 sleep 5   # a new secret takes a few seconds to reach every Cloudflare location
 
 say "5/6  check it answers"
-code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/r/AAAAAAAAAAAAAAAAAAAAAA")
+# a new workers.dev name needs a few minutes for its certificate (7 Dec: the first run stopped here)
+code=000
+for i in $(seq 1 20); do
+  code=$(curl -s -o /dev/null --max-time 10 -w '%{http_code}' "$URL/r/AAAAAAAAAAAAAAAAAAAAAA" || true)
+  [ "$code" = "404" ] && break; echo "  waiting for the address to come up ($i/20)…"; sleep 30
+done
 [ "$code" = "404" ] && echo "  ok — an unknown key answers 404, as it should" || echo "  unexpected answer $code (README: Try it once)"
 echo "  a whole visit, end to end (a throwaway key, deleted afterwards):"
 QI_CLOUD_URL="$URL" QI_CLOUD_TOKEN="$TOKEN" python3 ../tests/cloud-live.py | sed 's/^/  /' || echo "  the end-to-end visit failed — see above"
