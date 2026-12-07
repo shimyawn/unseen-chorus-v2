@@ -177,12 +177,32 @@ async def main():
         if qb > 390: bad(f'landscape: the QR runs off the screen ({qb})')
         await shot(p, '53_landscape_qr'); await c.close()
 
+        # 6. 8 Dec (QA 3): the Korean page keeps hanja to stem + element (壬水) and the title 氣色
+        c, p = await phone(); await c.add_init_script("localStorage.setItem('qi-lang', 'ko')")
+        await p.goto(BASE + '/me.html'); await p.wait_for_timeout(1200); await p.click('#start'); await p.click('#agree')
+        await p.fill('#y', '1995'); await p.select_option('#m', '3'); await p.select_option('#d', '12'); await p.click('#read'); await p.wait_for_timeout(1500)
+        for tab in ('s4', 's5', 's6'):
+            await p.click(f'#tabs button[data-go="{tab}"]'); await p.wait_for_timeout(400)
+            t = await p.evaluate("document.querySelector('main').innerText")
+            import re as _re
+            stray = _re.sub(r'[甲乙丙丁戊己庚辛壬癸][木火土金水]|氣色|繁體|简体', '', t)   # the title and the language buttons
+            hz = [ch for ch in stray if '\u4e00' <= ch <= '\u9fff']
+            if hz: bad(f'Korean page {tab}: hanja outside stem + element: {"".join(hz)[:30]}')
+        await shot(p, '60_ko_aura'); await c.close()
+
         # 4. small screens
         for w, h in [(320, 568), (360, 740)]:
             c, p = await phone(w, h); kk = 'SmallScreenKEY' + str(w).ljust(8, 'x'); mock(kk, {'record': rec(at=NOW()), 'photo': True})
             await p.goto(BASE + '/me.html'); await p.wait_for_timeout(1200); await shot(p, f'40_{w}_hero')
             await p.goto(BASE + f'/me.html#QI1-7773043-310320200512-Jun~{kk}'); await p.wait_for_timeout(1800); await shot(p, f'41_{w}_visit', True)
             await p.click('#tabs button[data-go="s5"]'); await p.wait_for_timeout(400); await shot(p, f'42_{w}_qr')
+            await p.click('#tabs button[data-go="s6"]'); await p.wait_for_timeout(300)
+            mock(kk, {'record': {**rec(), 'v': 2, 'visits': [rec(photo=True, vid='1'), rec(at=NOW(), photo=True, vid='2')]}, 'photo': True})
+            await p.evaluate("dispatchEvent(new Event('online'))"); await p.wait_for_timeout(1500); await shot(p, f'43_{w}_two_visits', True)
+            lines = await p.evaluate("Math.max(0, ...[...document.querySelectorAll('#visits .go')].map(b => Math.round(b.scrollHeight / parseFloat(getComputedStyle(b).lineHeight || 18) || 1)))")
+            hts = await p.evaluate("[...document.querySelectorAll('#visits .go')].map(b => b.getBoundingClientRect().height)")
+            if any(hh > 64 for hh in hts): bad(f'{w} px: Save / share wraps to more than two lines ({hts})')
+            await p.click('#tabs button[data-go="s5"]'); await p.wait_for_timeout(300)
             hb = await p.evaluate("document.querySelector('#s5 h1').getBoundingClientRect().top")
             if hb > h - 30: bad(f'{w} px: the 30 cm instruction is below the fold ({hb})')
             await c.close()

@@ -106,6 +106,7 @@
   .confirm{ margin-top:12px; padding:14px 0; border-top:1px solid var(--warn); } .confirm p{ margin:0 0 10px; } .go.warn{ background:var(--warn); }
   @media (max-width:360px){ .mark span{ display:none; } :root{ --h1:36px; } .msg.big{ font-size:26px; } }
   @media (max-height:600px){ #s5 > p.cap:first-child{ margin-top:12px !important; } #s5 h1{ margin-top:12px; font-size:20px; } #s5 .tile{ margin-top:6px; padding:8px; } }
+  @media (max-width:379px){ .visits{ grid-template-columns:1fr; } .visit:nth-child(even){ margin-top:0; } .visit{ max-width:300px; } }   /* 8 Dec (QA 3): two polaroids side by side do not fit a small phone */
   @media (max-width:330px){ main{ padding-left:16px; padding-right:16px; } .langs button{ padding:6px 3px; min-width:30px; } }
   @media (prefers-reduced-motion: reduce){ *{ transition-duration:.01s !important; animation:none !important; } }
 </style>
@@ -251,7 +252,7 @@ const T = {
     agree: '동의하고 시작', no: '괜찮아요', noMsg: '괜찮아요. 전시장에서 아우라스코프 앞에 가만히 서 있기만 해도 입은 옷의 색으로 읽고, 그 자리에서 QR을 드려요.',
     step1: '2단계 중 1단계', stepAdd: '사주 전체 보기', bornH: '언제 태어났나요?', bornP: '양력 날짜로 알려 주세요. 시간은 필요 없어요.', yy: '연', mm: '월', dd: '일', nameL: '아우라바타 이름 (선택)', read: '내 아우라 보기', bad: '날짜가 맞지 않아요. 연, 월, 일을 확인해 주세요.',
     r1: '태어난 날을 읽는 중…', r2: '태어난 계절을 찾는 중…', r3: '다섯 기운의 무게를 재는 중…', r4: '당신만을 위한 아우라를 그리는 중.',
-    kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, yy2: ['陽', '陰'], fig: n => `그림 ${n}`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
+    kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, yy2: ['양', '음'], fig: n => `그림 ${n}`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
     elK: '나의 오행', bornIn: (p, s) => `${p}   ·   ${s}에 태어남`, relK: '찾아볼 사람', feeds: '나를 키워 줘요', fed: '내가 키워 줘요', spark: '나를 다듬어 줘요', twin: '나와 닮았어요',
     dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 QR', passP: '아우라스코프에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일',
     moreA: '내 아우라 더 보기', save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '이 폰에서 나를 잊기', forgetNote: '여기 저장된 QR만 지워요. 사진은 지워지지 않으니, 먼저 ‘내 방문’에서 삭제해 주세요.',
@@ -323,6 +324,8 @@ const EL = [['wood', '木', { en: 'Wood', ko: '나무', zh: '木', cn: '木' }, 
 const INK = { wood: '#1B4D3A', fire: '#7A2214', earth: '#5E3A0E', metal: '#2E3440', water: '#183E6E' }, PUPIL = { wood: '#1E6B4A', fire: '#9A2C1A', earth: '#8A5410', metal: '#4E5866', water: '#1F4E8C' }, TINT = { wood: '#D5EEDD', fire: '#F6DAD2', earth: '#F3E6C6', metal: '#E2E5EA', water: '#D3E9F7' };
 const HSL = { wood: [146, 60, 58], fire: [10, 90, 66], earth: [40, 82, 62], metal: [214, 22, 76], water: [208, 78, 60] }, STEMS = [...SAJU.STEMS], elOf = s => SAJU.stemEl(s), ELI = e => EL.findIndex(x => x[0] === e);
 const NOUNS = { en: ['a quiet lamp', 'first frost', 'a river at noon', 'the last bus', 'a paper kite', 'warm bread', 'a blue door', 'slow thunder', 'the long way', 'a small bell'], ko: ['조용한 등불', '첫서리', '한낮의 강', '마지막 버스', '종이 연', '따뜻한 빵', '파란 문', '느린 천둥', '돌아가는 길', '작은 종'], zh: ['安靜的燈', '初霜', '正午的河', '尾班車', '紙風箏', '暖麵包', '藍色的門', '慢雷', '遠路', '小鈴'], cn: ['安静的灯', '初霜', '正午的河', '末班车', '纸风筝', '暖面包', '蓝色的门', '慢雷', '远路', '小铃'] };
+// 8 Dec (QA 3): the Korean page names the solar terms in Korean — hanja only as stem + element
+const KO_TERM = ['입춘', '우수', '경칩', '춘분', '청명', '곡우', '입하', '소만', '망종', '하지', '소서', '대서', '입추', '처서', '백로', '추분', '한로', '상강', '입동', '소설', '대설', '동지', '소한', '대한'];
 const CN_TERM = { 驚蟄: '惊蛰', 穀雨: '谷雨', 小滿: '小满', 芒種: '芒种', 處暑: '处暑' };
 // 7 Dec: lines rewritten in the copy sheet (js/copy.js, docs/COPY.md) win over the drafts above
 (function applyCopy(){ const argsOf = f => (String(f).match(/^\(?([^)=]*?)\)?\s*=>/) || [, ''])[1].split(',').map(x => x.trim()).filter(Boolean);
@@ -384,9 +387,9 @@ const qrOpts = P => ({ ink: P ? INK[elOf(P.stem)] : '#141824', ink2: P ? INK[FEE
 // ── BEFORE / my aura ──
 function renderAura(relang = false){ if (!view) return; const P = decodeAny(view.pass); if (!P) return; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];
   const no = String(STEMS.indexOf(stem) + 1).padStart(2, '0'), yin = STEMS.indexOf(stem) % 2;
-  const season = chart ? (lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : lang === 'cn' ? (CN_TERM[chart.term.hz] || chart.term.hz) : chart.term.hz) : '';
+  const season = chart ? (lang === 'en' ? SAJU.TERMS_PLAIN[chart.term.i] : lang === 'ko' ? KO_TERM[chart.term.i] : lang === 'cn' ? (CN_TERM[chart.term.hz] || chart.term.hz) : chart.term.hz) : '';
   $('title').textContent = t('auraOf')(sp);
-  $('stemK').textContent = [`${stem}${hz}`, lang === 'en' ? `${t('yy2')[yin]} ${EL[ei][2].en}` : t('yy2')[yin] + hz, chart ? t('bornIn')('', season).replace(/^\s*·\s*/, '') : t('clothesLine')].filter(Boolean).join(' · ');
+  $('stemK').textContent = [`${stem}${hz}`, lang === 'en' ? `${t('yy2')[yin]} ${EL[ei][2].en}` : lang === 'ko' ? `${t('yy2')[yin]}의 ${EL[ei][2].ko}` : t('yy2')[yin] + hz, chart ? t('bornIn')('', season).replace(/^\s*·\s*/, '') : t('clothesLine')].filter(Boolean).join(' · ');
   $('polName').textContent = sp.replace(/^(a|an|the) /i, '').replace(/^./, c => c.toUpperCase()) + (name ? ` — ${name}` : '');
   $('role').textContent = ROLE[stem][lang]; $('pname').textContent = `${name} · Nº ${no} / 10`; $('fig').setAttribute('aria-label', t('auraOf')(sp));
   $('you').textContent = fl.you; $('so').textContent = fl.so; $('words').innerHTML = WORDS[lang][stem].map(w => `<span>${w}</span>`).join('');
