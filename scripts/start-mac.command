@@ -55,12 +55,17 @@ fi
 
 caffeinate -dimsu &                          # no display sleep during the show
 
-FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required
+# (7 Dec 20:28, Mac mini: no camera picture, and only Terminal in Privacy › Camera) Chrome started from this script counts as Terminal for
+# macOS, so Chrome itself never asked for the camera. `open -na` starts it as its own app: macOS asks once "Google Chrome would like to access
+# the camera" — allow it — and Chrome then appears in Privacy › Camera. --use-fake-ui-for-media-stream: in this exhibition-only profile the
+# page's own camera prompt is answered yes by itself (there is nobody to click it in kiosk mode, and after a power cut).
+FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream
        --no-first-run --no-default-browser-check --hide-crash-restore-bubble --noerrdialogs
        --disable-features=Translate --overscroll-history-navigation=0)
-"$CHROME" "${FLAGS[@]}" --kiosk --window-position="$W_POS" "$URL/world.html?side=$SIDE$EXTRA" &
-sleep 2
-"$CHROME" "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA" &
+APP="${CHROME%/Contents/MacOS/Google Chrome}"
+open -na "$APP" --args "${FLAGS[@]}" --kiosk --window-position="$W_POS" "$URL/world.html?side=$SIDE$EXTRA"
+sleep 3
+open -na "$APP" --args "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA"
 echo "Unseen Chorus running at $URL"
-echo "First run: allow the camera once in the aura window. If both windows open on one screen, see README › Exhibition."
+echo "First run: when macOS asks whether Google Chrome may use the camera, allow it. If both windows open on one screen, see README › Exhibition."
 echo "Admin: scripts/admin-mac.command"
