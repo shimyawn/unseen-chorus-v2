@@ -21,16 +21,16 @@ if [ -z "$WORLD_X$AURA_X" ] && [ -n "$SCREENS" ]; then
   W_POS=""; A_POS=""; best=0
   IFS=';' read -ra LIST <<< "$SCREENS"
   for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"
-    shopt -s nocasematch; [[ "$n" == *"$WORLD_SCREEN"* ]] && W_POS="$pos"; [[ "$n" == *"$AURA_SCREEN"* ]] && A_POS="$pos"; shopt -u nocasematch; done
+    shopt -s nocasematch; [[ "$n" == *"$WORLD_SCREEN"* ]] && W_POS="$pos" && W_RECT="$x,$y,$w,$h"; [[ "$n" == *"$AURA_SCREEN"* ]] && A_POS="$pos" && A_RECT="$x,$y,$w,$h"; shopt -u nocasematch; done
   if [ -z "$W_POS" ]; then for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"; [ "$pos" = "$A_POS" ] && continue
-      if [ "$w" -ge "$h" ] && [ "$w" -gt "$best" ]; then best=$w; W_POS="$pos"; fi; done; fi
+      if [ "$w" -ge "$h" ] && [ "$w" -gt "$best" ]; then best=$w; W_POS="$pos"; W_RECT="$x,$y,$w,$h"; fi; done; fi
   if [ -z "$A_POS" ]; then for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"; [ "$pos" = "$W_POS" ] && continue
-      if [ "$h" -gt "$w" ] || [ -z "$A_POS" ]; then A_POS="$pos"; fi; done; fi
-  [ -z "$W_POS" ] && W_POS="40,40"; [ -z "$A_POS" ] && A_POS="$W_POS"   # one screen only: both on it (test)
+      if [ "$h" -gt "$w" ] || [ -z "$A_POS" ]; then A_POS="$pos"; A_RECT="$x,$y,$w,$h"; fi; done; fi
+  [ -z "$W_POS" ] && W_POS="40,40" && W_RECT="0,0,1440,900"; [ -z "$A_POS" ] && A_POS="$W_POS" && A_RECT="$W_RECT"   # one screen only: both on it (test)
   echo "Screens: ${SCREENS//;/  ·  }"
   echo "  → World at $W_POS · Aurascope at $A_POS"
 else
-  W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"
+  W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"; W_RECT="${WORLD_X:-0},0,1920,1080"; A_RECT="${AURA_X:-1920},0,1080,1920"
 fi
 SIDE=${SIDE:-$( [ "${A_POS%%,*}" -ge "${W_POS%%,*}" ] 2>/dev/null && echo left || echo right )}
 EXTRA=${EXTRA:-&cam=C615&rotate=90}   # the exhibition webcam (Logitech C615), mounted turned 90° for the portrait screen (Hayeon, 7 Dec 21:32); if it is not found, the page takes whatever camera there is
@@ -71,9 +71,55 @@ FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required --u
        --no-first-run --no-default-browser-check --hide-crash-restore-bubble --noerrdialogs
        --disable-features=Translate --overscroll-history-navigation=0)
 APP="${CHROME%/Contents/MacOS/Google Chrome}"
-open -na "$APP" --args "${FLAGS[@]}" --kiosk --window-position="$W_POS" "$URL/world.html?side=$SIDE$EXTRA"
-sleep 3
-open -na "$APP" --args "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA"
+# (7 Dec 21:36, Mac mini: kiosk windows still both opened on one display) Chrome gives a second window of the same profile to the running
+# browser, which ignores where it was asked to go. So: open both as plain app windows, then have macOS move each onto its own display
+# (Chrome's own AppleScript, by the page's address) and make it full screen there (System Events, AXFullScreen). The first time, macOS asks
+# whether Terminal (or bash) may control Chrome and "System Events" / use Accessibility: allow both. KIOSK=1 = the old way.
+if [ "${KIOSK:-0}" = 1 ]; then
+  open -na "$APP" --args "${FLAGS[@]}" --kiosk --window-position="$W_POS" "$URL/world.html?side=$SIDE$EXTRA"
+  sleep 3
+  open -na "$APP" --args "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA"
+else
+  open -na "$APP" --args "${FLAGS[@]}" --app="$URL/world.html?side=$SIDE$EXTRA" --window-position="$W_POS" --window-size=900,600
+  sleep 4
+  open -na "$APP" --args "${FLAGS[@]}" --app="$URL/aura.html?side=$SIDE$EXTRA" --window-position="$A_POS" --window-size=600,900
+  sleep 4
+  osascript - "$W_RECT" "$A_RECT" <<'OSA' || echo "Could not move the windows by themselves: allow Terminal in Privacy › Automation and Accessibility, then run again."
+on run argv
+  my place("world.html", item 1 of argv, "World")
+  delay 2
+  my place("aura.html", item 2 of argv, "Aura")
+end run
+on place(key, r, ttl)
+  set AppleScript's text item delimiters to ","
+  set p to text items of r
+  set AppleScript's text item delimiters to ""
+  set x to (item 1 of p) as integer
+  set y to (item 2 of p) as integer
+  set ww to (item 3 of p) as integer
+  set hh to (item 4 of p) as integer
+  tell application "Google Chrome"
+    repeat with win in windows
+      if (URL of active tab of win) contains key then
+        set bounds of win to {x + 60, y + 60, x + ww - 60, y + hh - 60}
+        set index of win to 1
+        activate
+        exit repeat
+      end if
+    end repeat
+  end tell
+  delay 0.8
+  tell application "System Events" to tell process "Google Chrome"
+    repeat with w2 in windows
+      if name of w2 contains ttl then
+        set value of attribute "AXFullScreen" of w2 to true
+        exit repeat
+      end if
+    end repeat
+  end tell
+end place
+OSA
+fi
 echo "Unseen Chorus running at $URL"
-echo "First run: when macOS asks whether Google Chrome may use the camera, allow it. If both windows open on one screen, see README › Exhibition."
+echo "First run: allow Google Chrome to use the camera, and allow Terminal to control Chrome / System Events (Accessibility). Then run again."
 echo "Admin: scripts/admin-mac.command"
