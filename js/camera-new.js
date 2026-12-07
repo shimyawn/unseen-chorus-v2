@@ -1242,6 +1242,7 @@ const qfCv = $('qf'), avCv = $('avf');
 // screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
 // along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
 // else js/qi-field.js (same API: setSources, setLevel, frame).
+let faceT = 0, weakT = 0, calmT = 0, emptyOn = false, leaveFast = true;
 let lastDis = 0, busyT = 0, hazeK = 0, cycT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
 const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
 const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
@@ -1269,14 +1270,23 @@ let idleM = null;
 qrReady.then(() => idleM = mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer', corner: () => idleQRCanvas() }));   // after the QR library, so its corner QR can be drawn
 function stepField(dt){
   const st = flow.state;
-  const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length; cameraEmpty = empty && seenFaces === 0 && !movedLately();
+  // (8 Dec 00:39, Hayeon: "사람이 안 감지될 때나 애매하게 감지될 때 컬러 아우라에서 카메라 또는 희끄무레로 왔다갔다 끊기더라") one decision, with
+  // hysteresis, for the colour field, the haze and the quiet-moment screen. A strong sign (a face held 0.6 s, a visit under way)
+  // ends the empty screen at once; a weak one (a body far behind, a shadow, the picture changing) only once it has lasted 1.5 s. Coming back
+  // needs 1.5 s of nothing. So a flicker never cuts it, and a real visitor still gets the camera straight away.
+  const visit = !(st === 'idle' || st === 'loop') || flow.session.length > 0 || exitFills.length > 0 || window.__idleFlash;
+  faceT = seenFaces > 0 ? faceT + dt : Math.max(0, faceT - dt * 2);
+  weakT = (seenBodies > 0 || movedLately()) ? weakT + dt : Math.max(0, weakT - dt * 1.5);
+  const strong = visit || faceT > .6, busyNow = strong || weakT > 1.5;
+  calmT = busyNow ? 0 : calmT + dt; if (busyNow) emptyOn = false; else if (calmT > 1.5) emptyOn = true;
+  const empty = emptyOn; cameraEmpty = empty; leaveFast = strong;
   if (!qiField) return;
   // (7 Dec 20:04, Hayeon: "흰색-컬러 됐다가 갑자기 뚝 끊기고 … 완전루핑 · 컬러에서 흰색 갈 때도 파티클들이 하나하나 서서히") a flicker of detection
   // (someone far behind, a shadow) no longer cuts it: it leaves only after 0.5 s of someone really there, and then orb by orb in 0.9 s
   // (still at once for a visitor). It arrives orb by orb over 3 s. The pictures inside loop on their own, each changing orb by orb.
-  fieldT = empty ? fieldT + dt : 0; busyT = empty ? 0 : busyT + dt;
-  fieldK = empty && fieldT > .6 ? Math.min(1, fieldK + dt / 3) : busyT > .5 ? Math.max(0, fieldK - dt / .9) : fieldK;
-  hazeK = empty ? Math.min(1, hazeK + dt / 1.5) : busyT > .5 ? Math.max(0, hazeK - dt / .4) : hazeK;
+  fieldT = empty ? fieldT + dt : 0; busyT = empty ? 0 : busyT + dt;   /* `empty` already carries the hysteresis above */
+  fieldK = empty ? Math.min(1, fieldK + dt / 3) : Math.max(0, fieldK - dt / (leaveFast ? .9 : 1.8));   /* orb by orb either way */
+  hazeK = empty ? Math.min(1, hazeK + dt / 1.5) : Math.max(0, hazeK - dt / (leaveFast ? .6 : 1.5));
   // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
   cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
   const cyc = ph < P_[0] ? ph / P_[0] : ph < P_[0] + P_[1] ? 1 : ph < P_[0] + P_[1] + P_[2] ? 1 - (ph - P_[0] - P_[1]) / P_[2] : 0;

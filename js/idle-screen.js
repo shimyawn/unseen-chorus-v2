@@ -114,7 +114,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
         else if (phase === 'off'){ phase = 'teaser'; teaserAt = t; teaser.play(); }
         else if (phase === 'teaser' && t - teaserAt > 1500 && !teaser.on()){ phase = 'show'; teaser.auto(false); }
         want = phase === 'show'; } }
-    if (want !== on){ on = want; wrap.style.transition = on ? (role === 'camera' ? 'opacity .3s ease' : 'opacity 2.4s ease') : 'opacity .4s ease'; wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }
+    if (want !== on){ on = want; wrap.style.transition = on ? (role === 'camera' ? 'opacity .3s ease' : 'opacity 2.4s ease') : (role === 'camera' ? 'opacity .8s ease' : 'opacity .6s ease');   /* leaving: a soft fade, not a cut (8 Dec) */ wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }
     if (t - postAt > 1000 && ch){ postAt = t; if (role === 'camera') ch.postMessage({ idle: waited }) /* what the camera wishes, not what it shows: it waits for the world's teaser */; else { const s = stemsOf(); idle.setPeople(s); ch.postMessage({ people: s, show: on }); } }
     if (role === 'camera'){   // (20:19) the Aurascope breathes: auras arrive orb by orb (4 s), stay (24 s), leave orb by orb (4 s), 9 s of the softened camera
       ct = on ? ct + dt : 0; const L = [4, 24, 4, 9], ph = ct % (L[0] + L[1] + L[2] + L[3]);
