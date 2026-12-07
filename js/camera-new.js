@@ -1115,7 +1115,7 @@ const qfCv = $('qf'), avCv = $('avf');
 // screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
 // along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
 // else js/qi-field.js (same API: setSources, setLevel, frame).
-let busyT = 0, hazeK = 0, cycT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
+let lastDis = 0, busyT = 0, hazeK = 0, cycT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
 const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
 const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
 if (CONFIG.field && qfCv){
@@ -1152,7 +1152,7 @@ function stepField(dt){
   // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
   cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
   const cyc = ph < P_[0] ? ph / P_[0] : ph < P_[0] + P_[1] ? 1 : ph < P_[0] + P_[1] + P_[2] ? 1 - (ph - P_[0] - P_[1]) / P_[2] : 0;
-  const dis = ease(fieldK) * cyc;
+  const dis = ease(fieldK) * cyc; lastDis = dis;
   qfCv.style.opacity = dis > .001 ? '1' : '0'; window.__qi = { dis, cycT, fieldK, hazeK };
   if (qiField.setDissolve) qiField.setDissolve(dis); else qfCv.style.opacity = dis.toFixed(3);
   if (fieldK > .002){ const t0 = performance.now(); qiField.setSources(fieldSources()); qiField.frame(dt); fieldMs += (performance.now() - t0 - fieldMs) * .1; }
@@ -1268,6 +1268,9 @@ function step(now, t, dt){
   // the empty room is never covered: it stays the camera, softened (blurred, a thin paper veil) so the words read and a passer-by still sees themself
   if (hazeK > .01){ g.save(); g.filter = `blur(${(9 * hazeK * u).toFixed(1)}px)`; g.drawImage(g.canvas, 0, 0); g.restore();
     g.globalAlpha = .38 * hazeK; g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  // (20:15, Hayeon: "컬러부분은 만들어놨던거 너무 좋으니까 그대로") under the colour the room is paper again, exactly as before: the colour is not mixed
+  // with the camera picture; the camera shows only in the colourless part of the loop
+  if (lastDis > .001){ g.globalAlpha = lastDis; g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   const avList = avPeople(P, ts, dt); avK = avList.length ? Math.min(1, avK + dt / 1.2) : Math.max(0, avK - dt / .9);
   const avFull = avK > .999;   // the Auravatar has taken over: the light aura underneath is not drawn at all
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
