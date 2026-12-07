@@ -204,6 +204,7 @@ import { encodePass, decodePass, decodeClothesPass, cleanPassName, newKey, passU
 import { qiConfig } from './js/qi-config.js';
 import { ROLE } from './js/roles.js';
 import { drawLinkQR } from './js/me-qr.js';
+import { COPY, tpl } from './js/copy.js';
 const $ = id => document.getElementById(id), ME = 'qi-me', OLD = 'qi-pass', LKEY = 'qi-lang', UNTIL = '2027-01-18';
 const ls = { get(k){ try { return localStorage.getItem(k); } catch (_) { return null; } }, set(k, v){ try { localStorage.setItem(k, v); } catch (_) {} }, del(k){ try { localStorage.removeItem(k); } catch (_) {} } };
 const CONTACT = 'qi@shimhayeon.com';   // placeholder until Hayeon confirms the address (docs/FLOW.md)
@@ -300,6 +301,14 @@ const EL = [['wood', '木', { en: 'Wood', ko: '나무', zh: '木', cn: '木' }, 
 const HSL = { wood: [146, 60, 58], fire: [10, 90, 66], earth: [40, 82, 62], metal: [214, 22, 76], water: [208, 78, 60] }, STEMS = [...SAJU.STEMS], elOf = s => SAJU.stemEl(s), ELI = e => EL.findIndex(x => x[0] === e);
 const NOUNS = { en: ['a quiet lamp', 'first frost', 'a river at noon', 'the last bus', 'a paper kite', 'warm bread', 'a blue door', 'slow thunder', 'the long way', 'a small bell'], ko: ['조용한 등불', '첫서리', '한낮의 강', '마지막 버스', '종이 연', '따뜻한 빵', '파란 문', '느린 천둥', '돌아가는 길', '작은 종'], zh: ['安靜的燈', '初霜', '正午的河', '尾班車', '紙風箏', '暖麵包', '藍色的門', '慢雷', '遠路', '小鈴'], cn: ['安静的灯', '初霜', '正午的河', '末班车', '纸风筝', '暖面包', '蓝色的门', '慢雷', '远路', '小铃'] };
 const CN_TERM = { 驚蟄: '惊蛰', 穀雨: '谷雨', 小滿: '小满', 芒種: '芒种', 處暑: '处暑' };
+// 7 Dec: lines rewritten in the copy sheet (js/copy.js, docs/COPY.md) win over the drafts above
+(function applyCopy(){ const argsOf = f => (String(f).match(/^\(?([^)=]*?)\)?\s*=>/) || [, ''])[1].split(',').map(x => x.trim()).filter(Boolean);
+  const put = (obj, k, v, lang) => { const o = obj[k]; obj[k] = typeof o === 'function' ? tpl(v, argsOf(o)) : Array.isArray(o) ? String(v).split(k === 'hero' ? ' / ' : ' · ').map(x => x.trim()) : v; };
+  for (const [key, langs] of Object.entries(COPY)) for (const [lang, v] of Object.entries(langs)){ if (v == null || v === '') continue; const [ns, a, b] = key.split('.');
+    if (ns === 'me' && T[lang]){ if (a === 'rel') put(T[lang].rel, b, v, lang); else if (a in T[lang]) put(T[lang], a, v, lang); }
+    else if (ns === 'name' && SP[lang]) SP[lang][a] = v;
+    else if (ns === 'words' && WORDS[lang]) WORDS[lang][a] = String(v).split(' · ').map(x => x.trim());
+    else if (ns === 'noun' && NOUNS[lang]) NOUNS[lang][(+a) - 1] = v; } })();
 let lang = ls.get(LKEY) || (/^ko/i.test(navigator.language) ? 'ko' : /^zh-(cn|sg|hans)/i.test(navigator.language) ? 'cn' : /^zh/i.test(navigator.language) ? 'zh' : 'en'), anim = null, screen = 's0', addMode = false;
 const t = k => T[lang][k], ZH = () => lang === 'zh' || lang === 'cn', TAG = () => lang === 'zh' ? 'zh-Hant' : lang === 'cn' ? 'zh-Hans' : lang;
 const decodeAny = p => decodePass(p) || decodeClothesPass(p);
