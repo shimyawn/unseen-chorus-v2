@@ -344,7 +344,8 @@ const setLights = (a, b, el) => { document.documentElement.style.setProperty('--
 let stg = null, crowdFx = null, waitFx = null;   // the canvases that move (js/me-stage.js)
 const stopFx = () => { for (const f of [stg, crowdFx, waitFx]) if (f) f.stop(); stg = crowdFx = waitFx = null; };
 const pupilsOf = P => P && P.chart ? ['year', 'month', 'day'].map(k => PUPIL[elOf(P.chart.pillars[k][0])]) : null;
-const qrOpts = P => ({ ink: P ? INK[elOf(P.stem)] : '#141824', pupils: pupilsOf(P) });
+const FEED = { wood: 'water', fire: 'wood', earth: 'fire', metal: 'earth', water: 'metal' };   // 相生: the element that feeds this one
+const qrOpts = P => ({ ink: P ? INK[elOf(P.stem)] : '#141824', ink2: P ? INK[FEED[elOf(P.stem)]] : null, pupils: pupilsOf(P), orb: true });
 
 // ── BEFORE / my aura ──
 function renderAura(relang = false){ if (!view) return; const P = decodeAny(view.pass); if (!P) return; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];

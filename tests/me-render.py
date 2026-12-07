@@ -3,7 +3,7 @@
    python3 tests/me-mock-cloud.py 8095 &  python3 tests/me-render.py 8095 /tmp/me-renders
 Checks: the QR is fully inside the first screen of the result (390×844), it decodes to page#pass~key, no sideways scroll,
 the key never appears as text, an old 'qi-pass' gets a key, every data-t label has text in every language."""
-import sys, json, asyncio, os, urllib.request
+import sys, json, asyncio, os, re, urllib.request
 from playwright.async_api import async_playwright
 PORT, OUT = sys.argv[1], sys.argv[2]; os.makedirs(OUT, exist_ok=True)
 BASE = f'http://127.0.0.1:{PORT}'; JSQR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'vendor', 'jsqr.js')
@@ -120,12 +120,16 @@ async def main():
         b2 = await pw.chromium.launch(args=['--host-resolver-rules=MAP qi.example 127.0.0.1'])
         ctx = await b2.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2); p = await ctx.new_page(); asked = []
         p.on('request', lambda r: '/cloud/' in r.url and asked.append(r.url))
+        real = re.search(r"cloud: '([^']*)'", open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'qi-config.js')).read()).group(1)
+        to_real = []; p.on('request', lambda r: real and r.url.startswith(real) and to_real.append(r.url))
         await ctx.add_init_script("localStorage.setItem('qi-me', JSON.stringify({ pass: 'QI1-7773043-310320200512-Jun', key: 'PublicHostKEY123456789', made: 1 }))")
         await p.goto(f'http://qi.example:{PORT}/me.html?cloud=http://127.0.0.1:{PORT}/cloud'); await p.wait_for_timeout(2000)
         await p.click('#tabs button[data-go="s6"]'); await p.wait_for_timeout(400); await p.screenshot(path=f'{OUT}/public_nocloud.png')
         st = await p.evaluate('window.__me.state()')
         if asked: bad(f'public host: record requested {asked[:1]}')
-        if st['recState'] != 'nocloud': bad(f'public host: state {st["recState"]}')
+        # 7 Dec: with the Worker address in the code, a public page asks that address only (never a ?cloud= link)
+        if not real and st['recState'] != 'nocloud': bad(f'public host: state {st["recState"]}')
+        if real and not to_real: bad('public host: the configured record service was not asked')
         await ctx.close(); await b2.close()
         # a clothes link shows the kept note; a deletion made here is remembered after a reload
         ctx = await b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2); p = await ctx.new_page()

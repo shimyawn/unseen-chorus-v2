@@ -11,7 +11,10 @@ const PRIVATE = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.1
 export function qiConfig({ phone = false } = {}){
   if (phone){ const cloud = String(QI_DEFAULTS.cloud || '').replace(/\/+$/, '');
     // null = no safe record service from here: the page must not ask for the record at all
-    return { page: QI_DEFAULTS.page, cloud: cloud && /^https:\/\//.test(cloud) ? cloud : (PRIVATE.test(location.hostname) ? '' : null) }; }
+    // 7 Dec: a page served by the exhibition computer itself (tests, a phone on the venue network) reads that computer ('' = its
+    // stand-in); visitors open the hosted page, which reads the record service.
+    if (PRIVATE.test(location.hostname)) return { page: QI_DEFAULTS.page, cloud: '' };
+    return { page: QI_DEFAULTS.page, cloud: cloud && /^https:\/\//.test(cloud) ? cloud : null }; }
   const q = new URLSearchParams(location.search); let saved = {};
   try { saved = JSON.parse(localStorage.getItem('qi-config') || '{}') || {}; } catch (_) {}
   const pick = k => q.get(k) ?? saved[k] ?? QI_DEFAULTS[k];
