@@ -93,7 +93,7 @@ await test('#3 #10 the hourly sweep deletes unclaimed holds; after the last day 
   await put(e, `/r/${KEY}/photo`, JPEG, 'image/jpeg', hold); await put(e, `/r/${K2}`, '{"stem":"甲"}', 'application/json');
   assert.equal(await sweep(e), 0);
   e.REC.age('h/', 45); assert.equal(await sweep(e), 1);
-  assert.deepEqual([...e.REC.m.keys()].map(k => k[0]), ['r']);
+  assert.deepEqual([...e.REC.m.keys()].map(k => k[0]).sort(), ['k', 'r']);   // K2's record and its mark; the expired hold left nothing
   await call(e, 'DELETE', `/r/${K2}`); await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json');
   const after = env({ QI_UNTIL: '2000-01-01' }); after.REC = e.REC;
   assert.ok(await sweep(after) >= 2); assert.equal(e.REC.m.size, 0);
@@ -231,3 +231,15 @@ await test('/deleted: only with the token, and it lists 12 hex of each deleted h
 });
 
 console.log(`${passed} passed`);
+
+// 7 Dec: guessing addresses must not list the bucket (list calls are R2's dearer operations)
+{
+  const e = env(); let lists = 0; const orig = e.REC.list.bind(e.REC); e.REC.list = (...a) => { lists++; return orig(...a); };
+  for (let i = 0; i < 20; i++) {
+    const k = Array.from({ length: 22 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[Math.random() * 64 | 0]).join('');
+    const r = await worker.fetch(new Request(`https://x/r/${k}`, { headers: { 'CF-Connecting-IP': '9.9.9.' + i } }), e);
+    assert.equal(r.status, 404);
+  }
+  assert.equal(lists, 0, 'guessing listed the bucket');
+  console.log('  ok  guessing addresses answers 404 with one HEAD each, never a bucket list');
+}

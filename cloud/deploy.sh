@@ -13,18 +13,21 @@ npx --yes wrangler@4 whoami 2>/dev/null | grep -q "You are logged in" || npx --y
 
 say "2/6  the private bucket qi-record"
 if npx --yes wrangler@4 r2 bucket list 2>/dev/null | grep -qw "qi-record"; then echo "  already there"
-else npx --yes wrangler@4 r2 bucket create qi-record; fi
+else npx --yes wrangler@4 r2 bucket create qi-record --location apac; fi   # near the visitors (Hong Kong)
 # the bucket forgets by itself 31 days after each upload (README step 4)
 npx --yes wrangler@4 r2 bucket lifecycle add qi-record "after the show" --expire-days 31 </dev/null 2>/dev/null || echo "  (add the 31-day lifecycle rule in the dashboard: README step 4)"
 
-say "3/6  a new write token (only the exhibition computer knows it)"
-TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
-printf '%s' "$TOKEN" | npx --yes wrangler@4 secret put QI_CLOUD_TOKEN >/dev/null
-
-say "4/6  deploy"
+say "3/6  deploy"
 OUT=$(npx --yes wrangler@4 deploy 2>&1 | tee /dev/stderr)
 URL=$(printf '%s' "$OUT" | grep -Eo 'https://qi-record\.[a-z0-9-]+\.workers\.dev' | head -1)
 [ -n "$URL" ] || { echo "Could not read the Worker's address above. Copy it by hand into js/qi-config.js (cloud: '…')."; exit 1; }
+
+say "4/6  a new write token (only the exhibition computer knows it; never printed)"
+TOKEN=$(python3 -c "import secrets; print(secrets.token_urlsafe(32))")
+printf '%s' "$TOKEN" | npx --yes wrangler@4 secret put QI_CLOUD_TOKEN >/dev/null
+( umask 077; printf 'QI_CLOUD_URL=%s\nQI_CLOUD_TOKEN=%s\n' "$URL" "$TOKEN" > "$HOME/.qi-cloud.env" )
+echo "  saved to ~/.qi-cloud.env (this user only); scripts/start-mac.command reads it"
+sleep 5   # a new secret takes a few seconds to reach every Cloudflare location
 
 say "5/6  check it answers"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/r/AAAAAAAAAAAAAAAAAAAAAA")
@@ -38,9 +41,8 @@ grep -n "QI_DEFAULTS" ../js/qi-config.js | head -1
 
 cat <<EOF
 
-Done. Two things left:
-  • The exhibition Mac's start script needs these two lines (keep the token in your password manager, never in git):
-      export QI_CLOUD_URL=$URL
-      export QI_CLOUD_TOKEN=$TOKEN
+Done.
+  • ~/.qi-cloud.env holds the address and the token; scripts/start-mac.command reads it. If the exhibition runs on another
+    Mac, copy that file to the same place there (AirDrop / USB — never through git or chat).
   • Commit js/qi-config.js and push (or tell Claude the address and it will).
 EOF

@@ -11,6 +11,8 @@ WORLD_X=${WORLD_X:-1920}
 AURA_X=${AURA_X:-0}
 SIDE=${SIDE:-right}
 EXTRA=${EXTRA:-}
+# the record service (cloud/deploy.sh writes this file, readable by this user only; it is never in git)
+[ -f "$HOME/.qi-cloud.env" ] && . "$HOME/.qi-cloud.env" && export QI_CLOUD_URL QI_CLOUD_TOKEN
 PROFILE="$HOME/.unseen-chorus-profile"      # keeps residents (IndexedDB) and settings between days
 URL="http://127.0.0.1:$PORT"
 

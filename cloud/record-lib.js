@@ -113,17 +113,25 @@ export async function claim(env, h, mins, now = Date.now()) {
     const bytes = new Uint8Array(await new Response(got.body).arrayBuffer()), live = (o.key.endsWith('.jpg') ? 'p/' : 'r/') + o.key.slice(2);
     await env.REC.put(live, bytes, { httpMetadata: got.httpMetadata, customMetadata: got.customMetadata }); await env.REC.delete(o.key);
   }
+  await dropMarkerIfEmpty(env, h);
+}
+
+/** k/<hash> marks a written key (cloud/worker.js); once nothing of that key is left, the mark goes too */
+export async function dropMarkerIfEmpty(env, h) {
+  for (const p of ['r/', 'p/', 'h/']) if ((await env.REC.list({ prefix: `${p}${h}/`, limit: 1 })).objects.length) return false;
+  await env.REC.delete(`k/${h}`); return true;
 }
 
 /** hourly (wrangler.toml [triggers]): unclaimed holds older than the hold time go; after the last day, everything goes */
 export async function sweep(env, now = Date.now()) {
   const until = isDate(env.QI_UNTIL) ? env.QI_UNTIL : DEFAULT_UNTIL, all = today(now) > until, mins = holdMin(env); let removed = 0;
-  for (const prefix of all ? ['p/', 'r/', 'h/', 't/'] : ['h/']) {
+  for (const prefix of all ? ['p/', 'r/', 'h/', 't/', 'k/'] : ['h/']) {
     let cursor;
     do {
       const page = await env.REC.list({ prefix, cursor }); cursor = page.truncated ? page.cursor : undefined;
       const old = page.objects.filter(o => all || now - uploadedMs(o) > mins * 60_000).map(o => o.key);
       if (old.length) { await env.REC.delete(old); removed += old.length; }
+      if (!all) for (const h of new Set(old.map(k => k.split('/')[1]))) await dropMarkerIfEmpty(env, h);
     } while (cursor);
   }
   return removed;
