@@ -74,3 +74,16 @@ docs and code comments in English, replies to Hayeon in Korean.
 - On the Aurascope, standing still no longer starts a reading by default (?still=1 brings it back): visitors without a birthday now
   only wear a face-based aura on the camera screen; the always-on corner QR on the camera's idle screen opens me.html for the birthday.
   So this path is rarer, but keep it right for ?still=1 and for old records.
+
+## 8 Dec — phone page flow and server management (this session)
+- **No-birthday visit (the 21:44 request) is done:** a QI0 link opens on *My visit* — *Looking for your photo…*, then the photo,
+  or *Your photo is on its way* with the 30-minute note while a held upload or the queue catches up. No *My QR* tab, no QR block.
+- **States:** loading; a record whose photo is still coming (a frame that breathes); offline or service errors keep photos already
+  read with a quiet line; fetches time out after 15 s; only a visit this phone has not shown opens *My visit* by itself (`seen` in
+  `qi-me`), so a repeat visitor opens on the QR; Delete gives a birthday QR a fresh key (the old one is tombstoned) and a later
+  visit clears *Deleted*; a second QR opened in the same tab reloads; the small QR opens the big one; *My visit* always leads on.
+- **Server:** `/api/health` + `scripts/qi-status.py`; background threads survive any error; log lines when the service drops and
+  returns; me.html's scripts and fonts added to `PHONE_FILES` (the page served by the exhibition computer was broken on phones).
+- **Worker:** `/health`, 503 JSON with CORS on failures, cheap rate-limited Deletes of unknown keys — **needs `cd cloud && npx
+  wrangler deploy`** (cloud/README.md *Updating the Worker*).
+- Tests: `tests/me-states.py` (with `tests/me-mock-cloud.py`), new cases in `tests/cloud_test.py`, `tests/worker.test.mjs`, `tests/serve_test.py`.

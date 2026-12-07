@@ -83,7 +83,20 @@ Free tier (Dec 2026, check the Cloudflare pricing page): Workers 100,000 request
 10 million reads a month, and no charge for downloads. A visitor is two writes and a few dozen reads; a photo is about 150 KB.
 2,000 visitors ≈ 300 MB. You will not leave the free tier.
 
+## Updating the Worker (8 Dec)
+`cloud/worker.js` changed on 8 Dec: `GET /health` (for `scripts/qi-status.py`), a failure inside the Worker answers `503` in JSON
+with the page's CORS header (the phone says *trying again*, the exhibition computer keeps the upload and retries), and a Delete of a
+key that was never written costs one HEAD and counts toward the address's limit. Nothing the page or serve.py sends changes.
+Put it live from this folder, on Hayeon's Mac (already logged in to Cloudflare):
+
+    cd cloud && npx wrangler deploy
+
+Then `curl -s https://qi-record.shimyeon.workers.dev/health` → `{"ok":true,…,"writable":true}`. `writable:false` means the
+secret is missing: `npx wrangler secret put QI_CLOUD_TOKEN` (the same value as in `~/.qi-cloud.env`).
+Until it is deployed everything works as before; the status command then shows the service as reached with *404* on /health.
+
 ## During the show
+- `python3 scripts/qi-status.py 8000` (or `--watch`) prints the whole state in plain words; docs/OPERATIONS-NEW.md *On site*.
 - `admin.html` → *CLOUD RECORD* shows how many are waiting to be sent and the last problem. When the venue's internet drops,
   records wait on the exhibition computer (`data/cloud-queue/`) and go out by themselves when it is back.
 - **To stop everything at once:** untick *Send each visitor's photo and record* in admin.html. Nothing more is sent and whatever

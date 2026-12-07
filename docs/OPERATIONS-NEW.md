@@ -1,10 +1,57 @@
 # Running CLOSER (Version NEW) on an exhibition day
 
+## On site — the record and the phones (runbook, 8 Dec)
+
+**Start.** `scripts/start-mac.command` (it reads `~/.qi-cloud.env` and restarts the server if it ever stops; port 8000).
+The server log is `/tmp/unseen-chorus-server.log`.
+
+**Check, every morning and whenever in doubt.** In Terminal, from the repo folder:
+
+    python3 scripts/qi-status.py 8000          # one look        ·   add --watch to repeat every 30 s
+
+| It says | Meaning | Do |
+|---|---|---|
+| `record service : OK — sending` and `all well.` | records reach the cloud | nothing |
+| `OK — sending what is queued` | a few items on their way | nothing; it empties within a minute |
+| `NOT REACHED — records wait in the queue` | the venue's internet is down, or Cloudflare is | see *Wi-Fi drops* |
+| `REFUSED — check the address and token` | `~/.qi-cloud.env` is wrong or missing on this Mac | copy the file from Hayeon's Mac (AirDrop/USB), restart with start-mac.command |
+| `kept on this computer (no record service set)` | the env file was not read: nothing goes to phones off the venue Wi-Fi | restart with start-mac.command, not `python3 scripts/serve.py` |
+| `SWITCHED OFF` | admin.html → CLOUD RECORD is unticked | tick it again if that was not on purpose |
+| `record folder … NOT WRITABLE` or `< 2 GB free` | the record cannot be written / photos stop being kept | free disk space, or restart with `UC_DATA=<another folder>` |
+| `The server on port 8000 does not answer` | the server is not running | run start-mac.command again |
+
+Exit code: 0 all well, 1 needs a person, 2 not running. The command never prints a key, a token or visitor data.
+`refused: {'410': n}` (a visitor had deleted it) and `{'409': n}` (an old visit not rewritten) are normal.
+
+**If the Wi-Fi drops.** Nothing to do: the screens, the reading and the photo do not need the internet. Photos and records
+wait on this computer in `data/cloud-queue/` (a restart keeps them) and go out by themselves, oldest first, when the internet is back
+(retries from 2 s up to every 5 min). The server log says *cannot be reached* when it drops and *reachable again* when it returns.
+Visitors' phones show *Your photo is on its way* or *You are offline* and fill in by themselves when both ends are back online.
+One limit: a visitor **without their own QR** (read from their clothes) has 30 minutes from when the photo **reaches the cloud** to
+open it — so a long outage does not cost them their photo, as long as they keep the page open or open it again later that day.
+To speed things up after a long outage: `python3 scripts/qi-status.py 8000 --watch` until `queue : 0 waiting`.
+
+**Verify that records arrive (once a day, ~2 min).**
+1. On your own phone, **on mobile data** (not the venue Wi-Fi), open the hosted page and make a pass, or use a test birthday.
+2. Show its QR to the Aurascope; let it take the photo.
+3. `qi-status.py` → `sent` goes up by 2 (record + photo), `queue : 0`.
+4. The phone opens *My visit* with the photo within a few seconds.
+5. Press *Delete my photos and record*: the phone says *Deleted*; within ~10 min `deletions` in qi-status goes up by one.
+Automated, against the real service (a throwaway key it deletes): `set -a; . ~/.qi-cloud.env; set +a; python3 tests/cloud-live.py`.
+
+**The phone page.** `me.html` is hosted on GitHub Pages and reads the record service directly, so it works anywhere with internet.
+States a visitor can see: *Looking for your photo…* → the photo (or *on its way*), *You are offline* (photos already seen stay),
+*Unable to reach your record right now. Retrying…* (the service did not answer; it retries by itself), *Deleted*, and after
+18 Jan 2027 *deleted after the show, as promised*. A visitor read from their clothes opens straight on their photo, with no QR to keep.
+
+**After Delete.** The service refuses anything later sent for that key (a tombstone). A birthday visitor's phone then makes a fresh
+key, so showing *My QR* again starts a new record; a printed or screenshotted old QR will not get new photos.
+
 ## Before the doors open
 1. Start everything: `scripts/start-mac.command` (or `start-windows.bat`). It is the same as in Version B: one server, both windows in kiosk mode, in one Chrome profile.
 2. Check the camera screen: someone steps in, gets *Come closer*, and the face stays clear.
 3. Check the world: the grey crowd walks, and the line crosses the wall.
-4. Check a phone on the gallery Wi-Fi: scan a QR. The phone page shows the name, photo, avatar and reading.
+4. `python3 scripts/qi-status.py 8000` says *all well* (see *On site* above). Then one real visit with a phone (step *Verify* above).
 5. Sound: press **S** once in the world window and press a key in the camera window. Browsers only start sound after a key press. Set the volume in admin.html (*Sound, both screens*).
 6. First day only: run the benchmark (below).
 

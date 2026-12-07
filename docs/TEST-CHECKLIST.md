@@ -114,6 +114,16 @@ A는 가상 테스트에서 나온 고칠 거리, B는 실물과 현장에서만
 - [ ] 두 번째 사본(UC_BACKUP_DIR), 운영 키 R이 백업을 지우지 않는지
 - [ ] 폰 "Forget me" 버튼이 폰의 패스를 지우는지, 사진 삭제가 기록에서도 지우는지(네트워크가 될 때)
 
+### 8b. 폰 페이지와 기록 서버 (8 Dec — 자동 테스트: `tests/me-states.py`, 현장에서만 볼 수 있는 것)
+- [ ] `python3 scripts/qi-status.py 8000` → *all well* (docs/OPERATIONS-NEW.md *On site*)
+- [ ] 생일 QR: iPhone Safari와 Android Chrome 각 1대, **모바일 데이터로** — 촬영 뒤 몇 초 안에 *My visit*에 사진
+- [ ] 생일 없이(옷 읽기, 화면의 QR 스캔): 페이지가 바로 *Looking for your photo…* → 사진으로 열리는지, QR 저장 화면이 없는지
+- [ ] 두 사람 같이: 각자 폰에 둘이 함께 찍힌 사진, *Read with …* 문장
+- [ ] 다음 날 같은 폰으로 다시 열면 QR이 먼저 나오는지(어제 사진이 아니라)
+- [ ] 촬영 중 Wi-Fi 끄기 → qi-status *NOT REACHED*, queue 1 이상 → 켜기 → queue 0, 폰에 사진
+- [ ] Delete → 폰 *Deleted*, 10분 안에 qi-status `deletions` +1; 그 폰의 *My QR*로 다시 촬영하면 새 사진이 오는지
+- [ ] 작은 화면(iPhone SE), 가로 모드 노치, 글자 크기 키운 설정에서 가로 스크롤 없는지
+
 ### 9. 장시간 운영
 - [ ] 8시간 연속: fps, 메모리, Mac 발열, 웹캠 끊김
 - [ ] 하루 시작과 종료 순서, 문제가 났을 때 새로고침·재시작 방법
