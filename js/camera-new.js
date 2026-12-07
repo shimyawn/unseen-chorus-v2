@@ -877,7 +877,7 @@ function snapshot(aura = false){   // a 4:5 crop of the screen around the faces,
   snapCv.width = 640; snapCv.height = 800; const s = snapCv.getContext('2d'); if (CONFIG.grade) s.filter = GRADE; s.drawImage(cv, x, y, w, h, 0, 0, 640, 800); s.filter = 'none';
   if (!aura) snapAt = nowSec(); snapHasAura = aura; }
 function polaroid(cx, cy, w, a, rot, label, dev = 1){
-  if (a <= 0 || !snapCv.width) return; const ih = w * 1.25, pad = w * .05, bot = w * .2, fw = w + pad * 2, fh = ih + pad + bot; { const R2 = Math.hypot(fw, fh) / 2 + 20 * u; qrRects.push([cx - R2, cy - R2, cx + R2, cy + R2]); }
+  if (a <= 0 || !snapCv.width) return; const ih = w * 1.25, pad = w * .05, bot = w * .2, fw = w + pad * 2, fh = ih + pad + bot; qrRects.push([cx - fw * .56, cy - fh * .56, cx + fw * .56, cy + fh * .56]);
   g.save(); g.globalAlpha = a; g.translate(cx, cy); g.rotate(rot); g.shadowColor = 'rgba(20,24,36,.32)'; g.shadowBlur = 40 * u; g.shadowOffsetY = 14 * u;
   g.fillStyle = '#fbfaf6'; g.fillRect(-fw / 2, -fh / 2, fw, fh); g.shadowColor = 'transparent';
   g.drawImage(snapCv, -w / 2, -fh / 2 + pad, w, ih);
@@ -1149,7 +1149,7 @@ const avPhase = st => !!avFx && (st === 'card' || st === 'walk');
 // 7 Dec 12:53 (Hayeon): colour = 丹靑 / 오방색 pigments — clean deep red, cobalt, deep green, earth yellow, ink, peony pink accents;
 // "진하되 형광은 아닌 세련된" (deep, never fluorescent), never whitish. Per stem: [core, second].
 const PIGMENT = { '甲': [[152, 62, 28], [140, 46, 40]], '乙': [[118, 44, 34], [92, 48, 40]], '丙': [[356, 72, 44], [10, 74, 50]], '丁': [[12, 70, 48], [340, 56, 56]],
-  '戊': [[38, 72, 42], [28, 58, 34]], '己': [[44, 68, 50], [22, 48, 44]], '庚': [[228, 46, 26], [212, 40, 40]], '辛': [[338, 56, 50], [228, 40, 30]],
+  '戊': [[38, 72, 42], [28, 58, 34]], '己': [[44, 68, 50], [22, 48, 44]], '庚': [[232, 58, 30], [214, 48, 42]], '辛': [[338, 56, 50], [228, 40, 30]],
   '壬': [[222, 72, 34], [230, 58, 20]], '癸': [[204, 58, 40], [222, 40, 28]] };
 const GEN = { '甲': '壬', '乙': '癸', '丙': '甲', '丁': '乙', '戊': '丙', '己': '丁', '庚': '戊', '辛': '己', '壬': '庚', '癸': '辛' };   // the stem that feeds this one (相生)
 function avColors(r){ if (r.avCol) return r.avCol; const me = PIGMENT[r.stem], ch = r.chart;   // [core, core 2, ring, edge]: the body and the heart of the orb are the self; the ring is what feeds or keeps it

@@ -100,7 +100,7 @@ ${HASH}
 void main(){
   vec2 px = vec2(gl_FragCoord.x, uHd - gl_FragCoord.y);   // device px, y down
   float hole = 1.0; for (int i = 0; i < 3; i++){ vec4 R = uHole[i]; if (R.z <= R.x) continue; vec2 q = max(vec2(R.x, R.y) - px, px - vec2(R.z, R.w)); float sd = max(q.x, q.y);
-    hole = min(hole, smoothstep(0.0, 28.0, sd)); }   // soft edges: the orb fades around the QR and the photo instead of stopping at a line
+    hole = min(hole, smoothstep(0.0, 64.0, sd)); }   // soft edges: the orb fades around the QR and the photo instead of stopping at a line
   if (hole <= 0.0){ o = vec4(0.0); return; }
   ivec2 c0 = ivec2(floor(px / uC)); vec4 acc = vec4(0.0);
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
