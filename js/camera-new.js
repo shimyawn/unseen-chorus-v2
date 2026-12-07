@@ -16,7 +16,7 @@ import { readQR } from './pass-reader.js';
 import { createChannel, enterMessage } from './channel.js';
 import { loadSettings } from './settings.js';
 import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
-import { STEM, STEM_ORDER, relation } from './elements.js';
+import { STEM, STEM_ORDER, ELEMENT_ORDER, relation } from './elements.js';
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nextDayNumber, readingReason } from './traits.js';
 import { newNameCode, followNames, phoneAddress, tellPhone, recordVisit, cleanName } from './names.js';
 import { BirthPad, padAction } from './keypad.js';
@@ -30,7 +30,7 @@ import { questOf, fateLine } from './quest.js';
 import { chemistryOf } from './chemistry.js';
 import { identityOf } from './poems.js';
 import { figureOf, drawBody } from './figure.js';
-import { mountIdle } from './idle-screen.js';
+import { mountIdle, IDLE_HSL } from './idle-screen.js';
 import { createQiField } from './qi-field.js';   // 7 Dec: the empty screen's ground (or js/aura-ink.js when it is there, see fieldSources)
 import { createAuravatarFX } from './camera-avatar.js';   // 7 Dec: the Auravatar of fine dots after the photo
 import { drawElementFace } from './camera-face.js';
@@ -66,6 +66,7 @@ const CONFIG = {
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   field: q.get('field') !== '0',           // 7 Dec: the field of qi on the empty idle screen (js/qi-field.js); ?field=0 turns it off
   avatarFx: q.get('avatarfx') !== '0',     // 7 Dec: after the photo the visitor becomes a figure of dots (js/camera-avatar.js); ?avatarfx=0 = the hopping Auravatar as before
+  avatarMode: q.get('avatar') === 'dots' ? 'dots' : 'thermal',   // (7 Dec 21:09) the Auravatar as a heat-gradient aura in the idle screen's colours; ?avatar=dots = the fine dots
   avatarFace: q.get('avatarface') === '1', // (15:06, Hayeon: it read as a circle stuck on the face) off: the head is dots like the rest of the body; ?avatarface=1 = the element face on the head
   avatarGhost: clamp(q.has('ghost') ? +q.get('ghost') : .06, 0, 1),   // how much of the camera picture stays under the Auravatar
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
@@ -315,7 +316,25 @@ function seatPass(Q, sx, ts, text){ const P = Q.P, cands = seenNow(); if (!cands
   rr.byPass = true; rr.byClothes = !P.chart; rr.pass = Q.pass; rr.key = Q.key || newKey(); rr.vid = String(Date.now()); rr.showQR = !Q.key;   // an old pass without a key gets one here, and its QR at the end
   rr.layers = makeLayers(P.chart, rr.stem, e.id * 31 + (P.chart ? P.chart.term.i * 7 : 3) + 11); if (P.chart) snd(A => A.UI.date(P.chart)); passFx.used.set(text, ts); passFx.pending = null; passFx.lastName = e.name; passFx.seenAt = ts; nameBuf = ''; pad.clear(); return true; }
 // standing still (2 Dec): seat a visitor with no QR; their stem comes from the colour of their clothes, and they get their QR at the end
-function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id), stem = override || (p.reading && p.reading.stem) || null; if (!c || !stem) return false;
+// (7 Dec 21:09, Hayeon: "생일 안 넣고 아우라 감지할 때 … 사람 얼굴 특징에 따라서 바뀌게 — 배경색이나 옷색이 다들 비슷해도 각각 다르게") with no birthday
+// the spirit comes half from the clothes (as before) and half from the proportions of the face, read as in 觀相's five face shapes:
+// a long, narrow face leans 木, a long face with a small frame 火, a broad, solid one 土, a wide, short one 金, a small, round one 水.
+// Three ratios from the pose points only (ears ↔ eyes, nose drop ↔ eyes, shoulders ↔ ears) — never skin, never an image; kept in memory
+// for this visit and gone after. They are scored against the visitors seen so far today, so the five stay spread in any crowd.
+const FACE_POP = { m: [2.1, .55, 2.3], v: [.0625, .0225, .1225] };
+function faceFeat(p){ const k = p.kp; if (!k) return; const V = n => k[n] && k[n].v >= .5 ? [k[n].x * vision.fw, k[n].y * vision.fh] : null;
+  const le = V('leye'), re = V('reye'), la = V('lear'), ra = V('rear'), no = V('nose'), ls = V('lsh'), rs = V('rsh'); if (!(le && re && la && ra && no && ls && rs)) return;
+  const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), de = D(le, re), dear = D(la, ra); if (de < 3 || dear < 3) return;
+  const f = [dear / de, (no[1] - (le[1] + re[1]) / 2) / de, D(ls, rs) / dear];
+  if (!p.faceF){ p.faceF = f; p.faceN = 1; return; } const a = Math.max(.05, 1 / (++p.faceN)); for (let i = 0; i < 3; i++) p.faceF[i] += (f[i] - p.faceF[i]) * a; }
+function faceStem(p){ const r = p.reading; if (!r) return null; if (!p.faceF || p.faceN < 8) return r.stem;
+  const z = p.faceF.map((x, i) => (x - FACE_POP.m[i]) / Math.sqrt(FACE_POP.v[i]));
+  for (let i = 0; i < 3; i++){ const d = p.faceF[i] - FACE_POP.m[i]; FACE_POP.m[i] += d * .08; FACE_POP.v[i] = Math.max(.002, FACE_POP.v[i] + (d * d - FACE_POP.v[i]) * .08); }   // today's visitors
+  const [za, zb, zc] = z, sc = [zb - za, zb - zc, za + .8 * zc, za - zb, -za - zb].map(x => Math.exp(1.2 * x)), st = sc.reduce((a, b) => a + b, 0);
+  const cloth = ELEMENT_ORDER.map(el => { const q = (r.ratio || []).find(x => x[0] === el); return q ? q[1] : 0; });
+  const mix = ELEMENT_ORDER.map((_, i) => .5 * cloth[i] + .5 * sc[i] / st); let top = 0; for (let i = 1; i < 5; i++) if (mix[i] > mix[top]) top = i;
+  const yin = ELEMENT_ORDER[top] === r.element ? r.yin : zc < 0; return STEM_ORDER[top * 2 + (yin ? 1 : 0)]; }
+function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id), stem = override || faceStem(p) || null; if (!c || !stem) return false;
   const e = flow.pass(ts, c, null, '', stem, true); if (!e) return false; const rr = rec(e.id); rr.chart = null; rr.stem = stem; rr.born = false; rr.code = rr.code || newNameCode();
   rr.byStill = true; rr.byClothes = true; rr.key = newKey(); rr.vid = String(Date.now()); rr.showQR = true; rr.pass = null; rr.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); return true; }
 const isOpen = () => { const st = flow.state; return st === 'idle' || st === 'loop' || st === 'choose' || (st === 'reading' && flow.passMode && flow.session.length < 2); };
@@ -809,7 +828,7 @@ function drawBlessWords(){ const st = flow.state; if (!flow.passMode) return; co
   if (st === 'bloom'){ const k = clamp(flow.t / .8) * clamp((flow.C.bloom - flow.t) / .6 + .4); mono(g, ss.length > 1 ? 'YOUR AURAS ARE COMING' : 'YOUR AURA IS COMING', x + 4 * u, Y(1600), 24 * u, .9 * k); return; }
   if (st === 'count'){ voice(g, ss.length > 1 ? 'One photo, together.' : 'Let’s keep this moment — one photo.', x, Y(1490), 52 * u, ease(flow.t / .5)); return; }
   if (st !== 'bless') return; const cur = blessFx.steps[blessFx.i]; if (!cur) return;
-  const r0 = ss[0], label = ss.length > 1 ? 'TWO AURAS · LEFT AND RIGHT' : r0.chart ? `READ FROM YOUR BIRTHDAY · ${r0.stem}${ELHZ[EL(r0.stem)]} · BORN IN ${seasonOfTerm(r0.chart.term.i).toUpperCase()}` : `READ FROM THE COLOURS YOU WEAR · ${r0.stem}${ELHZ[EL(r0.stem)]}`;
+  const r0 = ss[0], label = ss.length > 1 ? 'TWO AURAS · LEFT AND RIGHT' : r0.chart ? `READ FROM YOUR BIRTHDAY · ${r0.stem}${ELHZ[EL(r0.stem)]} · BORN IN ${seasonOfTerm(r0.chart.term.i).toUpperCase()}` : `YOUR AURA · ${r0.stem}${ELHZ[EL(r0.stem)]}`;
   mono(g, label, x + 4 * u, Y(1470), 20 * u, .85);
   const k = ease((nowSec() - blessFx.lineAt) / .45), prev = blessFx.steps.slice(0, blessFx.i).reverse().find(s => s.id !== 'left' && s.id !== 'right');
   if (prev && cur.id !== 'left' && cur.id !== 'right') wrapVoice(prev.text, x, Y(1530), 30 * u, .38 * k + .1, 'left', mw);
@@ -823,6 +842,30 @@ function drawBlessWords(){ const st = flow.state; if (!flow.passMode) return; co
   const n = blessFx.steps.filter(s => s.id !== 'left' && s.id !== 'right').length, at = blessFx.steps.slice(0, blessFx.i + 1).filter(s => s.id !== 'left' && s.id !== 'right').length;
   for (let i = 0; i < n; i++){ g.fillStyle = `rgba(20,24,36,${i < at ? .8 : .22})`; g.beginPath(); g.arc(W - x - (n - 1 - i) * 18 * u, Y(1470) - 6 * u, 4 * u, 0, TAU); g.fill(); } }
 
+// (7 Dec 21:09, Hayeon: "슬롯머신 돌릴 때처럼 디디디디 — 너무 경박스런 사운드는 X — 여러 색깔 아주 짧게 지나가다가 멈추면서 내 아우라") while the
+// aura is read, a soft light behind each person runs through the ten spirits' colours, slowing down, and stops on theirs; each colour is a
+// small, quiet note of that spirit (C pentatonic: 宮 C 土, 商 D 金, 角 E 木, 徵 G 火, 羽 A 水; yang low, yin high), the last one held.
+const ROLL_HZ = { 木: 329.63, 火: 392.0, 土: 261.63, 金: 293.66, 水: 440.0 };
+let rollAC = null;
+function rollNote(stem, last){ try { rollAC = rollAC || new (window.AudioContext || window.webkitAudioContext)(); const ac = rollAC, t = ac.currentTime, yin = STEM_ORDER.indexOf(stem) % 2 === 1;
+    const f = ROLL_HZ[EL(stem)] * (yin ? 2 : 1), o = ac.createOscillator(), o2 = ac.createOscillator(), gn = ac.createGain(), lp = ac.createBiquadFilter();
+    o.type = 'sine'; o2.type = 'triangle'; o.frequency.value = f; o2.frequency.value = f * 2; lp.type = 'lowpass'; lp.frequency.value = 2200;
+    const v = (last ? .16 : .06) * clamp(CONFIG.soundVolume ?? .7), len = last ? 1.6 : .09;
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + .008); gn.gain.exponentialRampToValueAtTime(.0005, t + len);
+    o.connect(gn); o2.connect(gn); gn.connect(lp); lp.connect(ac.destination); o.start(t); o2.start(t); o.stop(t + len + .05); o2.stop(t + len + .05); } catch (_) {} }
+function makeRoll(stem, t0){ const seq = [], times = []; let x = 0, k = 0, prev = null; const N = 16;
+  for (let i = 0; i < N; i++){ let s; do { s = STEM_ORDER[Math.floor(Math.random() * 10)]; } while (s === prev || (i === N - 1 ? false : s === stem && i > N - 4)); if (i === N - 1) s = stem;
+    seq.push(s); times.push(t0 + x); prev = s; x += .05 + .33 * Math.pow(i / (N - 1), 2.2); k++; }
+  return { seq, times, i: -1 }; }
+const rollCv = document.createElement('canvas'), rollG = rollCv.getContext('2d');
+function drawRoll(P, ts){ if (rollCv.width !== W || rollCv.height !== H){ rollCv.width = W; rollCv.height = H; } rollG.setTransform(1, 0, 0, 1, 0, 0); rollG.clearRect(0, 0, W, H); let any = false;
+  for (const x of P){ const r = x.r; if (!r || !r.stem) continue; if (!r.roll) r.roll = makeRoll(r.stem, ts + .15);
+    const R_ = r.roll; let i = -1; for (let j = 0; j < R_.seq.length; j++) if (ts >= R_.times[j]) i = j;
+    if (i < 0) continue; if (i !== R_.i){ R_.i = i; rollNote(R_.seq[i], i === R_.seq.length - 1); }
+    const s = R_.seq[i], c = ST[s], last = i === R_.seq.length - 1, since = ts - R_.times[i], h = x.heart || [x.cx, x.cy], bw = x.bw || 220 * u;
+    const pulse = last ? 1 + .06 * Math.exp(-since * 3) : 1, a = last ? Math.min(1, .55 + since) * .62 : .5;
+    dot(rollG, c[0], h[0], h[1], bw * 1.7 * pulse, a, .05); dot(rollG, c[1] || c[0], h[0], h[1], bw * 1.05 * pulse, a * .8, .08); any = true; }
+  if (!any) return; clearFaces(rollG, P, 1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(rollCv, 0, 0); g.restore(); }   // never over a face
 function revealK(){ const st = flow.state;
   if (flow.passMode){ const C = flow.C;   // the new path: the swarm brings the aura in, the blessing lets the other energies arrive one by one
     if (st === 'bloom'){ const bl = flow.session.length > 1 ? C.bloomPair : C.bloom, t0 = bl * POP_END; return flow.t < t0 ? 0 : .62 * Math.pow(ease((flow.t - t0) / (bl - t0)), 1.6); }   // the mist only after the lights
@@ -1164,7 +1207,7 @@ function stepField(dt){
 // the photo is already taken, and here the person deliberately becomes their Auravatar, so their head becomes the element face the world
 // gives them (drawElementFace, the same picture as in the world) and the dots keep off it — the real face is covered, not lit.
 let avFx = null, avK = 0, avMs = 0, avLast = null;
-if (CONFIG.avatarFx && avCv){ try { avFx = createAuravatarFX(avCv); } catch (e){ console.warn('[auravatar]', e); avFx = null; } }
+if (CONFIG.avatarFx && avCv){ try { avFx = createAuravatarFX(avCv, { mode: CONFIG.avatarMode }); } catch (e){ console.warn('[auravatar]', e); avFx = null; } }
 if (avCv && !avFx) avCv.style.display = 'none';
 const avPhase = st => !!avFx && (st === 'card' || st === 'walk');
 // 7 Dec 12:53 (Hayeon): colour = 丹靑 / 오방색 pigments — clean deep red, cobalt, deep green, earth yellow, ink, peony pink accents;
@@ -1173,7 +1216,10 @@ const PIGMENT = { '甲': [[152, 62, 28], [140, 46, 40]], '乙': [[118, 44, 34], 
   '戊': [[38, 72, 42], [28, 58, 34]], '己': [[44, 68, 50], [22, 48, 44]], '庚': [[232, 58, 30], [214, 48, 42]], '辛': [[338, 56, 50], [228, 40, 30]],
   '壬': [[222, 72, 34], [230, 58, 20]], '癸': [[204, 58, 40], [222, 40, 28]] };
 const GEN = { '甲': '壬', '乙': '癸', '丙': '甲', '丁': '乙', '戊': '丙', '己': '丁', '庚': '戊', '辛': '己', '壬': '庚', '癸': '辛' };   // the stem that feeds this one (相生)
-function avColors(r){ if (r.avCol) return r.avCol; const me = PIGMENT[r.stem], ch = r.chart;   // [core, core 2, ring, edge]: the body and the heart of the orb are the self; the ring is what feeds or keeps it
+function avColors(r){ if (r.avCol) return r.avCol;
+  if (CONFIG.avatarMode !== 'dots'){ const I = s => STEM_ORDER.indexOf(s), ch = r.chart, ring = ch && I(ch.useful) >= 0 ? ch.useful : GEN[r.stem], edge = ch && I(ch.pillars.month[0]) >= 0 ? ch.pillars.month[0] : ring;   // (21:09) the idle screen's colours
+    return (r.avCol = [IDLE_HSL.core[I(r.stem)], IDLE_HSL.body[I(r.stem)], IDLE_HSL.body[I(ring)], IDLE_HSL.core[I(edge)]]); }
+  const me = PIGMENT[r.stem], ch = r.chart;   // [core, core 2, ring, edge]: the body and the heart of the orb are the self; the ring is what feeds or keeps it
   const ring = PIGMENT[ch && PIGMENT[ch.useful] ? ch.useful : GEN[r.stem]], edge = ch && PIGMENT[ch.pillars.month[0]] ? PIGMENT[ch.pillars.month[0]][0] : ring[1];
   return (r.avCol = [me[0], me[1], ring[0], edge]); }
 let qrRects = [];   // the QR tiles and the photo drawn this frame: no dots over them (they must scan)
@@ -1224,7 +1270,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 function step(now, t, dt){
-  const people = vision.step(now); fitView();
+  const people = vision.step(now); fitView(); for (const p of people) if (p.present && !p.nwSent) faceFeat(p);
   const ts = nowSec(); qrRects = [];
   // someone who entered and is still standing here a while later is read as someone new (Version B)
   for (let i = people.length - 1; i >= 0; i--){ const p = people[i]; if (p.nwSent && p.present && ts - p.nwSentAt > CONFIG.forgetSec){ people.splice(i, 1); V.delete(p.id); } }
@@ -1286,6 +1332,7 @@ function step(now, t, dt){
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (!(st === 'idle' || st === 'loop' || st === 'choose')) idleFx.parts.length = 0;
   if (flow.state === 'meet' && !LIGHT) meetWash(P, ts);   // the meeting floods the background with both colours (13:55)
+  if (st === 'reading' && flow.passMode) drawRoll(P, ts);
   if (flow.session.length > 1 && revealK() > 0) drawOrbs(P, ts);
   else if (st === 'idle' || st === 'loop' || st === 'choose'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // (20 Nov) a big orb in each person's own colour, particles, and a line that mixes when two stand close
     drawIdle(P, ts, dt); }

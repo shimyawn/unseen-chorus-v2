@@ -88,6 +88,8 @@ const cheerOf = r => { const u = r.chart && r.chart.useful; return `cheer_${u &&
  *  rs = the people (left to right), rel = relationWord(...) between rs[0] and rs[1] for a pair. */
 export function blessing(rs, rel){
   const step = (id, who = -1) => ({ id, text: LINES[id], who });
+  // (7 Dec 21:09, Hayeon: "생일 안 넣고 아우라 감지됐을 때는 … 구체적으로 다 설명해주는 거 필요 없을 듯 — 그냥 이게 네 아우라야!! :)") no birthday: one line
+  if (rs.every(r => !r.chart)) return [step(rs.length < 2 ? 'own' : 'own2', rs.length < 2 ? 0 : -1)];
   if (rs.length < 2){ const r = rs[0], i = S.indexOf(r.stem);
     return [step(first(r), 0), step(`place_${i}`, 0), step(cheerOf(r), 0), step(`guard_${i}`, 0), step(`power_${i}`, 0), step('own', 0)]; }
   const [a, b] = rs, ia = S.indexOf(a.stem), ib = S.indexOf(b.stem);

@@ -19,6 +19,7 @@ const hsl2rgb = ([h, s, l]) => { s /= 100; l /= 100; const k = n => (n + h / 30)
 // element sits close to its yang, so the screen reads as five colours (green, red, yellow, white-pink metal, blue), not ten pastels
 const deep = ([h, s, l], ds, dl) => [h, Math.min(92, s + ds), Math.max(30, l + dl)];
 const FIVE = [[152, 52, 48], [124, 48, 54], [4, 74, 60], [18, 80, 62], [42, 82, 60], [36, 76, 66], [222, 42, 70], [344, 56, 78], [212, 66, 56], [194, 64, 58]];
+export const IDLE_HSL = { body: FIVE, core: FIVE.map(c => deep(c, 8, -14)) };   // the same colours for the Auravatar (camera-avatar thermal)
 const BODY = FIVE.map(hsl2rgb), CORE = FIVE.map(c => hsl2rgb(deep(c, 8, -14))), ORDER = [8, 2, 4, 0, 7, 3, 9, 1, 6, 5];
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;

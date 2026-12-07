@@ -46,6 +46,7 @@ precision highp float;
 uniform sampler2D uHist; uniform vec2 uCells; uniform vec4 uMap; uniform float uT;
 uniform vec2 uK; uniform vec4 uBirth;            // per person: visibility · (heart x, y) for A in uBirth.xy, B in uBirth.zw (screen uv)
 uniform vec2 uGrow;                              // per person: how far the birth has spread (0..1)
+uniform float uMode;                             // 0 dots · 1 thermal (7 Dec 21:09)
 uniform vec4 uBridge; uniform vec3 uBridgeK;     // hearts A (xy) and B (zw) in screen uv · (strength, direction ±1, sag)
 uniform vec2 uWind; uniform float uAspect; uniform vec2 uOrb;   // the aura orb: radius (screen heights), lift above the heart       // walk: dots stream toward the world (x direction, strength)
 uniform vec4 uFace[2];                           // face ellipses (x, y, rx, ry) in screen uv — no dots on the element face
@@ -72,8 +73,8 @@ void main(){
     for (int r = 1; r <= 4; r++) for (int j = 0; j < 8; j++){ float an = float(j) * 0.7853982 + float(r) * 0.39, fr = float(r) / 4.0;
       vec4 S = texture(uHist, frameUV(uv + vec2(cos(an) / uAspect, sin(an)) * R * fr)); float f = 1.0 - fr * 0.86; hA = max(hA, S.r * f); hB = max(hB, S.g * f); }
     hA *= uK.x * smoothstep(0.0, 0.6, uGrow.x); hB *= uK.y * smoothstep(0.0, 0.6, uGrow.y);
-    float dens = max(hA, hB), show = step(hs, 0.06 + 0.9 * dens * dens);
-    float a = show * (0.35 + 0.65 * dens) * step(0.02, dens) * (1.0 - smoothstep(0.72, 0.88, uv.y));
+    float dens = max(hA, hB), show = uMode > 0.5 ? 1.0 : step(hs, 0.06 + 0.9 * dens * dens);
+    float a = uMode > 0.5 ? 0.72 * dens * step(0.02, dens) * (1.0 - smoothstep(0.8, 0.95, uv.y)) : show * (0.35 + 0.65 * dens) * step(0.02, dens) * (1.0 - smoothstep(0.72, 0.88, uv.y));
     if (a > p){ p = a; owner = hB > hA ? 1.0 : 0.0; kind = dens > 0.55 ? 0.25 : 0.75; m = 0.0; } }
   // walk: a wake streams out of the figure toward the world — "your aura goes first"
   if (uWind.y > 0.0){ float L = fract(uT * 0.45 + hs) * 0.22 * uWind.y; vec2 back = uv - vec2(uWind.x * L / uAspect, -L * 0.15);
@@ -97,7 +98,7 @@ precision highp float;
 uniform sampler2D uCell; uniform ivec2 uCellN; uniform float uC, uR, uT, uHd;
 uniform vec3 uPal[8];                            // four colours per person: A = 0..3, B = 4..7
 uniform vec4 uHole[3];                           // rects (x0, y0, x1, y1) in device px, y down: the QR tiles and the photo
-uniform float uFill;
+uniform float uFill, uMode;
 out vec4 o;
 ${HASH}
 void main(){
@@ -105,6 +106,21 @@ void main(){
   float hole = 1.0; for (int i = 0; i < 3; i++){ vec4 R = uHole[i]; if (R.z <= R.x) continue; vec2 q = max(vec2(R.x, R.y) - px, px - vec2(R.z, R.w)); float sd = max(q.x, q.y);
     hole = min(hole, smoothstep(0.0, 64.0, sd)); }   // soft edges: the orb fades around the QR and the photo instead of stopping at a line
   if (hole <= 0.0){ o = vec4(0.0); return; }
+  if (uMode > 0.5){
+    // (7 Dec 21:09, Hayeon: "대기화면처럼 · 적외선 그라데이션 아우라 느낌 · 단 개별 아우라 스타일로") the figure as heat: the body is hottest at its
+    // middle, cooling through the person's own colour to a ring of the spirit that feeds them, then nothing — one soft aura in the shape of
+    // the body, with the idle screen's glowing heart and grain. Two blurs of the same map: a wide one for the heat inside, a near one for the edge.
+    vec2 uvc = px / (uC * vec2(uCellN)), tx = 1.0 / vec2(uCellN); vec4 nr = vec4(0.0), wd = vec4(0.0); float wn = 0.0, ww = 0.0;
+    for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++){ vec2 q = vec2(float(i), float(j)); float w = exp(-dot(q, q) / 3.0);
+      nr += texture(uCell, uvc + q * tx * 1.3) * w; wn += w; wd += texture(uCell, uvc + q * tx * 4.5) * w; ww += w; }
+    nr /= wn; wd /= ww; float v = clamp(0.45 * nr.x + 0.55 * wd.x * 1.15, 0.0, 1.0), ow = nr.y;
+    if (v < 0.012){ o = vec4(0.0); return; }
+    vec3 core = mix(uPal[0], uPal[4], ow), body = mix(uPal[1], uPal[5], ow), ring = mix(uPal[2], uPal[6], ow), edge = mix(uPal[3], uPal[7], ow);
+    vec3 col = mix(edge, ring, smoothstep(0.04, 0.22, v)); col = mix(col, body, smoothstep(0.22, 0.55, v)); col = mix(col, core, smoothstep(0.55, 0.9, v));
+    col = mix(col, vec3(1.0, 0.97, 0.88), smoothstep(0.985, 1.0, v) * 0.18);   /* a faint warm light only at the very middle; the body stays its deep colour */
+    float a = smoothstep(0.012, 0.3, v);
+    float n = h1(floor(px / max(1.0, uHd / 1920.0)) + floor(uT * 14.0) * 0.371) - 0.5;   /* the idle screen's grain */
+    col = clamp(col + n * 0.09, 0.0, 1.0); o = vec4(col * a, a) * hole; return; }
   ivec2 c0 = ivec2(floor(px / uC)); vec4 acc = vec4(0.0);
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
     ivec2 c = c0 + ivec2(i, j); if (c.x < 0 || c.y < 0 || c.x >= uCellN.x || c.y >= uCellN.y) continue;
@@ -197,7 +213,7 @@ export function createAuravatarFX(canvas, opt = {}) {
     gl.useProgram(C.p); gl.bindFramebuffer(gl.FRAMEBUFFER, cellF); gl.viewport(0, 0, NX, NY);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hist[cur]); gl.uniform1i(C.U.uHist, 0);
     gl.uniform2f(C.U.uCells, Wd / cellPx, Hd / cellPx);
-    gl.uniform4f(C.U.uMap, ...map); gl.uniform1f(C.U.uT, t); gl.uniform1f(C.U.uAspect, Wd / Hd);
+    gl.uniform1f(C.U.uMode, O.mode === 'dots' ? 0 : 1); gl.uniform4f(C.U.uMap, ...map); gl.uniform1f(C.U.uT, t); gl.uniform1f(C.U.uAspect, Wd / Hd);
     const A = ps[0] || { k: 0, grow: 0, heart: [.5, .5] }, B = ps[1] || { k: 0, grow: 0, heart: [.5, .5] };
     gl.uniform2f(C.U.uK, A.k, B.k); gl.uniform2f(C.U.uGrow, A.grow ?? 1, B.grow ?? 1); gl.uniform4f(C.U.uBirth, A.heart[0], A.heart[1], B.heart[0], B.heart[1]);
     const br = o.bridge; if (br && br.k > 0) { gl.uniform4f(C.U.uBridge, br.a[0], br.a[1], br.b[0], br.b[1]); gl.uniform3f(C.U.uBridgeK, br.k, br.dir || 1, -(.05 + Math.abs(br.b[0] - br.a[0]) * .35)); } else gl.uniform3f(C.U.uBridgeK, 0, 1, 0);
@@ -208,7 +224,7 @@ export function createAuravatarFX(canvas, opt = {}) {
     gl.useProgram(D.p); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Wd, Hd); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cellT); gl.uniform1i(D.U.uCell, 0);
     gl.uniform2i(D.U.uCellN, NX, NY); gl.uniform1f(D.U.uC, cellPx); gl.uniform1f(D.U.uR, cellPx * .44); gl.uniform1f(D.U.uT, t); gl.uniform1f(D.U.uHd, Hd);
-    gl.uniform1f(D.U.uFill, O.fill ?? .3);
+    gl.uniform1f(D.U.uFill, O.fill ?? .3); gl.uniform1f(D.U.uMode, O.mode === 'dots' ? 0 : 1);
     pal.fill(0); ps.forEach((p, i) => (p.colors || []).slice(0, 4).forEach((c, j) => pal.set(hsl2rgb(c), (i * 4 + j) * 3)));
     if (ps.length === 1) pal.copyWithin(12, 0, 12);
     gl.uniform3fv(D.U.uPal, pal);
