@@ -8,6 +8,8 @@
 //   world:  mountIdle({ role: 'world', quiet: () => queue empty and stage calm, people: () => [{ day, month, age }], sinceArrival: () => s })
 // The two talk on their own BroadcastChannel ('unseen-chorus-idle'): camera → { idle: bool }, world → { people: [[stemIndex, ringIndex], …] }.
 // Only stem indices cross; no dates, no names. ?idle=3 minutes (default 3) · ?idle=0 off · ?idle=now straight away (tests).
+// World: after the quiet minutes its own teaser plays once (teaser: { play, on, auto }), then this screen stays until someone comes; the
+// camera waits for the world's { show } so both change together.
 // It goes at once (0.4 s) when someone steps in front of the camera or anyone arrives in the world.
 const KEYS = '甲乙丙丁戊己庚辛壬癸';
 const POSTER = [[150, 52, 62], [100, 52, 68], [6, 78, 68], [24, 88, 70], [46, 80, 68], [22, 78, 76], [222, 48, 76], [350, 52, 86], [186, 70, 70], [212, 62, 72]];   // poster.html PAL
@@ -66,7 +68,7 @@ export function createAuraIdle(canvas, opt = {}) {
   return { frame, setPeople, N };
 }
 
-export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '' } = {}) {
+export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null } = {}) {
   const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 3 : +q; if (!now && !(min > 0)) return null;
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease;background:#F3EFE6';
@@ -75,18 +77,23 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   document.body.appendChild(wrap);
   let idle = null; try { idle = createAuraIdle(cv); } catch (e){ console.warn('[idle]', e); } if (!idle){ wrap.remove(); return null; }
   let ch = null; try { ch = new BroadcastChannel('unseen-chorus-idle'); } catch (e){}
-  let on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0;
-  if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people) idle.setPeople(m.people); };
+  let on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
+  if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
   const stemsOf = () => { const l = (people ? people() : []).slice().sort((a, b) => b.age - a.age).slice(0, idle.N); return l.map(p => [Math.max(0, KEYS.indexOf(p.day)), p.month && KEYS.indexOf(p.month) >= 0 ? KEYS.indexOf(p.month) : null]); };
   function tick(t) {
     requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
     const isQ = !!quiet(); if (!isQ) quietSince = null; else if (quietSince === null) quietSince = t;
     const waited = quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
     let want;
-    if (role === 'camera') want = waited;
-    else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60)); }
+    if (role === 'camera') want = waited && (t - worldAt < 6000 ? worldShow : true);   // with the world open, wait for its teaser to finish: both screens change together
+    else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60));
+      // (14:46, Hayeon) three quiet minutes → the world's own teaser plays once → then this screen, and it stays, moving, until someone comes
+      if (teaser){ if (!want){ if (phase !== 'off'){ phase = 'off'; teaser.auto(true); } }
+        else if (phase === 'off'){ phase = 'teaser'; teaserAt = t; teaser.play(); }
+        else if (phase === 'teaser' && t - teaserAt > 1500 && !teaser.on()){ phase = 'show'; teaser.auto(false); }
+        want = phase === 'show'; } }
     if (want !== on){ on = want; wrap.style.transition = on ? 'opacity 2.4s ease' : 'opacity .4s ease'; wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }
-    if (t - postAt > 1000 && ch){ postAt = t; if (role === 'camera') ch.postMessage({ idle: on }); else { const s = stemsOf(); idle.setPeople(s); ch.postMessage({ people: s }); } }
+    if (t - postAt > 1000 && ch){ postAt = t; if (role === 'camera') ch.postMessage({ idle: on }); else { const s = stemsOf(); idle.setPeople(s); ch.postMessage({ people: s, show: on }); } }
     if (on || t - shownAt < 3000 && shownAt) idle.frame(dt);   // drawn only while it shows (and through the fade out)
   }
   requestAnimationFrame(tick);

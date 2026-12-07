@@ -180,7 +180,8 @@ export function startWorld() {
   // the quiet-moment screen (Hayeon 14:38): when the camera has been empty a few minutes and nothing is arriving, the TV shows the layered
   // auras of whoever is in the world now; it goes the moment anyone comes
   mountIdle({ role: 'world', caption: '氣色 The Colour of Qi · everybody has their own aura',
-    quiet: () => { const s = world.stats(); return !s.queue && !s.held && !s.teaser; },
+    quiet: () => { const s = world.stats(); return !s.queue && !s.held; },
+    teaser: { play: () => world.playTeaser(), on: () => world.W.teaser.on, auto: v => { if (!v){ if (world.W.autoTeaser !== false || world.W._autoPrev === undefined) world.W._autoPrev = world.W.autoTeaser; world.W.autoTeaser = false; } else { world.W.autoTeaser = world.W._autoPrev; world.W._autoPrev = undefined; } } },
     people: () => world.W.people.filter(p => p.kind === 'aura' && p.day).map(p => ({ day: p.day, month: p.month, age: world.W.t - (p.born || 0) })),
     sinceArrival: () => { let m = 1e9; for (const p of world.W.people) if (p.kind === 'aura' && p.isNew !== undefined && p.born > 0) m = Math.min(m, world.W.t - p.born); return m; } });
   const loop = now => {
