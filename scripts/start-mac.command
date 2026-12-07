@@ -7,12 +7,24 @@
 # macOS: System Settings › Desktop & Dock › "Displays have separate Spaces" must be ON.
 # Exhibition layout (Hayeon, 7 Dec): the 65" World TV on the LEFT (the main display, x = 0), the 43" portrait Aurascope on the RIGHT
 # (x = the World display's width in macOS points: 1920 when the 4K TV is set to "looks like 1920 × 1080"). The other way round:
-#   WORLD_X=1920 AURA_X=0 SIDE=right bash scripts/start-mac.command
+#   WORLD_X=1920 AURA_X=0 SIDE=right bash scripts/start-mac.command   (by default the screens are found by themselves, see below)
 cd "$(dirname "$0")/.." || exit 1
 PORT=${PORT:-8000}
-WORLD_X=${WORLD_X:-0}
-AURA_X=${AURA_X:-1920}
-SIDE=${SIDE:-left}
+# Where the two windows go (Hayeon, 7 Dec 20:03: both opened on the 65" — "자동으로 양쪽 화면에 세팅될 방법"): unless WORLD_X / AURA_X are
+# given, ask macOS where the screens are. The World goes to the widest landscape screen, the Aurascope to a portrait screen (or the other one).
+# Coordinates are macOS points, top-left of the main screen = 0,0 (what Chrome's --window-position expects).
+SCREENS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); var s = $.NSScreen.screens, H = s.objectAtIndex(0).frame.size.height, o = [];
+  for (var i = 0; i < s.count; i++){ var f = s.objectAtIndex(i).frame; o.push([Math.round(f.origin.x), Math.round(H - f.origin.y - f.size.height), Math.round(f.size.width), Math.round(f.size.height)].join(",")); } o.join(" ")' 2>/dev/null)
+if [ -z "$WORLD_X$AURA_X" ] && [ -n "$SCREENS" ]; then
+  W_POS=""; A_POS=""; best=0
+  for sc in $SCREENS; do IFS=, read -r x y w h <<< "$sc"; if [ "$w" -ge "$h" ] && [ "$w" -gt "$best" ]; then best=$w; W_POS="$((x + 40)),$((y + 40))"; fi; done   # a point well inside the screen, not on its edge
+  for sc in $SCREENS; do IFS=, read -r x y w h <<< "$sc"; [ "$((x + 40)),$((y + 40))" = "$W_POS" ] && continue; if [ "$h" -gt "$w" ] || [ -z "$A_POS" ]; then A_POS="$((x + 40)),$((y + 40))"; fi; done
+  [ -z "$A_POS" ] && A_POS="$W_POS"   # one screen only: both on it (test)
+  echo "Screens: $SCREENS  →  World at $W_POS · Aurascope at $A_POS"
+else
+  W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"
+fi
+SIDE=${SIDE:-$( [ "${A_POS%%,*}" -ge "${W_POS%%,*}" ] 2>/dev/null && echo left || echo right )}
 EXTRA=${EXTRA:-}
 # the record service (cloud/deploy.sh writes this file, readable by this user only; it is never in git)
 [ -f "$HOME/.qi-cloud.env" ] && . "$HOME/.qi-cloud.env" && export QI_CLOUD_URL QI_CLOUD_TOKEN
@@ -46,9 +58,9 @@ caffeinate -dimsu &                          # no display sleep during the show
 FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required
        --no-first-run --no-default-browser-check --hide-crash-restore-bubble --noerrdialogs
        --disable-features=Translate --overscroll-history-navigation=0)
-"$CHROME" "${FLAGS[@]}" --kiosk --window-position="$WORLD_X,0" "$URL/world.html?side=$SIDE$EXTRA" &
+"$CHROME" "${FLAGS[@]}" --kiosk --window-position="$W_POS" "$URL/world.html?side=$SIDE$EXTRA" &
 sleep 2
-"$CHROME" "${FLAGS[@]}" --new-window --kiosk --window-position="$AURA_X,0" "$URL/aura.html?side=$SIDE$EXTRA" &
+"$CHROME" "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA" &
 echo "Unseen Chorus running at $URL"
 echo "First run: allow the camera once in the aura window. If both windows open on one screen, see README › Exhibition."
 echo "Admin: scripts/admin-mac.command"
