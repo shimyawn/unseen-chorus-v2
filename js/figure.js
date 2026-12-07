@@ -98,7 +98,8 @@ export function drawBody(g, F, cx, feet, S, t, o = {}) {
         if (r < px * .34) continue; const d = dots[v > .55 ? 0 : 1]; d.moveTo(x + r, y); d.arc(x, y, r, 0, TAU); } }
     L.fillStyle = hsl([F.light[0], 90, 93], .62); L.fill(dots[0]); L.fillStyle = hsl([F.me[0], Math.min(100, F.me[1] + 10), 34], .4); L.fill(dots[1]);
     L.restore();
-    L.lineJoin = 'round'; L.lineWidth = 1.15 * px; L.strokeStyle = hsl([F.me[0], 80, 20], .78); L.stroke(rim); if (headP) L.stroke(headP);
+    // (7 Dec 15:07, Hayeon: "테두리 라인이 있으니까 너무 상업캐릭터같아. 좀 풀어줘") no ink hairline: the edge is only a soft breath of the figure's own colour
+    L.save(); L.filter = `blur(${2.2 * px}px)`; L.lineJoin = 'round'; L.lineWidth = 2.6 * px; L.strokeStyle = hsl([F.me[0], Math.min(90, F.me[1] + 6), 46], .2); L.stroke(rim); if (headP) L.stroke(headP); L.restore();
     L.restore(); }
   // (27 Nov 02:31, feedback: "젤리에서 빛의 조각으로 — 반투명한 유리 프리즘이나 번지는 빛의 안개처럼 날렵하게") a piece of light, not a jelly:
   // a little narrower (SLIMMER) and more see-through; two planes of light cross the body like the faces of a prism; a thin bright edge on the lit side;

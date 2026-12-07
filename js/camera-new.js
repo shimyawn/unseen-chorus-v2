@@ -66,7 +66,7 @@ const CONFIG = {
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   field: q.get('field') !== '0',           // 7 Dec: the field of qi on the empty idle screen (js/qi-field.js); ?field=0 turns it off
   avatarFx: q.get('avatarfx') !== '0',     // 7 Dec: after the photo the visitor becomes a figure of dots (js/camera-avatar.js); ?avatarfx=0 = the hopping Auravatar as before
-  avatarFace: q.get('avatarface') !== '0', // the Auravatar's head is the element face (as in the world); ?avatarface=0 = dots on the head too
+  avatarFace: q.get('avatarface') === '1', // (15:06, Hayeon: it read as a circle stuck on the face) off: the head is dots like the rest of the body; ?avatarface=1 = the element face on the head
   avatarGhost: clamp(q.has('ghost') ? +q.get('ghost') : .06, 0, 1),   // how much of the camera picture stays under the Auravatar
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
 };
@@ -1130,11 +1130,18 @@ function fieldSources(){   // auras only: who was just here (lingering where the
   for (const a of recentAuras){ const age = ts - a.at, w = Math.max(.35, 1 - age / 600); out.push({ x: a.x, y: .58, r: .14, w, stem: a.stem, ring: GEN[a.stem], c: QI_SRC_HSL(a.stem) }); }
   STEM_ORDER.forEach((st, i) => { const x = .06 + i / 9 * .88, y = .9 + .04 * Math.sin(i * 1.7 + ts * .2); out.push({ x, y, r: .055, w: .55, stem: st, ring: GEN[st], c: QI_SRC_HSL(st) }); });
   return out; }
+// (15:08, Hayeon: "사람이나 움직이는 물체 감지되면 … 기존 대기화면으로 곧바로") anything moving in front counts, not only a body the model has
+// already found: a 32 × 18 luminance difference of the camera picture, four times a second (kept in memory only, never stored)
+const mvC = document.createElement('canvas'); mvC.width = 32; mvC.height = 18; const mvG = mvC.getContext('2d', { willReadFrequently: true }); let mvPrev = null, mvAt = 0, mvLast = -99;
+function movedLately(){ const n = performance.now(); if (n - mvAt > 250 && video && video.videoWidth){ mvAt = n; try { mvG.drawImage(video, 0, 0, 32, 18); const d = mvG.getImageData(0, 0, 32, 18).data, cur = new Uint8Array(576); let sum = 0, big = 0;
+      for (let i = 0; i < 576; i++){ cur[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; if (mvPrev){ const e = Math.abs(cur[i] - mvPrev[i]); sum += e; if (e > 28) big++; } }
+      if (mvPrev && (big >= 6 || sum / 576 > 7)) mvLast = n; mvPrev = cur; } catch (e){} }
+  return n - mvLast < 2500; }
 let cameraEmpty = false;   // nobody in front, no session: after a few minutes the quiet-moment screen comes (js/idle-screen.js)
 mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer' });
 function stepField(dt){
   const st = flow.state;
-  const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length; cameraEmpty = empty;
+  const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length; cameraEmpty = empty && seenFaces === 0 && !movedLately();
   if (!qiField) return;
   fieldT = empty ? fieldT + dt : 0;
   fieldK = empty && fieldT > .6 ? Math.min(1, fieldK + dt / 1.8) : Math.max(0, fieldK - dt / .25);   // in slowly, out at once

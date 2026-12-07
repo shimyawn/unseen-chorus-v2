@@ -66,12 +66,15 @@ void main(){
   float owner = pB > pA ? 1.0 : 0.0, p = max(pA, pB), m = owner > 0.5 ? mB : mA, kind = 0.0;
   // 12:53 (Hayeon: the aura is an orb of light — a colour core, a ring of another colour, a soft edge — made of tiny dots up close):
   // around each figure a big orb of dots, densest at the heart, thinning to its edge, breathing; the body sits in it, deeper
-  if (p < 0.5){ for (int i = 0; i < 2; i++){ float k = i == 0 ? uK.x : uK.y, g = i == 0 ? uGrow.x : uGrow.y; if (k <= 0.0) continue;
-      vec2 d = (i == 0 ? dA : dB) - vec2(0.0, -uOrb.y); float R = uOrb.x * (0.25 + 0.75 * smoothstep(0.0, 1.0, g)) * (1.0 + 0.035 * sin(uT * 1.3 + float(i) * 2.0));
-      float e = length(d * vec2(1.0, 0.82)) / R; if (e >= 1.0) continue;
-      float dens = pow(1.0 - e * e, 1.4) * 0.85, show = step(hs, 0.18 + 0.8 * dens);   // fewer dots toward the edge: from afar a smooth glow
-      float a = k * show * (0.4 + 0.6 * dens) * (1.0 - smoothstep(0.72, 0.88, uv.y));   // lighter than the body, so the figure reads inside its orb; quiet behind the words at the foot
-      if (a > p){ p = a; owner = float(i); kind = e < 0.48 ? 0.25 : 0.75; m = 0.0; } } }
+  // (15:06, Hayeon: "얼굴에만 동그라미가 붙은 듯 · 사람 몸통 모양대로 전부 따서 아우라가 움직여야") the aura is no circle any more: it is the body's own
+  // outline, widened — dots densest right at the silhouette and thinning outward, so it has the person's shape and moves exactly as they do
+  if (p < 0.5){ float R = uOrb.x * 0.5 * (1.0 + 0.06 * sin(uT * 1.3)), hA = 0.0, hB = 0.0;
+    for (int r = 1; r <= 4; r++) for (int j = 0; j < 8; j++){ float an = float(j) * 0.7853982 + float(r) * 0.39, fr = float(r) / 4.0;
+      vec4 S = texture(uHist, frameUV(uv + vec2(cos(an) / uAspect, sin(an)) * R * fr)); float f = 1.0 - fr * 0.86; hA = max(hA, S.r * f); hB = max(hB, S.g * f); }
+    hA *= uK.x * smoothstep(0.0, 0.6, uGrow.x); hB *= uK.y * smoothstep(0.0, 0.6, uGrow.y);
+    float dens = max(hA, hB), show = step(hs, 0.06 + 0.9 * dens * dens);
+    float a = show * (0.35 + 0.65 * dens) * step(0.02, dens) * (1.0 - smoothstep(0.72, 0.88, uv.y));
+    if (a > p){ p = a; owner = hB > hA ? 1.0 : 0.0; kind = dens > 0.55 ? 0.25 : 0.75; m = 0.0; } }
   // walk: a wake streams out of the figure toward the world — "your aura goes first"
   if (uWind.y > 0.0){ float L = fract(uT * 0.45 + hs) * 0.22 * uWind.y; vec2 back = uv - vec2(uWind.x * L / uAspect, -L * 0.15);
     vec4 W = texture(uHist, frameUV(back)); float w = max(W.r * uK.x, W.g * uK.y) * (1.0 - L / (0.22 * uWind.y + 1e-4)) * step(0.55, h1(cell + 9.0));
