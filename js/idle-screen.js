@@ -81,20 +81,31 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%'; wrap.appendChild(cv);
-  if (caption){ const c = document.createElement('div'); c.textContent = caption; c.style.cssText = 'position:absolute;left:0;right:0;bottom:4.2vh;text-align:center;color:#1A1E2B;font:500 clamp(15px,2.2vmin,44px)/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase'; wrap.appendChild(c); }
+  let capEl = null, lineEl = null;
+  if (caption){ const c = document.createElement('div'); capEl = c; c.textContent = caption; c.style.cssText = 'position:absolute;left:0;right:0;bottom:4.2vh;text-align:center;color:#1A1E2B;font:500 clamp(15px,2.2vmin,44px)/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase'; wrap.appendChild(c); }
   if (corner){ const c = corner(); if (c){ const q = document.createElement('img'); q.src = c.toDataURL(); q.style.cssText = 'position:absolute;right:3.2vmin;bottom:3.2vmin;width:clamp(90px,7.5vmin,170px);height:auto;opacity:.9';
     const t = document.createElement('div'); t.textContent = 'your birthday → your aura'; t.style.cssText = 'position:absolute;right:3.2vmin;bottom:calc(3.2vmin + clamp(90px,7.5vmin,170px) + 8px);color:#1A1E2B;opacity:.6;font:500 clamp(11px,1.1vmin,20px)/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em';
     wrap.appendChild(q); wrap.appendChild(t); } }   // the visitor page's QR stays in its corner on the quiet screen too
+  // (8 Dec 00:33, Hayeon: "화면 전체 물들일 때 단색보다 그 대기화면 컬러 아우라로 · 3–5초라도") the camera's walk-out wash: the same colour auras,
+  // with the visitor's own spirit first (the biggest orb), arriving orb by orb, held, then leaving orb by orb; a pair's line sits in the middle
+  lineEl = document.createElement('div'); lineEl.style.cssText = 'position:absolute;left:8vw;right:8vw;top:40%;text-align:center;color:#1A1E2B;opacity:0;transition:opacity .8s ease;font:italic clamp(28px,5.4vmin,120px)/1.1 "Instrument Serif",Georgia,serif;text-shadow:0 0 30px rgba(255,250,240,.6)'; wrap.appendChild(lineEl);
   document.body.appendChild(wrap);
   let idle = null; try { idle = createAuraIdle(cv); } catch (e){ console.warn('[idle]', e); } if (!idle){ wrap.remove(); return null; }
   let ch = null; try { ch = new BroadcastChannel('unseen-chorus-idle'); } catch (e){}
-  let ct = 0, waited = false, on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
-  if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
+  let fl = null, lastPeople = null, ct = 0, waited = false, on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
+  if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ lastPeople = m.people; if (!fl) idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
   const stemsOf = () => { const l = (people ? people() : []).slice().sort((a, b) => b.age - a.age).slice(0, idle.N); return l.map(p => [Math.max(0, KEYS.indexOf(p.day)), p.month && KEYS.indexOf(p.month) >= 0 ? KEYS.indexOf(p.month) : null]); };
   function tick(t) {
     requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
     const isQ = !!quiet(); if (!isQ) quietSince = null; else if (quietSince === null) quietSince = t;
     waited = quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
+    if (fl){ const e = (t - fl.at) / 1000, F = fl, L = F.inS + F.hold + F.outS;
+      if (e > L){ fl = null; if (lastPeople) idle.setPeople(lastPeople); if (capEl) capEl.style.opacity = ''; lineEl.style.opacity = '0'; ct = 0; }
+      else { const k = e < F.inS ? e / F.inS : e < F.inS + F.hold ? 1 : 1 - (e - F.inS - F.hold) / F.outS;
+        if (!on){ on = true; shownAt = t; } wrap.style.transition = 'opacity .3s ease'; wrap.style.opacity = '1'; if (capEl) capEl.style.opacity = '0';
+        lineEl.style.opacity = F.line && e > .8 && e < F.inS + F.hold ? '1' : '0';
+        idle.setDissolve(k * k * (3 - 2 * k)); idle.frame(dt); window.__idleFlash = true; return; } }
+    window.__idleFlash = false;
     let want;
     if (role === 'camera') want = waited && (t - worldAt < 6000 ? worldShow : true);   // with the world open, wait for its teaser to finish: both screens change together
     else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60));
@@ -112,5 +123,8 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
     if (on || t - shownAt < 3000 && shownAt) idle.frame(dt);   // drawn only while it shows (and through the fade out)
   }
   requestAnimationFrame(tick);
-  return { get on() { return on; }, idle };
+  /** show the colour auras now for `hold` seconds (stems: indices or hanja of the visitors, first = biggest), whatever the quiet clock says */
+  function flash(stems = [], { hold = 4, line = '' } = {}){ const own = stems.map(x => [typeof x === 'number' ? x : Math.max(0, KEYS.indexOf(x)), null]);
+    idle.setPeople([...own, ...(lastPeople || [])].slice(0, idle.N)); lineEl.textContent = line || ''; fl = { at: performance.now(), inS: 1.4, hold, outS: 1.6, line: !!line }; }
+  return { get on() { return on; }, idle, flash };
 }

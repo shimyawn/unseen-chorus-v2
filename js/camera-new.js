@@ -362,7 +362,7 @@ function dwellCheck(dt, ts){ const longHold = !CONFIG.still; if (longHold && !(C
   const join = st0 === 'reading' && flow.passMode && ss0.length === 1 && ss0[0].still;
   const open = ((st0 === 'idle' || st0 === 'loop') && ts >= flow.restUntil || join) && !passFx.pending && !passFx.next, live = new Set();   // QA: a friend beside a reading is not taken by standing still — they show their QR
   for (const p of vision.people){ if (!p.present || p.nwSent || !p.geo || !p.geo.faceSeen || flow.entry(p.id)) continue; live.add(p.id);
-    const fw = vision.fw || 1, f = p.geo.face, fx = f.x / fw, fy = f.y / fw, size = 2 * f.r / fw, inZone = Math.abs(fx - .5) <= D.zone / 2 && size >= D.face;
+    const fw = vision.fw || 1, f = p.geo.face, fx = f.x / fw, fy = f.y / fw, size = 2 * f.r / fw, inZone = Math.abs(fx - .5) <= D.zone / 2 && size >= (CONFIG.still ? D.face : D.face * .5);   /* (8 Dec) the long hold also takes someone standing further back, full body in view */
     let d = dwell.get(p.id); if (!d){ d = { t: 0, ax: fx, ay: fy, size, inZone }; dwell.set(p.id, d); }
     d.size = size; d.inZone = inZone; d.fx = fx;
     if (longHold && inZone && open){ d.ax += (fx - d.ax) * Math.min(1, dt * 1.2); d.ay += (fy - d.ay) * Math.min(1, dt * 1.2); }   /* a long hold: small sways are fine */
@@ -518,7 +518,11 @@ function drawExitFills(g, now){
 function sendToWorld(id, why, now){
   const r = rec(id); if (r.sent || !r.stem) return; r.sent = true; r.sentAt = now;
   const nowP = performance.now() / 1000, side = personOf(id) ? personOf(id).cx : null, mate = exitFills.find(f => f.session === sessionNo && nowP - f.at < 4);
-  if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
+  // (8 Dec 00:33, Hayeon) the walk-out wash is the quiet screen's colour auras, their own spirit first, held ~4 s (?wash=flat = the old flat wash)
+  if (idleM && idleM.flash && q.get('wash') !== 'flat'){ const pair = flow.session.length > 1 && meet.line, prev = idleM.__fl && nowP - idleM.__fl.at < 4 ? idleM.__fl : null;
+    const stems = prev ? [...prev.stems, r.stem] : [r.stem, r.stem]; idleM.__fl = { at: prev ? prev.at : nowP, stems };
+    idleM.flash(stems, { hold: pair ? 5 : 4, line: pair && prev ? meet.line[0] : '' }); }
+  else if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
   else exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: nowP, side, session: sessionNo, line: flow.session.length > 1 ? meet.line : null, hold: flow.session.length > 1 ? 2.6 : 0 });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
   recentAuras.push({ stem: r.stem, x: clamp((side ?? W / 2) / W, .1, .9), at: nowSec() }); if (recentAuras.length > 6) recentAuras.shift();   // their aura lingers on the empty screen
@@ -910,6 +914,25 @@ const inFace = (x, y, faces) => faces.some(f => { const dx = (x - f.x) / (f.rx *
 function idleStemOf(p){ const v = vision.people.find(q => q.id === p.id) || p; if (v.idleStem) return v.idleStem;
   const st = faceStem(v); if (st && v.faceN >= 30) v.idleStem = st; return st || STEM_ORDER[((p.id || 0) * 7) % 10]; }
 const haloCv = document.createElement('canvas'), haloG = haloCv.getContext('2d');
+// (8 Dec 00:33, Hayeon: "생년월일 없이 감지된 사람도 가능하면 전신 다 빛공이 꾸며주게 · 멀리 서서 전신 보일 때도") light orbs along the whole body:
+// shoulders, arms, hands, hips — and the legs, which the pose model doesn't give, carried down from the hips by the torso's length to the
+// bottom of the screen. The orbs drift around each joint; their size follows the body, so a far, small person gets small orbs.
+function bodyPoints(p, R){ const vp = personOf(p.id); if (!vp || !vp.kp) return []; const fw = vision.fw || 1, fh = vision.fh || 1;
+  const k = n => { const a = vp.kp[n]; if (!a || a.v < .4) return null; return toScreen(a.x * fw, a.y * fh); };
+  const ls = k('lsh'), rs = k('rsh'); if (!ls || !rs) return [];
+  const sw = Math.hypot(ls[0] - rs[0], ls[1] - rs[1]) || R * 2, sh = [(ls[0] + rs[0]) / 2, (ls[1] + rs[1]) / 2];
+  let lh = k('lhip'), rh = k('rhip'); if (!lh || !rh){ lh = [ls[0], ls[1] + sw * 1.45]; rh = [rs[0], rs[1] + sw * 1.45]; }
+  const hp = [(lh[0] + rh[0]) / 2, (lh[1] + rh[1]) / 2], torso = Math.max(sw, hp[1] - sh[1]), out = [];
+  const add = (q, w) => { if (q) out.push([q[0], q[1], w]); };
+  add(ls, 1); add(rs, 1); add(k('lel'), .8); add(k('rel'), .8); add(k('lwr'), .7); add(k('rwr'), .7); add(lh, .9); add(rh, .9);
+  add([(sh[0] * 2 + hp[0]) / 3, (sh[1] * 2 + hp[1]) / 3], 1.15); add([(sh[0] + hp[0] * 2) / 3, (sh[1] + hp[1] * 2) / 3], 1.05);   // the trunk
+  for (const [h, sd] of [[lh, 1], [rh, -1]]) for (let i = 1; i <= 6; i++){ const y = h[1] + torso * .36 * i; if (y > H + R) break; add([h[0] + sd * sw * .04 * i, y], .85 - i * .05); }   // the legs, down to the floor
+  return out.map(([x, y, w]) => [x, y, w * Math.max(R * .9, sw * .42)]); }
+function bodyOrbs(p, big, small, R, k, ts){ const pts = bodyPoints(p, R);
+  pts.forEach(([x, y, s], i) => { const ph = i * 1.7 + p.id, dx = Math.sin(ts * .5 + ph) * s * .35, dy = Math.cos(ts * .43 + ph * 1.3) * s * .3, sz = s * (1.0 + .15 * Math.sin(ts * .9 + ph));
+    haloG.globalAlpha = .55 * k; haloG.drawImage(big, x + dx - sz, y + dy - sz, sz * 2, sz * 2);
+    const an = ts * (.35 + (i % 4) * .05) + ph, r2 = s * .9, s2 = s * (.22 + .1 * (i % 3));
+    haloG.globalAlpha = .85 * k; haloG.drawImage(i % 2 ? small : big, x + Math.cos(an) * r2 - s2, y + Math.sin(an) * r2 * .8 - s2, s2 * 2, s2 * 2); }); }
 function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face); if (!live.length) return;
   if (haloCv.width !== W || haloCv.height !== H){ haloCv.width = W; haloCv.height = H; } haloG.setTransform(1, 0, 0, 1, 0, 0); haloG.clearRect(0, 0, W, H);
   for (const p of live){ const stem = idleStemOf(p), av = avColors({ stem }), f = p.face, R = Math.max(f.rx, f.ry), k = Math.min(1, p.shimmer);
@@ -917,6 +940,7 @@ function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.fac
     const ka = haloG.globalAlpha; haloG.globalAlpha = .85 * k; haloG.drawImage(big, f.x - R * 3.1, f.y - R * 3.1 + bob, R * 6.2, R * 6.2);
     for (let i = 0; i < 7; i++){ const an = ts * (.25 + i * .03) + i * 0.9 + p.id, rr = R * (1.9 + .5 * Math.sin(ts * .7 + i)), sz = R * (.22 + .14 * ((i * 37) % 5) / 5);
       haloG.globalAlpha = .9 * k; haloG.drawImage(i % 2 ? small : big, f.x + Math.cos(an) * rr * 1.1 - sz, f.y + Math.sin(an) * rr - sz, sz * 2, sz * 2); }
+    bodyOrbs(p, big, small, R, k, ts);
     haloG.globalAlpha = ka; }
   clearFaces(haloG, live, 1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(haloCv, 0, 0); g.restore(); }
 // (21:44, Hayeon: "화면에 잡힌 사람끼리의 궁합 점수가 우측 하단에 퍼센티지로 연하게 (계속 바뀌면)") everyone in the picture, two or more: their
@@ -1241,7 +1265,8 @@ function movedLately(){ const n = performance.now(); if (n - mvAt > 250 && video
       if (mvPrev && (big >= 6 || sum / 576 > 7)) mvLast = n; mvPrev = cur; } catch (e){} }
   return n - mvLast < 2500; }
 let cameraEmpty = false;   // nobody in front, no session: after a few minutes the quiet-moment screen comes (js/idle-screen.js)
-qrReady.then(() => mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer', corner: () => idleQRCanvas() }));   // after the QR library, so its corner QR can be drawn
+let idleM = null;
+qrReady.then(() => idleM = mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer', corner: () => idleQRCanvas() }));   // after the QR library, so its corner QR can be drawn
 function stepField(dt){
   const st = flow.state;
   const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length; cameraEmpty = empty && seenFaces === 0 && !movedLately();
