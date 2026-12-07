@@ -1115,7 +1115,7 @@ const qfCv = $('qf'), avCv = $('avf');
 // screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
 // along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
 // else js/qi-field.js (same API: setSources, setLevel, frame).
-let busyT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
+let busyT = 0, hazeK = 0, cycT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
 const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
 const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
 if (CONFIG.field && qfCv){
@@ -1148,8 +1148,13 @@ function stepField(dt){
   // (still at once for a visitor). It arrives orb by orb over 3 s. The pictures inside loop on their own, each changing orb by orb.
   fieldT = empty ? fieldT + dt : 0; busyT = empty ? 0 : busyT + dt;
   fieldK = empty && fieldT > .6 ? Math.min(1, fieldK + dt / 3) : busyT > .5 ? Math.max(0, fieldK - dt / .9) : fieldK;
-  qfCv.style.opacity = fieldK > .001 ? '1' : '0';
-  if (qiField.setDissolve) qiField.setDissolve(ease(fieldK)); else qfCv.style.opacity = ease(fieldK).toFixed(3);
+  hazeK = empty ? Math.min(1, hazeK + dt / 1.5) : busyT > .5 ? Math.max(0, hazeK - dt / .4) : hazeK;
+  // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
+  cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
+  const cyc = ph < P_[0] ? ph / P_[0] : ph < P_[0] + P_[1] ? 1 : ph < P_[0] + P_[1] + P_[2] ? 1 - (ph - P_[0] - P_[1]) / P_[2] : 0;
+  const dis = ease(fieldK) * cyc;
+  qfCv.style.opacity = dis > .001 ? '1' : '0'; window.__qi = { dis, cycT, fieldK, hazeK };
+  if (qiField.setDissolve) qiField.setDissolve(dis); else qfCv.style.opacity = dis.toFixed(3);
   if (fieldK > .002){ const t0 = performance.now(); qiField.setSources(fieldSources()); qiField.frame(dt); fieldMs += (performance.now() - t0 - fieldMs) * .1; }
 }
 // After the photo ("사진 찍고 나면 내 모습이 그대로 아우라바타가 되어 … 내 움직임을 따라하게"; reference: people on a white LED wall as
@@ -1259,7 +1264,10 @@ function step(now, t, dt){
   // ── draw ──
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#d8d2c8'; g.fillRect(0, 0, W, H);
   vision.drawSource(g, view.S, view.ox, view.oy, 1);
-  if (fieldK > .001){ g.globalAlpha = ease(fieldK); g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }   // the empty room under the field of qi is paper
+  // (7 Dec 20:12, Hayeon: "흰색-컬러 반복이 아니라 카메라화면-컬러-카메라화면-컬러 · 카메라화면은 대기때는 뿌얘도 되고 · 제목 등 잘 보이게")
+  // the empty room is never covered: it stays the camera, softened (blurred, a thin paper veil) so the words read and a passer-by still sees themself
+  if (hazeK > .01){ g.save(); g.filter = `blur(${(9 * hazeK * u).toFixed(1)}px)`; g.drawImage(g.canvas, 0, 0); g.restore();
+    g.globalAlpha = .38 * hazeK; g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   const avList = avPeople(P, ts, dt); avK = avList.length ? Math.min(1, avK + dt / 1.2) : Math.max(0, avK - dt / .9);
   const avFull = avK > .999;   // the Auravatar has taken over: the light aura underneath is not drawn at all
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));
