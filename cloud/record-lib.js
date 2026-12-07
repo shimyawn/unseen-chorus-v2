@@ -9,7 +9,10 @@ export const MAX_PHOTO = 600 * 1024, MAX_RECORD = 8 * 1024;
 //   twin = 比和 · union = 合 · wake = 沖 · signature = one of the ten signature pairs
 export const RELATIONS = new Set(['feeds', 'fed', 'sharpens', 'sharpened', 'twin', 'union', 'wake', 'signature']);
 export const DEFAULT_UNTIL = '2027-01-18';
-export const RATE_WINDOW = 60_000, RATE_MAX = 120;
+// 8 Dec (QA): two limits per address and minute. RATE_MAX counts what no page ever sends (unknown paths, malformed keys, writes
+// without the token). NOTYET_MAX counts reads of a well-formed key that has no record yet — what a waiting phone sends every 8 s —
+// and is high because a venue's Wi-Fi puts hundreds of phones behind one address. A read of a record that exists is never limited.
+export const RATE_WINDOW = 60_000, RATE_MAX = 120, NOTYET_MAX = 3000;
 export const REWRITE_MIN = 30;
 export const MAX_VISITS = 12;                 // visits one QR can hold (each: a record and a photo)
 export const VID_RE = /^[0-9]{1,16}$/;
@@ -83,12 +86,15 @@ export function reply(status, body, extra = {}, cors = null) {
 }
 
 /** is this address over the limit? (only 404 answers are counted, by miss()) */
-export function limited(ip, now = Date.now()) { const e = hits.get(ip); return !!e && now - e[0] <= RATE_WINDOW && e[1] > RATE_MAX; }
+export function limited(ip, now = Date.now(), max = RATE_MAX) { const e = hits.get(ip); return !!e && now - e[0] <= RATE_WINDOW && e[1] > max; }
 export function miss(ip, now = Date.now()) {
   const e = hits.get(ip);
   if (!e || now - e[0] > RATE_WINDOW) { if (hits.size > 5000) hits.clear(); hits.set(ip, [now, 1]); return; }
   e[1]++;
 }
+/** the 'not yet' bucket: a well-formed key without a record (a waiting phone) */
+export const notYetLimited = (ip, now = Date.now()) => limited('ny:' + ip, now, NOTYET_MAX);
+export const notYet = (ip, now = Date.now()) => miss('ny:' + ip, now);
 
 export async function readLimited(req, max) {
   const n = Number(req.headers.get('Content-Length') || 0);

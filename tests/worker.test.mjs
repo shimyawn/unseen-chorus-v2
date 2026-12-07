@@ -200,15 +200,22 @@ await test('after the last day nothing is read or written; an expired record is 
   assert.equal((await call(e2, 'GET', `/r/${KEY}`)).status, 410); assert.deepEqual(e2.REC.live(), []);
 });
 
-await test('#9 one address guessing too often is slowed; reading a real record, or the computer with its token, is not', async () => {
-  const e = env(); const ip = freshIp(); let last;
-  for (let i = 0; i < 125; i++) last = await call(e, 'GET', `/r/${KEY}`, { ip });
+await test('#9 (8 Dec) waiting phones behind one venue address are not locked out; malformed guessing is slowed; a record that exists is always read', async () => {
+  const e = env(), ip = freshIp(), K2 = 'ExistingRecordKEY12345'; let last;
+  await put(e, `/r/${K2}`, '{"stem":"甲"}', 'application/json');
+  // 200 phones waiting for their photo, one poll each every 8 s, all through one NAT address: a minute of that is never refused
+  for (let i = 0; i < 1500; i++) { last = await call(e, 'GET', `/r/${KEY}`, { ip }); assert.equal(last.status, 404, 'a waiting phone was refused at ' + i); }
+  // far beyond any venue: slowed, but a record that exists still comes back to the same address
+  for (let i = 0; i < 1600; i++) last = await call(e, 'GET', `/r/${KEY}`, { ip });
   assert.equal(last.status, 429);
+  assert.equal((await call(e, 'GET', `/r/${K2}`, { ip })).status, 200, 'an existing record was blocked');
+  // malformed keys (what no page sends) are slowed after 120 a minute — and still never block an existing record
+  const ip3 = freshIp(); for (let i = 0; i < 125; i++) last = await call(e, 'GET', `/r/bad${i}`, { ip: ip3 });
+  assert.equal(last.status, 429); assert.equal((await call(e, 'GET', `/r/${K2}`, { ip: ip3 })).status, 200);
   assert.equal((await call(e, 'GET', `/r/${KEY}`, { ip: freshIp() })).status, 404);
   // the computer shares the address, and its token still gets through
   const w = await call(e, 'PUT', `/r/${KEY}`, { ip, body: '{"stem":"甲"}', headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' } });
   assert.equal(w.status, 200);
-  // a phone reading its own (existing) record many times is never counted
   const ip2 = freshIp(); for (let i = 0; i < 150; i++) last = await call(e, 'GET', `/r/${KEY}`, { ip: ip2 });
   assert.equal(last.status, 200);
 });

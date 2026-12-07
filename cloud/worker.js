@@ -30,7 +30,7 @@
 // The rate limit below is best effort (it lives in one isolate's memory); the real one is a Cloudflare rate-limiting rule.
 
 import {
-  KEY_RE, STEMS, MAX_PHOTO, MAX_RECORD, RELATIONS, DEFAULT_UNTIL, RATE_WINDOW, RATE_MAX, REWRITE_MIN, MAX_VISITS, VID_RE, hits, BASE_HEADERS, today, holdMin, uploadedMs, enc, text, isDate, cleanRecord, sha256hex, sameText, origins, reply, limited, miss, readLimited, listAll, vidOf, claim, sweep,
+  KEY_RE, STEMS, MAX_PHOTO, MAX_RECORD, RELATIONS, DEFAULT_UNTIL, RATE_WINDOW, RATE_MAX, REWRITE_MIN, MAX_VISITS, VID_RE, hits, notYetLimited, notYet, BASE_HEADERS, today, holdMin, uploadedMs, enc, text, isDate, cleanRecord, sha256hex, sameText, origins, reply, limited, miss, readLimited, listAll, vidOf, claim, sweep,
 } from './record-lib.js';
 
 
@@ -59,8 +59,11 @@ const service = {
     const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
     const auth = req.headers.get('Authorization') || '', token = String(env.QI_CLOUD_TOKEN || '');
     const authed = token.length >= 16 && auth.startsWith('Bearer ') && sameText(auth.slice(7), token);
-    if (!authed && limited(ip)) return reply(429, { error: 'too many requests' }, { 'Retry-After': '60' }, cors);
-    const notFound = body => { miss(ip); return reply(404, body, {}, cors); };
+    // 8 Dec (QA): limits never stand in front of a record that exists (a venue NATs hundreds of phones behind one address)
+    const slow = () => reply(429, { error: 'too many requests' }, { 'Retry-After': '60' }, cors);
+    const strict = !authed && limited(ip);                               // what no page sends: unknown paths, bad keys, unauthorised writes
+    const notFound = body => { if (strict) return slow(); miss(ip); return reply(404, body, {}, cors); };
+    const notYetFound = body => { if (notYetLimited(ip)) return slow(); notYet(ip); return reply(404, body, {}, cors); };   // a waiting phone
 
     // 8 Dec: is the service up, and is it set up to take writes? (scripts/serve.py /api/health?probe=1). Nothing private in it.
     if (url.pathname === '/health') {
@@ -85,7 +88,7 @@ const service = {
     const m = /^\/r\/([^/]+)(\/photo)?$/.exec(url.pathname);
     if (!m) return notFound({ error: 'not found' });
     const key = m[1], isPhoto = !!m[2];
-    if (!KEY_RE.test(key)) return reply(400, { error: 'bad key' }, {}, cors);
+    if (!KEY_RE.test(key)){ if (strict) return slow(); miss(ip); return reply(400, { error: 'bad key' }, {}, cors); }
 
     const until = isDate(env.QI_UNTIL) ? env.QI_UNTIL : DEFAULT_UNTIL, closed = today() > until;
     // 6 Dec (Hayeon: "추후 촬영 사진까지 같은 QR에"): one key holds every visit made with that QR. A visit is named by the
@@ -102,7 +105,7 @@ const service = {
       // 8 Dec: a key that was never written costs one HEAD, counts toward the address's limit like a 404, and still gets its
       // tombstone (an upload may be waiting in the exhibition computer's queue) — so random Deletes cannot run up list calls
       if (!isPhoto && !await env.REC.head(kk)) {
-        miss(ip);
+        if (strict) return slow(); miss(ip);
         if (!closed) await env.REC.put(tk, '1', { customMetadata: { until, deletedAt: String(Date.now()) } });
         return reply(200, { ok: true }, {}, cors);
       }
@@ -117,7 +120,7 @@ const service = {
 
     if (req.method === 'PUT') {
       if (token.length < 16) return reply(503, { error: 'not configured' }, {}, cors);
-      if (!authed) return reply(401, { error: 'not allowed' }, {}, cors);
+      if (!authed){ miss(ip); return reply(401, { error: 'not allowed' }, {}, cors); }
       if (await env.REC.head(tk)) return reply(410, { error: 'deleted by the visitor' }, {}, cors);
       const live = isPhoto ? pk(vid) : rk(vid), cur = await env.REC.head(live);
       // REWRITE: a visit older than REWRITE_MIN is not overwritten — a later visit is a new visit, added beside it
@@ -145,10 +148,10 @@ const service = {
     }
 
     if (req.method === 'GET') {
-      if (!await env.REC.head(kk)) return notFound({ error: 'none' });
+      if (!await env.REC.head(kk)) return notYetFound({ error: 'none' });
       await claim(env, h, holdMin(env));
       const lives = await liveAll(), photos = new Set(lives.filter(o => o.key.endsWith('.jpg')).map(o => vidOf(o.key)));
-      if (!lives.length) return notFound({ error: 'none' });
+      if (!lives.length) return notYetFound({ error: 'none' });
       const vids = [...new Set(lives.map(o => vidOf(o.key)))].filter(Boolean).sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
       const recs = [];
       for (const v of vids) {
@@ -160,7 +163,7 @@ const service = {
       if (isPhoto) {
         const v = vq ?? [...photos].sort((a, b) => Number(a) - Number(b)).pop();
         const o = v !== undefined && await env.REC.get(pk(v));
-        if (!o) return notFound({ error: 'none' });
+        if (!o) return notYetFound({ error: 'none' });
         return reply(200, o.body, { 'Content-Type': 'image/jpeg' }, cors);
       }
       // v2: every visit, oldest first; the newest also stands at the top level, as v1 readers expect
