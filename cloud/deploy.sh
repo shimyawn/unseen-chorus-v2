@@ -29,6 +29,8 @@ URL=$(printf '%s' "$OUT" | grep -Eo 'https://qi-record\.[a-z0-9-]+\.workers\.dev
 say "5/6  check it answers"
 code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/r/AAAAAAAAAAAAAAAAAAAAAA")
 [ "$code" = "404" ] && echo "  ok — an unknown key answers 404, as it should" || echo "  unexpected answer $code (README: Try it once)"
+echo "  a whole visit, end to end (a throwaway key, deleted afterwards):"
+QI_CLOUD_URL="$URL" QI_CLOUD_TOKEN="$TOKEN" python3 ../tests/cloud-live.py | sed 's/^/  /' || echo "  the end-to-end visit failed — see above"
 
 say "6/6  tell the phones"
 sed -i.bak -E "s#cloud: '[^']*'#cloud: '$URL'#" ../js/qi-config.js && rm -f ../js/qi-config.js.bak

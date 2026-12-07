@@ -8,3 +8,8 @@ _keep-site/
 td/*.[0-9]*.toe
 td/Backup/
 td/probe_out.json
+
+# wrangler (cloud/): local runtime state and the local-only token file
+cloud/.wrangler/
+cloud/.dev.vars
+__pycache__/
