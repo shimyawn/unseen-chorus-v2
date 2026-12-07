@@ -121,7 +121,7 @@ Open in the **same** Chrome window/profile:
 
 `scripts/start-mac.command` / `scripts/start-windows.bat` start a local server and both windows in kiosk mode in **one** Chrome profile (`~/.unseen-chorus-profile`, which also keeps the residents between days). They refuse to start twice, and refuse a port held by another program. `scripts/admin-mac.command` / `admin-windows.bat` open admin.html in the same profile (close it with Cmd/Ctrl+W).
 
-- `WORLD_X` / `AURA_X`: left edge of each display; `SIDE=left|right`: which edge of the aura screen faces the projection; `EXTRA="&rotate=90&cam=Logitech&sink=USB"` for a sideways webcam, a named camera and a named speaker.
+- `WORLD_X` / `AURA_X`: left edge of each display; `SIDE=left|right`: which edge of the aura screen faces the projection; `EXTRA="&rotate=90&cam=Logitech&sink=USB"` for a sideways webcam, a named camera and a named speaker. Defaults (7 Dec): World on the left at x = 0, Aurascope on the right at x = 1920, `SIDE=left`.
 - First run: allow the camera once in the aura window (the profile remembers it).
 - macOS: System Settings › Desktop & Dock › **Displays have separate Spaces** ON. If both kiosk windows open on one screen, quit, open the aura page without `--kiosk`, drag it to the monitor, press F. Windows: Win+Shift+Arrow moves a window to the other screen. Set screen / sleep to **Never**.
 - Offline: MediaPipe, its wasm, the pose model and the fonts are in `vendor/` (loaded first; CDN only as a fallback), so no internet is needed. `?model=movenet` still needs tfhub.dev, which no longer serves the model — MediaPipe is the exhibition model.

@@ -5,11 +5,14 @@
 #   SIDE              which edge of the aura screen faces the projection: right | left
 #   EXTRA             extra query for both pages, e.g. "&rotate=90&cam=Logitech" or "&floor=1"
 # macOS: System Settings › Desktop & Dock › "Displays have separate Spaces" must be ON.
+# Exhibition layout (Hayeon, 7 Dec): the 65" World TV on the LEFT (the main display, x = 0), the 43" portrait Aurascope on the RIGHT
+# (x = the World display's width in macOS points: 1920 when the 4K TV is set to "looks like 1920 × 1080"). The other way round:
+#   WORLD_X=1920 AURA_X=0 SIDE=right bash scripts/start-mac.command
 cd "$(dirname "$0")/.." || exit 1
 PORT=${PORT:-8000}
-WORLD_X=${WORLD_X:-1920}
-AURA_X=${AURA_X:-0}
-SIDE=${SIDE:-right}
+WORLD_X=${WORLD_X:-0}
+AURA_X=${AURA_X:-1920}
+SIDE=${SIDE:-left}
 EXTRA=${EXTRA:-}
 # the record service (cloud/deploy.sh writes this file, readable by this user only; it is never in git)
 [ -f "$HOME/.qi-cloud.env" ] && . "$HOME/.qi-cloud.env" && export QI_CLOUD_URL QI_CLOUD_TOKEN
