@@ -24,7 +24,7 @@ const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const fsOf = N => `#version 300 es
 precision highp float; out vec4 o;
-uniform vec2 uR; uniform float uT, uGrain;
+uniform vec2 uR; uniform float uT, uGrain, uDis;
 uniform vec4 uO[${N}]; uniform vec3 uA[${N}], uB[${N}], uC[${N}];
 float h(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 void main(){
@@ -32,15 +32,18 @@ void main(){
   vec3 f = vec3(0.0); float sw = 0.0;   /* the ground: the light of the seven wide auras, each leading where it is nearest */
   for (int i = 0; i < 7; i++){ float d = length(uv - uO[i].xy) / (uO[i].z * 1.5); float w = exp(-d * d * 3.0) + 1e-6; f += uB[i] * w; sw += w; }
   f /= sw; { float l = dot(f, vec3(0.299, 0.587, 0.114)); f = clamp(mix(vec3(l), f, 1.2), 0.0, 1.0); }
-  vec3 c = f;
+  /* (20:19) on the Aurascope the picture now and then lets the softened camera through: the ground goes first, then the auras one by one;
+     they come back the same way. Premultiplied colour over whatever is underneath (uDis = 1: all there, as before) */
+  float G = smoothstep(0.55, 1.0, uDis); vec3 c = f * G; float A = G;
   for (int i = 0; i < ${N}; i++){ float t = length(uv - uO[i].xy) / uO[i].z; if (t > 1.0) continue;
+    float th = h(vec2(float(i) * 3.97, 1.7)) * 0.6, dk = uDis >= 1.0 ? 1.0 : smoothstep(th, th + 0.2, uDis);
     vec3 col = mix(uA[i], uB[i], smoothstep(0.14, 0.46, t));              /* heart pigment → the poster's disc colour */
     col = mix(col, mix(uC[i], f, 0.3), smoothstep(0.52, 0.8, t));        /* → the ring, tinted by the neighbours' light */
     col = mix(col, vec3(1.0, 0.97, 0.88), exp(-t * t / 0.004) * 0.85);   /* the glowing heart, as on the poster */
     float a = uO[i].w * (1.0 - smoothstep(0.8, 1.0, t)) * mix(1.0, 0.6, smoothstep(0.5, 0.9, t));   /* rims translucent: what is behind shows through */
-    c = mix(c, col, a); }
+    a *= dk; c = col * a + c * (1.0 - a); A = a + A * (1.0 - a); }
   vec2 g = floor(gl_FragCoord.xy / uGrain); float n = h(g + floor(uT * 14.0) * 0.371) - 0.5;
-  c += n * 0.1; o = vec4(clamp(c, 0.0, 1.0), 1.0); }`;
+  c += n * 0.1 * A; o = vec4(clamp(c, 0.0, A), A); }`;
 
 export function createAuraIdle(canvas, opt = {}) {
   const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: !!opt.keep }); if (!gl) return null;
@@ -50,10 +53,10 @@ export function createAuraIdle(canvas, opt = {}) {
   const N = ORBS.length;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
   const P = gl.createProgram(); gl.attachShader(P, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(P, sh(gl.FRAGMENT_SHADER, fsOf(N))); gl.bindAttribLocation(P, 0, 'p'); gl.linkProgram(P);
-  const U = {}; for (const n of ['uR', 'uT', 'uGrain', 'uO', 'uA', 'uB', 'uC']) U[n] = gl.getUniformLocation(P, n);
+  const U = {}; for (const n of ['uR', 'uT', 'uGrain', 'uDis', 'uO', 'uA', 'uB', 'uC']) U[n] = gl.getUniformLocation(P, n);
   const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const O4 = new Float32Array(N * 4), A3 = new Float32Array(N * 3), B3 = new Float32Array(N * 3), C3 = new Float32Array(N * 3), tA = new Float32Array(N * 3), tB = new Float32Array(N * 3), tC = new Float32Array(N * 3);
-  let t = opt.t || 0, first = true;
+  let t = opt.t || 0, first = true, dis = 1;
   function setPeople(list) {   // [[stemIndex, ringIndex], …] oldest first; the ten spirits fill what is left
     for (let i = 0; i < N; i++){ const p = list && list[i], s = p ? p[0] : ORDER[i % 10], g = p ? (p[1] ?? ORDER[(i + 3) % 10]) : ORDER[(i + 3) % 10];
       tA.set(CORE[s] || CORE[0], i * 3); tB.set(BODY[s] || BODY[0], i * 3); tC.set(BODY[g] || BODY[0], i * 3); }
@@ -67,21 +70,21 @@ export function createAuraIdle(canvas, opt = {}) {
     const tall = A < 1, sz = tall ? 1 / Math.max(.5, A) * .62 : 1;   // portrait (the Aurascope): the same auras, a little larger against the short side
     ORBS.forEach((o, i) => O4.set([(((o.x + Math.cos(o.dir) * Math.sin(t * o.sp + o.ph) * o.amp * 2 + t * .004 * (i % 2 ? 1 : -1)) % 1.1 + 1.1) % 1.1 - .05) * A, o.y + Math.sin(o.dir) * Math.sin(t * o.sp * 1.3 + o.ph) * o.amp, o.r * sz * (1 + .07 * Math.sin(t * .35 + o.ph)), o.al], i * 4));
     gl.viewport(0, 0, W, H); gl.useProgram(P); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.uniform2f(U.uR, W, H); gl.uniform1f(U.uT, t); gl.uniform1f(U.uGrain, Math.max(1, Math.round(Math.min(W, H) / 1080)));
+    gl.uniform2f(U.uR, W, H); gl.uniform1f(U.uT, t); gl.uniform1f(U.uGrain, Math.max(1, Math.round(Math.min(W, H) / 1080))); gl.uniform1f(U.uDis, dis);
     gl.uniform4fv(U.uO, O4); gl.uniform3fv(U.uA, A3); gl.uniform3fv(U.uB, B3); gl.uniform3fv(U.uC, C3); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-  return { frame, setPeople, N };
+  return { frame, setPeople, N, setDissolve(k) { dis = Math.max(0, Math.min(1, k)); } };
 }
 
 export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null } = {}) {
   const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 3 : +q; if (!now && !(min > 0)) return null;
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
-  wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease;background:#F3EFE6';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%'; wrap.appendChild(cv);
   if (caption){ const c = document.createElement('div'); c.textContent = caption; c.style.cssText = 'position:absolute;left:0;right:0;bottom:4.2vh;text-align:center;color:#1A1E2B;font:500 clamp(15px,2.2vmin,44px)/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase'; wrap.appendChild(c); }
   document.body.appendChild(wrap);
   let idle = null; try { idle = createAuraIdle(cv); } catch (e){ console.warn('[idle]', e); } if (!idle){ wrap.remove(); return null; }
   let ch = null; try { ch = new BroadcastChannel('unseen-chorus-idle'); } catch (e){}
-  let waited = false, on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
+  let ct = 0, waited = false, on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
   if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
   const stemsOf = () => { const l = (people ? people() : []).slice().sort((a, b) => b.age - a.age).slice(0, idle.N); return l.map(p => [Math.max(0, KEYS.indexOf(p.day)), p.month && KEYS.indexOf(p.month) >= 0 ? KEYS.indexOf(p.month) : null]); };
   function tick(t) {
@@ -96,8 +99,12 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
         else if (phase === 'off'){ phase = 'teaser'; teaserAt = t; teaser.play(); }
         else if (phase === 'teaser' && t - teaserAt > 1500 && !teaser.on()){ phase = 'show'; teaser.auto(false); }
         want = phase === 'show'; } }
-    if (want !== on){ on = want; wrap.style.transition = on ? 'opacity 2.4s ease' : 'opacity .4s ease'; wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }
+    if (want !== on){ on = want; wrap.style.transition = on ? (role === 'camera' ? 'opacity .3s ease' : 'opacity 2.4s ease') : 'opacity .4s ease'; wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }
     if (t - postAt > 1000 && ch){ postAt = t; if (role === 'camera') ch.postMessage({ idle: waited }) /* what the camera wishes, not what it shows: it waits for the world's teaser */; else { const s = stemsOf(); idle.setPeople(s); ch.postMessage({ people: s, show: on }); } }
+    if (role === 'camera'){   // (20:19) the Aurascope breathes: auras arrive orb by orb (4 s), stay (24 s), leave orb by orb (4 s), 9 s of the softened camera
+      ct = on ? ct + dt : 0; const L = [4, 24, 4, 9], ph = ct % (L[0] + L[1] + L[2] + L[3]);
+      const k = ph < L[0] ? ph / L[0] : ph < L[0] + L[1] ? 1 : ph < L[0] + L[1] + L[2] ? 1 - (ph - L[0] - L[1]) / L[2] : 0;
+      idle.setDissolve(k * k * (3 - 2 * k)); window.__idleOn = on; }
     if (on || t - shownAt < 3000 && shownAt) idle.frame(dt);   // drawn only while it shows (and through the fade out)
   }
   requestAnimationFrame(tick);

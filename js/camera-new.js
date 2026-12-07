@@ -1152,7 +1152,7 @@ function stepField(dt){
   // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
   cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
   const cyc = ph < P_[0] ? ph / P_[0] : ph < P_[0] + P_[1] ? 1 : ph < P_[0] + P_[1] + P_[2] ? 1 - (ph - P_[0] - P_[1]) / P_[2] : 0;
-  const dis = ease(fieldK) * cyc; lastDis = dis;
+  const dis = window.__idleOn ? 0 : ease(fieldK) * cyc; lastDis = dis;   // under the quiet-moment screen: only the softened camera, so it shows when the auras part
   qfCv.style.opacity = dis > .001 ? '1' : '0'; window.__qi = { dis, cycT, fieldK, hazeK };
   if (qiField.setDissolve) qiField.setDissolve(dis); else qfCv.style.opacity = dis.toFixed(3);
   if (fieldK > .002){ const t0 = performance.now(); qiField.setSources(fieldSources()); qiField.frame(dt); fieldMs += (performance.now() - t0 - fieldMs) * .1; }
