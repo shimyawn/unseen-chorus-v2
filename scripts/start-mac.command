@@ -33,7 +33,7 @@ else
   W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"
 fi
 SIDE=${SIDE:-$( [ "${A_POS%%,*}" -ge "${W_POS%%,*}" ] 2>/dev/null && echo left || echo right )}
-EXTRA=${EXTRA:-&cam=C615}   # the exhibition webcam (Logitech C615); if it is not found, the page takes whatever camera there is
+EXTRA=${EXTRA:-&cam=C615&rotate=90}   # the exhibition webcam (Logitech C615), mounted turned 90° for the portrait screen (Hayeon, 7 Dec 21:32); if it is not found, the page takes whatever camera there is
 # the record service (cloud/deploy.sh writes this file, readable by this user only; it is never in git)
 [ -f "$HOME/.qi-cloud.env" ] && . "$HOME/.qi-cloud.env" && export QI_CLOUD_URL QI_CLOUD_TOKEN
 PROFILE="$HOME/.unseen-chorus-profile"      # keeps residents (IndexedDB) and settings between days

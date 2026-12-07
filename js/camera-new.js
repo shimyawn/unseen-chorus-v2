@@ -785,7 +785,7 @@ function blessTick(){ const st = flow.state, t = nowSec();
   if (t < blessFx.next) return;
   if (blessFx.i < blessFx.steps.length - 1){ const s = blessFx.steps[++blessFx.i], marker = s.id === 'left' || s.id === 'right', last = blessFx.i === blessFx.steps.length - 1;
     blessFx.lineAt = t; blessFx.next = t + say(s.id) + (marker ? .1 : last ? 1.8 : .62); }
-  else flow.blessDone = true; }
+  else if (flow.t >= (blessFx.steps.length < 2 ? 6 : 0)) flow.blessDone = true; }   // (21:32) one line (no birthday): the aura still has 6 s to gather around them before the photo
 // the swarm: each person's aura arrives as ~64 blurred balls flying out from the heart along curved paths, slowing as they land, and
 // staying on as a light drift (the aura IS these balls). With two people, a slow stream of balls crosses between them while the voice speaks of both.
 // 2 Dec 23:55 (Hayeon: "빛공 먼저 뿅뿅뿅뿅 나타나고 마지막에 블러안개가 슈우 채워지면"): the lights pop into place one by one — nearest the
@@ -1257,7 +1257,7 @@ function avFrame(list, dt){
   if (!avFx) return; const t0 = performance.now(), st = flow.state;
   const fw = vision.fw || 1, fh = vision.fh || 1, S = view.S || 1, map = [W / (S * fw), -view.ox / (S * fw), H / (S * fh), -view.oy / (S * fh)];
   const people = list.map(a => { const X0 = a.x, f = X0.face; return { slot: a.slot, k: a.k, grow: a.grow, heart: X0.heart ? [X0.heart[0] / W, X0.heart[1] / H] : [X0.cx / W, X0.cy / H],
-    face: CONFIG.avatarFace && f ? { x: f.x / W, y: f.y / H, rx: f.rx * 1.05 / W, ry: f.ry * 1.05 / H } : null, colors: avColors(a.r) }; });
+    face: (CONFIG.avatarFace || CONFIG.avatarMode !== 'dots') && f ? { x: f.x / W, y: f.y / H, rx: f.rx * 1.05 / W, ry: f.ry * 1.05 / H } : null, colors: avColors(a.r) }; });
   let bridge = null; const ps = pairState;
   if (people.length === 2 && ps.k > 0 && ps.ev){ const o = ps.ev.outer || {}; const top = (pp, X0) => X0.x.face ? [X0.x.face.x / W, (X0.x.face.y - X0.x.face.ry * 1.45) / H] : [pp.heart[0], pp.heart[1] - .16];   // over the heads, like a rainbow: bodies that touch would hide a line between the hearts
     bridge = { a: top(people[0], list[0]), b: top(people[1], list[1]), k: ps.k * Math.min(people[0].k, people[1].k), dir: o.from === 'B' ? -1 : 1 }; }

@@ -89,7 +89,11 @@ void main(){
   // a trail (presence left behind, not the body now) is marked by its motion
   if (kind == 0.0 && m > 0.35 && p < 0.85) kind = 0.5;   // (the orb's own kinds, .25 core and .75 ring, are set above)
   // the element face sits where the face is: keep the dots off it, with a soft rim
-  for (int i = 0; i < 2; i++){ vec4 F = uFace[i]; if (F.z <= 0.0) continue; vec2 q = (uv - F.xy) / F.zw; float e = length(q); p *= smoothstep(0.82, 1.02, e); }
+  // dots mode: keep off the face (the element face sits there). Thermal (7 Dec 21:32, Hayeon: "얼굴에 동동 뜨는 흰 가면 마스크 안 나오게"): the person
+  // mask leaves the face out, which showed as a white mask — so the face ellipse is filled in as body, the head is the same heat as the rest
+  for (int i = 0; i < 2; i++){ vec4 F = uFace[i]; if (F.z <= 0.0) continue; vec2 q = (uv - F.xy) / F.zw; float e = length(q);
+    if (uMode > 0.5){ float kf = (i == 0 ? uK.x : uK.y) * (1.0 - smoothstep(0.8, 1.08, e)); if (kf > p){ p = kf; owner = float(i); kind = 0.0; m = 0.0; } }
+    else p *= smoothstep(0.82, 1.02, e); }
   o = vec4(p, owner, m, kind); }`;
 
 // 3. the dots, at device resolution, premultiplied
