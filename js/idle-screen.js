@@ -77,13 +77,13 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   document.body.appendChild(wrap);
   let idle = null; try { idle = createAuraIdle(cv); } catch (e){ console.warn('[idle]', e); } if (!idle){ wrap.remove(); return null; }
   let ch = null; try { ch = new BroadcastChannel('unseen-chorus-idle'); } catch (e){}
-  let on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
+  let waited = false, on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
   if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
   const stemsOf = () => { const l = (people ? people() : []).slice().sort((a, b) => b.age - a.age).slice(0, idle.N); return l.map(p => [Math.max(0, KEYS.indexOf(p.day)), p.month && KEYS.indexOf(p.month) >= 0 ? KEYS.indexOf(p.month) : null]); };
   function tick(t) {
     requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
     const isQ = !!quiet(); if (!isQ) quietSince = null; else if (quietSince === null) quietSince = t;
-    const waited = quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
+    waited = quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
     let want;
     if (role === 'camera') want = waited && (t - worldAt < 6000 ? worldShow : true);   // with the world open, wait for its teaser to finish: both screens change together
     else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60));
@@ -93,7 +93,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
         else if (phase === 'teaser' && t - teaserAt > 1500 && !teaser.on()){ phase = 'show'; teaser.auto(false); }
         want = phase === 'show'; } }
     if (want !== on){ on = want; wrap.style.transition = on ? 'opacity 2.4s ease' : 'opacity .4s ease'; wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }
-    if (t - postAt > 1000 && ch){ postAt = t; if (role === 'camera') ch.postMessage({ idle: on }); else { const s = stemsOf(); idle.setPeople(s); ch.postMessage({ people: s, show: on }); } }
+    if (t - postAt > 1000 && ch){ postAt = t; if (role === 'camera') ch.postMessage({ idle: waited }) /* what the camera wishes, not what it shows: it waits for the world's teaser */; else { const s = stemsOf(); idle.setPeople(s); ch.postMessage({ people: s, show: on }); } }
     if (on || t - shownAt < 3000 && shownAt) idle.frame(dt);   // drawn only while it shows (and through the fade out)
   }
   requestAnimationFrame(tick);
