@@ -214,12 +214,26 @@ function spotFloor(g, p, a) {
 // a disc of light with a clear edge lying on the floor, bright at the feet, in the visitor's own two colours (their figure's pool: the solar term),
 // with a thin ring per element in the chart. The crowd's is plain: white on the dark floor, a pale disc with a grey rim on paper.
 const discC = new Map();
-function discSprite(key, c0, c1, rings) { let c = discC.get(key); if (c) return c; const N = 512, M = N / 2; c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = (c, a) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`;
-  // 7 Dec (4K): 512 px so a stage disc is never magnified; the centre is the pool's own colour lifted, not paper white (no whitish patches)
-  const hot = [c0[0], Math.min(100, c0[1] + 12), Math.min(80, c0[2] + 12)];
-  const gr = g.createRadialGradient(M, M, 0, M, M, M - 2); gr.addColorStop(0, h(hot, .95)); gr.addColorStop(.3, h(c0, .85)); gr.addColorStop(.7, h(c1, .62)); gr.addColorStop(.86, h(c1, .5)); gr.addColorStop(.93, h(c1, .12)); gr.addColorStop(1, h(c1, 0));
-  g.fillStyle = gr; g.fillRect(0, 0, N, N); for (let i = 1; i <= rings; i++) { g.strokeStyle = h([c0[0], 70, 90], .6 - i * .07); g.lineWidth = 2; g.beginPath(); g.arc(M, M, (M - 2) * (.26 + i * .12), 0, TAU); g.stroke(); }
-  if (discC.size > 400) discC.clear(); discC.set(key, c); return c; }
+// 7 Dec (Hayeon 12:38, her board "CLOSER — aura screen & warm inner light": orbs of light, a colour core, a ring of another colour, a soft edge;
+// 丹靑 pigments, deep but never fluorescent, never whitish). Each disc is an aura orb: a smooth glow for the distance, and over it a halftone
+// of fine dots (one to two device pixels) for the close look at 4K. Painted at about the size it is shown (size buckets), never magnified.
+const orbCol = c => [c[0], Math.min(96, c[1] + 12), Math.max(36, Math.min(56, c[2] - 6))];   // the pool's colours, deepened: no pastel
+function discSprite(key, c0, c1, rings, px = 256) {
+  const N = px > 200 ? 512 : px > 100 ? 256 : 128, k = key + '|' + N; let c = discC.get(k); if (c) return c;
+  if (W && W.figBudget !== undefined && W.figBudget-- <= 0) { for (const n of [256, 512, 128]) { const o = discC.get(key + '|' + n); if (o) return o; } }   // a new orb costs a few ms: at most a couple a frame, an older size meanwhile
+  const M = N / 2; c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d'), h = (c, a) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`, A = orbCol(c0), B = orbCol(c1), hot = [A[0], A[1], Math.min(66, A[2] + 12)];
+  const gr = g.createRadialGradient(M, M, 0, M, M, M - 1); gr.addColorStop(0, h(hot, .9)); gr.addColorStop(.32, h(A, .78)); gr.addColorStop(.5, h(B, .5)); gr.addColorStop(.66, h(B, .62)); gr.addColorStop(.8, h(B, .3)); gr.addColorStop(1, h(B, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  // the halftone: dot size follows the orb's strength — the core, then the ring of the other colour, then the soft edge
+  const sp = 3.4, dA = new Path2D(), dB = new Path2D(), dL = new Path2D();
+  for (let y = sp / 2; y < N; y += sp * .866) { const odd = Math.round(y / (sp * .866)) & 1;
+    for (let x = sp / 2 + (odd ? sp / 2 : 0); x < N; x += sp) { const u = Math.hypot(x - M, y - M) / M; if (u >= 1) continue;
+      const core = Math.max(0, 1 - u / .42), ring = Math.exp(-(((u - .64) / .1) ** 2)), edge = 1 - u ** 3, v = Math.max(core * .95, ring * .85, .22 * edge);
+      const r = .3 + .75 * v; if (r < .42) continue; const P2 = core > ring ? (core > .6 ? dL : dA) : dB; P2.moveTo(x + r, y); P2.arc(x, y, r, 0, TAU); } }
+  g.fillStyle = h([A[0], Math.min(100, A[1] + 6), Math.min(62, A[2] + 4)], .85); g.fill(dA); g.fillStyle = h([B[0], Math.min(100, B[1] + 8), B[2]], .9); g.fill(dB); g.fillStyle = h([hot[0], 90, 78], .8); g.fill(dL);
+  for (let i = 1; i <= rings; i++) { g.strokeStyle = h([A[0], 60, 86], .5 - i * .06); g.lineWidth = 1.2 * N / 512 + .4; g.beginPath(); g.arc(M, M, (M - 2) * (.26 + i * .12), 0, TAU); g.stroke(); }
+  if (discC.size > 300) discC.clear(); discC.set(k, c); return c; }
 const figF = p => { if (!p.figF || p.figFk !== p.day) { const c = p.chart, pl = c && c.pillars; p.figFk = p.day; p.figF = figureOf({ stem: p.day, chart: pl ? { year: pl.year, month: pl.month, day: pl.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : { year: [p.year, null], month: [p.month, null] } }, p.seed % 9973); } return p.figF; };
 // (16:42, Hayeon: "파동 있는 느낌 좋다 — 가만있는 군중들도 무채색 파동 느낌으로") rings that spread from the feet and fade, like a slow wave
 // 7 Dec (4K): the rings are stroked as hairlines at the panel's own pixels (a 128 px ring bitmap was magnified up to six times on a 4K panel)
@@ -242,7 +256,7 @@ function drawFloor(g, p, t, alpha = 1) {
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
   // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
   envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv * (FIG && underlay ? .45 : 1), W.lod, t + p.ph);   // over the field of qi the wide pastel coin steps back (7 Dec: no washed-out patches)
-  if (FIG) { const F = figF(p); disc(g, discSprite('a' + F.pool[0].join() + F.pool[1].join() + F.rings, F.pool[0], F.pool[1], F.rings), p.x, p.y - 3 * p.s, R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)), .9 * a * conv);
+  if (FIG) { const F = figF(p); const dr = R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)); disc(g, discSprite('a' + F.pool[0].join() + F.pool[1].join() + F.rings, F.pool[0], F.pool[1], F.rings, dr * curRS), p.x, p.y - 3 * p.s, dr, .95 * a * conv);
     if (W.lod < 2) ripple(g, ringSprite('a' + F.pool[0].join(), [F.pool[0][0], 70, 88]), p, p.y - 3 * p.s, R * .5, R * (p.state === 'stage' ? 2.9 : 2.1), .6 * a * conv, t, 2, .22); }   // the poster's disc of light, in their own colours
   if (!p.env || !p.env.side) floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);   // without a day branch (clothes only), the self's light at the feet
   if (!W.lod) p.specks.forEach(([an, d, ph], i) => { if (i % 3) return; dot(g, light(seasonCol(p.env, P[p.month]), 14), p.x + Math.cos(an) * d * R * .8, p.y + Math.sin(an) * d * R * .8 * SQ, 1.3 * p.s, (.3 + .3 * Math.sin(t * 2 + ph)) * a, .2); });

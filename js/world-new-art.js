@@ -174,8 +174,9 @@ function bodyBitmap(p, kind, RS) {
 
 
 // ═══════════════ 7 Dec, pass 2: the world at 4K (Hayeon: "희끄무레하고 밍밍한 색채는 안된다 … 작은 점까지 제대로") ═══════════════
-// VIVID: the ten spirits as full pigment, the same values as the field of qi (js/qi-field.js TEN), for what colours the field.
-export const VIVID = { '甲': [160, 92, 34], '乙': [92, 82, 42], '丙': [356, 92, 50], '丁': [22, 100, 52], '戊': [44, 100, 50], '己': [330, 80, 52], '庚': [226, 86, 46], '辛': [276, 70, 52], '壬': [206, 100, 42], '癸': [186, 100, 40] };
+// VIVID: the ten spirits as deep pigment, for what colours the field (fieldSources) and the pools behind the figures.
+// (12:38, Hayeon: 丹靑 / 오방색 pigments — "진하되 형광은 아닌 세련된": clean deep red, cobalt, deep green, earth yellow, ink, peony pink accents)
+export const VIVID = { '甲': [152, 62, 28], '乙': [128, 44, 40], '丙': [356, 78, 44], '丁': [12, 82, 50], '戊': [40, 72, 46], '己': [34, 60, 56], '庚': [212, 26, 38], '辛': [336, 62, 56], '壬': [222, 78, 36], '癸': [226, 52, 20] };
 // The crowd that has not been found yet, as a stippled ink figure (淸明上河圖's ink crowd, a pen-and-ink etching): no colour of its own,
 // so the colour still comes only from people, but sharp and drawn — one to two device pixels a dot, denser at the contour, a stippled head.
 // The box is figure.js's sprite box (w 230 × h 300, feet at 268, S 150), so it is drawn exactly where the figures of light are drawn.
