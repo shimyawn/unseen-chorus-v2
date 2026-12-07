@@ -10,17 +10,25 @@
 #   WORLD_X=1920 AURA_X=0 SIDE=right bash scripts/start-mac.command   (by default the screens are found by themselves, see below)
 cd "$(dirname "$0")/.." || exit 1
 PORT=${PORT:-8000}
-# Where the two windows go (Hayeon, 7 Dec 20:03: both opened on the 65" — "자동으로 양쪽 화면에 세팅될 방법"): unless WORLD_X / AURA_X are
-# given, ask macOS where the screens are. The World goes to the widest landscape screen, the Aurascope to a portrait screen (or the other one).
-# Coordinates are macOS points, top-left of the main screen = 0,0 (what Chrome's --window-position expects).
+# (7 Dec 21:26, Hayeon: "start 열면 LG 모니터에 카메라 화면, 파나소닉 모니터에 월드 화면") screens are found by NAME first:
+#   AURA_SCREEN (default "LG") → the Aurascope · WORLD_SCREEN (default "Panasonic") → the World. Without those names: the widest landscape
+#   screen is the World and a portrait one the Aurascope. Coordinates are macOS points, top-left of the main screen = 0,0.
+AURA_SCREEN=${AURA_SCREEN:-LG}; WORLD_SCREEN=${WORLD_SCREEN:-Panasonic}
 SCREENS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); var s = $.NSScreen.screens, H = s.objectAtIndex(0).frame.size.height, o = [];
-  for (var i = 0; i < s.count; i++){ var f = s.objectAtIndex(i).frame; o.push([Math.round(f.origin.x), Math.round(H - f.origin.y - f.size.height), Math.round(f.size.width), Math.round(f.size.height)].join(",")); } o.join(" ")' 2>/dev/null)
+  for (var i = 0; i < s.count; i++){ var sc = s.objectAtIndex(i), f = sc.frame, n = ""; try { n = ObjC.unwrap(sc.localizedName) || ""; } catch (e) {}
+    o.push([Math.round(f.origin.x), Math.round(H - f.origin.y - f.size.height), Math.round(f.size.width), Math.round(f.size.height), n.replace(/[|;]/g, " ")].join("|")); } o.join(";")' 2>/dev/null)
 if [ -z "$WORLD_X$AURA_X" ] && [ -n "$SCREENS" ]; then
   W_POS=""; A_POS=""; best=0
-  for sc in $SCREENS; do IFS=, read -r x y w h <<< "$sc"; if [ "$w" -ge "$h" ] && [ "$w" -gt "$best" ]; then best=$w; W_POS="$((x + 40)),$((y + 40))"; fi; done   # a point well inside the screen, not on its edge
-  for sc in $SCREENS; do IFS=, read -r x y w h <<< "$sc"; [ "$((x + 40)),$((y + 40))" = "$W_POS" ] && continue; if [ "$h" -gt "$w" ] || [ -z "$A_POS" ]; then A_POS="$((x + 40)),$((y + 40))"; fi; done
-  [ -z "$A_POS" ] && A_POS="$W_POS"   # one screen only: both on it (test)
-  echo "Screens: $SCREENS  →  World at $W_POS · Aurascope at $A_POS"
+  IFS=';' read -ra LIST <<< "$SCREENS"
+  for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"
+    shopt -s nocasematch; [[ "$n" == *"$WORLD_SCREEN"* ]] && W_POS="$pos"; [[ "$n" == *"$AURA_SCREEN"* ]] && A_POS="$pos"; shopt -u nocasematch; done
+  if [ -z "$W_POS" ]; then for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"; [ "$pos" = "$A_POS" ] && continue
+      if [ "$w" -ge "$h" ] && [ "$w" -gt "$best" ]; then best=$w; W_POS="$pos"; fi; done; fi
+  if [ -z "$A_POS" ]; then for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"; [ "$pos" = "$W_POS" ] && continue
+      if [ "$h" -gt "$w" ] || [ -z "$A_POS" ]; then A_POS="$pos"; fi; done; fi
+  [ -z "$W_POS" ] && W_POS="40,40"; [ -z "$A_POS" ] && A_POS="$W_POS"   # one screen only: both on it (test)
+  echo "Screens: ${SCREENS//;/  ·  }"
+  echo "  → World at $W_POS · Aurascope at $A_POS"
 else
   W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"
 fi
