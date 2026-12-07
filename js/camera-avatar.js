@@ -47,7 +47,7 @@ uniform sampler2D uHist; uniform vec2 uCells; uniform vec4 uMap; uniform float u
 uniform vec2 uK; uniform vec4 uBirth;            // per person: visibility · (heart x, y) for A in uBirth.xy, B in uBirth.zw (screen uv)
 uniform vec2 uGrow;                              // per person: how far the birth has spread (0..1)
 uniform vec4 uBridge; uniform vec3 uBridgeK;     // hearts A (xy) and B (zw) in screen uv · (strength, direction ±1, sag)
-uniform vec2 uWind; uniform float uAspect;       // walk: dots stream toward the world (x direction, strength)
+uniform vec2 uWind; uniform float uAspect; uniform vec2 uOrb;   // the aura orb: radius (screen heights), lift above the heart       // walk: dots stream toward the world (x direction, strength)
 uniform vec4 uFace[2];                           // face ellipses (x, y, rx, ry) in screen uv — no dots on the element face
 out vec4 o;
 ${HASH}
@@ -64,18 +64,26 @@ void main(){
   float bA = step(hs * 0.35 + length(dA) * 1.25, uGrow.x * 1.6), bB = step(hs * 0.35 + length(dB) * 1.25, uGrow.y * 1.6);
   float pA = H.r * uK.x * bA, pB = H.g * uK.y * bB, mA = H.b * uK.x, mB = H.a * uK.y;
   float owner = pB > pA ? 1.0 : 0.0, p = max(pA, pB), m = owner > 0.5 ? mB : mA, kind = 0.0;
+  // 12:53 (Hayeon: the aura is an orb of light — a colour core, a ring of another colour, a soft edge — made of tiny dots up close):
+  // around each figure a big orb of dots, densest at the heart, thinning to its edge, breathing; the body sits in it, deeper
+  if (p < 0.5){ for (int i = 0; i < 2; i++){ float k = i == 0 ? uK.x : uK.y, g = i == 0 ? uGrow.x : uGrow.y; if (k <= 0.0) continue;
+      vec2 d = (i == 0 ? dA : dB) - vec2(0.0, -uOrb.y); float R = uOrb.x * (0.25 + 0.75 * smoothstep(0.0, 1.0, g)) * (1.0 + 0.035 * sin(uT * 1.3 + float(i) * 2.0));
+      float e = length(d * vec2(1.0, 0.82)) / R; if (e >= 1.0) continue;
+      float dens = pow(1.0 - e * e, 1.4) * 0.85, show = step(hs, 0.18 + 0.8 * dens);   // fewer dots toward the edge: from afar a smooth glow
+      float a = k * show * (0.4 + 0.6 * dens) * (1.0 - smoothstep(0.72, 0.88, uv.y));   // lighter than the body, so the figure reads inside its orb; quiet behind the words at the foot
+      if (a > p){ p = a; owner = float(i); kind = e < 0.48 ? 0.25 : 0.75; m = 0.0; } } }
   // walk: a wake streams out of the figure toward the world — "your aura goes first"
   if (uWind.y > 0.0){ float L = fract(uT * 0.45 + hs) * 0.22 * uWind.y; vec2 back = uv - vec2(uWind.x * L / uAspect, -L * 0.15);
     vec4 W = texture(uHist, frameUV(back)); float w = max(W.r * uK.x, W.g * uK.y) * (1.0 - L / (0.22 * uWind.y + 1e-4)) * step(0.55, h1(cell + 9.0));
     if (w > p){ p = w * 0.85; owner = W.g * uK.y > W.r * uK.x ? 1.0 : 0.0; m = 0.6; kind = 0.5; } }
   // the pair: a stream of both colours between the hearts, sagging, flowing from the giver
   if (uBridgeK.x > 0.0){ vec2 a = uBridge.xy, b = uBridge.zw, c = (a + b) * 0.5 + vec2(0.0, uBridgeK.z); float s; float d = bez(uv, a, c, b, s);
-    float wdt = 0.018 + 0.012 * sin(s * 3.14159);
+    float wdt = 0.016 + 0.014 * sin(s * 3.14159);
     float flow = 0.5 + 0.5 * sin((s * 26.0 - uT * 5.0 * uBridgeK.y) + hs * 2.0);
-    float bp = uBridgeK.x * exp(-pow(d / wdt, 2.0)) * smoothstep(0.25, 0.9, flow) * step(0.35, h1(cell + 4.0)) * smoothstep(0.0, 0.08, s) * smoothstep(1.0, 0.92, s);
+    float bp = uBridgeK.x * exp(-pow(d / wdt, 2.0)) * smoothstep(0.25, 0.9, flow) * step(0.35, h1(cell + 4.0)) * smoothstep(0.0, 0.08, s) * (1.0 - smoothstep(0.92, 1.0, s));
     if (bp > p * 0.7){ p = max(p, bp); owner = uBridgeK.y > 0.0 ? (s < 0.62 ? 0.0 : 1.0) : (s > 0.38 ? 1.0 : 0.0); kind = 1.0; m = 0.25; } }
   // a trail (presence left behind, not the body now) is marked by its motion
-  if (kind == 0.0 && m > 0.35 && p < 0.85) kind = 0.5;
+  if (kind == 0.0 && m > 0.35 && p < 0.85) kind = 0.5;   // (the orb's own kinds, .25 core and .75 ring, are set above)
   // the element face sits where the face is: keep the dots off it, with a soft rim
   for (int i = 0; i < 2; i++){ vec4 F = uFace[i]; if (F.z <= 0.0) continue; vec2 q = (uv - F.xy) / F.zw; float e = length(q); p *= smoothstep(0.82, 1.02, e); }
   o = vec4(p, owner, m, kind); }`;
@@ -91,7 +99,9 @@ out vec4 o;
 ${HASH}
 void main(){
   vec2 px = vec2(gl_FragCoord.x, uHd - gl_FragCoord.y);   // device px, y down
-  for (int i = 0; i < 3; i++){ vec4 R = uHole[i]; if (R.z > R.x && px.x > R.x && px.x < R.z && px.y > R.y && px.y < R.w){ o = vec4(0.0); return; } }
+  float hole = 1.0; for (int i = 0; i < 3; i++){ vec4 R = uHole[i]; if (R.z <= R.x) continue; vec2 q = max(vec2(R.x, R.y) - px, px - vec2(R.z, R.w)); float sd = max(q.x, q.y);
+    hole = min(hole, smoothstep(0.0, 28.0, sd)); }   // soft edges: the orb fades around the QR and the photo instead of stopping at a line
+  if (hole <= 0.0){ o = vec4(0.0); return; }
   ivec2 c0 = ivec2(floor(px / uC)); vec4 acc = vec4(0.0);
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++){
     ivec2 c = c0 + ivec2(i, j); if (c.x < 0 || c.y < 0 || c.x >= uCellN.x || c.y >= uCellN.y) continue;
@@ -101,20 +111,22 @@ void main(){
     float m = D.z, kind = D.w;
     // settled: a quiet grid with a little jitter · moving: scattered, the trail drifting up
     vec2 off = r2 * uC * (0.22 + 0.5 * m) + r3 * uC * 0.55 * m + vec2(0.0, -uC * 0.35 * step(0.4, kind) * fract(uT * 0.7 + hs));
-    float rad = uR * (0.55 + 0.6 * h1(cf + 5.0)) * (0.65 + 0.35 * p) * (kind == 1.0 ? 0.85 : 1.0);
+    float rad = uR * (0.55 + 0.6 * h1(cf + 5.0)) * (0.65 + 0.35 * p) * (kind == 1.0 ? 0.85 : kind == 0.25 || kind == 0.75 ? 0.72 : 1.0);
     float lim = uC * 0.95 - rad; if (length(off) > lim) off *= lim / max(1e-3, length(off));
     vec2 ctr = (cf + 0.5) * uC + off; float d = length(px - ctr);
     float cov = clamp(rad + 0.5 - d, 0.0, 1.0);
     if (cov <= 0.0) continue;
-    int ci = int(floor(h1(cf + 23.0) * 3.999)); ci += D.y > 0.75 ? 4 : (D.y > 0.25 ? (h1(cf + 2.0) < 0.5 ? 0 : 4) : 0);
+    float hc = h1(cf + 23.0); int ci = kind == 0.25 ? (hc < 0.7 ? 0 : 1) : kind == 0.75 ? (hc < 0.75 ? 2 : 3) : (hc < 0.55 ? 0 : hc < 0.85 ? 1 : 2);   // body: the self; orb: core, then the ring
+    ci += D.y > 0.75 ? 4 : (D.y > 0.25 ? (h1(cf + 2.0) < 0.5 ? 0 : 4) : 0);
     vec3 col = uPal[ci];
     float tw = 0.78 + 0.22 * sin(uT * (1.5 + 2.5 * hs) + hs * 40.0);
-    float a = cov * clamp(p * 1.4, 0.0, 1.0) * tw * (kind == 0.5 ? 0.8 : 1.0);
+    float a = cov * clamp((kind == 0.25 || kind == 0.75) ? p : p * 1.4, 0.0, 1.0) * tw * (kind == 0.5 ? 0.8 : 1.0);
     acc += vec4(col * a, a) * (1.0 - acc.a); }
   // a faint wash of colour under the dots, so the figure has mass from across the room (the cell map, filtered)
-  vec4 cs = texture(uCell, px / (uC * vec2(uCellN))); float fa = uFill * smoothstep(0.05, 0.7, cs.x) * (cs.w > 0.75 ? 0.4 : 1.0);
-  acc += vec4(mix(uPal[0], uPal[4], cs.y) * fa, fa) * (1.0 - acc.a);
-  o = acc; }`;
+  vec4 cs = texture(uCell, px / (uC * vec2(uCellN))); float fa = uFill * smoothstep(0.05, 0.7, cs.x) * (cs.w > 0.9 ? 0.4 : cs.w > 0.2 ? 0.75 : 1.0);
+  vec3 wa = mix(uPal[0], uPal[2], smoothstep(0.3, 0.7, cs.w) * step(cs.w, 0.9)), wb = mix(uPal[4], uPal[6], smoothstep(0.3, 0.7, cs.w) * step(cs.w, 0.9));
+  acc += vec4(mix(wa, wb, cs.y) * fa, fa) * (1.0 - acc.a);
+  o = acc * hole; }`;
 
 function prog(gl, fs) {
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
@@ -185,15 +197,15 @@ export function createAuravatarFX(canvas, opt = {}) {
     gl.uniform4f(C.U.uMap, ...map); gl.uniform1f(C.U.uT, t); gl.uniform1f(C.U.uAspect, Wd / Hd);
     const A = ps[0] || { k: 0, grow: 0, heart: [.5, .5] }, B = ps[1] || { k: 0, grow: 0, heart: [.5, .5] };
     gl.uniform2f(C.U.uK, A.k, B.k); gl.uniform2f(C.U.uGrow, A.grow ?? 1, B.grow ?? 1); gl.uniform4f(C.U.uBirth, A.heart[0], A.heart[1], B.heart[0], B.heart[1]);
-    const br = o.bridge; if (br && br.k > 0) { gl.uniform4f(C.U.uBridge, br.a[0], br.a[1], br.b[0], br.b[1]); gl.uniform3f(C.U.uBridgeK, br.k, br.dir || 1, -Math.abs(br.b[0] - br.a[0]) * .18); } else gl.uniform3f(C.U.uBridgeK, 0, 1, 0);
-    const wind = o.wind || [1, 0]; gl.uniform2f(C.U.uWind, wind[0], wind[1]);
+    const br = o.bridge; if (br && br.k > 0) { gl.uniform4f(C.U.uBridge, br.a[0], br.a[1], br.b[0], br.b[1]); gl.uniform3f(C.U.uBridgeK, br.k, br.dir || 1, -(.05 + Math.abs(br.b[0] - br.a[0]) * .35)); } else gl.uniform3f(C.U.uBridgeK, 0, 1, 0);
+    const wind = o.wind || [1, 0]; gl.uniform2f(C.U.uWind, wind[0], wind[1]); gl.uniform2f(C.U.uOrb, O.orb ?? .27, O.orbLift ?? .06);
     faces.fill(0); ps.forEach((p, i) => { if (p.face) faces.set([p.face.x, p.face.y, p.face.rx, p.face.ry], i * 4); }); gl.uniform4fv(C.U.uFace, faces);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     // 3. dots
     gl.useProgram(D.p); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, Wd, Hd); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cellT); gl.uniform1i(D.U.uCell, 0);
-    gl.uniform2i(D.U.uCellN, NX, NY); gl.uniform1f(D.U.uC, cellPx); gl.uniform1f(D.U.uR, cellPx * .4); gl.uniform1f(D.U.uT, t); gl.uniform1f(D.U.uHd, Hd);
-    gl.uniform1f(D.U.uFill, O.fill ?? .16);
+    gl.uniform2i(D.U.uCellN, NX, NY); gl.uniform1f(D.U.uC, cellPx); gl.uniform1f(D.U.uR, cellPx * .44); gl.uniform1f(D.U.uT, t); gl.uniform1f(D.U.uHd, Hd);
+    gl.uniform1f(D.U.uFill, O.fill ?? .3);
     pal.fill(0); ps.forEach((p, i) => (p.colors || []).slice(0, 4).forEach((c, j) => pal.set(hsl2rgb(c), (i * 4 + j) * 3)));
     if (ps.length === 1) pal.copyWithin(12, 0, 12);
     gl.uniform3fv(D.U.uPal, pal);

@@ -30,7 +30,7 @@ import { questOf, fateLine } from './quest.js';
 import { chemistryOf } from './chemistry.js';
 import { identityOf } from './poems.js';
 import { figureOf, drawBody } from './figure.js';
-import { createQiField, QI_TEN } from './qi-field.js';   // 7 Dec: the field of qi behind "Come closer"
+import { createQiField } from './qi-field.js';   // 7 Dec: the empty screen's ground (or js/aura-ink.js when it is there, see fieldSources)
 import { createAuravatarFX } from './camera-avatar.js';   // 7 Dec: the Auravatar of fine dots after the photo
 import { drawElementFace } from './camera-face.js';
 import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK, TERM, dot, TAU, rng } from './camera-aura.js';
@@ -494,6 +494,7 @@ function sendToWorld(id, why, now){
   if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
   else exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: nowP, side, session: sessionNo, line: flow.session.length > 1 ? meet.line : null, hold: flow.session.length > 1 ? 2.6 : 0 });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
+  recentAuras.push({ stem: r.stem, x: clamp((side ?? W / 2) / W, .1, .9), at: nowSec() }); if (recentAuras.length > 6) recentAuras.shift();   // their aura lingers on the empty screen
   r.no = nextDayNumber(localStorage); recordVisit(visitRecord(r, 'entered'));
   const together = r.pairId && (pairState.on || now - r.pairAt < CONFIG.pairWithinSec);
   const read = p && p.reading;
@@ -591,7 +592,7 @@ function drawWords(t, people){
     // (27 Nov 15:17, Hayeon: "카메라 화면 전체를 대기 때는 다 볼 수 있게") once someone is in the picture the title folds into one small line at the top, and the whole camera picture is theirs
     titleK += ((anyone ? 1 : 0) - titleK) * .06; titleCard(t, fadeIn(1.2) * (1 - titleK));
     if (titleK > .02){ const al = fadeIn(1.2) * titleK; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
-    if (!anyone && fieldK < .02) drawGhosts(g, ce, cyc, k === 1, a);   // with the field of qi on, the colours themselves come closer (fieldGhosts)
+    if (!anyone && fieldK < .02) drawGhosts(g, ce, cyc, k === 1, a);   // with the aura ground on, the auras waiting there invite instead
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
     const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'two of you: show your QRs one after the other' : 'hold still a moment…'), .85];
     mono(g, hint[0], x + 4 * u, Y(1470), 22 * u, .6 * hint[1]);   // above the start cue (QA 2 Dec)
@@ -1109,20 +1110,31 @@ const tintC = document.createElement("canvas"), tintG = tintC.getContext("2d");
 // a quarter of a second, so no coloured light ever sits on a face. "Come closer": a colour (or two, with a friend) rises from the floor
 // and grows, and the threads turn around it.
 const qfCv = $('qf'), avCv = $('avf');
-let qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0;
-if (CONFIG.field && qfCv){ try { qiField = createQiField(qfCv, { mode: 'portrait', paper: [255, 255, 255] }); } catch (e){ console.warn('[field]', e); qiField = null; } }
-if (qfCv && !qiField) qfCv.style.display = 'none';
-function fieldGhosts(){   // the idle invitation's two beats (drawWords: 6 s each): one colour comes closer · two come closer together
-  const e = flow.state === 'idle' ? flow.t : 0, cyc = 6, n = Math.floor(e / cyc), two = n % 2 === 1, ce = e % cyc, come = ease(Math.max(0, ce - .3) / 2.6), out = 1 - ease((ce - cyc + 1.2) / 1.2);
-  const hsl3 = i => QI_TEN[(n * 3 + i * 5) % 10];
-  return (two ? [-1, 1] : [0]).map((sd, i) => ({ x: .5 + sd * (.24 - .1 * come), y: 1.02 - .42 * come, r: .05 + .13 * come, w: .9 * come * out, c: hsl3(i) })); }
+// 13:03 (Hayeon): no abstract field floating for its own sake — colour comes out of auras and seeps and mixes from there. So the empty
+// screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
+// along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
+// else js/qi-field.js (same API: setSources, setLevel, frame).
+let qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
+const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
+const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
+if (CONFIG.field && qfCv){
+  import('./aura-ink.js').then(m => m && m.createAuraInk ? m.createAuraInk(qfCv, { mode: 'portrait', paper: [255, 255, 255] }) : null).catch(() => null)
+    .then(ink => { if (ink){ qiField = ink; groundKind = 'aura-ink'; return; }
+      try { qiField = createQiField(qfCv, { mode: 'portrait', paper: [255, 255, 255] }); groundKind = qiField ? 'qi-field' : 'none'; } catch (e){ console.warn('[ground]', e); qiField = null; }
+      if (!qiField) qfCv.style.display = 'none'; }); }
+else if (qfCv) qfCv.style.display = 'none';
+function fieldSources(){   // auras only: who was just here (lingering where they stood), and the ten spirits waiting along the floor
+  const ts = nowSec(), out = [];
+  for (const a of recentAuras){ const age = ts - a.at, w = Math.max(.35, 1 - age / 600); out.push({ x: a.x, y: .58, r: .14, w, stem: a.stem, ring: GEN[a.stem], c: QI_SRC_HSL(a.stem) }); }
+  STEM_ORDER.forEach((st, i) => { const x = .06 + i / 9 * .88, y = .9 + .04 * Math.sin(i * 1.7 + ts * .2); out.push({ x, y, r: .055, w: .55, stem: st, ring: GEN[st], c: QI_SRC_HSL(st) }); });
+  return out; }
 function stepField(dt){
   if (!qiField) return; const st = flow.state;
   const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length;
   fieldT = empty ? fieldT + dt : 0;
   fieldK = empty && fieldT > .6 ? Math.min(1, fieldK + dt / 1.8) : Math.max(0, fieldK - dt / .25);   // in slowly, out at once
   qfCv.style.opacity = ease(fieldK).toFixed(3);
-  if (fieldK > .002){ const t0 = performance.now(); qiField.setSources(fieldGhosts()); qiField.frame(dt); fieldMs += (performance.now() - t0 - fieldMs) * .1; }
+  if (fieldK > .002){ const t0 = performance.now(); qiField.setSources(fieldSources()); qiField.frame(dt); fieldMs += (performance.now() - t0 - fieldMs) * .1; }
 }
 // After the photo ("사진 찍고 나면 내 모습이 그대로 아우라바타가 되어 … 내 움직임을 따라하게"; reference: people on a white LED wall as
 // silhouettes of many small coloured marks): each visitor's own silhouette — the person mask this page already makes — is re-drawn as
@@ -1130,14 +1142,19 @@ function stepField(dt){
 // they move, a quiet grid when they stand still. The camera picture fades to paper under it (a ghost of `avatarGhost` stays). The face:
 // the photo is already taken, and here the person deliberately becomes their Auravatar, so their head becomes the element face the world
 // gives them (drawElementFace, the same picture as in the world) and the dots keep off it — the real face is covered, not lit.
-let avFx = null, avK = 0, avMs = 0;
+let avFx = null, avK = 0, avMs = 0, avLast = null;
 if (CONFIG.avatarFx && avCv){ try { avFx = createAuravatarFX(avCv); } catch (e){ console.warn('[auravatar]', e); avFx = null; } }
 if (avCv && !avFx) avCv.style.display = 'none';
 const avPhase = st => !!avFx && (st === 'card' || st === 'walk');
-const deep = ([h, s, l], dl = 0) => [h, clamp(Math.max(s + 32, 82), 0, 100), clamp(l + dl, 34, 50)];   // dots on white: deep and saturated, never pastel
-function avColors(r){ if (r.avCol) return r.avCol; const c = ST[r.stem], ch = r.chart;
-  const third = ch && ST[ch.useful] ? ST[ch.useful][0] : c[2], fourth = ch && TERM[ch.term.i] ? TERM[ch.term.i][0] : c[1];
-  return (r.avCol = [deep(c[0]), deep(c[1], -6), deep(third), deep(fourth, -4)]); }
+// 7 Dec 12:53 (Hayeon): colour = 丹靑 / 오방색 pigments — clean deep red, cobalt, deep green, earth yellow, ink, peony pink accents;
+// "진하되 형광은 아닌 세련된" (deep, never fluorescent), never whitish. Per stem: [core, second].
+const PIGMENT = { '甲': [[152, 62, 28], [140, 46, 40]], '乙': [[118, 44, 34], [92, 48, 40]], '丙': [[356, 72, 44], [10, 74, 50]], '丁': [[12, 70, 48], [340, 56, 56]],
+  '戊': [[38, 72, 42], [28, 58, 34]], '己': [[44, 68, 50], [22, 48, 44]], '庚': [[228, 46, 26], [212, 40, 40]], '辛': [[338, 56, 50], [228, 40, 30]],
+  '壬': [[222, 72, 34], [230, 58, 20]], '癸': [[204, 58, 40], [222, 40, 28]] };
+const GEN = { '甲': '壬', '乙': '癸', '丙': '甲', '丁': '乙', '戊': '丙', '己': '丁', '庚': '戊', '辛': '己', '壬': '庚', '癸': '辛' };   // the stem that feeds this one (相生)
+function avColors(r){ if (r.avCol) return r.avCol; const me = PIGMENT[r.stem], ch = r.chart;   // [core, core 2, ring, edge]: the body and the heart of the orb are the self; the ring is what feeds or keeps it
+  const ring = PIGMENT[ch && PIGMENT[ch.useful] ? ch.useful : GEN[r.stem]], edge = ch && PIGMENT[ch.pillars.month[0]] ? PIGMENT[ch.pillars.month[0]][0] : ring[1];
+  return (r.avCol = [me[0], me[1], ring[0], edge]); }
 let qrRects = [];   // the QR tiles and the photo drawn this frame: no dots over them (they must scan)
 function avPeople(P, ts, dt){   // the people who are their Auravatar now, left to right
   const out = []; if (!avFx) return out; const st = flow.state;
@@ -1161,10 +1178,11 @@ function avFrame(list, dt){
   const people = list.map(a => { const X0 = a.x, f = X0.face; return { slot: a.slot, k: a.k, grow: a.grow, heart: X0.heart ? [X0.heart[0] / W, X0.heart[1] / H] : [X0.cx / W, X0.cy / H],
     face: CONFIG.avatarFace && f ? { x: f.x / W, y: f.y / H, rx: f.rx * 1.05 / W, ry: f.ry * 1.05 / H } : null, colors: avColors(a.r) }; });
   let bridge = null; const ps = pairState;
-  if (people.length === 2 && ps.k > 0 && ps.ev){ const o = ps.ev.outer || {}; bridge = { a: people[0].heart, b: people[1].heart, k: ps.k * Math.min(people[0].k, people[1].k), dir: o.from === 'B' ? -1 : 1 }; }
+  if (people.length === 2 && ps.k > 0 && ps.ev){ const o = ps.ev.outer || {}; const top = (pp, X0) => X0.x.face ? [X0.x.face.x / W, (X0.x.face.y - X0.x.face.ry * 1.45) / H] : [pp.heart[0], pp.heart[1] - .16];   // over the heads, like a rainbow: bodies that touch would hide a line between the hearts
+    bridge = { a: top(people[0], list[0]), b: top(people[1], list[1]), k: ps.k * Math.min(people[0].k, people[1].k), dir: o.from === 'B' ? -1 : 1 }; }
   const wind = [CONFIG.worldSide === 'left' ? -1 : 1, st === 'walk' ? ease(clamp(flow.t / 1.5)) : 0];
   avFx.frame(dt, { labels: vision.labels, map, people, bridge, wind, holes: qrRects.map(([x0, y0, x1, y1]) => [x0 / W, y0 / H, x1 / W, y1 / H]) });
-  avMs += (performance.now() - t0 - avMs) * .1; }
+  avLast = { n: people.length, bridge, pk: ps.k, ev: !!ps.ev }; avMs += (performance.now() - t0 - avMs) * .1; }
 
 // ───────── frame ─────────
 let fps = 60, fpsN = 0, fpsT = 0, workMs = 0, lastNow = performance.now(), hudT = 0, adminT = 0, presence = 0;
@@ -1281,7 +1299,7 @@ function hud(){
     `flow        ${flow.state} ${flow.t.toFixed(1)}s · session ${flow.session.map(e => '#' + e.id + (e.done ? (e.chart ? ' ' + e.chart.pillars.day.join('') : ' ' + (e.stem || '?')) : ' …') + (e.sent ? ' sent' : '')).join(', ') || '—'}`,
     `pair        ${pairState.on ? 'connected' : pairState.k > 0 ? 'trace' : '—'}${pairState.ev ? ' · ' + pairState.ev.outer.type + (pairState.ev.inner ? ' / ' + pairState.ev.inner.type : '') : ''} · k ${pairState.k.toFixed(2)}`,
     `world       ${Date.now() - worldAlive < 4000 ? 'connected' : 'offline'} · sent ${sentCount} · side ${CONFIG.worldSide} · phones ${phoneBase || 'off'}`,
-    `qi          field ${qiField ? 'k ' + fieldK.toFixed(2) + ' · ' + fieldMs.toFixed(1) + ' ms cpu · ' + qiField.size.join('×') : 'off'} · auravatar ${avFx ? 'k ' + avK.toFixed(2) + ' · ' + avMs.toFixed(1) + ' ms cpu · ' + avFx.size.slice(0, 2).join('×') : 'off'}`,
+    `qi          ground ${qiField ? groundKind + ' k ' + fieldK.toFixed(2) + ' · ' + fieldMs.toFixed(1) + ' ms cpu · ' + qiField.size.join('×') : 'off'} · auravatar ${avFx ? 'k ' + avK.toFixed(2) + ' · ' + avMs.toFixed(1) + ' ms cpu · ' + avFx.size.slice(0, 2).join('×') : 'off'}`,
     `sound       ${soundOn ? (muted ? 'muted' : 'on') : 'off (press a key)'}${override ? ' · pinned ' + STEM[override].hanja : ''}`,
     `people      ${people.length} · ` + people.map(p => `#${p.id}${p.present ? '●' : '○'}${p.reading ? STEM[p.reading.stem].hanja : '··'}${p.nwSent ? ' entered' : ''}`).join('  '),
     '', 'keys: letters/enter name · digits birthday (backspace, esc, L lunar) · d debug · m sound · f fullscreen (alt+ while typing)',
@@ -1296,5 +1314,5 @@ startSound();
 Promise.all(['italic 100px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f))).catch(() => {});
 if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
 else if (await startCamera()) vision.init(video).then(() => { vision.tune(loadSettings().cv); if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
-window.__aura = { R, flow, vision, rebuildMasks, drawWords, V, pad, pairState: () => pairState, people: () => vision.people, sent: () => sentCount, workMs: () => workMs, fps: () => fps, version: 'new', field: () => ({ on: !!qiField, k: fieldK, ms: fieldMs }), avatar: () => ({ on: !!avFx, k: avK, ms: avMs }) };
+window.__aura = { R, flow, vision, rebuildMasks, drawWords, V, pad, pairState: () => pairState, people: () => vision.people, sent: () => sentCount, workMs: () => workMs, fps: () => fps, version: 'new', field: () => ({ on: !!qiField, k: fieldK, ms: fieldMs }), avatar: () => ({ on: !!avFx, k: avK, ms: avMs, last: avLast }) };
 requestAnimationFrame(frame);
