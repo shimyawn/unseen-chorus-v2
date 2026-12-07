@@ -44,7 +44,7 @@ const CONFIG = {
   rotate: q.has('rotate') ? +q.get('rotate') : 90,   // (Hayeon, 7 Dec 21:54: "웹캠 90도 바로 반영") the exhibition webcam is mounted turned 90°; ?rotate=0 for a plain webcam
   mirror: q.get('mirror') !== '0',
   model: q.has('sim') ? 'sim' : (q.get('model') === 'movenet' ? 'movenet' : 'mediapipe'),
-  sim: clamp(+(q.get('sim') || 1), 1, 4),
+  sim: clamp(+(q.get('sim') || 1), 1, 5),
   stems: stemParam('stem') ? [stemParam('stem')] : [stemParam('a'), stemParam('b')].filter(Boolean),
   worldSide: q.get('side') === 'left' ? 'left' : 'right',
   nameLang: q.get('namelang') === 'ko' ? 'ko' : 'en',
@@ -519,9 +519,9 @@ function sendToWorld(id, why, now){
   const r = rec(id); if (r.sent || !r.stem) return; r.sent = true; r.sentAt = now;
   const nowP = performance.now() / 1000, side = personOf(id) ? personOf(id).cx : null, mate = exitFills.find(f => f.session === sessionNo && nowP - f.at < 4);
   // (8 Dec 00:33, Hayeon) the walk-out wash is the quiet screen's colour auras, their own spirit first, held ~4 s (?wash=flat = the old flat wash)
-  if (idleM && idleM.flash && q.get('wash') !== 'flat'){ const pair = flow.session.length > 1 && meet.line, prev = idleM.__fl && nowP - idleM.__fl.at < 4 ? idleM.__fl : null;
+  if (idleM && idleM.flash && q.get('wash') !== 'flat'){ const pair = flow.session.length > 1 && meet.line, prev = idleM.__fl && nowP - idleM.__fl.at < 9 ? idleM.__fl : null;
     const stems = prev ? [...prev.stems, r.stem] : [r.stem, r.stem]; idleM.__fl = { at: prev ? prev.at : nowP, stems };
-    idleM.flash(stems, { hold: pair ? 5 : 4, line: pair && prev ? meet.line[0] : '' }); }
+    idleM.flash(stems, { hold: pair ? 5 : 4, line: pair && prev ? meet.line[0] : pair ? '' : 'Your aura is in the world now.' }); }   /* (QA 8 Dec) the line was hidden under the wash */
   else if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
   else exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: nowP, side, session: sessionNo, line: flow.session.length > 1 ? meet.line : null, hold: flow.session.length > 1 ? 2.6 : 0 });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
@@ -619,10 +619,10 @@ function drawWords(t, people){
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
-    const anyone = seenBodies > 0, n = seenFaces, word = ['', 'one', 'two', 'three', 'four'][Math.min(4, n)] || String(n);
+    const anyone = seenBodies > 0, n = seenFaces, word = ['', 'one', 'two', 'three', 'four', 'five'][Math.min(5, n)] || String(n);
     // (27 Nov 15:17, Hayeon: "카메라 화면 전체를 대기 때는 다 볼 수 있게") once someone is in the picture the title folds into one small line at the top, and the whole camera picture is theirs
-    titleK += ((anyone ? 1 : 0) - titleK) * .06; titleCard(t, fadeIn(1.2) * (1 - titleK));
-    if (titleK > .02){ const al = fadeIn(1.2) * titleK; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
+    titleK += ((anyone ? 1 : 0) - titleK) * .06; titleCard(t, fadeIn(1.2) * Math.max(0, 1 - titleK * 2));   /* (QA 8 Dec) one after the other, never both */
+    if (titleK > .5){ const al = fadeIn(1.2) * (titleK - .5) * 2; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
     if (!anyone && fieldK < .02) drawGhosts(g, ce, cyc, k === 1, a);   // with the aura ground on, the auras waiting there invite instead
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
     const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? `${word} of you: show your QRs one after the other` : 'hold still a moment…'), .85];
@@ -631,7 +631,7 @@ function drawWords(t, people){
   if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stay a while.'], ['2', 'Stand comfortably,', 'just as you are.'], ['3', 'Then step into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); fitVoice(l1, x, Y(1640), 96 * u, a, 'left', W - x - 250 * u); fitVoice(l2, x, Y(1740), 96 * u, a * .9, 'left', W - x - 250 * u); }   /* (QA 8 Dec) never under the corner QR */
-  if (st === 'noticed'){ const n = flow.session.length; voice(g, n > 1 ? `Hello, ${['', '', 'you two', 'you three', 'all four of you'][Math.min(4, n)]}.` : 'Hello.', x, Y(1680), 120 * u, fadeIn(.6)); }
+  if (st === 'noticed'){ const n = flow.session.length; voice(g, n > 1 ? `Hello, ${['', '', 'you two', 'you three', 'all four of you', 'all five of you'][Math.min(5, n)]}.` : 'Hello.', x, Y(1680), 120 * u, fadeIn(.6)); }
   // (7 Dec 21:23, Hayeon: the loop's lines were drawn over the QR card — "글자가 겹쳐보이는 이슈") during the 10 s loop its three lines take the card's place
   if (['noticed', 'mission', 'name', 'birth', 'pose'].includes(st) && flow.session.length > 1) seatMarks(t, st);
   if (st === 'mission'){ voice(g, 'Your aura is waking', x, Y(1600), 100 * u, fadeIn(.7)); voice(g, 'asleep in you.', x, Y(1700), 100 * u, fadeIn(1.1)); mono(g, 'we read it from the day you were born —', x + 4 * u, Y(1780), 22 * u, .65 * fadeIn(1.8)); mono(g, 'the five elements of your saju (五行)', x + 4 * u, Y(1814), 22 * u, .65 * fadeIn(2.1)); }
@@ -942,7 +942,8 @@ function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.fac
       haloG.globalAlpha = .9 * k; haloG.drawImage(i % 2 ? small : big, f.x + Math.cos(an) * rr * 1.1 - sz, f.y + Math.sin(an) * rr - sz, sz * 2, sz * 2); }
     bodyOrbs(p, big, small, R, k, ts);
     haloG.globalAlpha = ka; }
-  clearFaces(haloG, live, 1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(haloCv, 0, 0); g.restore(); }
+  clearFaces(haloG, live, 1); { const S = IDLE_QR_PX * u, m = 60 * u; haloG.clearRect(W - m - S - 24 * u, H - m - S - 48 * u, S + 48 * u, S + 72 * u); }   /* (QA 8 Dec) no light over the corner QR, so phones can scan it */
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(haloCv, 0, 0); g.restore(); }
 // (21:44, Hayeon: "화면에 잡힌 사람끼리의 궁합 점수가 우측 하단에 퍼센티지로 연하게 (계속 바뀌면)") everyone in the picture, two or more: their
 // spirits' relation sets the score (合 the highest, 沖 the lowest), standing closer raises it, and it breathes a little; one number for all
 const REL_SCORE = { '合': 93, '生': 84, '比和': 76, '剋': 63, '沖': 57 }; let chemShown = 0, chemK = 0;
@@ -1242,7 +1243,7 @@ const qfCv = $('qf'), avCv = $('avf');
 // screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
 // along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
 // else js/qi-field.js (same API: setSources, setLevel, frame).
-let faceT = 0, weakT = 0, calmT = 0, emptyOn = false, leaveFast = true;
+let idleOffAt = -1e9, faceT = 0, weakT = 0, calmT = 0, emptyOn = false, leaveFast = true;
 let lastDis = 0, busyT = 0, hazeK = 0, cycT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
 const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
 const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
@@ -1290,7 +1291,8 @@ function stepField(dt){
   // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
   cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
   const cyc = ph < P_[0] ? ph / P_[0] : ph < P_[0] + P_[1] ? 1 : ph < P_[0] + P_[1] + P_[2] ? 1 - (ph - P_[0] - P_[1]) / P_[2] : 0;
-  const want = window.__idleOn ? 0 : ease(fieldK) * cyc;   /* (QA 8 Dec) eased toward: when the quiet screen ends, the colour below doesn't jump in */
+  if (window.__idleOn) idleOffAt = performance.now(); const justBack = performance.now() - idleOffAt < 3000;   /* (QA 8 Dec) just after the quiet screen: no faint colour rising under the camera */
+  const want = window.__idleOn || justBack ? 0 : ease(fieldK) * cyc;   /* (QA 8 Dec) eased toward: when the quiet screen ends, the colour below doesn't jump in */
   const dis = want < lastDis ? Math.max(want, lastDis - dt / .3) : Math.min(want, lastDis + dt / 1.6); lastDis = dis;   // under the quiet-moment screen: only the softened camera, so it shows when the auras part
   qfCv.style.opacity = dis > .001 ? '1' : '0'; window.__qi = { dis, cycT, fieldK, hazeK };
   if (qiField.setDissolve) qiField.setDissolve(dis); else qfCv.style.opacity = dis.toFixed(3);

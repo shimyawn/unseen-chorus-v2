@@ -77,7 +77,7 @@ export function createAuraIdle(canvas, opt = {}) {
 }
 
 export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null, corner = null } = {}) {
-  const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 3 : +q; if (!now && !(min > 0)) return null;
+  const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 3 : +q, auto = now || min > 0;   /* ?idle=0: no quiet screen by itself, but the walk-out wash still uses it (QA 8 Dec) */
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%'; wrap.appendChild(cv);
@@ -85,6 +85,9 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   if (caption){ const c = document.createElement('div'); capEl = c; c.textContent = caption; c.style.cssText = 'position:absolute;left:0;right:0;bottom:4.2vh;text-align:center;color:#1A1E2B;font:500 clamp(15px,2.2vmin,44px)/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase'; wrap.appendChild(c); }
   if (corner){ const c = corner(); if (c){ const q = document.createElement('img'); q.src = c.toDataURL(); q.style.cssText = 'position:absolute;right:3.2vmin;bottom:3.2vmin;width:clamp(90px,7.5vmin,170px);height:auto;opacity:.9';
     const t = document.createElement('div'); t.textContent = 'your birthday → your aura'; t.style.cssText = 'position:absolute;right:3.2vmin;bottom:calc(3.2vmin + clamp(90px,7.5vmin,170px) + 8px);color:#1A1E2B;opacity:.6;font:500 clamp(11px,1.1vmin,20px)/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.08em';
+    /* (QA 8 Dec) exactly where and as big as the camera screen's own corner QR, so nothing jumps when one hands over to the other */
+    const place = () => { const uu = Math.min(innerWidth / 1080, innerHeight / 1920), S = 150 * uu, m = 60 * uu; q.style.width = S + 'px'; q.style.right = q.style.bottom = m + 'px'; t.style.right = m + 'px'; t.style.bottom = (m + S + 10 * uu) + 'px'; t.style.fontSize = (16 * uu) + 'px'; };
+    place(); addEventListener('resize', place);
     wrap.appendChild(q); wrap.appendChild(t); } }   // the visitor page's QR stays in its corner on the quiet screen too
   // (8 Dec 00:33, Hayeon: "화면 전체 물들일 때 단색보다 그 대기화면 컬러 아우라로 · 3–5초라도") the camera's walk-out wash: the same colour auras,
   // with the visitor's own spirit first (the biggest orb), arriving orb by orb, held, then leaving orb by orb; a pair's line sits in the middle
@@ -98,7 +101,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   function tick(t) {
     requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
     const isQ = !!quiet(); if (!isQ) quietSince = null; else if (quietSince === null) quietSince = t;
-    waited = quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
+    waited = auto && quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
     if (fl){ const e = (t - fl.at) / 1000, F = fl, L = F.inS + F.hold + F.outS;
       if (e > L){ fl = null; if (lastPeople) idle.setPeople(lastPeople); if (capEl) capEl.style.opacity = ''; lineEl.style.opacity = '0'; ct = 0; }
       else { const k = e < F.inS ? e / F.inS : e < F.inS + F.hold ? 1 : 1 - (e - F.inS - F.hold) / F.outS;
@@ -125,6 +128,10 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   requestAnimationFrame(tick);
   /** show the colour auras now for `hold` seconds (stems: indices or hanja of the visitors, first = biggest), whatever the quiet clock says */
   function flash(stems = [], { hold = 4, line = '' } = {}){ const own = stems.map(x => [typeof x === 'number' ? x : Math.max(0, KEYS.indexOf(x)), null]);
-    idle.setPeople([...own, ...(lastPeople || [])].slice(0, idle.N)); lineEl.textContent = line || ''; fl = { at: performance.now(), inS: 1.4, hold, outS: 1.6, line: !!line }; }
+    idle.setPeople([...own, ...(lastPeople || [])].slice(0, idle.N)); lineEl.textContent = line || ''; const tn = performance.now();
+    if (fl){ /* (QA 8 Dec) a wash already showing (the second of a pair a few seconds later): carry on from where it is, never collapse and restart */
+      const e = (tn - fl.at) / 1000, k = e < fl.inS ? e / fl.inS : e < fl.inS + fl.hold ? 1 : Math.max(0, 1 - (e - fl.inS - fl.hold) / fl.outS);
+      fl = { at: tn - k * fl.inS * 1000, inS: fl.inS, hold, outS: fl.outS, line: !!line || fl.line }; return; }
+    fl = { at: tn, inS: 1.4, hold, outS: 1.6, line: !!line }; }
   return { get on() { return on; }, idle, flash };
 }
