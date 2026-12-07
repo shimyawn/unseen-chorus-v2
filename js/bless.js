@@ -4,6 +4,8 @@
 // (the season of the colours you wear — said as "you carry", never as a birth). Pairs get their own script (left, right, the two together).
 // Every line has an id; scripts/bless-voice.py speaks them all once (Kokoro, the pre-show's voice) into assets/bless/<id>.m4a.
 
+import { COPY } from './copy.js';
+
 const S = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 const EL = { 甲: 'wood', 乙: 'wood', 丙: 'fire', 丁: 'fire', 戊: 'earth', 己: 'earth', 庚: 'metal', 辛: 'metal', 壬: 'water', 癸: 'water' };
 const NOUN = { 甲: 'a great tree', 乙: 'a vine in blossom', 丙: 'the sun', 丁: 'a candle flame', 戊: 'a mountain', 己: 'a garden', 庚: 'a rock', 辛: 'a jewel', 壬: 'the ocean', 癸: 'the rain' };
@@ -74,6 +76,7 @@ export const LINES = (() => { const L = { ...SHARED };
     L[`place_${i}`] = PLACE[s]; L[`guard_${i}`] = GUARD[s]; L[`power_${i}`] = POWER[s]; });
   for (const e of Object.keys(EL_NAME)) L[`cheer_${e}`] = CHEER(e);
   for (const [k, v] of Object.entries(REL)) L[`rel_${k}`] = v;
+  for (const k of Object.keys(L)) if (COPY['bless.' + k] && COPY['bless.' + k].en) L[k] = COPY['bless.' + k].en;   // 7 Dec: the copy sheet wins (the voice keeps the old words until scripts/bless-voice.py runs again)
   return L; })();
 
 // the relation words of js/record-cloud.js (feeds, fed, sharpens, …) → the six things the voice can say

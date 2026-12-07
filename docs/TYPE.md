@@ -1,4 +1,15 @@
-# 氣色 — type on the phone page (me.html), look B "almanac card"
+# 氣色 — type on the phone page (me.html)
+
+## 7 Dec: the camera's and the world's language (supersedes look B below)
+Hayeon: "카메라/월드 컨셉이랑 맞춰야지". Design canvas "氣色 폰 페이지 — 시안", pages v1 and v2.
+- Paper: the camera's warm grey (#E7E3DD → #F2F0EB). Ink #141824. Colour only where an aura is: the bloom of soft balls, the Auravatar, one pill, the QR's ink and its eyes.
+- You start as one of the world's grey figures on its ring (js/me-stage.js, js/figure.js); reading turns it into your Auravatar. The Auradex is the world's crowd: met auras in colour, the rest grey.
+- Labels: IBM Plex Mono capitals, as on the camera, in every language. The voice: Instrument Serif italic (en) · Gowun Batang (ko) · Qi HK (繁) · Qi SC (简); Latin inside CJK sentences stays Instrument Serif.
+- The QR: the aura's own ink, round eyes, pupils in the colours of the year, month and day stems, in the camera's pale tile (js/me-qr.js). Square modules: round ones did not read at every size.
+- Visits are the camera's polaroids; "Save" makes a 9:16 picture (polaroid or Auravatar on the bloom).
+- No cards, no shadows but the polaroid's. Buttons: one ink bar (mono label, →), one outlined. Spacing 8 · 16 · 24 · 40 · 64.
+
+## Before 7 Dec — look B "almanac card"
 
 Chosen by Hayeon on 27 Nov from three directions (A gradient poster · **B almanac card** · C character test): "B가 좋네 기본 디자인은. 필요하면 컬러 요소나 버튼,
 텍스트 박스를 더 얹으면 되니까." Then: the same care for English and Chinese, down to tracking and leading.

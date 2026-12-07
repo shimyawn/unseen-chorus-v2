@@ -1,251 +1,251 @@
 {
 "born_autumn_0": {
-"tag": "9d3f95cf0b",
-"sec": 2.51
+"tag": "a243e06066",
+"sec": 2.58
 },
 "born_autumn_1": {
-"tag": "a6aed88ee0",
-"sec": 2.81
+"tag": "d293d345b3",
+"sec": 2.74
 },
 "born_autumn_2": {
-"tag": "cce5ec50f0",
-"sec": 2.25
+"tag": "076326f2a5",
+"sec": 2.33
 },
 "born_autumn_3": {
-"tag": "f9f4bd0576",
-"sec": 2.76
+"tag": "08855d4fbc",
+"sec": 2.74
 },
 "born_autumn_4": {
-"tag": "624df37b5e",
-"sec": 2.42
+"tag": "16c6b14038",
+"sec": 2.48
 },
 "born_autumn_5": {
-"tag": "1c85d5a047",
-"sec": 2.32
+"tag": "3d79fd1c95",
+"sec": 2.4
 },
 "born_autumn_6": {
-"tag": "c815e46667",
-"sec": 2.28
+"tag": "4f43f0abcb",
+"sec": 2.32
 },
 "born_autumn_7": {
-"tag": "858d99122b",
-"sec": 2.29
-},
-"born_autumn_8": {
-"tag": "6099c0dc85",
-"sec": 2.43
-},
-"born_autumn_9": {
-"tag": "1dc2d1a3ef",
-"sec": 2.27
-},
-"born_spring_0": {
-"tag": "20fc524b26",
-"sec": 2.43
-},
-"born_spring_1": {
-"tag": "184e248b37",
-"sec": 2.73
-},
-"born_spring_2": {
-"tag": "b6e17c572d",
-"sec": 2.16
-},
-"born_spring_3": {
-"tag": "32e4999355",
-"sec": 2.71
-},
-"born_spring_4": {
-"tag": "d42fe967c7",
+"tag": "df2c08914a",
 "sec": 2.37
 },
+"born_autumn_8": {
+"tag": "07315e7ba5",
+"sec": 2.5
+},
+"born_autumn_9": {
+"tag": "4a010a1bad",
+"sec": 2.4
+},
+"born_spring_0": {
+"tag": "5c06d95509",
+"sec": 2.5
+},
+"born_spring_1": {
+"tag": "48821bd1a9",
+"sec": 2.74
+},
+"born_spring_2": {
+"tag": "367362c950",
+"sec": 2.26
+},
+"born_spring_3": {
+"tag": "d08f093c28",
+"sec": 2.62
+},
+"born_spring_4": {
+"tag": "781087d1d4",
+"sec": 2.32
+},
 "born_spring_5": {
-"tag": "31f5852d78",
+"tag": "860d5ea192",
 "sec": 2.28
 },
 "born_spring_6": {
-"tag": "2a605ae422",
-"sec": 2.19
+"tag": "249d993358",
+"sec": 2.23
 },
 "born_spring_7": {
-"tag": "0925614252",
-"sec": 2.23
+"tag": "fa69dce532",
+"sec": 2.31
 },
 "born_spring_8": {
-"tag": "a0784b576f",
-"sec": 2.38
+"tag": "a6a664a34b",
+"sec": 2.4
 },
 "born_spring_9": {
-"tag": "1e5bcfb9eb",
-"sec": 2.23
+"tag": "adce82e100",
+"sec": 2.31
 },
 "born_summer_0": {
-"tag": "dbb0e7d674",
-"sec": 2.44
-},
-"born_summer_1": {
-"tag": "c20c498a1b",
-"sec": 2.74
-},
-"born_summer_2": {
-"tag": "0fed557cec",
-"sec": 2.15
-},
-"born_summer_3": {
-"tag": "0fea7fd91a",
-"sec": 2.69
-},
-"born_summer_4": {
-"tag": "3cb890233a",
-"sec": 2.39
-},
-"born_summer_5": {
-"tag": "841a236a43",
-"sec": 2.3
-},
-"born_summer_6": {
-"tag": "a4fde4cdd6",
-"sec": 2.19
-},
-"born_summer_7": {
-"tag": "4ea6d6979b",
-"sec": 2.19
-},
-"born_summer_8": {
-"tag": "eb6197c77c",
-"sec": 2.33
-},
-"born_summer_9": {
-"tag": "b80b6730c8",
-"sec": 2.17
-},
-"born_winter_0": {
-"tag": "fcb7596ee1",
-"sec": 2.55
-},
-"born_winter_1": {
-"tag": "731457c092",
-"sec": 2.83
-},
-"born_winter_2": {
-"tag": "22c56f04fb",
-"sec": 2.25
-},
-"born_winter_3": {
-"tag": "7fa3e278f6",
-"sec": 2.82
-},
-"born_winter_4": {
-"tag": "ead199eda2",
-"sec": 2.47
-},
-"born_winter_5": {
-"tag": "cbe595236f",
-"sec": 2.36
-},
-"born_winter_6": {
-"tag": "59f977cc9c",
-"sec": 2.29
-},
-"born_winter_7": {
-"tag": "de51799056",
-"sec": 2.32
-},
-"born_winter_8": {
-"tag": "9fec95eb1a",
+"tag": "8c762e1d4c",
 "sec": 2.48
 },
-"born_winter_9": {
-"tag": "be9ffe5659",
-"sec": 2.29
+"born_summer_1": {
+"tag": "a89b125e04",
+"sec": 2.7
 },
-"carry_0": {
-"tag": "83c7ea11ce",
-"sec": 2.49
+"born_summer_2": {
+"tag": "66cb10fde9",
+"sec": 2.22
 },
-"carry_1": {
-"tag": "44bc702c84",
-"sec": 2.82
+"born_summer_3": {
+"tag": "0e99072002",
+"sec": 2.64
 },
-"carry_2": {
-"tag": "5b5399e43a",
-"sec": 2.11
+"born_summer_4": {
+"tag": "7833427d61",
+"sec": 2.31
 },
-"carry_3": {
-"tag": "76366db00d",
-"sec": 2.71
+"born_summer_5": {
+"tag": "613ac209c0",
+"sec": 2.28
 },
-"carry_4": {
-"tag": "9e435ab9bd",
-"sec": 3.3
-},
-"carry_5": {
-"tag": "673ce83baa",
-"sec": 3.2
-},
-"carry_6": {
-"tag": "3ee2026c5d",
+"born_summer_6": {
+"tag": "89f2f0bc6f",
 "sec": 2.21
 },
-"carry_7": {
-"tag": "29b1195e6a",
-"sec": 2.23
+"born_summer_7": {
+"tag": "fc3b11d2a8",
+"sec": 2.27
 },
-"carry_8": {
-"tag": "c0450c4902",
+"born_summer_8": {
+"tag": "21d91e18bd",
+"sec": 2.38
+},
+"born_summer_9": {
+"tag": "ad078a8f4d",
+"sec": 2.29
+},
+"born_winter_0": {
+"tag": "54d7217a43",
+"sec": 2.6
+},
+"born_winter_1": {
+"tag": "5eba82a3b7",
+"sec": 2.79
+},
+"born_winter_2": {
+"tag": "88b957152a",
+"sec": 2.33
+},
+"born_winter_3": {
+"tag": "46c0ad90c7",
+"sec": 2.71
+},
+"born_winter_4": {
+"tag": "828de0034d",
+"sec": 2.44
+},
+"born_winter_5": {
+"tag": "de3a63cf9a",
+"sec": 2.33
+},
+"born_winter_6": {
+"tag": "3078ceddab",
+"sec": 2.32
+},
+"born_winter_7": {
+"tag": "e1b072f961",
+"sec": 2.37
+},
+"born_winter_8": {
+"tag": "c7370d4dd7",
+"sec": 2.47
+},
+"born_winter_9": {
+"tag": "33e5a23db5",
 "sec": 2.35
 },
+"carry_0": {
+"tag": "d8f37f7932",
+"sec": 2.29
+},
+"carry_1": {
+"tag": "e1f4b67720",
+"sec": 2.51
+},
+"carry_2": {
+"tag": "fd06f60d47",
+"sec": 1.92
+},
+"carry_3": {
+"tag": "d65df34b5e",
+"sec": 2.41
+},
+"carry_4": {
+"tag": "1eef61a194",
+"sec": 2.94
+},
+"carry_5": {
+"tag": "d7e15444ae",
+"sec": 2.8
+},
+"carry_6": {
+"tag": "b4e295c742",
+"sec": 2.09
+},
+"carry_7": {
+"tag": "5703102878",
+"sec": 2.1
+},
+"carry_8": {
+"tag": "85f1f22589",
+"sec": 2.07
+},
 "carry_9": {
-"tag": "1afc36708b",
-"sec": 2.2
+"tag": "768929345f",
+"sec": 1.99
 },
 "cheer_earth": {
-"tag": "c184c34202",
-"sec": 4.2
+"tag": "79e07151f5",
+"sec": 3.6
 },
 "cheer_fire": {
-"tag": "f63aaffb29",
-"sec": 4.3
+"tag": "8a449267a5",
+"sec": 3.7
 },
 "cheer_metal": {
-"tag": "eed300dd4a",
-"sec": 4.2
+"tag": "510f909e39",
+"sec": 3.6
 },
 "cheer_water": {
-"tag": "9105eb1fa3",
-"sec": 4.3
+"tag": "e9fa83b45e",
+"sec": 3.7
 },
 "cheer_wood": {
-"tag": "7fb46006f0",
-"sec": 4.1
+"tag": "0a5c6e51c2",
+"sec": 3.5
 },
 "guard_0": {
-"tag": "78e416eb81",
+"tag": "150989c8ca",
 "sec": 3.3
 },
 "guard_1": {
-"tag": "533dc26f56",
-"sec": 2.66
+"tag": "7342db86c6",
+"sec": 2.27
 },
 "guard_2": {
-"tag": "37db89d6b8",
-"sec": 2.03
+"tag": "5a9a03d45c",
+"sec": 2.07
 },
 "guard_3": {
-"tag": "a1564b7a7b",
-"sec": 2.45
+"tag": "b1719c4de3",
+"sec": 2.32
 },
 "guard_4": {
 "tag": "41a760f202",
 "sec": 2.65
 },
 "guard_5": {
-"tag": "50b056cb05",
-"sec": 4.0
+"tag": "743df1ade5",
+"sec": 3.9
 },
 "guard_6": {
-"tag": "65525cb74b",
-"sec": 2.25
+"tag": "53fc7fe23c",
+"sec": 2.46
 },
 "guard_7": {
 "tag": "e67a84c518",
@@ -256,8 +256,8 @@
 "sec": 3.5
 },
 "guard_9": {
-"tag": "c5c46266a0",
-"sec": 2.44
+"tag": "6523016a43",
+"sec": 2.74
 },
 "hello": {
 "tag": "b0a05d60d9",
@@ -280,36 +280,36 @@
 "sec": 2.59
 },
 "photo": {
-"tag": "cdcf0febf3",
-"sec": 1.81
+"tag": "a18d4228de",
+"sec": 2.34
 },
 "photo2": {
 "tag": "b0bd2b3cf4",
 "sec": 1.54
 },
 "place_0": {
-"tag": "2ba3de07db",
-"sec": 3.9
+"tag": "beed77f4fe",
+"sec": 3.5
 },
 "place_1": {
-"tag": "2f73e2191d",
-"sec": 2.74
+"tag": "e80ea31a6c",
+"sec": 2.54
 },
 "place_2": {
-"tag": "1f9c61f116",
-"sec": 1.88
+"tag": "2a79c895e7",
+"sec": 2.02
 },
 "place_3": {
-"tag": "242e906c5c",
-"sec": 2.3
+"tag": "05e3f35711",
+"sec": 2.42
 },
 "place_4": {
-"tag": "1ede179c8c",
-"sec": 3.1
+"tag": "d3d78ddcea",
+"sec": 2.6
 },
 "place_5": {
-"tag": "051fee0bd2",
-"sec": 2.97
+"tag": "9453032be2",
+"sec": 2.45
 },
 "place_6": {
 "tag": "972a487c3e",
@@ -320,87 +320,87 @@
 "sec": 2.16
 },
 "place_8": {
-"tag": "af732fbf7e",
-"sec": 2.69
+"tag": "e75e363a4a",
+"sec": 2.63
 },
 "place_9": {
-"tag": "e7452a4fd7",
-"sec": 1.69
+"tag": "1a964d03a2",
+"sec": 1.74
 },
 "power_0": {
-"tag": "0527110b09",
-"sec": 3.8
+"tag": "4ef87bd96f",
+"sec": 2.77
 },
 "power_1": {
-"tag": "161d59348b",
-"sec": 3.2
+"tag": "d2e2c263f1",
+"sec": 2.81
 },
 "power_2": {
-"tag": "5fea96b2aa",
-"sec": 3.6
+"tag": "a0170510fa",
+"sec": 2.45
 },
 "power_3": {
-"tag": "c18bb02fe2",
-"sec": 3.2
+"tag": "b5b42086eb",
+"sec": 2.7
 },
 "power_4": {
-"tag": "12290b4a55",
-"sec": 2.83
+"tag": "b6e827b896",
+"sec": 2.29
 },
 "power_5": {
-"tag": "2b8cca29ae",
-"sec": 3.2
+"tag": "1a58b42037",
+"sec": 2.82
 },
 "power_6": {
-"tag": "da62378fd5",
+"tag": "0b65456435",
 "sec": 3.4
 },
 "power_7": {
-"tag": "3d884d6872",
-"sec": 3.9
+"tag": "501133523d",
+"sec": 3.1
 },
 "power_8": {
-"tag": "33edef7a6e",
-"sec": 3.2
+"tag": "29fdbfa706",
+"sec": 2.45
 },
 "power_9": {
-"tag": "d7f0ef8703",
-"sec": 3.6
+"tag": "4c69e51896",
+"sec": 3.3
 },
 "rel_feed": {
-"tag": "65fe12c10e",
-"sec": 3.1
+"tag": "4694218559",
+"sec": 3.3
 },
 "rel_sharpen": {
 "tag": "de7052a39e",
 "sec": 2.67
 },
 "rel_signature": {
-"tag": "27309522c3",
-"sec": 3.3
+"tag": "e2fbf08fba",
+"sec": 3.7
 },
 "rel_twin": {
 "tag": "15553b2b41",
 "sec": 3.9
 },
 "rel_union": {
-"tag": "c836a7a009",
-"sec": 2.57
+"tag": "70cc2f5075",
+"sec": 3.4
 },
 "rel_wake": {
-"tag": "d998a28346",
-"sec": 3.2
+"tag": "d04e62ff53",
+"sec": 2.54
 },
 "right": {
 "tag": "381f7dcdbe",
 "sec": 1.5
 },
 "walk": {
-"tag": "5e164a2c1f",
+"tag": "ba344b4dd7",
 "sec": 2.54
 },
 "walk2": {
-"tag": "4e99349ac3",
-"sec": 2.98
+"tag": "347125e247",
+"sec": 3.1
 }
 }

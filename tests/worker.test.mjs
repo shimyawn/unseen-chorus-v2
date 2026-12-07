@@ -1,7 +1,8 @@
 // Run: node tests/worker.test.mjs
 // cloud/worker.js against an in-memory stand-in for R2: keys, the write token, sizes, the record whitelist, CORS, the end date.
 import assert from 'node:assert/strict';
-import worker, { cleanRecord, sha256hex, sweep, today } from '../cloud/worker.js';
+import worker from '../cloud/worker.js';
+import { cleanRecord, sha256hex, sweep, today } from '../cloud/record-lib.js';
 
 class FakeR2 {
   constructor(){ this.m = new Map(); }
