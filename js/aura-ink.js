@@ -18,7 +18,7 @@ const MAX_SRC = 32, MAX_PUSH = 32;
 const DANCHEONG = [[150, 62, 30], [104, 48, 40], [356, 72, 46], [16, 80, 52], [44, 84, 54], [30, 62, 44], [212, 42, 42], [345, 58, 68], [222, 66, 36], [192, 62, 40]];
 const hsl2rgb = ([h, s, l]) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0), f(8), f(4)]; };
 // a person's colour as ink: the same hue, deep and clean, never neon, never pale (Hayeon: "진하되 형광은 아닌 세련된", "희끄무레는 절대 안되고")
-export const inkOf = ([h, s, l]) => [h, Math.max(42, Math.min(70, s)), Math.max(36, Math.min(54, l - 6))];
+export const inkOf = ([h, s, l]) => [h, Math.max(40, Math.min(58, s)), Math.max(34, Math.min(50, l - 6))];   // the world's screen grade adds ×1.25 saturation on top
 
 const NOISE = `
 float hash(float n){ return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
@@ -93,7 +93,7 @@ vec3 inkColour(vec4 a0, vec4 a1, vec4 a2, float g, out float tot){
   float w[10]; w[0] = a0.x; w[1] = a0.y; w[2] = a0.z; w[3] = a0.w; w[4] = a1.x; w[5] = a1.y; w[6] = a1.z; w[7] = a1.w; w[8] = a2.x; w[9] = a2.y;
   tot = 0.0; float sw = 0.0, chroma = 0.0; vec3 L = vec3(0.0);
   for (int i = 0; i < 10; i++){ float q = pow(max(w[i], 0.0), g); tot += w[i]; sw += q; L += uLab[i] * q; chroma += length(uLab[i].yz) * q; }
-  if (sw < 1e-6) return uPaper; L /= sw; chroma /= sw; float cab = length(L.yz); if (cab > 1e-4) L.yz = L.yz / cab * mix(cab, chroma, 0.35);
+  if (sw < 1e-6) return uPaper; L /= sw; chroma /= sw; float cab = length(L.yz); L.yz *= min(1.0 + 0.45 * (chroma / max(cab, 1e-4) - 1.0), 1.7);   // keep some chroma where opposite hues meet, capped so the hue never flips across a seam
   return clamp(srgb(lab2rgb(L)), 0.0, 1.0); }
 void main(){
   // two readings of the same ink: near (fine marbling, a soft 9-tap) and far (the small mip levels — a wide, smooth light that
@@ -103,14 +103,15 @@ void main(){
     n0 += texture(uC0, vUv + o2) * k; n1 += texture(uC1, vUv + o2) * k; n2 += texture(uC2, vUv + o2) * k; kw += k; }
   n0 /= kw; n1 /= kw; n2 /= kw;
   vec4 f0 = texture(uF0, vUv), f1 = texture(uF1, vUv), f2 = texture(uF2, vUv);
-  float ntot, ftot; vec3 near = inkColour(n0, n1, n2, 1.7, ntot), far = inkColour(f0, f1, f2, 1.3, ftot);
+  float ntot, ftot; vec3 near = inkColour(n0, n1, n2, 1.7, ntot), far = inkColour(f0, f1, f2, 2.2, ftot);   // far: the strongest nearby aura leads (a high power), so two far colours meet as neighbours and never average to grey
   float farCover = smoothstep(0.0, 0.05, ftot * 6.0), nearCover = smoothstep(0.0, 0.9, 1.0 - exp(-ntot * uCover));
+  far = srgb(lab2rgb(rgb2lab(lin(far)) * vec3(0.9, 1.0, 1.0)));   // the distance a little deeper and richer, not paler
   vec3 c = mix(uPaper, far, farCover * 0.97);                       // the wide light
   c = mix(c, near, nearCover);                                       // the ink itself, its seams and marbling
   c *= 0.94 + 0.08 * (1.0 - smoothstep(0.3, 1.0, ntot));             // pooling: thick ink a touch deeper
   // each person's own aura, where the ink comes from: a heart of the day stem's colour, a ring of the month stem's, a soft halo
   vec2 p = vec2(vUv.x * uAspect, 1.0 - vUv.y);
-  for (int i = 0; i < 32; i++){ if (i >= uN) break; vec4 S = uS[i]; vec2 d = p - S.xy; d.y /= 0.62; float r = length(d) / (S.z * (1.15 + 0.25 * uBloom[i]));
+  for (int i = 0; i < 32; i++){ if (i >= uN) break; vec4 S = uS[i]; vec2 d = p - S.xy; d.y /= 0.62; float r = length(d) / (S.z * (1.9 + 0.5 * uBloom[i]));
     if (r > 1.6) continue; int a = int(uSt[i].x), b = int(uSt[i].y);
     vec3 A = clamp(srgb(lab2rgb(uLab[a])), 0.0, 1.0), B = clamp(srgb(lab2rgb(uLab[b])), 0.0, 1.0);
     // a soft aura gradient, as in the poster and her board: the heart's colour melting into the ring's, a faint warm light at the centre
@@ -206,7 +207,7 @@ export function createAuraInk(canvas, opt = {}) {
     gl.viewport(0, 0, W, H); gl.useProgram(show.p); bind(show, cur);
     ['uF0', 'uF1', 'uF2'].forEach((n, j) => { gl.activeTexture(gl.TEXTURE3 + j); gl.bindTexture(gl.TEXTURE_2D, ftex[1][j]); gl.uniform1i(show.U[n], 3 + j); });
     gl.uniform3fv(show.U.uLab, labF); gl.uniform3f(show.U.uPaper, paper[0], paper[1], paper[2]); gl.uniform1f(show.U.uLevel, level); gl.uniform1f(show.U.uT, t);
-    gl.uniform1f(show.U.uGrain, Math.max(1, Math.round(Math.max(W, H) / 1920))); gl.uniform1f(show.U.uCover, O.cover); gl.uniform2f(show.U.uTx, 1 / SW, 1 / SH); gl.uniform1f(show.U.uAspect, aspect); gl.uniform1i(show.U.uN, Math.min(MAX_SRC, src.length)); gl.uniform4fv(show.U.uS, S); gl.uniform2fv(show.U.uSt, ST); gl.uniform1fv(show.U.uBloom, BL);
+    gl.uniform1f(show.U.uGrain, Math.max(1, Math.round(Math.max(W, H) / 1920))); gl.uniform1f(show.U.uCover, O.cover); gl.uniform2f(show.U.uTx, 1 / SW, 1 / SH); gl.uniform1f(show.U.uAspect, aspect); gl.uniform1i(show.U.uN, O.orbs === false ? 0 : Math.min(MAX_SRC, src.length)); /* orbs: false where the page draws each aura disc itself (the world) */ gl.uniform4fv(show.U.uS, S); gl.uniform2fv(show.U.uSt, ST); gl.uniform1fv(show.U.uBloom, BL);
     draw();
   }
   return {

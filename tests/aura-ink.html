@@ -6,7 +6,7 @@
 import { createAuraInk } from '../js/aura-ink.js';
 const Q = new URLSearchParams(location.search), n = +(Q.get('n') ?? 12), steps = +(Q.get('steps') ?? 600), cv = document.getElementById('f');
 const P = [[158,52,46],[96,52,58],[8,84,60],[26,92,64],[40,86,56],[46,78,64],[212,30,62],[36,62,72],[202,70,52],[186,66,62]];
-const I = createAuraInk(cv, { fixed: [Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)], palette: P }); window.info = I ? I.size : null;
+const I = createAuraInk(cv, { fixed: [Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)], palette: Q.get("pal") === "world" ? P : undefined }); window.info = I ? I.size : null;
 let r = +(Q.get('seed') ?? 7); const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
 const ppl = Array.from({ length: n }, (_, i) => ({ x: .08 + rnd() * .84, y: .1 + rnd() * .8, a: rnd() * 6.28, v: .012 + rnd() * .02, stem: Math.floor(rnd() * 10), ring: Math.floor(rnd() * 10), born: rnd() * 8 }));
 const greys = Array.from({ length: 20 }, () => ({ x: rnd(), y: rnd(), a: rnd() * 6.28 }));

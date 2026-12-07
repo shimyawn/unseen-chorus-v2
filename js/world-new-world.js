@@ -679,9 +679,18 @@ function fieldSources(t, max = 24) {
     if (!day && tz && tz.dress > .05 && p.tStem) { day = p.tStem; w = tz.dress; }
     if (!day || !P[day]) continue;
     const star = p === S.a || p === S.b || (S.mode === 'solo' && p === S.a), sc = p.s * (p.fx?.scale || 1);
-    out.push({ x: p.x / UW, y: (p.y - H_OF(p) * .35) / UH, r: (star && on ? .085 : .05) * sc, w: w * (p.state === 'leave' ? .4 : star ? 1 : .75), c: P[day],
+    // (aura ink, 7 Dec 13:03) the ink comes from the aura disc on the floor: its centre is the feet; stem = the heart's pigment, ring = the month stem's;
+    // a newcomer blooms for 4 s; a glow from the stage (生 receiver, 剋 winner) feeds it more, a pale loser less
+    const ring = p.kind === 'aura' && P[p.month] ? KEYS.indexOf(p.month) : KEYS.indexOf(day), age = W.t - (p.born ?? -99), fx = p.fx || {};
+    out.push({ x: p.x / UW, y: p.y / UH, r: (star && on ? .075 : .05) * sc, w: w * (p.state === 'leave' ? .4 : star ? 1 : .8) * (1 - (fx.pale || 0) * .7) * Math.min(1.4, fx.glow || 1), c: P[day],
+      stem: KEYS.indexOf(day), ring, bloom: Math.max(0, 1 - Math.max(0, age) / 4) * (p.isNew ? 1 : 0) + (fx.bloom || 0) * .5,
       pri: star ? 3 : p.state === 'new' || p.state === 'wait' ? 2 : 1, born: p.born || 0 }); }
   out.sort((a, b) => b.pri - a.pri || b.born - a.born); return out.slice(0, max); }
+function fieldPushers(max = 32) { const out = []; for (const p of W.people) { if (p.kind === 'aura' && p.state !== 'convert') continue; out.push({ x: p.x / UW, y: p.y / UH, r: .02 * p.s, w: p.state === 'wander' ? 1 : .6 }); if (out.length >= max) break; } return out; }
+function fieldStream() {   // 生 on the stage: the giver's ink runs into the receiver
+  const S = W.stage; if (!S.a || !S.b || (S.state !== 'meet' && S.state !== 'part') || !S.ev || !S.ev.outer || S.ev.outer.type !== '生') return null;
+  const o = S.ev.outer, [gv, rc] = o.from === 'A' ? [S.a, S.b] : [S.b, S.a], e = W.t - S.since, k = S.state === 'part' ? .4 : Math.min(1, Math.max(0, (e - CFG.beat) / 1.5));
+  return { ax: gv.x / UW, ay: gv.y / UH, bx: rc.x / UW, by: rc.y / UH, k }; }
 function fieldBusy() { const S = W.stage; return S.a && S.b && (S.state === 'meet' || S.state === 'part') ? 1 : 0; }
 function stats() { const nA = auraHolders().length; return { t: W.t, aura: nA, grey: W.people.length - nA, queue: W.queue.length, held: W.pending.length, stage: W.stage.state, teaser: W.teaser.on, errors: W.errors.length, lod: W.lod }; }
 function recover() { endStage(); W.people.forEach(p => { if (p.state === 'stage') p.state = 'wander'; p.fx = null; }); }
@@ -691,5 +700,5 @@ function applyVnew(v = {}) { const n = x => (typeof x === 'number' && Number.isF
   applySettings({ auraCap: n(v.auraCap), lifetime: v.lifetimeMin != null ? n(v.lifetimeMin * 60) : undefined, greyMin: n(v.greyMin), greyMax: n(v.greyMax), totalCap: n(v.totalCap),
     meet: n(v.meetSec), meetBusy: n(v.meetBusySec), crowdMeet: n(v.crowdMeetSec), queueCap: n(v.queueCap), idleWait: n(v.idleWaitSec),
     teaserGap: v.teaserEveryMin != null ? n(v.teaserEveryMin * 60) : undefined, teaserQuiet: n(v.teaserQuietSec) }); }
-return { CFG, dbg, get W() { return W; }, setClearPaper(v) { clearPaper = !!v; }, setUnderlay(f) { underlay = f || null; }, fieldSources, fieldBusy, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
+return { CFG, dbg, get W() { return W; }, setClearPaper(v) { clearPaper = !!v; }, setUnderlay(f) { underlay = f || null; }, fieldSources, fieldPushers, fieldStream, fieldBusy, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
 }
