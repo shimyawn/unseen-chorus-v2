@@ -13,7 +13,7 @@ npx --yes wrangler@4 whoami 2>/dev/null | grep -q "You are logged in" || npx --y
 
 say "2/6  the private bucket qi-record"
 if npx --yes wrangler@4 r2 bucket list 2>/dev/null | grep -qw "qi-record"; then echo "  already there"
-else npx --yes wrangler@4 r2 bucket create qi-record; fi
+else npx --yes wrangler@4 r2 bucket create qi-record --location apac; fi   # near the visitors (Hong Kong)
 # the bucket forgets by itself 31 days after each upload (README step 4)
 npx --yes wrangler@4 r2 bucket lifecycle add qi-record "after the show" --expire-days 31 </dev/null 2>/dev/null || echo "  (add the 31-day lifecycle rule in the dashboard: README step 4)"
 
