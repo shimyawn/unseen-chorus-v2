@@ -81,12 +81,25 @@ export function drawBody(g, F, cx, feet, S, t, o = {}) {
     if (A.flat) gr = A.flatCol || hsl([F.me[0], 30, 78]);
     else if (F.yang) { gr = L.createLinearGradient(0, 0, 0, -hgt * 1.4); gr.addColorStop(0, hsl(F.ground)); gr.addColorStop(.42, hsl(F.me)); gr.addColorStop(.8, hsl(F.light)); gr.addColorStop(1, hsl(F.sky)); }
     else { gr = L.createRadialGradient(0, -hgt * .52, 0, 0, -hgt * .52, hgt * .95); gr.addColorStop(0, hsl(F.light)); gr.addColorStop(.4, hsl(F.me)); gr.addColorStop(.78, hsl(F.ground)); gr.addColorStop(1, hsl(F.sky)); }
-    L.fillStyle = gr; L.fill(path); L.fill(head); L.restore(); const only = new Path2D(); only.addPath(raw, m2); return [path, only]; };
+    L.fillStyle = gr; L.fill(path); L.fill(head); L.restore(); const only = new Path2D(); only.addPath(raw, m2); return [path, only, head]; };
   const k = g.getTransform().a || 1;
   if (!A.form) paint(1.16, .55, 46 * u * k);
-  let outline, rim;
-  if (steps > 1) for (let i = steps; i >= 1; i--) { const q = paint(.72 + i * .07, A.flat ? .5 : .42, 2 * u * k); if (i === steps) [outline, rim] = q; } else [outline, rim] = paint(1, A.flat ? 1 : .8, (A.flat ? 9 : 6) * u * k);
+  let outline, rim, headP;
+  if (steps > 1) for (let i = steps; i >= 1; i--) { const q = paint(.72 + i * .07, A.flat ? .5 : .42, 2 * u * k); if (i === steps) [outline, rim, headP] = q; } else [outline, rim, headP] = paint(1, A.flat ? 1 : .8, (A.flat ? 9 : 6) * u * k);
   paint(steps > 1 ? .72 : .9, steps > 1 ? .9 : .55, (steps > 1 ? 1.5 : 3) * u * k);
+  // (7 Dec, the world at 4K — Hayeon: "월드 속 캐릭터들 해상도 낮아보이지 않게 제대로 작은 점까지") o.fine: a halftone of fine dots inside
+  // the body, laid in the element's own pattern (木 upright rows · 火 rising chevrons · 土 level bands · 金 rings round the core · 水 waves),
+  // and a hairline contour in the self's deepest colour, both drawn at the device's own pixels so every dot is one or two pixels, sharp.
+  if (A.fine && !A.flat && !A.form) { L.save(); L.translate(cx, feet - bob); L.rotate(lean);
+    L.save(); L.clip(outline); const px = 1 / k, sp = 3.2 * px, cyc = -hgt * .52, fq = TAU / (hgt * .16), dots = [new Path2D(), new Path2D()];
+    const pat = { wood: (x, y) => Math.sin(x * fq * 1.3), fire: (x, y) => Math.sin((y + Math.abs(x) * 1.3) * fq), earth: (x, y) => Math.sin(y * fq), metal: (x, y) => Math.sin(Math.hypot(x, y - cyc) * fq * 1.2), water: (x, y) => Math.sin(y * fq + Math.sin(x * fq * .6) * 1.6) }[el] || (() => 0);
+    for (let y = -hgt * 1.5; y < S * .05; y += sp * .866) { const row = Math.round(y / (sp * .866)) & 1;
+      for (let x = -S * .7 + (row ? sp / 2 : 0); x < S * .7; x += sp) { const v = .5 + .5 * pat(x, y), up = Math.min(1, Math.max(0, -y / hgt)), r = px * (.28 + .62 * v) * (.75 + .35 * up);
+        if (r < px * .34) continue; const d = dots[v > .55 ? 0 : 1]; d.moveTo(x + r, y); d.arc(x, y, r, 0, TAU); } }
+    L.fillStyle = hsl([F.light[0], 90, 93], .62); L.fill(dots[0]); L.fillStyle = hsl([F.me[0], Math.min(100, F.me[1] + 10), 34], .4); L.fill(dots[1]);
+    L.restore();
+    L.lineJoin = 'round'; L.lineWidth = 1.15 * px; L.strokeStyle = hsl([F.me[0], 80, 20], .78); L.stroke(rim); if (headP) L.stroke(headP);
+    L.restore(); }
   // (27 Nov 02:31, feedback: "젤리에서 빛의 조각으로 — 반투명한 유리 프리즘이나 번지는 빛의 안개처럼 날렵하게") a piece of light, not a jelly:
   // a little narrower (SLIMMER) and more see-through; two planes of light cross the body like the faces of a prism; a thin bright edge on the lit side;
   // and the foot of the body thins into mist so it stands in its pool instead of sitting on it

@@ -134,6 +134,22 @@ CFG holds the defaults. On load, and at once on admin's `{type:'config', setting
 - Six visitors: each phone's `/api/me` showed its `met` entry after parting (e.g. 丁 · 生 · B, with chart). `waiting` was true for those on the arc, and `teaser` was true while it played.
 - No page errors. The one 404 in the log is a missing favicon.
 
+## 4K pass (7 Dec 2026)
+Hayeon asked for a 4K screen made of fine dots, with deep colour and nothing whitish. At 12:38 she added: auras are orbs of light in 丹靑 pigments, not threads.
+- **Sprites at the size they are shown.** Figures of light and crowd figures are painted at the size they appear on the panel (`q` in quarter steps, from `RS`), so nothing is magnified.
+  - Each figure has `figureSprite(F, q, { fine: true })` (js/figure.js `o.fine`): a halftone of 1–2 device px dots in the element's pattern (木 upright, 火 chevrons, 土 level bands, 金 rings, 水 waves), plus a hairline contour in the self's deepest colour.
+  - The phone and camera don't pass `fine`, so their figures are unchanged.
+- **The grey crowd ("not yet")** is a stippled ink figure (`inkCrowdSprite` in world-new-art.js). It stands on a small ink shadow with one hairline ripple, with no pale disc. The dark theme keeps its dusk silhouettes.
+- **Discs are aura orbs.** Each avatar's disc is the aura its colour flows from: the day stem's colour at the core, the month stem's colour as the ring, a soft edge and a small light heart (13:03). From a distance it is a smooth glow; up close it is a halftone of fine dots. The colours are deepened (L 36–56) and the centre is never paper white.
+  - Size buckets are 128, 256 and 512 px.
+  - At most two new orbs or teaser sprites are built per frame (`W.figBudget`).
+- **Ripples** are hairline strokes at device pixels, replacing the 128 px ring bitmaps that a 4K panel magnified up to 6×.
+- **Depth behind each figure.** Over the field, a pool of the self's deepest colour (`VIVID` at L 24) is multiplied in behind the body, on top of the floor discs, so a figure of light always stands on depth.
+- **Field colours.** `VIVID` (world-new-art.js) holds the ten spirits in 丹靑 pigments: deep green, jade, clean red, vermilion, earth yellow, ochre, slate, peony, cobalt and ink. They colour the pools behind the figures. `fieldSources` is unchanged; the ground now belongs to js/aura-ink.js.
+- **The teaser.** The grey crowd also wears figures of light. These are shared sprites, one per stem and size, made ahead in quiet frames. The teaser's words are light type over a deep, multiplied glow instead of a paper glow.
+- **CPU.** In headless software rendering, `drawScene` without the field takes ≈2.3 ms at 3840×2160, so the CPU cost of these changes is small. Copying the field canvas dominates headless timings, and that copy runs on the GPU on the exhibition Mac.
+- js/qi-field.js is left as it was: the main session is replacing it with an orb renderer.
+
 ## What remains
 - **The real teaser film**, if one is made: the drawn teaser can play it instead (`drawTeaser`).
 - **Privacy, for Hayeon**: the snapshot and backup keep the three pillars, which together point back to one birthday. The alternative is to keep only the day pillar + term + useful element + the colours the drawing needs.

@@ -2,8 +2,9 @@
 // the hidden operator menu, snapshots, the live loop with a watchdog and level of detail, deterministic exports.
 // See docs/WORLD-NEW.md.
 import { createWorld } from './world-new-world.js';
-import { UW, UH, setDark } from './world-new-art.js';
+import { UW, UH, setDark, P as PAL, KEYS as STEMS } from './world-new-art.js';
 import { createQiField } from './qi-field.js';
+import { createAuraInk } from './aura-ink.js';
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
 import { createChannel } from './channel.js';
@@ -161,9 +162,12 @@ export function startWorld() {
   const g0 = cv.getContext('2d'); const started = performance.now();
   // the field of qi (js/qi-field.js, 7 Dec): fine threads of colour drawn by the auras in the room, as the ground under everyone;
   // ?field=0 turns it off; not on the dark theme
-  if (QS.get('field') !== '0' && !dark){ try { field = createQiField(fc, { mode: 'world', fixed: [UW, UH] }); } catch (e) { console.warn('[world] field off', e); field = null; }
+  // the ground: the aura-orb field (Hayeon 13:05). ?field=ink: aura ink (js/aura-ink.js, 7 Dec, judged too busy at 14:19); ?field=threads
+  const fk = QS.get('field');
+  if (fk !== '0' && !dark){ try { field = fk === 'ink' ? createAuraInk(fc, { fixed: [UW, UH], orbs: false }) : createQiField(fc, { mode: 'world', fixed: [UW, UH], style: fk === 'threads' ? 'threads' : 'orbs', calm: fk !== 'busy' }); }   /* Hayeon 14:19: the ink was too busy — back to the orb field she liked (13:05) */
+    catch (e) { console.warn('[world] field off', e); field = null; }
     if (field) world.setUnderlay(g => g.drawImage(fc, 0, 0, UW, UH)); }
-  window.__fieldWarm = n => { if (field) for (let i = 0; i < n; i++){ field.setSources(world.fieldSources(world.W.t)); field.frame(1 / 60); } };   // tests and stills: the trails as they are after n frames at 60 fps
+  window.__fieldWarm = n => { if (field) for (let i = 0; i < n; i += 6){ field.setSources(world.fieldSources(world.W.t, 32)); if (field.setPushers){ field.setPushers(world.fieldPushers()); field.setStream(world.fieldStream()); } field.frame(1 / 60, field.setPushers ? 6 : 1); } };   // tests and stills: the trails as they are after n frames at 60 fps
   sizeTo(wantRS()); addEventListener('resize', () => sizeTo(wantRS()));
   if (QS.get('script') === '1') scripted();
   // (27 Nov 14:04, Hayeon: "아무도 없을 때의 작품이 안 예뻐") ?demo=N opens the world with N sample Auravatars made from generated charts — no visitor data — so an empty room can be shown full
@@ -177,7 +181,7 @@ export function startWorld() {
     if (now - last < fpsCap) return; const dt = Math.min(.25, (now - prev) / 1000); prev = now; last = now;
     try {
       acc += dt; while (acc >= 1 / 30) { world.step(1 / 30); acc -= 1 / 30; }
-      if (field){ try { field.setSources(world.fieldSources(world.W.t)); field.setLevel(world.fieldBusy() ? .6 : 1); field.frame(dt); }
+      if (field){ try { field.setSources(world.fieldSources(world.W.t, 32)); if (field.setPushers){ field.setPushers(world.fieldPushers()); field.setStream(world.fieldStream()); } else field.setLevel(world.fieldBusy() ? .6 : 1); field.frame(dt); }
         catch (e) { console.warn('[world] field stopped', e); field = null; world.setUnderlay(null); } }
       const t0 = performance.now(); g0.setTransform(RS, 0, 0, RS, 0, 0); world.drawScene(g0, world.W.t, RS); world.drawFooter(g0); world.dbg.frameMs = world.dbg.frameMs * .9 + (performance.now() - t0) * .1;
     } catch (err) {   // watchdog: log; restore the last snapshot; if it keeps failing, free the stage only

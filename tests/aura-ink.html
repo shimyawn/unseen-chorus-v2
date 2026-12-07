@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>aura-ink test</title>
+<style>html,body{margin:0;background:#F6F4EF}canvas{width:100vw;height:100vh;display:block}</style></head><body><canvas id="f"></canvas>
+<script type="module">
+// tests/aura-ink.html?n=12&steps=600 — walkers with auras on a 50° floor, a few grey pushers, a 生 stream between two; renders `steps`
+// simulation steps at 1/60 s, then sets window.done (tests/aura-ink stills)
+import { createAuraInk } from '../js/aura-ink.js';
+const Q = new URLSearchParams(location.search), n = +(Q.get('n') ?? 12), steps = +(Q.get('steps') ?? 600), cv = document.getElementById('f');
+const P = [[158,52,46],[96,52,58],[8,84,60],[26,92,64],[40,86,56],[46,78,64],[212,30,62],[36,62,72],[202,70,52],[186,66,62]];
+const I = createAuraInk(cv, { fixed: [Math.round(innerWidth * devicePixelRatio), Math.round(innerHeight * devicePixelRatio)], palette: Q.get("pal") === "world" ? P : undefined }); window.info = I ? I.size : null;
+let r = +(Q.get('seed') ?? 7); const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+const ppl = Array.from({ length: n }, (_, i) => ({ x: .08 + rnd() * .84, y: .1 + rnd() * .8, a: rnd() * 6.28, v: .012 + rnd() * .02, stem: Math.floor(rnd() * 10), ring: Math.floor(rnd() * 10), born: rnd() * 8 }));
+const greys = Array.from({ length: 20 }, () => ({ x: rnd(), y: rnd(), a: rnd() * 6.28 }));
+let t = 0;
+(async () => { const t0 = performance.now();
+  const per = +(Q.get('per') ?? 6);   // simulation steps per drawn frame (headless is slow; the look is the same)
+  for (let k = 0; k < steps; k += per){ t += per / 60;
+    for (const p of ppl){ if (k % 120 < per) p.a += (rnd() - .5) * 1.5; p.x += Math.cos(p.a) * p.v * per / 60 * .56; p.y += Math.sin(p.a) * p.v * per / 60; if (p.x < .05 || p.x > .95) p.a = Math.PI - p.a; if (p.y < .08 || p.y > .92) p.a = -p.a; }
+    for (const g of greys){ g.x = (g.x + Math.cos(g.a) * .02 * per / 60 + 1) % 1; g.y = (g.y + Math.sin(g.a) * .02 * per / 60 + 1) % 1; }
+    I.setSources(ppl.map(p => ({ x: p.x, y: p.y, r: .06, w: Math.min(1, Math.max(0, (t - p.born) / 1.5)), stem: p.stem, ring: p.ring, bloom: Math.max(0, 1 - Math.max(0, t - p.born) / 4) })));
+    I.setPushers(greys.map(g => ({ x: g.x, y: g.y, r: .02, w: 1 })));
+    if (n > 1) I.setStream({ ax: ppl[0].x, ay: ppl[0].y, bx: ppl[1].x, by: ppl[1].y, k: 1 });
+    I.frame(1 / 60, per); if ((k / per) % 10 === 9) await new Promise(r => setTimeout(r)); }
+  window.ms = (performance.now() - t0) / steps; window.ppl = ppl; window.done = true; })();
+</script></body></html>
