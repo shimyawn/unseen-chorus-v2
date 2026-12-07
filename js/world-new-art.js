@@ -162,7 +162,7 @@ const PATTERN = { wood: (x, y) => Math.floor(x * 44 + 10) % 2 === 0, fire: (x, y
 const BU = 120, BW = 90, BH = 140;   // bitmap: unit height in px, size
 function bodyBitmap(p, kind, RS) {
   const key = kind + RS; p.bmp = p.bmp || {}; if (p.bmp[key]) return p.bmp[key];
-  const q = RS * .6, c = document.createElement('canvas'); c.width = Math.ceil(BW * q); c.height = Math.ceil(BH * q); const g = c.getContext('2d'); g.scale(q, q);   // about the size it is shown at
+  const q = Math.min(2.4, RS * 1.05), c = document.createElement('canvas');   // 7 Dec: drawn at the size it is shown at (was RS × .6), so a 4K panel shows every small dot c.width = Math.ceil(BW * q); c.height = Math.ceil(BH * q); const g = c.getContext('2d'); g.scale(q, q);   // about the size it is shown at
   const grey = kind !== 'aura', shade = kind === 'shadow';   // 'grey' the paper theme's crowd · 'shadow' the dark theme's silhouette (the same form, the same seed)
   const r = rng(p.seed + (grey ? 7 : 3)), form = grey ? 'grey' : p.day, f = FORM[form], k = YIN[form] ? .9 : 1, sx = .9 + p.wide * .25, sy = .9 + p.tall * .2;
   const n = grey ? (shade ? 420 : 140) : (YIN[form] ? 240 : 210), pat = grey ? null : PATTERN[EL[p.year]];
