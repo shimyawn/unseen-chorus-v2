@@ -51,7 +51,8 @@ export function stage(canvas, who, { seed = 7, still = false } = {}){
 export function crowd(canvas, spots){
   let raf = 0, alive = true; const t0 = performance.now(), Fs = spots.map((_, i) => greyF(i));
   const frame = now => { if (!alive) return; const dpr = Math.min(2, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
-    if (canvas.width !== Math.round(w * dpr)){ canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    if (w < 2 || h < 2){ raf = requestAnimationFrame(frame); return; }   // 8 Dec (QA): no room in landscape — a 0-high canvas made drawImage throw
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)){ canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
     const g = canvas.getContext('2d'), t = (now - t0) / 1000; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     spots.forEach(([x, y, s, a = 1], i) => { const S = Math.min(w, h) * .16 * s; g.save(); g.globalAlpha = a; ring(g, x * w, y * h + S * .06, S * 1.05);
       drawBody(g, Fs[i], x * w, y * h, S, t + i * 1.3, { pool: 0, form: 'slim', flat: true, core: 0, flatCol: GREY }); g.restore(); });

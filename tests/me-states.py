@@ -48,7 +48,7 @@ async def main():
         await shot(p, '01_clothes_loading')
         await p.wait_for_timeout(3000); await p.unroute('**/cloud/r/**')
         s = await st(p)
-        if s['recState'] != 'none' or 'on its way' not in await txt(p, '#vmsg') or not await vis(p, '#vnote'): bad(f'clothes, nothing yet: {s["recState"]} / {await txt(p, "#vmsg")}')
+        if s['recState'] != 'none' or 'on its way' not in await txt(p, '#vmsg') or await vis(p, '#vnote'): bad(f'clothes, nothing yet: {s["recState"]} / {await txt(p, "#vmsg")}')
         if await vis(p, '#vtoQR'): bad('clothes, nothing yet: a Show my QR button')
         await shot(p, '02_clothes_on_its_way')
         mock(k, {'record': rec('丙', 'Mina', byClothes=True, at=NOW()), 'photo': False})
@@ -77,12 +77,18 @@ async def main():
         # 2. a birthday visitor: before, the QR; the QR tile opens the big QR; My visit before the visit leads back to the QR
         c, p = await phone(); await p.goto(BASE + '/me.html'); await p.wait_for_timeout(1500); await shot(p, '10_hero')
         await p.click('#start'); await p.wait_for_timeout(300); await shot(p, '11_consent')
-        await p.click('#agree'); await p.fill('#y', '1995'); await p.select_option('#m', '3'); await p.select_option('#d', '12'); await p.fill('#nm', 'Hana')
+        await p.click('#agree'); await p.fill('#y', '95');   # 8 Dec: a short year, as the keypad takes it
+        await p.select_option('#m', '3'); await p.select_option('#d', '12'); await p.fill('#nm', 'Hana')
         await shot(p, '12_birthday'); await p.click('#read'); await p.wait_for_timeout(1500)
         await shot(p, '13_result')
+        if (await st(p))['me']['pass'][:5] != 'QI1-1': bad(f"short year 95 was not read as 1995: {(await st(p))['me']['pass']}")   # 1995: year stem 乙 = 1
+        en = await p.evaluate("document.querySelector('#els').textContent + '|' + document.querySelector('#rel').textContent + '|' + document.querySelector('#pill').textContent")
+        if any(c in en for c in '子丑寅卯辰巳午未申酉戌亥') or any(f'{h}{x}' in en for h in '木火土金水' for x in '0123456789　'): bad(f'English page: hanja outside stem+element: {en[:160]}')
         await p.click('#qrTile'); await p.wait_for_timeout(400)
         if (await st(p))['screen'] != 's5': bad('the small QR does not open the big one')
         await shot(p, '14_show_qr')
+        eyes = await txt(p, '#eyes')
+        if sum(f'{a}{b}' in eyes for a, b in zip('甲乙丙丁戊己庚辛壬癸', '木木火火土土金金水水')) < 1 or any(f'{a} ' in eyes for a in '甲乙丙丁戊己庚辛壬癸'): bad(f'QR screen: a stem without its element: {eyes}')
         await p.click('#tabs button[data-go="s6"]'); await p.wait_for_timeout(600)
         if not await vis(p, '#vtoQR'): bad('My visit before the visit: no way back to the QR')
         if (await txt(p, '#vdate')).strip(): bad('My visit before the visit: a date where there is none')
@@ -113,10 +119,13 @@ async def main():
         await p.goto('about:blank'); fk = 'FriendClothesKEY123456'; mock(fk, {'record': rec('辛', 'Lee', byClothes=True, at=NOW()), 'photo': True})
         await p.goto(BASE + f'/me.html#QI0-7-Lee~{fk}'); await p.wait_for_timeout(1800)
         s = await st(p)
-        if s['screen'] != 's6' or s['view']['key'] != fk or not await vis(p, '#other'): bad(f'friend link: {s["screen"]}')
+        if s['screen'] != 's6' or s['view']['key'] != fk or await vis(p, '#other') or s['me']['key'] == fk: bad(f'friend clothes link: {s["screen"]}')   # 8 Dec: just shown, no comparison
         await shot(p, '21_friend_link')
+        # a friend's birthday QR: the choice between theirs and mine
+        await p.goto('about:blank'); await p.goto(BASE + '/me.html#QI1-7773043-310320200512-Jun~FriendBirthdayKEY12345'); await p.wait_for_timeout(1500)
+        if not await vis(p, '#other'): bad('friend birthday link: no choice offered')
         await p.click('#backMine'); await p.wait_for_timeout(600)
-        if (await st(p))['view']['key'] == fk: bad('back to mine failed')
+        if (await st(p))['view']['key'] == 'FriendBirthdayKEY12345': bad('back to mine failed')
         await c.close()
 
         # 3. unknown, closed, offline from the start, error
@@ -136,12 +145,46 @@ async def main():
         if (await st(p))['recState'] != 'offline': bad(f'offline from the start: {(await st(p))["recState"]}')
         await shot(p, '33_offline'); await c.set_offline(False); await c.close()
 
+        # 5. 8 Dec (QA 1b): a clothes photo not found after the hold, a second clothes QR, polling after 30 min, landscape
+        c, p = await phone(); k = 'ExpiredHoldKEY12345678'
+        await c.add_init_script(f"localStorage.setItem('qi-none-{k[:8]}', String(Date.now() - 40 * 60e3))")
+        await p.goto(BASE + f'/me.html#QI0-3-Ann~{k}'); await p.wait_for_timeout(1800)
+        if 'deleted, as promised' not in await txt(p, '#vmsg') or not await vis(p, '#vstart'): bad(f'expired hold: {await txt(p, "#vmsg")}')
+        await shot(p, '50_expired_hold')
+        await p.click('#vstart'); await p.wait_for_timeout(1200)
+        if (await st(p))['screen'] not in ('s0', 's6'): bad('start again leads nowhere')
+        await c.close()
+        c, p = await phone(); k1, k2 = 'FirstClothesKEY1234567', 'SecondClothesKEY123456'
+        mock(k2, {'record': rec('丁', 'Bo', byClothes=True, at=NOW()), 'photo': True})
+        await p.goto(BASE + f'/me.html#QI0-2-Mina~{k1}'); await p.wait_for_timeout(1200)
+        await p.goto('about:blank'); await p.goto(BASE + f'/me.html#QI0-3-Bo~{k2}'); await p.wait_for_timeout(1800)
+        s = await st(p)
+        if s['view']['key'] != k2 or s['me']['key'] != k1 or await vis(p, '#other'): bad(f'second clothes QR: {s["view"]["key"]} / other shown')
+        await p.click('#tabs button[data-go="s4"]'); await p.wait_for_timeout(400)
+        if await vis(p, '#addBirth'): bad('second clothes QR: a birthday could be added to the wrong key')
+        await shot(p, '51_second_clothes'); await c.close()
+        c, p = await phone(); await p.clock.install(); kk = 'ThirtyOneMinKEY1234567'
+        await p.goto(BASE + f'/me.html#QI1-7773043-310320200512-Jun~{kk}'); await p.clock.run_for(3000); await p.wait_for_timeout(500)
+        await p.clock.run_for(31 * 60 * 1000); await p.wait_for_timeout(300)
+        mock(kk, {'record': rec(at=NOW()), 'photo': True})
+        for _ in range(75): await p.clock.run_for(1000); await p.wait_for_timeout(30)   # small steps: a fetch's 15 s timeout must not fire in one jump
+        if (await st(p))['screen'] != 's6': bad(f'after 31 min on the QR screen the photo never came ({(await st(p))["screen"]})')
+        await shot(p, '52_after_31_min'); await c.close()
+        c, p = await phone(844, 390); kk = 'LandscapeKEY1234567890'
+        await p.goto(BASE + '/me.html'); await p.wait_for_timeout(1000)
+        await p.goto('about:blank'); await p.goto(BASE + f'/me.html#QI1-7773043-310320200512-Jun~{kk}'); await p.wait_for_timeout(1500)
+        qb = await p.evaluate("(r => r.top >= 0 ? r.bottom : 9999)(document.getElementById('bigqr').closest('.tile').getBoundingClientRect())")
+        if qb > 390: bad(f'landscape: the QR runs off the screen ({qb})')
+        await shot(p, '53_landscape_qr'); await c.close()
+
         # 4. small screens
         for w, h in [(320, 568), (360, 740)]:
             c, p = await phone(w, h); kk = 'SmallScreenKEY' + str(w).ljust(8, 'x'); mock(kk, {'record': rec(at=NOW()), 'photo': True})
             await p.goto(BASE + '/me.html'); await p.wait_for_timeout(1200); await shot(p, f'40_{w}_hero')
             await p.goto(BASE + f'/me.html#QI1-7773043-310320200512-Jun~{kk}'); await p.wait_for_timeout(1800); await shot(p, f'41_{w}_visit', True)
             await p.click('#tabs button[data-go="s5"]'); await p.wait_for_timeout(400); await shot(p, f'42_{w}_qr')
+            hb = await p.evaluate("document.querySelector('#s5 h1').getBoundingClientRect().top")
+            if hb > h - 30: bad(f'{w} px: the 30 cm instruction is below the fold ({hb})')
             await c.close()
         await b.close()
         for e in errs: bad('page error: ' + e[:200])
