@@ -74,8 +74,14 @@ void main(){
       vec4 S = texture(uHist, frameUV(uv + vec2(cos(an) / uAspect, sin(an)) * R * fr)); float f = 1.0 - fr * 0.86; hA = max(hA, S.r * f); hB = max(hB, S.g * f); }
     hA *= uK.x * smoothstep(0.0, 0.6, uGrow.x); hB *= uK.y * smoothstep(0.0, 0.6, uGrow.y);
     float dens = max(hA, hB), show = uMode > 0.5 ? 1.0 : step(hs, 0.06 + 0.9 * dens * dens);
-    float a = uMode > 0.5 ? 0.72 * dens * step(0.02, dens) * (1.0 - smoothstep(0.8, 0.95, uv.y)) : show * (0.35 + 0.65 * dens) * step(0.02, dens) * (1.0 - smoothstep(0.72, 0.88, uv.y));
+    float a = uMode > 0.5 ? 0.72 * dens * step(0.02, dens) : show * (0.35 + 0.65 * dens) * step(0.02, dens) * (1.0 - smoothstep(0.72, 0.88, uv.y));
     if (a > p){ p = a; owner = hB > hA ? 1.0 : 0.0; kind = dens > 0.55 ? 0.25 : 0.75; m = 0.0; } }
+  // thermal (7 Dec 21:54, Hayeon: "전신 보여도 바스트에서 잘려 · 화면 맨 아래까지 쭉 아우라"): the person mask often ends at the chest, so the
+  // body's presence is carried straight down to the bottom of the screen, a little narrower and softer as it falls, like a robe of heat
+  if (uMode > 0.5){ float dA = 0.0, dB = 0.0;
+    for (int s = 1; s <= 12; s++){ float fs = float(s); vec4 S = texture(uHist, frameUV(uv - vec2(0.0, 0.055 * fs))); float f = 1.0 - 0.035 * fs; dA = max(dA, S.r * f); dB = max(dB, S.g * f); }
+    dA *= uK.x * smoothstep(0.0, 0.6, uGrow.x); dB *= uK.y * smoothstep(0.0, 0.6, uGrow.y);
+    float ex = max(dA, dB) * 0.9; if (ex > p){ p = ex; owner = dB > dA ? 1.0 : 0.0; kind = 0.0; m = 0.0; } }
   // walk: a wake streams out of the figure toward the world — "your aura goes first"
   if (uWind.y > 0.0){ float L = fract(uT * 0.45 + hs) * 0.22 * uWind.y; vec2 back = uv - vec2(uWind.x * L / uAspect, -L * 0.15);
     vec4 W = texture(uHist, frameUV(back)); float w = max(W.r * uK.x, W.g * uK.y) * (1.0 - L / (0.22 * uWind.y + 1e-4)) * step(0.55, h1(cell + 9.0));
@@ -92,7 +98,7 @@ void main(){
   // dots mode: keep off the face (the element face sits there). Thermal (7 Dec 21:32, Hayeon: "얼굴에 동동 뜨는 흰 가면 마스크 안 나오게"): the person
   // mask leaves the face out, which showed as a white mask — so the face ellipse is filled in as body, the head is the same heat as the rest
   for (int i = 0; i < 2; i++){ vec4 F = uFace[i]; if (F.z <= 0.0) continue; vec2 q = (uv - F.xy) / F.zw; float e = length(q);
-    if (uMode > 0.5){ float kf = (i == 0 ? uK.x : uK.y) * (1.0 - smoothstep(0.8, 1.08, e)); if (kf > p){ p = kf; owner = float(i); kind = 0.0; m = 0.0; } }
+    if (uMode > 0.5){ float kf = (i == 0 ? uK.x : uK.y) * (1.0 - smoothstep(1.05, 1.35, e)); if (kf > p){ p = kf; owner = float(i); kind = 0.0; m = 0.0; } }
     else p *= smoothstep(0.82, 1.02, e); }
   o = vec4(p, owner, m, kind); }`;
 

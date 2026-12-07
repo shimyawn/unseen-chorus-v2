@@ -281,7 +281,7 @@ export class CameraAura {
   _hum(g, P, t, a, u){ const br = .82 + .18 * Math.sin(t * 2.1 + (P.id || 0)), bw = P.bw || 200 * u, [hx, hy] = P.heart, f = P.face, r = rng((P.id || 1) * 17);
     const pearl = [40, 40, 97], lil = [245, 45, 84], warm = [34, 75, 82];
     dot(g, lil, hx, hy - bw * .3, bw * 1.35 * br, .35 * a, .02); dot(g, pearl, hx, hy - bw * .3, bw * 1.1 * br, .7 * a, .02);
-    if (f) dot(g, pearl, f.x, f.y - f.ry * .2, f.rx * 3.2 * br, .5 * a, .02);
+    // (7 Dec 21:54, Hayeon: a white mask on the face) no pearl glow on the face any more — the hum stays around the body only
     for (let i = 0; i < 9; i++){ const an = r() * TAU + t * (.08 + r() * .06), d = bw * (.7 + r() * .5), y0 = hy - bw * .55;
       dot(g, i % 3 === 0 ? lil : i % 3 === 1 ? warm : pearl, hx + Math.cos(an) * d, y0 + Math.sin(an) * d * 1.25, (60 + r() * 70) * u * br, .5 * a, .02); } }
   /** before anyone is read (Hayeon, 9 Nov 12:45): people standing close are joined by a thin neutral thread of light between their hearts,

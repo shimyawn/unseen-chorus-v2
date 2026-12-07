@@ -53,6 +53,10 @@ const CONFIG = {
   // its centre within the middle `zone` of the frame, moving less than `move` (share of the frame) for `sec` seconds starts a clothes reading.
   // Tuned on site: admin.html sliders (settings.dwell) and aura.html?tune=1 (Shift+Alt+V) draws the zone, each face and its ring.
   dwell: { face: .075, zone: .6, move: .04, sec: 3 },
+  // (7 Dec 21:58, Hayeon: "같은 얼굴이 몇 초 잡혀야 사진 찍히는 걸로 · 오래") no birthday: the face auras play, and the same face held in front
+  // of the screen for `hold` seconds goes on to the photo. Drifting a little is fine (the anchor follows slowly); leaving the zone starts over.
+  // ?hold=20 changes it; ?hold=0 = never (face auras only)
+  hold: Math.max(0, q.has('hold') ? +q.get('hold') : 15),
   still: q.get('still') === '1',   // (7 Dec 21:44, Hayeon: no birthday → no reading, only the face's aura around each face) ?still=1 = standing still starts a reading again
   forgetSec: 15,            // someone who entered and is still standing here this long is read as someone new (Version B)
   pairWithinSec: 4,         // connected this recently when leaving = arriving together
@@ -63,7 +67,7 @@ const CONFIG = {
   groupOrbs: q.get('group') === 'orbs',   // groups get the full aura again (13:55); ?group=orbs = only the big orbs
   orbsBefore: q.get('fog') !== '1',
   cloud: q.get('bg') === 'orbs',   // (14:14) back to the full fill by default, rising from the ground; ?bg=orbs = only orbs around each person.   // the aura as soft orbs around each person, not a background fill cut by the (rough) person mask (14:03); ?bg=fill = before   // before the reveal only the orbs, no neutral fog around the body (Hayeon, 9 Nov 13:50); ?fog=1 brings it back   // two or more people: just big orbs above the heads, no background colour (Hayeon, 9 Nov 13:41); ?group=full = the whole aura
-  glow: clamp(q.has('glow') ? +q.get('glow') : .22, 0, .6),   // the face's soft glow (뽀샤시, not too much — Hayeon, 10:20); ?glow=0 turns it off
+  glow: clamp(q.has('glow') ? +q.get('glow') : 0, 0, .6),   // the face's soft glow (뽀샤시, not too much — Hayeon, 10:20); ?glow=0 turns it off
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   field: q.get('field') !== '0',           // 7 Dec: the field of qi on the empty idle screen (js/qi-field.js); ?field=0 turns it off
   avatarFx: q.get('avatarfx') !== '0',     // 7 Dec: after the photo the visitor becomes a figure of dots (js/camera-avatar.js); ?avatarfx=0 = the hopping Auravatar as before
@@ -352,7 +356,8 @@ window.__pass = (text, xn = .5) => { const Q = readQRText(text); if (!Q) return 
   if (isOpen()) return seatPass(Q, xn * W, ts, text); if (flow.session.length){ passFx.next = { Q, sx: xn * W, at: ts, text }; passFx.nextSaidAt = ts; return 'next'; } return false; };
 // the dwell (2 Dec): per camera person, how long their face has held still in the zone
 const dwell = new Map(); let tuneOn = q.get('tune') === '1';
-function dwellCheck(dt, ts){ if (!CONFIG.still){ dwell.clear(); return; } const D = CONFIG.dwell, st0 = flow.state, ss0 = flow.session;
+function holdSec(){ return CONFIG.still ? CONFIG.dwell.sec : CONFIG.hold; }
+function dwellCheck(dt, ts){ const longHold = !CONFIG.still; if (longHold && !(CONFIG.hold > 0)){ dwell.clear(); return; } const D = CONFIG.dwell, st0 = flow.state, ss0 = flow.session, need = holdSec();
   // two friends standing still together: the second joins while the first one's signal is on. A friend beside a QR visitor shows their own QR (QA).
   const join = st0 === 'reading' && flow.passMode && ss0.length === 1 && ss0[0].still;
   const open = ((st0 === 'idle' || st0 === 'loop') && ts >= flow.restUntil || join) && !passFx.pending && !passFx.next, live = new Set();   // QA: a friend beside a reading is not taken by standing still — they show their QR
@@ -360,22 +365,23 @@ function dwellCheck(dt, ts){ if (!CONFIG.still){ dwell.clear(); return; } const 
     const fw = vision.fw || 1, f = p.geo.face, fx = f.x / fw, fy = f.y / fw, size = 2 * f.r / fw, inZone = Math.abs(fx - .5) <= D.zone / 2 && size >= D.face;
     let d = dwell.get(p.id); if (!d){ d = { t: 0, ax: fx, ay: fy, size, inZone }; dwell.set(p.id, d); }
     d.size = size; d.inZone = inZone; d.fx = fx;
-    if (!inZone || !open || Math.hypot(fx - d.ax, fy - d.ay) > D.move){ d.t = 0; d.ax = fx; d.ay = fy; continue; }
-    d.t += join ? dt * 2 : dt; if (d.t >= D.sec && seatStill(p, ts)){ dwell.clear(); return; } }   // joining takes half as long: the first one is already lit
+    if (longHold && inZone && open){ d.ax += (fx - d.ax) * Math.min(1, dt * 1.2); d.ay += (fy - d.ay) * Math.min(1, dt * 1.2); }   /* a long hold: small sways are fine */
+    if (!inZone || !open || Math.hypot(fx - d.ax, fy - d.ay) > D.move * (longHold ? 2.5 : 1)){ d.t = 0; d.ax = fx; d.ay = fy; continue; }
+    d.t += join ? dt * 2 : dt; if (d.t >= need && seatStill(p, ts)){ dwell.clear(); return; } }   // joining takes half as long: the first one is already lit
   for (const id of [...dwell.keys()]) if (!live.has(id)) dwell.delete(id); }
 window.__bless = () => { const c = blessFx.steps[blessFx.i]; return c ? c.id : null; };   // test hook: the line being spoken
 window.__dwell = () => [...dwell.entries()].map(([id, d]) => ({ id, t: +d.t.toFixed(2), size: +d.size.toFixed(3), inZone: d.inZone }));
 // the dwell ring around a still face, and (?tune=1 · Shift+Alt+V) the zone and every face's numbers for tuning on site
 function drawDwell(a){ const D = CONFIG.dwell;
-  for (const p of vision.people){ const d = dwell.get(p.id), G = geomOf(p); if (!d || !G) continue; const k = clamp(d.t / D.sec);
-    if (k > .15 && !tuneOn){ g.save(); g.globalAlpha = a * ease((k - .15) / .3); g.strokeStyle = 'rgba(20,24,36,.55)'; g.lineWidth = Math.max(2, 3 * u); g.lineCap = 'round';
+  for (const p of vision.people){ const d = dwell.get(p.id), G = geomOf(p); if (!d || !G) continue; const k = clamp(d.t / holdSec());
+    if (k > (CONFIG.still ? .15 : .45) && !tuneOn){ g.save(); g.globalAlpha = a * ease((k - (CONFIG.still ? .15 : .45)) / .3); g.strokeStyle = 'rgba(20,24,36,.55)'; g.lineWidth = Math.max(2, 3 * u); g.lineCap = 'round';
       g.beginPath(); g.arc(G.face.x, G.face.y, G.face.ry * 1.55, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); g.restore(); }
     if (tuneOn){ g.save(); g.strokeStyle = d.inZone ? 'rgba(40,140,90,.9)' : 'rgba(200,60,40,.9)'; g.lineWidth = 2; g.beginPath(); g.ellipse(G.face.x, G.face.y, G.face.rx, G.face.ry, 0, 0, TAU); g.stroke();
       g.beginPath(); g.arc(G.face.x, G.face.y, G.face.ry * 1.55, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); g.restore();
-      mono(g, `face ${(d.size * 100).toFixed(1)}%  ·  ${d.t.toFixed(1)} / ${D.sec}s  ·  ${d.inZone ? 'in' : 'out'}`, G.face.x, G.face.y - G.face.ry * 1.8, 18 * u, .95, 'center'); } }
+      mono(g, `face ${(d.size * 100).toFixed(1)}%  ·  ${d.t.toFixed(1)} / ${holdSec()}s  ·  ${d.inZone ? 'in' : 'out'}`, G.face.x, G.face.y - G.face.ry * 1.8, 18 * u, .95, 'center'); } }
   if (tuneOn){ const v = vision.video, fw = vision.fw || 1; const [l] = toScreen(fw * (.5 - D.zone / 2), 0), [r] = toScreen(fw * (.5 + D.zone / 2), 0);
     g.save(); g.setLineDash([10 * u, 8 * u]); g.strokeStyle = 'rgba(20,24,36,.6)'; g.lineWidth = 2; g.strokeRect(Math.min(l, r), 40 * u, Math.abs(r - l), H - 80 * u); g.restore();
-    mono(g, `TUNE · face ≥ ${(D.face * 100).toFixed(1)}% of the frame · zone ${(D.zone * 100) | 0}% · move < ${(D.move * 100).toFixed(1)}% · ${D.sec}s  —  admin.html: Stand still`, X(), 70 * u, 18 * u, .9); void v; } }
+    mono(g, `TUNE · face ≥ ${(D.face * 100).toFixed(1)}% of the frame · zone ${(D.zone * 100) | 0}% · move < ${(D.move * 100).toFixed(1)}% · ${holdSec()}s  —  admin.html: Stand still`, X(), 70 * u, 18 * u, .9); void v; } }
 function onEvent(ev, now){
   if (ev.type === 'state'){
     const st = ev.state;
@@ -741,7 +747,7 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   else if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
     mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 142 * u, 18 * u, .8 * a); }
   else { mono(g, 'No QR yet? Scan the code at the bottom right.', x + 4 * u, sy + 108 * u, 22 * u, .9 * a);
-    mono(g, 'your birthday, your aura — then show it here', x + 4 * u, sy + 140 * u, 18 * u, .8 * a); } }
+    mono(g, CONFIG.hold > 0 ? 'or stay a while, facing the screen' : 'your birthday, your aura — then show it here', x + 4 * u, sy + 140 * u, 18 * u, .8 * a); } }
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
 let titleK = 0;
 function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
