@@ -621,7 +621,7 @@ function drawWords(t, people){
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
   if (st === 'noticed'){ const n = flow.session.length; voice(g, n > 1 ? `Hello, ${['', '', 'you two', 'you three', 'all four of you'][Math.min(4, n)]}.` : 'Hello.', x, Y(1680), 120 * u, fadeIn(.6)); }
-  if (st === 'loop') startCue(t, .55);
+  // (7 Dec 21:23, Hayeon: the loop's lines were drawn over the QR card — "글자가 겹쳐보이는 이슈") during the 10 s loop its three lines take the card's place
   if (['noticed', 'mission', 'name', 'birth', 'pose'].includes(st) && flow.session.length > 1) seatMarks(t, st);
   if (st === 'mission'){ voice(g, 'Your aura is waking', x, Y(1600), 100 * u, fadeIn(.7)); voice(g, 'asleep in you.', x, Y(1700), 100 * u, fadeIn(1.1)); mono(g, 'we read it from the day you were born —', x + 4 * u, Y(1780), 22 * u, .65 * fadeIn(1.8)); mono(g, 'the five elements of your saju (五行)', x + 4 * u, Y(1814), 22 * u, .65 * fadeIn(2.1)); }
   const cur = flow.current(), nS = flow.session.length, who = nS > 1 && cur ? `${cur.no} of ${nS}  ·  ${cur.no === 1 ? 'on the left' : cur.no === nS ? 'on the right' : 'in the middle'}` : '';
@@ -792,10 +792,25 @@ function blessTick(){ const st = flow.state, t = nowSec();
 // heart first, spiralling outward, each with a small overshoot, a bright core and a soft pluck — and only when they are all there does the
 // blurred mist (the round aura) fill in behind them. The lights stay on afterwards, drifting: the aura is these lights.
 const POP_END = .62;   // share of the bloom the popping takes; the mist fills the rest
+// (7 Dec 21:22, Hayeon: "그 사이 동작감지 아우라 인간형상의 에스테틱이 대기화면과 덜 일치") each light of the aura is now one of the idle
+// screen's aura orbs: a deep heart, the body colour, a ring of another spirit, a translucent rim, a small warm light, grain — in three sizes
+const ORB_SPR = new Map();
+function orbSprite(core, body, ring){ const key = core.join() + '|' + body.join() + '|' + ring.join(); let c = ORB_SPR.get(key); if (c) return c;
+  const N = 160, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), m = N / 2;
+  const q = x.createRadialGradient(m, m, 0, m, m, m), C = (k, a) => hsl(...k, a);
+  q.addColorStop(0, C(core, 1)); q.addColorStop(.16, C(core, 1)); q.addColorStop(.44, C(body, 1)); q.addColorStop(.56, C(body, .95));
+  q.addColorStop(.74, C(ring, .7)); q.addColorStop(.86, C(ring, .45)); q.addColorStop(1, C(ring, 0));
+  x.fillStyle = q; x.fillRect(0, 0, N, N);
+  const w = x.createRadialGradient(m, m, 0, m, m, N * .06); w.addColorStop(0, 'rgba(255,247,224,.85)'); w.addColorStop(1, 'rgba(255,247,224,0)'); x.fillStyle = w; x.fillRect(0, 0, N, N);
+  const d = x.getImageData(0, 0, N, N), r = rng(N + core[0]); for (let i = 0; i < d.data.length; i += 4){ if (!d.data[i + 3]) continue; const n = (r() - .5) * 26; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; }
+  x.putImageData(d, 0, 0); ORB_SPR.set(key, cv); return cv; }
+function orbDraw(sp, x, y, R, a){ if (a <= .003 || R <= 0) return; const k = g.globalAlpha; g.globalAlpha = clamp(a) * k; g.drawImage(sp, x - R, y - R, R * 2, R * 2); g.globalAlpha = k; }
 function swarmOf(p){ let S = blessFx.swarm.get(p.id); if (S) return S; const r = rng(p.id * 977 + S_SEED++), R0 = p.bw || 220 * u;
-  const cols = [...paletteOf(p.r), ...energiesOf(p.r).map(e => e.c)], N = 56; S = [];
-  for (let i = 0; i < N; i++){ const a = r() * TAU, rr = .22 + .78 * Math.pow(r(), .8), big = r() < .16;
-    S.push({ a, rr, size: (big ? 34 + r() * 26 : 9 + r() * 22) * u, c: cols[(i * 7 + (r() * 3 | 0)) % cols.length], ph: r() * TAU, sp: .35 + r() * .6, core: r() < .45, o: rr + (a / TAU) * .18 + r() * .08 }); }
+  const cols = [...paletteOf(p.r), ...energiesOf(p.r).map(e => e.c)], N = 44; S = [];
+  const av = avColors(p.r), ringsOf = [av[2], av[3], av[1]];
+  for (let i = 0; i < N; i++){ const a = r() * TAU, rr = .22 + .78 * Math.pow(r(), .8), tier = r(), big = tier < .16;
+    const sp = orbSprite(i % 4 === 3 ? av[2] : av[0], i % 4 === 3 ? av[1] : av[1], ringsOf[i % 3]);
+    S.push({ sp, a, rr, size: (big ? 70 + r() * 40 : tier < .5 ? 32 + r() * 22 : 13 + r() * 12) * u, c: cols[(i * 7 + (r() * 3 | 0)) % cols.length], ph: r() * TAU, sp: .35 + r() * .6, core: r() < .45, o: rr + (a / TAU) * .18 + r() * .08 }); }
   S.sort((x, y) => x.o - y.o); S.forEach((b, i) => { b.at = .12 + (i / S.length) * .88; b.i = i; });   // inner first, then outward in a loose spiral
   blessFx.swarm.set(p.id, S); return S; }
 let S_SEED = 1;
@@ -813,9 +828,8 @@ function drawSwarm(P, ts){ const st = flow.state, C = flow.C, bl = flow.session.
       let px = x, py = y; const f = p.face; if (f){ const dx = (px - f.x) / (f.rx * 1.45), dy = (py - f.y) / (f.ry * 1.35), d = Math.hypot(dx, dy); if (d < 1){ const k2 = 1 / Math.max(d, .2); px = f.x + dx * k2 * f.rx * 1.45; py = f.y + dy * k2 * f.ry * 1.35; } }   // no light on a face
       const sc = popEase(q), settle = clamp((T - popLen) / (bl - popLen + .001));   // once the mist is in, the lights soften into it
       const a = (q < 1 ? .95 * q : .9 - .55 * settle) * (speaking ? 1.25 : dim ? .7 : 1);
-      dot(g, b.c, px, py, b.size * sc * (speaking ? 1.1 : 1), a, .05);
-      if (q < 1) dot(g, [0, 0, 100], px, py, b.size * .5 * (1 - q) + 3 * u, .9 * (1 - q), .15);   // the pop's flash
-      else if (b.core) dot(g, lt(b.c, 22), px, py, Math.max(2.5 * u, b.size * .16), .55 * (1 - .5 * settle), .3); } }   // a bright core in some of them
+      orbDraw(b.sp, px, py, b.size * sc * (speaking ? 1.1 : 1), a * .92);
+      if (q < 1) dot(g, [0, 0, 100], px, py, b.size * .35 * (1 - q) + 3 * u, .7 * (1 - q), .15); } }   // the pop's flash   // a bright core in some of them
   // two people: a slow stream of their lights crossing, stronger while the voice speaks of them together
   if (rev.length > 1 && (st === 'bless' || st === 'count')){ const [A, B] = rev, ha = A.heart || [A.cx, A.cy], hb = B.heart || [B.cx, B.cy], R0 = Math.max(A.bw || 0, B.bw || 0) || 220 * u;
     const both = !cur || cur.who < 0, k = (st === 'count' ? .5 : both ? 1 : .45) * ease(clamp((T - bl) / 1.2)), ctl = [(ha[0] + hb[0]) / 2, Math.min(ha[1], hb[1]) - R0 * 1.1];
@@ -1084,7 +1098,7 @@ function drawLight(P, ts, dt){
   f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'copy'; f.globalAlpha = Math.pow(.90, dt * 60 / 2.2); f.drawImage(fxCv, -fw * .002, -fh * .002 - .5, fw * 1.004, fh * 1.004);
   f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1; f.setTransform(s, 0, 0, s, 0, 0);   // source-over keeps each colour its own (added light turned everything white)
   for (const p of rev){ if (p.r.fig === undefined){ const c = p.r.chart; try { p.r.fig = figureOf({ stem: p.r.stem, chart: c ? { year: c.pillars.year, month: c.pillars.month, day: c.pillars.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : null }, p.id * 13 + 5); } catch (e){ console.warn(e); p.r.fig = null; } }
-    const pal = p.r.pal || (p.r.pal = paletteOf(p.r)), out = (p.out ?? 1) * k0, E = p.edge || [], R0 = p.bw || 220 * u, rnd = rng((p.id + 3) * 977);
+    const pal = p.r.pal || (p.r.pal = avColors(p.r)), out = (p.out ?? 1) * k0, E = p.edge || [], R0 = p.bw || 220 * u, rnd = rng((p.id + 3) * 977);
     // the glow: light sitting on the body's outline
     const n = Math.min(E.length, 110); for (let i = 0; i < n; i++){ const e = E[(i * 37 + Math.floor(ts * 30) * 13) % E.length], c = pal[i % 3];
       dot(f, c, e[0] + e[2] * 18 * u, e[1] + e[3] * 18 * u, (46 + 24 * Math.sin(ts * 1.3 + i)) * u, .11 * out * kSelf, .04); }
