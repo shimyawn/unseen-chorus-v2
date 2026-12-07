@@ -13,6 +13,7 @@ if [ "$1" = "off" ]; then
   launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null; rm -f "$PLIST"; echo "Autostart is off."; exit 0
 fi
 ENVS=""; for v in WORLD_X AURA_X SIDE PORT EXTRA; do [ -n "${!v}" ] && ENVS="$ENVS $v='${!v}'"; done
+ENVS=$(printf '%s' "$ENVS" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g')   # (QA 8 Dec) EXTRA holds '&': escape it for the plist (XML)
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

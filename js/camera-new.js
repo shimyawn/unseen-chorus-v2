@@ -41,7 +41,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
 const CONFIG = {
   camera: { width: +(q.get('camw') || 1920), height: +(q.get('camh') || 1080) },   // (7 Dec 21:21, Mac mini: the face looked soft) the C615's full 1080p, not 720p; ?camw=1280&camh=720 for a slow PC
-  rotate: +(q.get('rotate') || 0),
+  rotate: q.has('rotate') ? +q.get('rotate') : 90,   // (Hayeon, 7 Dec 21:54: "웹캠 90도 바로 반영") the exhibition webcam is mounted turned 90°; ?rotate=0 for a plain webcam
   mirror: q.get('mirror') !== '0',
   model: q.has('sim') ? 'sim' : (q.get('model') === 'movenet' ? 'movenet' : 'mediapipe'),
   sim: clamp(+(q.get('sim') || 1), 1, 4),
@@ -625,12 +625,12 @@ function drawWords(t, people){
     if (titleK > .02){ const al = fadeIn(1.2) * titleK; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
     if (!anyone && fieldK < .02) drawGhosts(g, ce, cyc, k === 1, a);   // with the aura ground on, the auras waiting there invite instead
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
-    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? 'two of you: show your QRs one after the other' : 'hold still a moment…'), .85];
+    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? `${word} of you: show your QRs one after the other` : 'hold still a moment…'), .85];
     mono(g, hint[0], x + 4 * u, Y(1470), 22 * u, .6 * hint[1]);   // above the start cue (QA 2 Dec)
     startCue(t, 1); drawDwell(1); }
-  if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stand still, facing the screen.'], ['2', 'Stand comfortably,', 'just as you are.'], ['3', 'Then step into the world', '— your aura goes first.']], L = flow.C.loop;
+  if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stay a while.'], ['2', 'Stand comfortably,', 'just as you are.'], ['3', 'Then step into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
-    mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); voice(g, l1, x, Y(1640), 96 * u, a); voice(g, l2, x, Y(1740), 96 * u, a * .9); }
+    mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); fitVoice(l1, x, Y(1640), 96 * u, a, 'left', W - x - 250 * u); fitVoice(l2, x, Y(1740), 96 * u, a * .9, 'left', W - x - 250 * u); }   /* (QA 8 Dec) never under the corner QR */
   if (st === 'noticed'){ const n = flow.session.length; voice(g, n > 1 ? `Hello, ${['', '', 'you two', 'you three', 'all four of you'][Math.min(4, n)]}.` : 'Hello.', x, Y(1680), 120 * u, fadeIn(.6)); }
   // (7 Dec 21:23, Hayeon: the loop's lines were drawn over the QR card — "글자가 겹쳐보이는 이슈") during the 10 s loop its three lines take the card's place
   if (['noticed', 'mission', 'name', 'birth', 'pose'].includes(st) && flow.session.length > 1) seatMarks(t, st);
@@ -824,7 +824,7 @@ function swarmOf(p){ let S = blessFx.swarm.get(p.id); if (S) return S; const r =
   const av = avColors(p.r), ringsOf = [av[2], av[3], av[1]];
   for (let i = 0; i < N; i++){ const a = r() * TAU, rr = .22 + .78 * Math.pow(r(), .8), tier = r(), big = tier < .16;
     const sp = orbSprite(i % 4 === 3 ? av[2] : av[0], i % 4 === 3 ? av[1] : av[1], ringsOf[i % 3]);
-    S.push({ sp, a, rr, size: (big ? 70 + r() * 40 : tier < .5 ? 32 + r() * 22 : 13 + r() * 12) * u, c: cols[(i * 7 + (r() * 3 | 0)) % cols.length], ph: r() * TAU, sp: .35 + r() * .6, core: r() < .45, o: rr + (a / TAU) * .18 + r() * .08 }); }
+    S.push({ sp, a, rr, size: (big ? 70 + r() * 40 : tier < .5 ? 32 + r() * 22 : 13 + r() * 12) * u, c: cols[(i * 7 + (r() * 3 | 0)) % cols.length], ph: r() * TAU, vs: .35 + r() * .6, core: r() < .45, o: rr + (a / TAU) * .18 + r() * .08 }); }
   S.sort((x, y) => x.o - y.o); S.forEach((b, i) => { b.at = .12 + (i / S.length) * .88; b.i = i; });   // inner first, then outward in a loose spiral
   blessFx.swarm.set(p.id, S); return S; }
 let S_SEED = 1;
@@ -838,7 +838,7 @@ function drawSwarm(P, ts){ const st = flow.state, C = flow.C, bl = flow.session.
   for (const p of rev){ const [cx, cy, rx, ry] = auraBox(p, 1), S = swarmOf(p), idx = rev.indexOf(p), speaking = cur && rev.length > 1 && cur.who === idx, dim = rev.length > 1 && cur && cur.who >= 0 && !speaking;
     for (const b of S){ const t0 = b.at * popLen, q = clamp((T - t0) / .3); if (q <= 0) continue;
       if (!b.popped && st === 'bloom'){ b.popped = true; if (b.i % 3 === 0) snd(A => A.UI.pop(p.r.stem, b.i / 3 | 0)); }   // 뿅 — a pluck every third light, so it sings rather than rattles
-      const drift = clamp((T - t0 - .3) / 2), x = cx + Math.cos(b.a) * rx * .6 * b.rr + Math.sin(ts * b.sp + b.ph) * 12 * u * drift, y = cy + Math.sin(b.a) * ry * .54 * b.rr + Math.cos(ts * b.sp * .8 + b.ph) * 14 * u * drift;
+      const drift = clamp((T - t0 - .3) / 2), x = cx + Math.cos(b.a) * rx * .6 * b.rr + Math.sin(ts * b.vs + b.ph) * 12 * u * drift, y = cy + Math.sin(b.a) * ry * .54 * b.rr + Math.cos(ts * b.vs * .8 + b.ph) * 14 * u * drift;
       let px = x, py = y; const f = p.face; if (f){ const dx = (px - f.x) / (f.rx * 1.45), dy = (py - f.y) / (f.ry * 1.35), d = Math.hypot(dx, dy); if (d < 1){ const k2 = 1 / Math.max(d, .2); px = f.x + dx * k2 * f.rx * 1.45; py = f.y + dy * k2 * f.ry * 1.35; } }   // no light on a face
       const sc = popEase(q), settle = clamp((T - popLen) / (bl - popLen + .001));   // once the mist is in, the lights soften into it
       const a = (q < 1 ? .95 * q : .9 - .55 * settle) * (speaking ? 1.25 : dim ? .7 : 1);
@@ -959,7 +959,7 @@ function drawChemistry(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.fac
 // (21:44, Hayeon: "대기화면에서는 생년월일 입력하세요 페이지 QR이 상시로, 투명 배경으로 우측 하단에 작게") the visitor page's QR, ink on nothing
 const IDLE_QR_PX = 150; let idleQR = null;
 function idleQRCanvas(){ if (idleQR) return idleQR; const c = document.createElement('canvas'); try { if (!drawQRLink(c, QI.page, IDLE_QR_PX * 2, { dark: 'rgba(20,24,36,.82)', light: 'rgba(0,0,0,0)', minCell: 3 })) return null; } catch (_) { return null; } return (idleQR = c); }
-function drawIdleQR(){ const c = idleQRCanvas(); if (!c) return; const S = IDLE_QR_PX * u, x = W - 60 * u - S, y = H - 60 * u - S;
+function drawIdleQR(){ const c = idleQRCanvas(); if (!c || window.__idleOn) return;   /* (QA 8 Dec) the quiet screen shows its own QR: never two */ const S = IDLE_QR_PX * u, x = W - 60 * u - S, y = H - 60 * u - S;
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .9; g.drawImage(c, x, y, S, S); g.restore();
   mono(g, 'your birthday → your aura', x + S, y - 14 * u, 16 * u, .55, 'right'); }
 function drawIdle(P, ts, dt){
@@ -1290,7 +1290,8 @@ function stepField(dt){
   // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
   cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
   const cyc = ph < P_[0] ? ph / P_[0] : ph < P_[0] + P_[1] ? 1 : ph < P_[0] + P_[1] + P_[2] ? 1 - (ph - P_[0] - P_[1]) / P_[2] : 0;
-  const dis = window.__idleOn ? 0 : ease(fieldK) * cyc; lastDis = dis;   // under the quiet-moment screen: only the softened camera, so it shows when the auras part
+  const want = window.__idleOn ? 0 : ease(fieldK) * cyc;   /* (QA 8 Dec) eased toward: when the quiet screen ends, the colour below doesn't jump in */
+  const dis = want < lastDis ? Math.max(want, lastDis - dt / .3) : Math.min(want, lastDis + dt / 1.6); lastDis = dis;   // under the quiet-moment screen: only the softened camera, so it shows when the auras part
   qfCv.style.opacity = dis > .001 ? '1' : '0'; window.__qi = { dis, cycT, fieldK, hazeK };
   if (qiField.setDissolve) qiField.setDissolve(dis); else qfCv.style.opacity = dis.toFixed(3);
   if (fieldK > .002){ const t0 = performance.now(); qiField.setSources(fieldSources()); qiField.frame(dt); fieldMs += (performance.now() - t0 - fieldMs) * .1; }

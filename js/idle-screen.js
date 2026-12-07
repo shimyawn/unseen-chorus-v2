@@ -119,7 +119,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
     if (role === 'camera'){   // (20:19) the Aurascope breathes: auras arrive orb by orb (4 s), stay (24 s), leave orb by orb (4 s), 9 s of the softened camera
       ct = on ? ct + dt : 0; const L = [4, 24, 4, 9], ph = ct % (L[0] + L[1] + L[2] + L[3]);
       const k = ph < L[0] ? ph / L[0] : ph < L[0] + L[1] ? 1 : ph < L[0] + L[1] + L[2] ? 1 - (ph - L[0] - L[1]) / L[2] : 0;
-      idle.setDissolve(k * k * (3 - 2 * k)); window.__idleOn = on; }
+      idle.setDissolve(k * k * (3 - 2 * k)); window.__idleOn = on; if (capEl) capEl.style.opacity = String(k);   /* (QA 8 Dec) the caption only over the colour, never over the camera screen's own words */ }
     if (on || t - shownAt < 3000 && shownAt) idle.frame(dt);   // drawn only while it shows (and through the fade out)
   }
   requestAnimationFrame(tick);

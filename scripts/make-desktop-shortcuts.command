@@ -9,7 +9,7 @@ cat > "$D/氣色 START.command" <<SH
 #!/bin/bash
 cd '$ROOT' || { echo "The piece's folder is not at $ROOT any more."; read -r; exit 1; }
 osascript -e 'quit app "Google Chrome"' 2>/dev/null; sleep 2
-git pull --ff-only -q 2>/dev/null && echo "Up to date." || echo "No update (offline, or a local change) — starting as it is."
+GIT_TERMINAL_PROMPT=0 git pull --ff-only -q 2>/dev/null && echo "Up to date." || echo "No update (offline, or a local change) — starting as it is."
 bash scripts/start-mac.command
 SH
 cat > "$D/氣色 STOP.command" <<SH

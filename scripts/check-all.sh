@@ -10,5 +10,6 @@ echo "unit tests"; for t in tests/*.test.mjs; do node "$t" >/tmp/_t.log 2>&1 && 
 echo "record service"; for t in tests/cloud_test.py tests/serve_test.py; do timeout 600 python3 "$t" >/tmp/_t.log 2>&1 && ok "$t" || { bad "$t"; tail -8 /tmp/_t.log; }; done
 if [ "$1" = "--e2e" ]; then echo "the phone page, every state (8 Dec)"; mp=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])'); python3 tests/me-mock-cloud.py "$mp" >/dev/null 2>&1 & mpid=$!; sleep 1
   timeout 600 python3 tests/me-states.py "$mp" /tmp/me-states-check >/tmp/_t.log 2>&1 && grep -q "ALL PASSED" /tmp/_t.log && ok "tests/me-states.py" || { bad "tests/me-states.py"; tail -12 /tmp/_t.log; }; kill $mpid 2>/dev/null
+  echo "the Aurascope in a browser (8 Dec)"; timeout 300 python3 tests/aura-smoke.py >/tmp/_t.log 2>&1 && grep -q "ALL PASSED" /tmp/_t.log && ok "tests/aura-smoke.py" || { bad "tests/aura-smoke.py"; tail -12 /tmp/_t.log; }
   echo "the whole QR loop"; timeout 600 python3 tests/qr-e2e.py /tmp/qr-e2e-check >/tmp/_t.log 2>&1 && grep -q "ALL PASSED" /tmp/_t.log && ok "tests/qr-e2e.py" || { bad "tests/qr-e2e.py"; tail -12 /tmp/_t.log; }; fi
 [ $fail = 0 ] && echo "ALL CHECKS PASSED" || { echo "SOME CHECKS FAILED"; exit 1; }

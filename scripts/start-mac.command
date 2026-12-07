@@ -46,6 +46,8 @@ done
 [ -z "$CHROME" ] && { echo "Google Chrome not found. Install it, then run again."; read -r; exit 1; }
 
 # already running? (a second launch would open duplicate windows → duplicate residents)
+# (QA 8 Dec) the START shortcut has just asked Chrome to quit: give it up to 12 s to close before deciding it is still running
+for i in $(seq 1 24); do pgrep -f "user-data-dir=$PROFILE" >/dev/null || break; sleep .5; done
 if pgrep -f "user-data-dir=$PROFILE" >/dev/null; then
   echo "Unseen Chorus is already running. Quit that Chrome (Cmd+Q) first, then run again."; read -r; exit 1
 fi
