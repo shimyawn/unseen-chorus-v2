@@ -389,6 +389,7 @@ function onEvent(ev, now){
     if (st === 'choose'){ chooseSel = seenNow().length >= 2 ? 'two' : 'one'; needTwoAt = -99; }
     if (st === 'click'){ snapPending = true; }
     if (st === 'meet') meetStart(now);
+    if (st === 'bloom' && flow.session.length > 1) meetStart(now, true);   /* (QA 8 Dec) the visit no longer passes 'meet': the pair's relation line and the world's pair link are set here, silently */
     if (st === 'noticed'){ sessionNo++; meet = { pairs: [], line: null, at: -99 };
       snd(A => A.UI.noticed()); photoDone = false; nameBuf = ''; pad.clear(); for (const e of flow.session){ const r = rec(e.id); r.code = r.code || newNameCode(); } }
     // (the name buffer and the keypad are cleared where the input moves on — nameDone, toBirth, birthDone — not here: these events arrive a frame late and would eat keys)
@@ -417,13 +418,13 @@ const exitFills = [], EXIT = { rise: .7, hold: .7, fade: 2.6 };
 // ───────── two or more (Hayeon, 9 Nov 13:36): a little orb of the day stem's colour floats above each head (like the Sims), and once all are
 // revealed the orbs play their relation, side by side: 合 they fuse, 生 one feeds the other, 剋 one circles the other, 沖 they bump and spark,
 // 比和 they pulse together. The flow holds in 'meet' until it has played.
-function meetStart(now){
+function meetStart(now, quiet = false){
   const ss = flow.session.map(e => rec(e.id)).filter(r => r.stem).map(r => ({ r, x: (personOf(r.id) && geomOf(personOf(r.id)) || {}).cx || 0 })).sort((a, b) => a.x - b.x);
   meet.pairs = []; for (let i = 0; i + 1 < ss.length; i++){ const a = ss[i].r, b = ss[i + 1].r, ev = a.chart && b.chart ? SAJU.meet(a.chart, b.chart) : { outer: SAJU.stemRelation(a.stem, b.stem), inner: null, undertones: [], extra: [] };
     meet.pairs.push({ a: a.id, b: b.id, ev }); }
   meet.at = now; const p0 = meet.pairs[0];
-  if (p0){ const a = rec(p0.a), b = rec(p0.b); meet.line = pairLine(p0.ev, displayName(a), displayName(b), a.stem, b.stem); a.pairId = b.pairId = a.pairId || b.pairId || 'p' + Date.now().toString(36);
-    snd(A => A.relation(p0.ev.outer, { day: a.stem, branch: a.chart ? a.chart.pillars.day[1] : '酉' }, { day: b.stem, branch: b.chart ? b.chart.pillars.day[1] : '酉' })); }
+  if (p0){ const a = rec(p0.a), b = rec(p0.b); meet.line = pairLine(p0.ev, displayName(a), displayName(b), a.stem, b.stem); a.pairId = b.pairId = a.pairId || b.pairId || 'p' + Date.now().toString(36); a.pairSession = b.pairSession = sessionNo;
+    if (!quiet) snd(A => A.relation(p0.ev.outer, { day: a.stem, branch: a.chart ? a.chart.pillars.day[1] : '酉' }, { day: b.stem, branch: b.chart ? b.chart.pillars.day[1] : '酉' })); }
 }
 // a line too long for the width breaks into lines at this size (rather than shrinking); returns the y below the last line
 function wrapVoice(txt, x, y, size, a, align = 'left', maxW = W - 2 * X(), lh = 1.08){ g.font = `italic ${size}px "Instrument Serif", Georgia, serif`;
@@ -519,15 +520,15 @@ function sendToWorld(id, why, now){
   const r = rec(id); if (r.sent || !r.stem) return; r.sent = true; r.sentAt = now;
   const nowP = performance.now() / 1000, side = personOf(id) ? personOf(id).cx : null, mate = exitFills.find(f => f.session === sessionNo && nowP - f.at < 4);
   // (8 Dec 00:33, Hayeon) the walk-out wash is the quiet screen's colour auras, their own spirit first, held ~4 s (?wash=flat = the old flat wash)
-  if (idleM && idleM.flash && q.get('wash') !== 'flat'){ const pair = flow.session.length > 1 && meet.line, prev = idleM.__fl && nowP - idleM.__fl.at < 9 ? idleM.__fl : null;
+  if (idleM && idleM.flash && q.get('wash') !== 'flat'){ const pair = flow.session.length > 1 && meet.line, prev = idleM.__fl && nowP - idleM.__fl.at < 12 ? idleM.__fl : null;
     const stems = prev ? [...prev.stems, r.stem] : [r.stem, r.stem]; idleM.__fl = { at: prev ? prev.at : nowP, stems };
-    idleM.flash(stems, { hold: pair ? 5 : 4, line: pair && prev ? meet.line[0] : pair ? '' : 'Your aura is in the world now.' }); }   /* (QA 8 Dec) the line was hidden under the wash */
+    idleM.flash(stems, { hold: pair ? (prev ? 5 : 10) : 4,   /* (QA 8 Dec) the first of a pair holds the wash for the other */ line: pair && prev ? meet.line[0] : pair ? '' : 'Your aura is in the world now.' }); }   /* (QA 8 Dec) the line was hidden under the wash */
   else if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
   else exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: nowP, side, session: sessionNo, line: flow.session.length > 1 ? meet.line : null, hold: flow.session.length > 1 ? 2.6 : 0 });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
   recentAuras.push({ stem: r.stem, x: clamp((side ?? W / 2) / W, .1, .9), at: nowSec() }); if (recentAuras.length > 6) recentAuras.shift();   // their aura lingers on the empty screen
   r.no = nextDayNumber(localStorage); recordVisit(visitRecord(r, 'entered'));
-  const together = r.pairId && (pairState.on || now - r.pairAt < CONFIG.pairWithinSec);
+  const together = r.pairId && (pairState.on || now - r.pairAt < CONFIG.pairWithinSec || r.pairSession === sessionNo);   /* (QA 8 Dec) read together = a pair in the world */
   const read = p && p.reading;
   const msg = channel.post(enterMessage({ id: 'n' + Date.now().toString(36) + id, name: displayName(r), code: r.code, no: r.no, chart: r.chart, stem: r.stem, pairId: together ? r.pairId : null,
     shirt: read && read.shirt, accent: read && (read.accentColor || read.second), hair: p && p.hair || null, motion: motionSummary(r.motion), photo: photoDone }));
@@ -625,7 +626,7 @@ function drawWords(t, people){
     if (titleK > .5){ const al = fadeIn(1.2) * (titleK - .5) * 2; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
     if (!anyone && fieldK < .02) drawGhosts(g, ce, cyc, k === 1, a);   // with the aura ground on, the auras waiting there invite instead
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
-    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 1 ? `${word} of you: show your QRs one after the other` : 'hold still a moment…'), .85];
+    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 2 ? 'two at a time: show your QRs one after the other' : n > 1 ? 'two of you: show your QRs one after the other' : 'hold still a moment…'), .85];
     mono(g, hint[0], x + 4 * u, Y(1470), 22 * u, .6 * hint[1]);   // above the start cue (QA 2 Dec)
     startCue(t, 1); drawDwell(1); }
   if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stay a while.'], ['2', 'Stand comfortably,', 'just as you are.'], ['3', 'Then step into the world', '— your aura goes first.']], L = flow.C.loop;
@@ -942,7 +943,7 @@ function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.fac
       haloG.globalAlpha = .9 * k; haloG.drawImage(i % 2 ? small : big, f.x + Math.cos(an) * rr * 1.1 - sz, f.y + Math.sin(an) * rr - sz, sz * 2, sz * 2); }
     bodyOrbs(p, big, small, R, k, ts);
     haloG.globalAlpha = ka; }
-  clearFaces(haloG, live, 1); { const S = IDLE_QR_PX * u, m = 60 * u; haloG.clearRect(W - m - S - 24 * u, H - m - S - 48 * u, S + 48 * u, S + 72 * u); }   /* (QA 8 Dec) no light over the corner QR, so phones can scan it */
+  clearFaces(haloG, live, 1); { const S = IDLE_QR_PX * u, m = 60 * u; haloG.save(); haloG.globalCompositeOperation = 'destination-out'; haloG.filter = `blur(${Math.round(18 * u)}px)`; haloG.fillStyle = '#000'; haloG.fillRect(W - m - S - 20 * u, H - m - S - 44 * u, S + 40 * u, S + 64 * u); haloG.restore(); }   /* (QA 8 Dec) no light over the corner QR, so phones can scan it */
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(haloCv, 0, 0); g.restore(); }
 // (21:44, Hayeon: "화면에 잡힌 사람끼리의 궁합 점수가 우측 하단에 퍼센티지로 연하게 (계속 바뀌면)") everyone in the picture, two or more: their
 // spirits' relation sets the score (合 the highest, 沖 the lowest), standing closer raises it, and it breathes a little; one number for all
@@ -1276,9 +1277,10 @@ function stepField(dt){
   // ends the empty screen at once; a weak one (a body far behind, a shadow, the picture changing) only once it has lasted 1.5 s. Coming back
   // needs 1.5 s of nothing. So a flicker never cuts it, and a real visitor still gets the camera straight away.
   const visit = !(st === 'idle' || st === 'loop') || flow.session.length > 0 || exitFills.length > 0 || window.__idleFlash;
-  faceT = seenFaces > 0 ? faceT + dt : Math.max(0, faceT - dt * 2);
+  const tNow = performance.now(), held = vision.people.some(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent && p.lastSeen - p.firstSeen >= 450 && tNow - p.lastSeen < 400);   /* (QA 8 Dec) found again and again over half a second, not one frame kept 'present' for 0.8 s */
+  faceT = held ? faceT + dt : Math.max(0, faceT - dt * 2);
   weakT = (seenBodies > 0 || movedLately()) ? weakT + dt : Math.max(0, weakT - dt * 1.5);
-  const strong = visit || faceT > .6, busyNow = strong || weakT > 1.5;
+  const strong = visit || faceT > .25, busyNow = strong || weakT > 1.5;
   calmT = busyNow ? 0 : calmT + dt; if (busyNow) emptyOn = false; else if (calmT > 1.5) emptyOn = true;
   const empty = emptyOn; cameraEmpty = empty; leaveFast = strong;
   if (!qiField) return;
