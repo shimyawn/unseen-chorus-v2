@@ -10,6 +10,7 @@
 //   GET    /r/<key>         → { visits: [record + vid + photo: true/false, oldest first], ...the newest }, or 404
 //   GET    /r/<key>/photo   → the photo of ?v=<visit>, or of the newest visit
 //   DELETE /r/<key>         → removes photo and record at once, and leaves a tombstone so nothing can bring them back
+//   GET /health             → (8 Dec) { ok, until, closed, holdMin, writable } — no key, no token; scripts/qi-status.py asks it
 //   GET /deleted?since=<ms> → (token only) { recs: [12 hex of each hash deleted since then], now } — the exhibition computer uses it
 //                             to delete its own copy of the photo too (scripts/serve.py). No key ever appears in it.
 //
@@ -33,10 +34,21 @@ import {
 } from './record-lib.js';
 
 
-export default {
+const service = {
   async scheduled(_event, env, ctx) { ctx.waitUntil(sweep(env)); },
 
+  // 8 Dec: an unexpected failure (R2 busy, a bad object) answers 503 in JSON with the page's CORS header, never Cloudflare's own
+  // error page: the phone then shows "trying again" and the exhibition computer keeps the upload and retries (5xx = retry)
   async fetch(req, env) {
+    try { return await service.handle(req, env); }
+    catch (err) {
+      const origin = req.headers.get('Origin'), cors = origin && origins(env).includes(origin) ? origin : null;
+      console.error('record service error', err && err.name);   // the name only: a message could carry an object name
+      return reply(503, { error: 'try again' }, { 'Retry-After': '30' }, cors);
+    }
+  },
+
+  async handle(req, env) {
     const url = new URL(req.url), origin = req.headers.get('Origin'), allowed = origins(env);
     let cors = null;
     if (origin) { if (!allowed.includes(origin)) return reply(403, { error: 'origin not allowed' }); cors = origin; }
@@ -49,6 +61,13 @@ export default {
     const authed = token.length >= 16 && auth.startsWith('Bearer ') && sameText(auth.slice(7), token);
     if (!authed && limited(ip)) return reply(429, { error: 'too many requests' }, { 'Retry-After': '60' }, cors);
     const notFound = body => { miss(ip); return reply(404, body, {}, cors); };
+
+    // 8 Dec: is the service up, and is it set up to take writes? (scripts/serve.py /api/health?probe=1). Nothing private in it.
+    if (url.pathname === '/health') {
+      if (req.method !== 'GET') return reply(405, { error: 'method not allowed' }, {}, cors);
+      const until = isDate(env.QI_UNTIL) ? env.QI_UNTIL : DEFAULT_UNTIL;
+      return reply(200, { ok: true, until, closed: today() > until, holdMin: holdMin(env), writable: token.length >= 16 && !!env.REC }, {}, cors);
+    }
 
     // the exhibition computer asks which visitors deleted their record since its last look, to delete its local photo too
     if (url.pathname === '/deleted'){
@@ -80,6 +99,13 @@ export default {
 
     // DELETE is always allowed, even after the last day: a visitor can always remove what is theirs
     if (req.method === 'DELETE') {
+      // 8 Dec: a key that was never written costs one HEAD, counts toward the address's limit like a 404, and still gets its
+      // tombstone (an upload may be waiting in the exhibition computer's queue) — so random Deletes cannot run up list calls
+      if (!isPhoto && !await env.REC.head(kk)) {
+        miss(ip);
+        if (!closed) await env.REC.put(tk, '1', { customMetadata: { until, deletedAt: String(Date.now()) } });
+        return reply(200, { ok: true }, {}, cors);
+      }
       const all = [...await liveAll(), ...await listAll(env, `h/${h}/`)].map(o => o.key);
       const gone = isPhoto ? all.filter(k => k.endsWith('.jpg') && (vq === null || vidOf(k) === vq)) : all;
       if (gone.length) await env.REC.delete(gone);
@@ -145,3 +171,4 @@ export default {
     return reply(405, { error: 'method not allowed' }, { Allow: 'GET, PUT, DELETE, OPTIONS' }, cors);
   },
 };
+export default service;

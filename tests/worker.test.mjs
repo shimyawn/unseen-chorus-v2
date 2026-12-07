@@ -243,3 +243,28 @@ console.log(`${passed} passed`);
   assert.equal(lists, 0, 'guessing listed the bucket');
   console.log('  ok  guessing addresses answers 404 with one HEAD each, never a bucket list');
 }
+
+// 8 Dec: health, failures answered in JSON with CORS, Deletes of unknown keys
+{
+  const e = env(); const h = await call(e, 'GET', '/health', { headers: { Origin: ORIGIN } }); const j = await h.json();
+  assert.equal(h.status, 200); assert.equal(j.ok, true); assert.equal(j.writable, true); assert.equal(j.closed, false); assert.equal(h.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.equal((await (await call(env({ QI_CLOUD_TOKEN: '' }), 'GET', '/health')).json()).writable, false);
+  assert.ok(!JSON.stringify(j).includes(TOKEN));
+  console.log('  ok  /health answers without a token and shows nothing private');
+}
+{
+  const e = env(); e.REC.head = async () => { throw new Error('r2 down'); };
+  const r = await call(e, 'GET', `/r/${KEY}`, { headers: { Origin: ORIGIN } });
+  assert.equal(r.status, 503); assert.equal(r.headers.get('Access-Control-Allow-Origin'), ORIGIN); assert.equal((await r.json()).error, 'try again');
+  const w = await put(e, `/r/${KEY}`, '{"stem":"甲"}', 'application/json'); assert.equal(w.status, 503);   // serve.py keeps it and retries (5xx)
+  console.log('  ok  a storage failure answers 503 in JSON with CORS, so the phone retries and the computer keeps the upload');
+}
+{
+  const e = env(); let lists = 0; const orig = e.REC.list.bind(e.REC); e.REC.list = (...a) => { lists++; return orig(...a); };
+  const K3 = 'UnknownDeleteKEY123456', ip = '7.7.7.7';
+  assert.equal((await call(e, 'DELETE', `/r/${K3}`, { ip })).status, 200); assert.equal(lists, 0, 'an unknown Delete listed the bucket');
+  assert.equal((await put(e, `/r/${K3}`, '{"stem":"甲"}', 'application/json')).status, 410, 'a queued upload after a Delete still cannot land');
+  let last = 200; for (let i = 0; i < 130 && last !== 429; i++) last = (await call(e, 'DELETE', `/r/U${String(i).padStart(21, 'x')}`, { ip })).status;
+  assert.equal(last, 429, 'endless Deletes of random keys are slowed');
+  console.log('  ok  a Delete of a never-written key costs one HEAD, keeps its tombstone, and counts toward the limit');
+}
