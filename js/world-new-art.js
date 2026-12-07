@@ -172,6 +172,30 @@ function bodyBitmap(p, kind, RS) {
   p.bmp[key] = c; p.headU = -(TOP[form] * k * sy + .1); return c;
 }
 
+
+// ═══════════════ 7 Dec, pass 2: the world at 4K (Hayeon: "희끄무레하고 밍밍한 색채는 안된다 … 작은 점까지 제대로") ═══════════════
+// VIVID: the ten spirits as full pigment, the same values as the field of qi (js/qi-field.js TEN), for what colours the field.
+export const VIVID = { '甲': [160, 92, 34], '乙': [92, 82, 42], '丙': [356, 92, 50], '丁': [22, 100, 52], '戊': [44, 100, 50], '己': [330, 80, 52], '庚': [226, 86, 46], '辛': [276, 70, 52], '壬': [206, 100, 42], '癸': [186, 100, 40] };
+// The crowd that has not been found yet, as a stippled ink figure (淸明上河圖's ink crowd, a pen-and-ink etching): no colour of its own,
+// so the colour still comes only from people, but sharp and drawn — one to two device pixels a dot, denser at the contour, a stippled head.
+// The box is figure.js's sprite box (w 230 × h 300, feet at 268, S 150), so it is drawn exactly where the figures of light are drawn.
+const INKC = new Map();
+export function inkCrowdSprite(i, q) {
+  q = Math.max(.25, Math.round(q * 8) / 8); const key = (i % 6) + '|' + q; let s = INKC.get(key); if (s) return s;
+  const w = 230, h = 300, footY = 268, S = 150, c = document.createElement('canvas'); c.width = Math.ceil(w * q); c.height = Math.ceil(h * q);
+  const g = c.getContext('2d'), r = rng(9173 + i * 7919), grow = [.9, 1, 1.07, .96, 1.03, .93][i % 6], hgt = S * 1.12 * grow, hw = S * .15 * .95, lean = (r() - .5) * .05;
+  const halfW = k => hw * (.74 + .3 * Math.sin(k * Math.PI * .8)) * (k > .9 ? Math.sqrt(Math.max(0, 1 - ((k - .9) / .1) ** 2)) : 1);   // k: 0 feet … 1 shoulders
+  const hy = hgt * 1.17, hr = S * .1 * grow, P2 = [new Path2D(), new Path2D()], px = 1 / q;
+  const put = (x, y, rad, k) => { const X = (w / 2 + x + y * lean) * q, Y = (footY - y) * q, R = Math.max(.42, rad * q); P2[k].moveTo(X + R, Y); P2[k].arc(X, Y, R, 0, Math.PI * 2); };
+  const area = hgt * hw * 1.6 + hr * hr * 3.2, n = Math.round(area * q * q / 2.4);
+  for (let j = 0; j < n; j++) { const v = r(), hwv = halfW(v); if (hwv <= 0) continue; const u = r() * 2 - 1, edge = Math.abs(u);
+    if (r() > .5 + .5 * Math.pow(edge, 2)) continue;   // stipple: densest at the contour, a little lighter inside (light falls on the middle)
+    put(u * hwv, v * hgt, (.5 + r() * .45) * px, edge > .8 ? 0 : 1); }
+  for (let j = 0; j < Math.round(hr * hr * q * q * 1.6); j++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()); if (r() > .5 + .5 * d * d) continue; put(Math.cos(a) * d * hr, hy + Math.sin(a) * d * hr, (.5 + r() * .4) * px, d > .75 ? 0 : 1); }
+  g.fillStyle = 'hsla(232,40%,10%,.95)'; g.fill(P2[0]); g.fillStyle = 'hsla(232,34%,15%,.72)'; g.fill(P2[1]);
+  s = { c, w, h, footY, S, top: hy + hr }; INKC.set(key, s); return s;
+}
+
 export function setDark(v) { DARK = !!v; dotC.clear(); FACE_SPRITES.clear(); }
 export { envFloor, seasonCol, TERM_COL, FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot,
   YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, SPOT_C, SHADE, lightE };

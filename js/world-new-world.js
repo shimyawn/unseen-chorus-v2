@@ -5,7 +5,7 @@ import { ROLE } from './roles.js';
 import { figureOf, figureSprite, crowdSprite, interactionOf } from './figure.js';
 const FIG = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('people') !== 'dots';   // (20 Nov) the people are the figures of light; world.html?people=dots = the dotted bodies of before
 import { FACE_COL, faceSprite, faceDot, drawElementFace, UW, UH, TAU, hsl, rng, P, KEYS, GREY, GREY_D, EL, ELCOL, GEN, light, deep, mixc, sprite, dot, ELEV, SQ, UP, dotE, floorDot, envFloor, seasonCol,
-  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, isDark, SPOT_C, SHADE, lightE } from './world-new-art.js';
+  YIN, FORM, TOP, PATTERN, BU, BW, BH, bodyBitmap, isDark, SPOT_C, SHADE, lightE, VIVID, inkCrowdSprite } from './world-new-art.js';
 // the ink of words and lines: dark on paper, warm white on the dark theme
 const INK = (a = 1) => isDark() ? `rgba(243,240,232,${a})` : `rgba(20,24,36,${a})`;
 
@@ -34,7 +34,7 @@ const ease = k => k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k);
 const back = k => { k = Math.max(0, Math.min(1, k)); const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };   // snap with a small overshoot
 const win = (e, a, b, r = .5) => ease((e - a) / r) * (1 - ease((e - (b - r)) / r));
 // ─────────────── people ───────────────
-let W = null, clearPaper = false, underlay = null;   // underlay(g): paints the ground instead of the paper (the field of qi, js/qi-field.js, 7 Dec)
+let W = null, clearPaper = false, underlay = null, curRS = 1;   // underlay(g): paints the ground instead of the paper (the field of qi, js/qi-field.js, 7 Dec)
 function newId(prefix) { return prefix + (W.nextId++).toString(36); }
 function makeGrey(x, y, ang) { const r = W.r;
   return { kind: 'grey', id: newId('g'), x, y, ang, v: CFG.walk[0] + r() * (CFG.walk[1] - CFG.walk[0]), s: .95 + r() * .25, sT: 1, state: 'wander', seed: Math.floor(r() * 1e9),
@@ -214,27 +214,34 @@ function spotFloor(g, p, a) {
 // a disc of light with a clear edge lying on the floor, bright at the feet, in the visitor's own two colours (their figure's pool: the solar term),
 // with a thin ring per element in the chart. The crowd's is plain: white on the dark floor, a pale disc with a grey rim on paper.
 const discC = new Map();
-function discSprite(key, c0, c1, rings) { let c = discC.get(key); if (c) return c; c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), h = (c, a) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`;
-  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 126); gr.addColorStop(0, h([c0[0], c0[1], 94], .95)); gr.addColorStop(.3, h(c0, .85)); gr.addColorStop(.7, h(c1, .6)); gr.addColorStop(.86, h(c1, .5)); gr.addColorStop(.93, h(c1, .12)); gr.addColorStop(1, h(c1, 0));
-  g.fillStyle = gr; g.fillRect(0, 0, 256, 256); for (let i = 1; i <= rings; i++) { g.strokeStyle = h([c0[0], 50, 96], .55 - i * .07); g.lineWidth = 1.6; g.beginPath(); g.arc(128, 128, 126 * (.26 + i * .12), 0, TAU); g.stroke(); }
+function discSprite(key, c0, c1, rings) { let c = discC.get(key); if (c) return c; const N = 512, M = N / 2; c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), h = (c, a) => `hsla(${Math.round(c[0])},${Math.round(c[1])}%,${Math.round(c[2])}%,${a})`;
+  // 7 Dec (4K): 512 px so a stage disc is never magnified; the centre is the pool's own colour lifted, not paper white (no whitish patches)
+  const hot = [c0[0], Math.min(100, c0[1] + 12), Math.min(80, c0[2] + 12)];
+  const gr = g.createRadialGradient(M, M, 0, M, M, M - 2); gr.addColorStop(0, h(hot, .95)); gr.addColorStop(.3, h(c0, .85)); gr.addColorStop(.7, h(c1, .62)); gr.addColorStop(.86, h(c1, .5)); gr.addColorStop(.93, h(c1, .12)); gr.addColorStop(1, h(c1, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, N, N); for (let i = 1; i <= rings; i++) { g.strokeStyle = h([c0[0], 70, 90], .6 - i * .07); g.lineWidth = 2; g.beginPath(); g.arc(M, M, (M - 2) * (.26 + i * .12), 0, TAU); g.stroke(); }
   if (discC.size > 400) discC.clear(); discC.set(key, c); return c; }
 const figF = p => { if (!p.figF || p.figFk !== p.day) { const c = p.chart, pl = c && c.pillars; p.figFk = p.day; p.figF = figureOf({ stem: p.day, chart: pl ? { year: pl.year, month: pl.month, day: pl.day, term: c.term, useful: c.useful, strong: c.strong, balance: c.balance } : { year: [p.year, null], month: [p.month, null] } }, p.seed % 9973); } return p.figF; };
 // (16:42, Hayeon: "파동 있는 느낌 좋다 — 가만있는 군중들도 무채색 파동 느낌으로") rings that spread from the feet and fade, like a slow wave
-function ringSprite(key, c) { let s = discC.get('r' + key); if (s) return s; s = document.createElement('canvas'); s.width = s.height = 128; const g = s.getContext('2d'); g.strokeStyle = `hsla(${c[0]},${c[1]}%,${c[2]}%,1)`; g.lineWidth = 2.2; g.beginPath(); g.arc(64, 64, 61, 0, TAU); g.stroke();
-  g.globalAlpha = .35; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 59, 0, TAU); g.stroke(); discC.set('r' + key, s); return s; }
-function ripple(g, sp, p, y, r0, r1, a, t, n = 2, speed = .28) { for (let k = 0; k < n; k++) { const u = ((t * speed + p.ph * .37 + k / n) % 1); disc(g, sp, p.x, y, r0 + (r1 - r0) * u, a * Math.sin(u * Math.PI) * (1 - u * .4)); } }
+// 7 Dec (4K): the rings are stroked as hairlines at the panel's own pixels (a 128 px ring bitmap was magnified up to six times on a 4K panel)
+function ringSprite(key, c) { return `hsla(${c[0]},${c[1]}%,${c[2]}%,1)`; }
+function ripple(g, sp, p, y, r0, r1, a, t, n = 2, speed = .28) { const k0 = g.globalAlpha; g.strokeStyle = sp; g.lineWidth = 1.25 / curRS;
+  for (let k = 0; k < n; k++) { const u = ((t * speed + p.ph * .37 + k / n) % 1), al = a * Math.sin(u * Math.PI) * (1 - u * .4); if (al <= .004) continue; const r = r0 + (r1 - r0) * u;
+    g.globalAlpha = k0 * Math.min(1, al); g.beginPath(); g.ellipse(p.x, y, r, r * SQ, 0, 0, TAU); g.stroke(); } g.globalAlpha = k0; }
 function disc(g, sp, x, y, r, a) { if (a <= .004) return; const k = g.globalAlpha; g.globalAlpha = k * Math.min(1, a); g.drawImage(sp, x - r, y - r * SQ, 2 * r, 2 * r * SQ); g.globalAlpha = k; }
+const INK_SH = [232, 40, 13], SHADE_C = new Map();
+// 7 Dec: a pool of the self's deepest colour, multiplied into the field behind each aura, so the figure of light always stands on depth
+const shadeOf = d => { let c = SHADE_C.get(d); if (!c) { const v = VIVID[d] || [230, 40, 40]; c = [v[0], Math.min(100, v[1]), 24]; SHADE_C.set(d, c); } return c; };
 function drawFloor(g, p, t, alpha = 1) {
   const tz = W.teaser.on ? teaserMix(t) : null;
   if (tz && tz.dress > 0 && p.tStem) { const c = P[p.tStem]; floorDot(g, c, p.x, p.y, 40 * p.s, .62 * tz.dress * alpha); floorDot(g, light(c, 12), p.x, p.y, 16 * p.s, .5 * tz.dress * alpha); }
-  if (p.kind === 'grey') { if (isDark()) spotFloor(g, p, alpha); else { if (FIG) { disc(g, discSprite('paper', [40, 20, 98], [225, 12, 84], 0), p.x, p.y - 4 * p.s, 34 * p.s, .6 * alpha); if (W.lod < 2) ripple(g, ringSprite('paper', [225, 12, 62]), p, p.y - 4 * p.s, 10 * p.s, 48 * p.s, .4 * alpha, W.t, W.lod ? 1 : 2); } else floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); } return; }
+  if (p.kind === 'grey') { if (isDark()) spotFloor(g, p, alpha); else { if (FIG) { floorDot(g, INK_SH, p.x, p.y - 2 * p.s, 15 * p.s, .42 * alpha, .3); if (W.lod < 2) ripple(g, ringSprite('ink', [232, 40, 14]), p, p.y - 3 * p.s, 9 * p.s, 40 * p.s, .3 * alpha, W.t, 1); } /* 7 Dec: the crowd not yet found stands on its own small ink shadow, one hairline ripple (no pale disc) */ else floorDot(g, GREY, p.x, p.y, 20 * p.s, .22 * alpha); } return; }
   if (isDark() && p.state === 'convert') spotFloor(g, p, alpha * (1 - Math.min(1, (t - p.convAt) / CFG.convert)));   // the plain light gives way as the aura comes
   if (tz && tz.strip > 0) alpha *= 1 - tz.strip;
   const R = R_OF(p) * (p.fx?.scale || 1), conv = p.state === 'convert' ? 0 : 1, a = alpha * (p.fx ? 1 - (p.fx.pale || 0) * .5 : 1);
   if (p.state === 'wander' && W.lod < 2) { const dx = Math.cos(p.ang), dy = Math.sin(p.ang) * SQ; for (let k = 3; k >= 1; k--) floorDot(g, P[p.year], p.x - dx * k * 12 * p.s, p.y - dy * k * 12 * p.s, (20 - k * 3) * p.s, .08 * a); }
   // the pool of light that follows each person, like the poster's discs (Hayeon, 9 Nov): a wide soft halo, a deep core, the self's light inside
   // (9 Nov, later) its colours are the camera's environment: the solar term wide, the day branch at the sides, the year branch behind, the month branch underfoot
-  envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv, W.lod, t + p.ph);
+  envFloor(g, p.env || { term: null, month: p.month }, p.x, p.y, R, a * conv * (FIG && underlay ? .45 : 1), W.lod, t + p.ph);   // over the field of qi the wide pastel coin steps back (7 Dec: no washed-out patches)
   if (FIG) { const F = figF(p); disc(g, discSprite('a' + F.pool[0].join() + F.pool[1].join() + F.rings, F.pool[0], F.pool[1], F.rings), p.x, p.y - 3 * p.s, R * (p.state === 'stage' ? 2.05 : 1.55) * (1 + .03 * Math.sin(t * 1.4 + p.ph)), .9 * a * conv);
     if (W.lod < 2) ripple(g, ringSprite('a' + F.pool[0].join(), [F.pool[0][0], 70, 88]), p, p.y - 3 * p.s, R * .5, R * (p.state === 'stage' ? 2.9 : 2.1), .6 * a * conv, t, 2, .22); }   // the poster's disc of light, in their own colours
   if (!p.env || !p.env.side) floorDot(g, light(P[p.day], 8), p.x, p.y, R * .75, .6 * a * conv, .2);   // without a day branch (clothes only), the self's light at the feet
@@ -266,10 +273,19 @@ function drawFigure(g, p, t, RS, alpha = 1) {
   const draw = (bmp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a; g.translate(p.x, p.y - bob * H); g.transform(sx, 0, -(skew + lean), sy, 0, 0); const k = H / (BU * UP) * UP / 1; const s2 = (92 * sc * UP) / BU; g.scale(s2, s2); g.drawImage(bmp, -BW / 2, -BH + 6, BW, BH); g.restore(); };
   const dark = isDark();
   if (FIG) {   // the figure of light: the body and its head in one bitmap
-    const q = Math.max(.5, Math.min(2, RS * .7)), put = (sp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a * (fx.alpha ?? 1); g.translate(p.x, p.y - (bob + (fx.lift || 0)) * H); g.transform(sx, 0, -(skew + lean), sy * (fx.squash || 1), 0, 0); const big = p.state === 'stage' || p.state === 'convert' || p.state === 'enterNew' || (p.state === 'go' && p.goSpeed === CFG.stageWalk), s2 = H * (big ? 1.12 : .86) / 190, thin = big ? 1 : .82;   // (16:15) walking among the others they are small and slender; at the centre, full
+    // 7 Dec (4K): every sprite is painted at the size it is shown at on the panel (a quarter-step), so nothing is magnified and nothing is
+    // shrunk into mush: the dots and hairlines in it land on whole device pixels
+    const big = p.state === 'stage' || p.state === 'convert' || p.state === 'enterNew' || (p.state === 'go' && p.goSpeed === CFG.stageWalk), s2 = H * (big ? 1.12 : .86) / 190;
+    const q = Math.max(.25, Math.min(2.25, Math.ceil(s2 * RS * 1.05 * 4) / 4));
+    const put = (sp, a) => { if (a <= 0) return; g.save(); g.globalAlpha = alpha * a * (fx.alpha ?? 1); g.translate(p.x, p.y - (bob + (fx.lift || 0)) * H); g.transform(sx, 0, -(skew + lean), sy * (fx.squash || 1), 0, 0); const thin = big ? 1 : .82;   // (16:15) walking among the others they are small and slender; at the centre, full
       g.drawImage(sp.c, -sp.w / 2 * s2 * thin, -sp.footY * s2, sp.w * s2 * thin, sp.h * s2); g.restore(); };
-    if (conv < 1) put(crowdSprite(p.seed % 4, q, dark), (1 - conv) * (dark ? .9 : .75));
-    if (conv > 0) { if (!p.fig || p.figKey !== p.day + q) { p.figKey = p.day + q; p.fig = figureSprite(figF(p), q); }
+    const dk = tz && p.kind === 'grey' && p.tStem ? tz.dress : 0;   // the teaser: the crowd, too, wears a figure of light for a moment
+    if (conv < 1) put(dark ? crowdSprite(p.seed % 4, q, dark) : inkCrowdSprite(p.seed % 6, q), (1 - conv) * (dark ? .9 : 1) * (1 - dk));
+    if (dk > 0) { const sp = teaseSprite(p.tStem, q); if (sp) put(sp, dk); }
+    // 7 Dec: a pool of the self's deepest colour multiplied in behind the body (over the floor's discs), so a figure of light always stands on depth
+    if (underlay && !dark && (conv > 0 || dk > 0)) { const st = conv > 0 ? p.day : p.tStem, k = Math.max(conv, dk) * (1 - (fx.pale || 0) * .5), hh = H * (big ? 1.12 : .86) * 1.25;
+      g.globalCompositeOperation = 'multiply'; dotE(g, shadeOf(st), p.x, p.y - (bob + (fx.lift || 0)) * H - hh * .5, hh * .55, hh * .72, .6 * alpha * k, .3); g.globalCompositeOperation = 'source-over'; }
+    if (conv > 0) { if (!p.fig || p.figKey !== p.day + q) { p.figKey = p.day + q; p.fig = figureSprite(figF(p), q, { fine: true }); }
       if (fx.pale) g.filter = `saturate(${1 - fx.pale * .85}) brightness(${1 + fx.pale * .18})`; put(p.fig, conv); g.filter = 'none'; }
     p.headU = -1.15;
   } else {
@@ -424,8 +440,10 @@ function teaserMix(t) { if (!W.teaser.on) return null; const e = t - W.teaser.t0
 function drawTeaser(g, t) {
   const e = t - W.teaser.t0, L = CFG.teaserLen / 10;
   for (const [a, b, line] of TEASER_LINES) { const k = win(e, a * L, b * L, (b - a < 1.2 ? .25 : .6) * L); if (!k) continue;
-    const cy = line === 'slogan' ? 300 : 260; dotE(g, [44, 30, 96], UW / 2, cy - 10, 720, 150, .85 * k, .2);   // a soft paper glow keeps the words legible
-    g.globalAlpha = k; g.fillStyle = INK(); g.textAlign = 'center';
+    const cy = line === 'slogan' ? 300 : 260;
+    // 7 Dec: a deep glow under light type, as on an LED wall (was a paper glow: no whitish patch over the colour)
+    g.globalCompositeOperation = 'multiply'; dotE(g, [236, 50, 16], UW / 2, cy - 10, 760, 170, .7 * k, .3); g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = k; g.fillStyle = isDark() || underlay ? '#FFF9EE' : INK(); g.textAlign = 'center';
     if (line === 'slogan') { g.font = '700 150px "Qi Title", "Noto Serif KR", serif'; g.fillText('氣色', UW / 2, cy - 14); g.font = '600 32px Inter, "Qi Title", sans-serif'; g.fillText('기색 · The Colour of Qi', UW / 2, cy + 38); g.font = 'italic 46px "Instrument Serif"'; g.fillText('everybody has their own aura', UW / 2, cy + 96); }
     else if (line === 'dates') { g.font = '500 40px "IBM Plex Mono"'; g.fillText('2026.12.10. – 2026.12.18.', UW / 2, cy + 34); }
     else if (line === 'artist') { g.font = '600 64px Inter, sans-serif'; g.fillText('SHIM YEON', UW / 2, cy + 6); g.font = '500 46px Inter, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif'; g.fillText('심연', UW / 2, cy + 66); }
@@ -575,7 +593,13 @@ function drawActs(g, t) { const ell = (x, y, r, c, a, lw = 2) => { if (a <= .01)
     else if (b.kind === 'leaf') { const f = (age * .5 + b.s) % 1; dot(g, c, q.x + Math.sin(f * 6 + b.s * 9) * 14, hy + 30 * f, 5, a * Math.sin(f * Math.PI), .35); }
     else if (b.kind === 'drop' || b.kind === 'spark' || b.kind === 'stone') { const short = Math.max(0, 1 - age / 2.2); if (b.kind === 'drop') ell(q.x, q.y + 2, 14 + 30 * (1 - short), c, short * .7, 1.6); else if (b.kind === 'spark') dot(g, [46, 40, 94], q.x + (b.s - .5) * 30, hy + 10 - 30 * (1 - short), 4, short, .5); else ell(q.x, q.y + 2, 22, c, a * .5, 2); } } }
 
+// the teaser's figures for the crowd: one sprite per spirit and size, shared, made ahead one at a time in quiet frames (no stall when it starts)
+const TEASE = new Map();
+function teaseSprite(stem, q, make = false) { const k = stem + q; let sp = TEASE.get(k); if (sp || !(make || W.figBudget-- > 0)) return sp || null;
+  sp = figureSprite(figureOf({ stem, chart: null }, 7 + KEYS.indexOf(stem)), q, { fine: true }); if (TEASE.size > 60) TEASE.clear(); TEASE.set(k, sp); return sp; }
 function drawScene(g, t, RS = 1) {
+  curRS = RS; W.figBudget = W.exportMode ? 1e9 : 2;
+  if (FIG && !W.teaser.on && t > 3 && (Math.floor(t * 30) % 20 === 0)) { const q = Math.max(.25, Math.min(2.25, Math.ceil(92 * UP * .86 / 190 * RS * 1.05 * 4) / 4)); const st = KEYS.find(k => !TEASE.has(k + q)); if (st) teaseSprite(st, q, true); }
   // with the projector colour lift on (a CSS filter on the canvas), the paper is left transparent so the page's own #F6F4EF shows through
   // unchanged — the same cream as the poster (10:46); exports and ?grade=0 paint the paper as before
   if (underlay && !W.exportMode && !isDark()) underlay(g); else if (clearPaper && !W.exportMode) g.clearRect(0, 0, UW, UH); else { g.fillStyle = isDark() ? '#040508' : '#F6F4EF'; g.fillRect(0, 0, UW, UH); }
@@ -639,8 +663,13 @@ function fieldSources(t, max = 24) {
     if (!day && tz && tz.dress > .05 && p.tStem) { day = p.tStem; w = tz.dress; }
     if (!day || !P[day]) continue;
     const star = p === S.a || p === S.b || (S.mode === 'solo' && p === S.a), sc = p.s * (p.fx?.scale || 1);
-    out.push({ x: p.x / UW, y: (p.y - H_OF(p) * .35) / UH, r: (star && on ? .085 : .05) * sc, w: w * (p.state === 'leave' ? .4 : star ? 1 : .75), c: P[day],
+    out.push({ x: p.x / UW, y: (p.y - H_OF(p) * .35) / UH, r: (star && on ? .085 : .05) * sc, w: w * (p.state === 'leave' ? .4 : star ? 1 : .75), c: VIVID[day] || P[day],
       pri: star ? 3 : p.state === 'new' || p.state === 'wait' ? 2 : 1, born: p.born || 0 }); }
+  // 7 Dec (Hayeon: the empty room must be the most beautiful moment): while few auras are in the room, the ten spirits drift through the
+  // field as slow, wide whorls of their own colour, like auras still asleep in the crowd; they give way as real auras arrive
+  const quiet = Math.max(0, 1 - out.length / 8);
+  if (quiet > 0) for (let i = 0; i < 8; i++) { const k = (t * .011 + i * .37) % 1, stem = KEYS[(i * 3 + Math.floor(t / 47)) % 10];
+    out.push({ x: .5 + .44 * Math.sin(t * .021 * (1 + i * .23) + i * 1.9), y: .5 + .4 * Math.sin(t * .017 * (1 + i * .31) + i * 2.7), r: .11 + .05 * Math.sin(i + t * .05), w: quiet * Math.sin(k * Math.PI) ** .5, c: VIVID[stem], pri: 0, born: -1e9 }); }
   out.sort((a, b) => b.pri - a.pri || b.born - a.born); return out.slice(0, max); }
 function fieldBusy() { const S = W.stage; return S.a && S.b && (S.state === 'meet' || S.state === 'part') ? 1 : 0; }
 function stats() { const nA = auraHolders().length; return { t: W.t, aura: nA, grey: W.people.length - nA, queue: W.queue.length, held: W.pending.length, stage: W.stage.state, teaser: W.teaser.on, errors: W.errors.length, lod: W.lod }; }

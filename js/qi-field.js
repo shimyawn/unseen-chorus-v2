@@ -14,6 +14,9 @@
 const MAX_SRC = 24;
 const TEN = [[160, 92, 34], [92, 82, 42], [356, 92, 50], [22, 100, 52], [44, 100, 50], [330, 80, 52], [226, 86, 46], [276, 70, 52], [206, 100, 42], [186, 100, 40]];   // 甲乙丙丁戊己庚辛壬癸 as full pigment (7 Dec, Hayeon: "희끄무레하고 밍밍한 색채는 안된다"): deep and saturated, never pastel
 
+// pass 2: the bands run round the colour wheel (丙 丁 戊 乙 甲 癸 壬 庚 辛 己), so neighbours are always kin: three or four analogous spirits share
+// the wall at a time and slowly hand over (no red beside green)
+const WHEEL = [2, 3, 4, 1, 0, 9, 8, 6, 7, 5];
 const hsl2rgb = ([h, s, l]) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return [f(0), f(8), f(4)]; };
 
 const NOISE = `
@@ -83,30 +86,44 @@ vec3 ten(float f){ f = fract(f) * 10.0; int i = int(floor(f)); vec3 a = uTen[i],
 void main(){
   vec2 p = aP.xy; float life = aP.z, seed = aP.w;
   gl_Position = vec4(p.x / uAspect * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
-  vec3 c = vec3(0.0); float ws = 0.0;
+  vec3 c = vec3(0.0); float ws = 0.0, cw = 0.0;
   for (int i = 0; i < ${MAX_SRC}; i++){ if (i >= uN) break; vec4 S = uSrc[i]; vec2 d = p - S.xy; d.y /= 0.62;
-    float w = S.w * exp(-pow(length(d) / (S.z * 1.7), 2.0)); c += uCol[i] * w; ws += w; }
+    float w = S.w * exp(-pow(length(d) / (S.z * 1.7), 2.0)); float w4 = w * w * w + 1e-6; c += uCol[i] * w4; cw += w4; ws += w; }   // pass 2: the nearest aura's colour wins (w³): two auras side by side never average to grey
   // the slow bands of the ten spirits: a gradient that drifts, not a random colour per dot
-  float band = p.x * 0.34 + p.y * 0.22 + snoise(vec3(p * 0.7, uT * 0.01)) * 0.42 + uT * 0.005 + hash(seed) * 0.035;
+  float band = p.x * 0.13 + p.y * 0.09 + snoise(vec3(p * 0.62, uT * 0.01)) * 0.2 + uT * 0.0045 + hash(seed) * 0.02;   // pass 2: wider bands, so three or four spirits share the wall at a time (a palette, not a rainbow)
   vec3 bg = ten(band);
-  float own = clamp(ws * 1.6, 0.0, 1.0); c = ws > 0.0 ? c / ws : bg; c = mix(bg, c, own);
-  float tone = hash(seed * 9.7); c = tone < 0.22 ? c * 0.55 : (tone > 0.86 ? c * 0.8 + vec3(0.06) : c);   // darker threads among the bright: depth, like silk — never whitened
+  float own = clamp(ws * 1.6, 0.0, 1.0); c = ws > 0.0 ? c / cw : bg; c = mix(bg, c, own);
+  float tone = hash(seed * 9.7); c = tone < 0.2 ? c * 0.55 : (tone > 0.72 ? c + (vec3(1.0) - c) * (tone > 0.93 ? 0.55 : 0.3) : c);   // pass 2: deep threads, pigment threads and lit threads of the same hue — silk catching light on a deeper ground
   float fade = smoothstep(0.0, 0.8, life) * smoothstep(9.0, 7.5, life);
   vC = vec4(c, min(1.0, (uAlpha + 0.4 * own) * fade));
   gl_PointSize = uPx * (0.75 + 0.7 * hash(seed * 3.1)) * (1.0 + 0.35 * own); }`;
 const DRAW_FS = `#version 300 es
-precision highp float; in vec4 vC; out vec4 o;
-void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; o = vec4(vC.rgb, vC.a * (1.0 - r * 0.6)); }`;
+precision highp float; in vec4 vC; uniform float uPre; out vec4 o;
+void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard; float a = vC.a * (1.0 - r * 0.6); o = uPre > 0.5 ? vec4(vC.rgb * a, a) : vec4(vC.rgb, a); }`;
 
 const QUAD_VS = `#version 300 es
 in vec2 aQ; out vec2 vUv; void main(){ vUv = aQ * 0.5 + 0.5; gl_Position = vec4(aQ, 0.0, 1.0); }`;
 const FADE_FS = `#version 300 es
 precision highp float; uniform vec4 uPaper; out vec4 o; void main(){ o = uPaper; }`;
+// 7 Dec, pass 2 (Hayeon: "희끄무레하고 밍밍한 색채는 안된다"): where the threads are sparse the picture no longer falls back to the paper:
+// it falls to the ground, the ten spirits' bands themselves (the same gradient the dots are painted from), so no whitish patch is
+// left anywhere; the threads lie over it, denser and deeper. uLevel < 1 (a stage meeting) deepens the field instead of paling it.
 const SHOW_FS = `#version 300 es
-precision highp float; in vec2 vUv; uniform sampler2D uTex; uniform vec3 uPaper; uniform float uLevel, uT; out vec4 o;
+precision highp float; in vec2 vUv; uniform sampler2D uTex; uniform vec3 uPaper; uniform float uLevel, uT, uFT, uAspect, uGround; uniform vec3 uTen[10]; out vec4 o;
+${NOISE}
+vec3 ten(float f){ f = fract(f) * 10.0; int i = int(floor(f)); vec3 a = uTen[i], b = uTen[(i + 1) - (i + 1) / 10 * 10]; return mix(a, b, smoothstep(0.0, 1.0, fract(f))); }
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233)) + uT) * 43758.5453); }
-void main(){ vec3 c = texture(uTex, vUv).rgb; float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = clamp(mix(vec3(y), c, 1.35), 0.0, 1.0);
-  vec3 d = uPaper - c; c = uPaper - d * 1.18; c = clamp(c, 0.0, 1.0); c = mix(uPaper, c, uLevel); c += (h(gl_FragCoord.xy) - 0.5) / 255.0 * 1.5;   // dither: no banding on a big panel
+void main(){ vec3 c;
+  if (uGround > 0.5){   // world: the buffer holds pigment and coverage (premultiplied), not a picture on paper
+    vec4 T = texture(uTex, vUv); vec3 pig = T.rgb / max(T.a, 0.002); float y = dot(pig, vec3(0.2126, 0.7152, 0.0722)); pig = clamp(mix(vec3(y), pig, 1.3), 0.0, 1.0);
+    vec2 p = vec2(vUv.x * uAspect, 1.0 - vUv.y);
+    float band = p.x * 0.13 + p.y * 0.09 + snoise(vec3(p * 0.62, uFT * 0.01)) * 0.2 + uFT * 0.0045;
+    vec3 g = ten(band); g = clamp(mix(vec3(dot(g, vec3(0.2126, 0.7152, 0.0722))), g, 1.2), 0.0, 1.0); g = g * 0.72;   // the ground: the same bands, a step deeper than the threads, so they shine on it
+    c = mix(g, pig, smoothstep(0.0, 0.5, T.a));
+    c *= mix(0.6, 1.0, uLevel); }   // a stage meeting deepens the field (darker, the same hues), never pales it
+  else { c = texture(uTex, vUv).rgb; float y = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = clamp(mix(vec3(y), c, 1.35), 0.0, 1.0);
+    vec3 d = uPaper - c; c = uPaper - d * 1.18; c = clamp(c, 0.0, 1.0); c = mix(uPaper, c, uLevel); }
+  c += (h(gl_FragCoord.xy) - 0.5) / 255.0 * 1.5;   // dither: no banding on a big panel
   o = vec4(c, 1.0); }`;
 
 function prog(gl, vs, fs, tf) {
@@ -126,10 +143,10 @@ export function createQiField(canvas, opt = {}) {
   let up, draw, fade, show;
   try { up = prog(gl, UPDATE_VS, UPDATE_FS, ['vP']); draw = prog(gl, DRAW_VS, DRAW_FS); fade = prog(gl, QUAD_VS, FADE_FS); show = prog(gl, QUAD_VS, SHOW_FS); }
   catch (e) { console.warn('[qi-field] off:', e.message); return null; }
-  const paper = O.paper.map(v => v / 255);
+  const paper = O.paper.map(v => v / 255), GROUND = O.ground ?? O.mode === 'world';   // GROUND: the buffer keeps pigment + coverage, shown over the bands (no paper anywhere)
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   let W = 0, H = 0, N = 0, bufs = [], vaos = [], tfs = [], cur = 0, tex = null, fb = null, t = 0, level = 1, levelTo = 1, src = [], aspect = 1;
-  const srcF = new Float32Array(MAX_SRC * 4), colF = new Float32Array(MAX_SRC * 3), tenF = new Float32Array(TEN.flatMap(hsl2rgb));
+  const srcF = new Float32Array(MAX_SRC * 4), colF = new Float32Array(MAX_SRC * 3), tenF = new Float32Array(WHEEL.map(i => TEN[i]).flatMap(hsl2rgb));
 
   function build() {
     if (O.fixed){ [W, H] = O.fixed; }   // a canvas off the page (the world draws it as its ground): the size it is told
@@ -149,7 +166,7 @@ export function createQiField(canvas, opt = {}) {
     gl.texImage2D(gl.TEXTURE_2D, 0, half ? gl.RGBA16F : gl.RGBA8, W, H, 0, gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-    gl.clearColor(paper[0], paper[1], paper[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (GROUND) gl.clearColor(0, 0, 0, 0); else gl.clearColor(paper[0], paper[1], paper[2], 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
   build();
   const onResize = () => { if (!O.fixed) build(); }; addEventListener('resize', onResize);
@@ -168,15 +185,15 @@ export function createQiField(canvas, opt = {}) {
     gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, N); gl.endTransformFeedback();
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD); cur = 1 - cur;
     // 2. the trails fade back to the paper, then the dots are laid on
-    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, W, H); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, W, H); gl.enable(gl.BLEND); if (GROUND) gl.blendFuncSeparate(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(fade.p); gl.uniform4f(fade.U.uPaper, paper[0], paper[1], paper[2], Math.min(1, (half ? (O.fade ?? .008) : .04) * dt * 60)); gl.bindVertexArray(null); quadDraw(fade);
-    gl.useProgram(draw.p); gl.uniform1f(draw.U.uT, t); gl.uniform1f(draw.U.uAspect, aspect); gl.uniform1f(draw.U.uPx, Math.max(1, Math.max(W, H) / 3840 * 2.4)); gl.uniform1f(draw.U.uAlpha, O.alpha ?? .5);
+    if (GROUND) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(draw.p); gl.uniform1f(draw.U.uPre, GROUND ? 1 : 0); gl.uniform1f(draw.U.uT, t); gl.uniform1f(draw.U.uAspect, aspect); gl.uniform1f(draw.U.uPx, Math.max(1, Math.max(W, H) / 3840 * 2.4)); gl.uniform1f(draw.U.uAlpha, O.alpha ?? .5);
     gl.uniform1i(draw.U.uN, n); gl.uniform4fv(draw.U.uSrc, srcF); gl.uniform3fv(draw.U.uCol, colF); gl.uniform3fv(draw.U.uTen, tenF);
     gl.bindVertexArray(vaos[cur]); gl.drawArrays(gl.POINTS, 0, N); gl.bindVertexArray(null);
     // 3. show
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
     gl.useProgram(show.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform1i(show.U.uTex, 0);
-    gl.uniform3f(show.U.uPaper, paper[0], paper[1], paper[2]); gl.uniform1f(show.U.uLevel, level); gl.uniform1f(show.U.uT, t % 100); quadDraw(show);
+    gl.uniform3f(show.U.uPaper, paper[0], paper[1], paper[2]); gl.uniform1f(show.U.uLevel, level); gl.uniform1f(show.U.uFT, t); gl.uniform1f(show.U.uAspect, aspect); gl.uniform1f(show.U.uGround, GROUND ? 1 : 0); gl.uniform3fv(show.U.uTen, tenF); gl.uniform1f(show.U.uT, t % 100); quadDraw(show);
   }
   return {
     frame, get level() { return level; }, get size() { return [W, H, N]; },
@@ -186,4 +203,4 @@ export function createQiField(canvas, opt = {}) {
     destroy() { removeEventListener('resize', onResize); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); },
   };
 }
-export { TEN as QI_TEN };
+export { TEN as QI_TEN, hsl2rgb as qiRGB };
