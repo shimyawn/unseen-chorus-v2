@@ -9,7 +9,7 @@ window.info = F ? F.size : null;
 const P = [[158,52,46],[96,52,58],[8,84,60],[26,92,64],[40,86,56],[46,78,64],[212,30,62],[36,62,72],[202,70,52],[186,66,62]];
 let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
 const src = Array.from({ length: n }, (_, i) => ({ x: .08 + rnd() * .84, y: .12 + rnd() * .8, r: .05 + rnd() * .05, w: 1, c: P[i % 10] }));
-if (F){ F.setSources(src); if (Q.has('ch')) F.setChapter(+Q.get('ch')); }
+if (F){ F.setSources(src); if (Q.has('ch')) F.setChapter(+Q.get('ch')); if (Q.has('dis') && F.setDissolve) F.setDissolve(+Q.get('dis')); }   // ?dis=0..1: how far the screen has arrived, orb by orb
 (async () => { const t0 = performance.now(); for (let i = 0; i < frames; i++){ F.frame(1 / 60); if (i % 20 === 19) await new Promise(r => setTimeout(r)); }
   window.ms = (performance.now() - t0) / frames; window.done = true; })();
 </script></body></html>

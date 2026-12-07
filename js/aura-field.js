@@ -28,7 +28,7 @@ const ORB_VS = `#version 300 es
 precision highp float;
 in vec2 aQ;
 out vec2 vUv; out vec3 vA; out vec3 vB; out float vAl; out float vRing; out float vCore;
-uniform float uT, uAspect, uFade, uPortrait, uCalm; uniform int uCh, uPass, uN; uniform vec3 uTen[10];
+uniform float uT, uAspect, uFade, uPortrait, uCalm, uDis; uniform int uCh, uPass, uN; uniform vec3 uTen[10];
 uniform vec4 uSrc[${MAX_SRC}]; uniform vec3 uCol[${MAX_SRC}]; uniform vec3 uCol2[${MAX_SRC}];
 ${COMMON}
 vec3 ten(float f){ f = fract(f) * 10.0; int i = int(floor(f)); return uTen[i]; }
@@ -72,7 +72,11 @@ void main(){
     if (h4 > 0.55){ vec2 b = vec2(h2 * uAspect, h3); c = b + vec2(vnoise(b * 2.0 + t * 0.04), vnoise(b * 2.0 + 5.0 + t * 0.04)) * 0.1; }
     r = 0.05 + 0.14 * (1.0 - h3) * (0.5 + h4); A = mix(hc, ten(h4), 0.35 + 0.4 * h3); B = gen(h4 + h2 * 0.2); ring = 0.5; core = step(0.8, h2);
   }
-  vA = A; vB = B; vAl = al * uFade; vRing = ring; vCore = core; vUv = aQ;
+  // (7 Dec 20:04, Hayeon: "흰색에서 컬러 될 때처럼 … 파티클들이 하나하나 서서히") nothing fades as a whole: each orb has its own moment, so a picture
+  // arrives and leaves orb by orb — between chapters (uFade) and when the screen comes or goes (uDis)
+  float thF = hash(i * 7.31 + float(uCh) * 3.3 + float(uPass) * 1.7) * 0.8, thD = uPass == 2 ? 0.3 + hash(i * 3.97) * 0.55 : hash(i * 3.97 + float(uPass) * 5.1) * 0.8;   /* the wide wash comes after the first orbs, so it starts from white */
+  float fadeK = uFade >= 1.0 ? 1.0 : smoothstep(thF, thF + 0.2, uFade), disK = uDis >= 1.0 ? 1.0 : smoothstep(thD, thD + 0.2, uDis);
+  vA = A; vB = B; vAl = al * fadeK * disK; vRing = ring; vCore = core; vUv = aQ;
   vec2 p = c + aQ * r; gl_Position = vec4(p.x / uAspect * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0); }`;
 const ORB_FS = `#version 300 es
 precision highp float;
@@ -115,7 +119,7 @@ export function createAuraField(canvas, opt = {}) {
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
   const CH = O.chapters || [0, 1, 2, 3, 4], SEC = O.chapterSec ?? 45, XF = O.chapterFade ?? 8;
-  let chI = Math.floor(Math.random() * CH.length), chT = XF, pinned = null;
+  let chI = Math.floor(Math.random() * CH.length), chT = XF, pinned = null, dis = 1;
   let W = 0, H = 0, LW = 0, LH = 0, tex = null, fb = null, t = Math.random() * 100, level = 1, levelTo = 1, src = [], aspect = 1;
   const srcF = new Float32Array(MAX_SRC * 4), colF = new Float32Array(MAX_SRC * 3), col2F = new Float32Array(MAX_SRC * 3), tenF = new Float32Array(TEN.flatMap(hsl2rgb));
   function build() {
@@ -147,8 +151,8 @@ export function createAuraField(canvas, opt = {}) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(orb.p); gl.uniform1f(orb.U.uT, t); gl.uniform1f(orb.U.uAspect, aspect); gl.uniform1f(orb.U.uPortrait, O.mode === 'portrait' ? 1 : 0);
     gl.uniform3fv(orb.U.uTen, tenF); gl.uniform1i(orb.U.uN, n); gl.uniform4fv(orb.U.uSrc, srcF); gl.uniform3fv(orb.U.uCol, colF); gl.uniform3fv(orb.U.uCol2, col2F);
-    gl.uniform1f(orb.U.uCalm, O.calm ? 1 : 0); gl.uniform1i(orb.U.uCh, 0); orbs(0, 1, 2);
-    if (!O.calm){ if (chA !== chB && mix < 1) orbs(chA, 1, 0);
+    gl.uniform1f(orb.U.uCalm, O.calm ? 1 : 0); gl.uniform1f(orb.U.uDis, dis); gl.uniform1i(orb.U.uCh, 0); orbs(0, 1, 2);
+    if (!O.calm){ if (chA !== chB && mix < 1) orbs(chA, 1 - mix, 0);   // the old picture leaves orb by orb while the new one arrives orb by orb: no pop at the end
       orbs(chB, chA !== chB ? mix : 1, 0); }   // calm: no chapter patterns — only the wide fields and the people's own auras
     if (n) orbs(0, 1, 1);   // the people's own auras, on top
     gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H);
@@ -160,6 +164,7 @@ export function createAuraField(canvas, opt = {}) {
     frame, get level() { return level; }, get size() { return [W, H, N]; },
     get chapter() { return pinned ?? CH[chI]; }, setChapter(c) { pinned = c === null || c === undefined ? null : +c; },
     setSources(list) { src = (list || []).slice(0, MAX_SRC); },
+    setDissolve(k) { dis = Math.max(0, Math.min(1, k)); },
     setLevel(k, now = false) { levelTo = Math.max(0, Math.min(1, k)); if (now) level = levelTo; },
     resize: build, setSize(w, h) { w = Math.round(w); h = Math.round(h); if (O.fixed && O.fixed[0] === w && O.fixed[1] === h) return; O.fixed = [w, h]; build(); },
     destroy() { removeEventListener('resize', onResize); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); },

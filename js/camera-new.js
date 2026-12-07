@@ -1115,7 +1115,7 @@ const qfCv = $('qf'), avCv = $('avf');
 // screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
 // along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
 // else js/qi-field.js (same API: setSources, setLevel, frame).
-let qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
+let busyT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
 const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
 const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
 if (CONFIG.field && qfCv){
@@ -1143,9 +1143,13 @@ function stepField(dt){
   const st = flow.state;
   const empty = (st === 'idle' || st === 'loop') && seenBodies === 0 && !flow.session.length && !exitFills.length; cameraEmpty = empty && seenFaces === 0 && !movedLately();
   if (!qiField) return;
-  fieldT = empty ? fieldT + dt : 0;
-  fieldK = empty && fieldT > .6 ? Math.min(1, fieldK + dt / 1.8) : Math.max(0, fieldK - dt / .25);   // in slowly, out at once
-  qfCv.style.opacity = ease(fieldK).toFixed(3);
+  // (7 Dec 20:04, Hayeon: "흰색-컬러 됐다가 갑자기 뚝 끊기고 … 완전루핑 · 컬러에서 흰색 갈 때도 파티클들이 하나하나 서서히") a flicker of detection
+  // (someone far behind, a shadow) no longer cuts it: it leaves only after 0.5 s of someone really there, and then orb by orb in 0.9 s
+  // (still at once for a visitor). It arrives orb by orb over 3 s. The pictures inside loop on their own, each changing orb by orb.
+  fieldT = empty ? fieldT + dt : 0; busyT = empty ? 0 : busyT + dt;
+  fieldK = empty && fieldT > .6 ? Math.min(1, fieldK + dt / 3) : busyT > .5 ? Math.max(0, fieldK - dt / .9) : fieldK;
+  qfCv.style.opacity = fieldK > .001 ? '1' : '0';
+  if (qiField.setDissolve) qiField.setDissolve(ease(fieldK)); else qfCv.style.opacity = ease(fieldK).toFixed(3);
   if (fieldK > .002){ const t0 = performance.now(); qiField.setSources(fieldSources()); qiField.frame(dt); fieldMs += (performance.now() - t0 - fieldMs) * .1; }
 }
 // After the photo ("사진 찍고 나면 내 모습이 그대로 아우라바타가 되어 … 내 움직임을 따라하게"; reference: people on a white LED wall as
