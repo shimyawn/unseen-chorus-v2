@@ -40,7 +40,7 @@ const q = new URLSearchParams(location.search);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
 const CONFIG = {
-  camera: { width: 1280, height: 720 },
+  camera: { width: +(q.get('camw') || 1920), height: +(q.get('camh') || 1080) },   // (7 Dec 21:21, Mac mini: the face looked soft) the C615's full 1080p, not 720p; ?camw=1280&camh=720 for a slow PC
   rotate: +(q.get('rotate') || 0),
   mirror: q.get('mirror') !== '0',
   model: q.has('sim') ? 'sim' : (q.get('model') === 'movenet' ? 'movenet' : 'mediapipe'),
