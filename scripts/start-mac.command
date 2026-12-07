@@ -65,9 +65,9 @@ caffeinate -dimsu &                          # no display sleep during the show
 
 # (7 Dec 20:28, Mac mini: no camera picture, and only Terminal in Privacy › Camera) Chrome started from this script counts as Terminal for
 # macOS, so Chrome itself never asked for the camera. `open -na` starts it as its own app: macOS asks once "Google Chrome would like to access
-# the camera" — allow it — and Chrome then appears in Privacy › Camera. --use-fake-ui-for-media-stream: in this exhibition-only profile the
-# page's own camera prompt is answered yes by itself (there is nobody to click it in kiosk mode, and after a power cut).
-FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream
+# the camera" — allow it — and Chrome then appears in Privacy › Camera. The page's own camera prompt is answered once in this profile and
+# remembered (the auto-yes flag showed a warning bar on the screen: Hayeon, 7 Dec 21:48).
+FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required
        --no-first-run --no-default-browser-check --hide-crash-restore-bubble --noerrdialogs
        --disable-features=Translate --overscroll-history-navigation=0)
 APP="${CHROME%/Contents/MacOS/Google Chrome}"

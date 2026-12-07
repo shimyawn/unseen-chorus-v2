@@ -133,6 +133,6 @@ test('bodyGeometry: torso below shoulders, face above, hands up', () => {
   assert.equal(bodyGeometry({ ...kp, rsh: P(600, 400, .1) }, 1000, 1000), null);   // shoulder not visible
 });
 
-test('CONFIG keeps Step 1 within 4 people', () => assert.equal(CONFIG.maxPeople, 4));
+test('CONFIG keeps Step 1 within 5 people (Hayeon, 7 Dec 21:44)', () => assert.equal(CONFIG.maxPeople, 5));
 
 console.log(`\n${passed} passed`);
