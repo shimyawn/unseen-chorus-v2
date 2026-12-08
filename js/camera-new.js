@@ -1246,6 +1246,9 @@ const tintC = document.createElement("canvas"), tintG = tintC.getContext("2d");
 // multiply (aura.html #qf) — the words stay ink, the room's picture is covered by paper. The moment anyone is seen it is gone within
 // a quarter of a second, so no coloured light ever sits on a face. "Come closer": a colour (or two, with a friend) rises from the floor
 // and grows, and the threads turn around it.
+// (Hayeon, 8 Dec 14:11: the camera screen is now a 40" TV, not 4K — "사알짝 더 쨍하게") the whole Aurascope a touch more vivid and crisp:
+// ?vivid=1.12 (saturation; contrast follows at a third of it), ?vivid=1 = as before
+{ const v = clamp(+(q.get('vivid') || 1.12), .8, 1.6); if (v !== 1) document.documentElement.style.filter = `saturate(${v}) contrast(${(1 + (v - 1) / 3).toFixed(3)})`; }
 const qfCv = $('qf'), avCv = $('avf');
 if (CONFIG.avatarMode !== 'dots') avCv.style.mixBlendMode = 'normal';   /* (Hayeon, 8 Dec 09:54: "왜케 어두운지") multiply over a coloured ground darkened the figure; the words get a veil instead */
 // 13:03 (Hayeon): no abstract field floating for its own sake — colour comes out of auras and seeps and mixes from there. So the empty
