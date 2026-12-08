@@ -1051,7 +1051,7 @@ function drawReading(t, e){
   const x = X(), L = flow.C.reading, ss = flow.session.map(s => rec(s.id)).filter(r => r.stem), r0 = ss[ss.length - 1] || null;
   readBand(Y(1180), ease(e / .4));
   const dots = '.'.repeat(1 + Math.floor(t * 3) % 3);
-  mono(g, 'READING YOUR AURA' + (ss.length > 1 ? 'S' : '') + ' ' + dots, x + 4 * u, Y(1170), 24 * u, .8 * ease(e / .3));
+  if (!(flow.passMode && ss.length && ss.every(r => r.byStill))) mono(g, 'READING YOUR AURA' + (ss.length > 1 ? 'S' : '') + ' ' + dots, x + 4 * u, Y(1170), 24 * u, .8 * ease(e / .3));   /* no birthday: no 'reading' */
   let y = Y(1250);
   if (flow.passMode){ const still = ss.length && ss.every(r => r.byStill), nm = ss.map(r => displayName(r)).join(' & ');
     voice(g, ss.length > 1 ? `Got you both${still ? '' : ', ' + nm}.` : still ? 'There you are.' : `Hello, ${r0 ? displayName(r0) : ''}.`, x, y + 20 * u, 64 * u, ease(e / .4)); y += 70 * u;
@@ -1246,7 +1246,7 @@ if (CONFIG.avatarMode !== 'dots') avCv.style.mixBlendMode = 'normal';   /* (Haye
 // screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
 // along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
 // else js/qi-field.js (same API: setSources, setLevel, frame).
-let idleOffAt = -1e9, faceT = 0, weakT = 0, calmT = 0, emptyOn = false, leaveFast = true;
+let idleOnAt = 0, idleOffAt = -1e9, faceT = 0, weakT = 0, calmT = 0, emptyOn = false, leaveFast = true;
 let lastDis = 0, busyT = 0, hazeK = 0, cycT = 0, qiField = null, fieldK = 0, fieldT = 0, fieldMs = 0, groundKind = 'none';
 const recentAuras = [];   // { stem, x (0..1), at (s) } — pushed in sendToWorld
 const QI_SRC_HSL = s => { const c = ST[s] && ST[s][0]; return c ? [c[0], Math.min(100, c[1] + 30), Math.min(52, c[2])] : [0, 0, 50]; };
@@ -1295,8 +1295,8 @@ function stepField(dt){
   // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
   cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
   const cyc = ph < P_[0] ? ph / P_[0] : ph < P_[0] + P_[1] ? 1 : ph < P_[0] + P_[1] + P_[2] ? 1 - (ph - P_[0] - P_[1]) / P_[2] : 0;
-  if (window.__idleOn) idleOffAt = performance.now(); const justBack = performance.now() - idleOffAt < 3000;   /* (QA 8 Dec) just after the quiet screen: no faint colour rising under the camera */
-  const want = window.__idleOn || justBack ? 0 : ease(fieldK) * cyc;   /* (QA 8 Dec) eased toward: when the quiet screen ends, the colour below doesn't jump in */
+  if (window.__idleOn){ if (!idleOnAt) idleOnAt = performance.now(); idleOffAt = performance.now(); } else idleOnAt = 0; const justBack = performance.now() - idleOffAt < 3000, idleArriving = idleOnAt && performance.now() - idleOnAt < 4500;   /* (QA 8 Dec) the colour below stays while the quiet screen's colour arrives: no white flash */   /* (QA 8 Dec) just after the quiet screen: no faint colour rising under the camera */
+  const want = idleArriving ? lastDis : window.__idleOn || justBack ? 0 : ease(fieldK) * cyc;   /* (QA 8 Dec) eased toward: when the quiet screen ends, the colour below doesn't jump in */
   const dis = want < lastDis ? Math.max(want, lastDis - dt / .3) : Math.min(want, lastDis + dt / 1.6); lastDis = dis;   // under the quiet-moment screen: only the softened camera, so it shows when the auras part
   qfCv.style.opacity = dis > .001 ? '1' : '0'; window.__qi = { dis, cycT, fieldK, hazeK };
   if (qiField.setDissolve) qiField.setDissolve(dis); else qfCv.style.opacity = dis.toFixed(3);
@@ -1363,12 +1363,13 @@ function avPeople(P, ts, dt){   // the people who are their Auravatar now, left 
 // soft orbs in another colour combination (the elements the visitor's own spirit meets, not their own), from the quiet screen's palette, so the
 // figure stands out against it. Drawn small and scaled up: smooth, cheap.
 const avBgCv = document.createElement('canvas'); avBgCv.width = 90; avBgCv.height = 160; const avBgG = avBgCv.getContext('2d');
-function avGround(list, ts){ const r = list[0] && list[0].r, own = r ? Math.max(0, STEM_ORDER.indexOf(r.stem)) : 0;
+function avGround(list, ts){ const r = list[0] && list[0].r; groundOf(r ? Math.max(0, STEM_ORDER.indexOf(r.stem)) : 0, ts); }
+function groundOf(own, ts, satK = .45){
   const e = own >> 1, a1 = ((e + 2) % 5) * 2, a2 = ((e + 3) % 5) * 2;   /* the two elements outside the figure's family: what it shapes, and what shapes it */
   const S = [a1, a2 + 1, a1 + 1, a2, a1, a2 + 1], w = avBgCv.width, h = avBgCv.height;
-  const base = IDLE_HSL.body[a2]; avBgG.globalCompositeOperation = 'source-over'; avBgG.fillStyle = hsl(base[0], base[1] * .4, clamp(base[2] - 4, 46, 58), 1); avBgG.fillRect(0, 0, w, h);
+  const base = IDLE_HSL.body[a2]; avBgG.globalCompositeOperation = 'source-over'; avBgG.fillStyle = hsl(base[0], base[1] * satK * .9, clamp(base[2] - 4, 46, 58), 1); avBgG.fillRect(0, 0, w, h);
   S.forEach((si, i) => { const c = IDLE_HSL.body[si], x = w * (.2 + .6 * ((i * .37) % 1)) + Math.sin(ts * (.11 + i * .02) + i * 2.1) * w * .18, y = h * (.1 + .8 * ((i * .53 + .2) % 1)) + Math.cos(ts * (.09 + i * .02) + i * 1.3) * h * .12, R = w * (.45 + .2 * ((i * .29) % 1));
-    const q = avBgG.createRadialGradient(x, y, 0, x, y, R); const sa = c[1] * .45, li = clamp(c[2] - 2, 48, 60);   /* (Hayeon, 8 Dec 09:44: "background보다 인간 아우라가 더 밝고 진했으면") the ground muted and mid-toned */ q.addColorStop(0, hsl(c[0], sa, li, .95)); q.addColorStop(.55, hsl(c[0], sa, li - 4, .6)); q.addColorStop(1, hsl(c[0], sa, li - 4, 0));   /* a step softer than the figure, never white */
+    const q = avBgG.createRadialGradient(x, y, 0, x, y, R); const sa = c[1] * satK, li = clamp(c[2] - 2, 48, 60);   /* (Hayeon, 8 Dec 09:44: "background보다 인간 아우라가 더 밝고 진했으면") the ground muted and mid-toned */ q.addColorStop(0, hsl(c[0], sa, li, .95)); q.addColorStop(.55, hsl(c[0], sa, li - 4, .6)); q.addColorStop(1, hsl(c[0], sa, li - 4, 0));   /* a step softer than the figure, never white */
     avBgG.fillStyle = q; avBgG.fillRect(0, 0, w, h); });
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(avBgCv, 0, 0, W, H); }
 // (Hayeon, 8 Dec 10:15–10:16: "감지된 사람 라인을 딸 필요도 없어 · 그 사람 있는 곳에 아우라 동그라미를 찍는 거야 · 하늘색 부분은 불필요 ·
@@ -1398,7 +1399,7 @@ function avCover(list, ts){   // on the camera canvas, before the words: the pic
     drawElementFace(g, a.r.stem, f.x, f.y, R * .78, ts, k); }
   g.restore(); }
 function avFrame(list, dt){
-  if (!avFx) return; const t0 = performance.now(), st = flow.state;
+  if (!avFx || CONFIG.avatarMode === 'thermal') return;   /* (QA 8 Dec) the orbs Auravatar does not use the WebGL figure: not drawn at all (it stalled the walk-out wash) */ const t0 = performance.now(), st = flow.state;
   const fw = vision.fw || 1, fh = vision.fh || 1, S = view.S || 1, map = [W / (S * fw), -view.ox / (S * fw), H / (S * fh), -view.oy / (S * fh)];
   const people = list.map(a => { const X0 = a.x, f = X0.face; return { slot: a.slot, k: a.k, grow: a.grow, heart: X0.heart ? [X0.heart[0] / W, X0.heart[1] / H] : [X0.cx / W, X0.cy / H],
     face: (CONFIG.avatarFace || CONFIG.avatarMode !== 'dots') && f ? { x: f.x / W, y: f.y / H, rx: f.rx * 1.05 / W, ry: f.ry * 1.05 / H } : null, colors: avColors(a.r), field: avField(a.r) }; });
@@ -1471,10 +1472,14 @@ function step(now, t, dt){
   // (7 Dec 20:12, Hayeon: "흰색-컬러 반복이 아니라 카메라화면-컬러-카메라화면-컬러 · 카메라화면은 대기때는 뿌얘도 되고 · 제목 등 잘 보이게")
   // the empty room is never covered: it stays the camera, softened (blurred, a thin paper veil) so the words read and a passer-by still sees themself
   if (hazeK > .01){ g.save(); g.filter = `blur(${(9 * hazeK * u).toFixed(1)}px)`; g.drawImage(g.canvas, 0, 0); g.restore();
-    g.globalAlpha = .38 * hazeK; g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    /* (Hayeon, 8 Dec 10:22: "대기화면 루핑 때 흰색으로 물들며 끊기는") no paper veil: a light lobby wall made the camera part cream-white. The softened
+       camera takes a soft tint of the five colours instead (the spirit drifts with time), so it is never a white screen */
+    g.globalAlpha = .5 * hazeK; groundOf(Math.floor(performance.now() / 47000) % 10, nowSec(), .8); g.globalAlpha = 1; }
   // (20:15, Hayeon: "컬러부분은 만들어놨던거 너무 좋으니까 그대로") under the colour the room is paper again, exactly as before: the colour is not mixed
   // with the camera picture; the camera shows only in the colourless part of the loop
-  if (lastDis > .001){ g.globalAlpha = lastDis; g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  /* (8 Dec 10:22) the paper comes only after the coloured ground has covered the camera (the field's ground orbs arrive first now), and
+     leaves before it: between, the colour lies over the softened camera — never a white page */
+  { const pk = clamp((lastDis - .35) / .5); if (pk > .001){ g.globalAlpha = pk * pk * (3 - 2 * pk); g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; } }
   const avList = avPeople(P, ts, dt); avK = avList.length ? Math.min(1, avK + dt / 1.2) : Math.max(0, avK - dt / .9);
   const avFull = avK > .999;   // the Auravatar has taken over: the light aura underneath is not drawn at all
   if (CONFIG.glow > 0) for (const x of P) if (x.face) softGlow(g, x.face, CONFIG.glow * (x.out ?? 1));

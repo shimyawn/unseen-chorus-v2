@@ -74,7 +74,7 @@ void main(){
   }
   // (7 Dec 20:04, Hayeon: "흰색에서 컬러 될 때처럼 … 파티클들이 하나하나 서서히") nothing fades as a whole: each orb has its own moment, so a picture
   // arrives and leaves orb by orb — between chapters (uFade) and when the screen comes or goes (uDis)
-  float thF = hash(i * 7.31 + float(uCh) * 3.3 + float(uPass) * 1.7) * 0.8, thD = uPass == 2 ? 0.3 + hash(i * 3.97) * 0.55 : hash(i * 3.97 + float(uPass) * 5.1) * 0.8;   /* the wide wash comes after the first orbs, so it starts from white */
+  float thF = hash(i * 7.31 + float(uCh) * 3.3 + float(uPass) * 1.7) * 0.8, thD = uPass == 2 ? hash(i * 3.97) * 0.32 : 0.1 + hash(i * 3.97 + float(uPass) * 5.1) * 0.7;   /* (Hayeon, 8 Dec 10:22) the wide coloured ground comes first and leaves last, orb by orb over the camera: it never passes through white */
   float fadeK = uFade >= 1.0 ? 1.0 : smoothstep(thF, thF + 0.2, uFade), disK = uDis >= 1.0 ? 1.0 : smoothstep(thD, thD + 0.2, uDis);
   vA = A; vB = B; vAl = al * fadeK * disK; vRing = ring; vCore = core; vUv = aQ;
   vec2 p = c + aQ * r; gl_Position = vec4(p.x / uAspect * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0); }`;
