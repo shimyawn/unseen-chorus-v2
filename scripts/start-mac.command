@@ -111,10 +111,12 @@ else
   # every Chrome window on this Mac is looked at by its title ("CLOSER — World" / "CLOSER — Aura"), whichever Chrome it belongs to
   AS="${TMPDIR:-/tmp}/qi-place.applescript"; cat > "$AS" <<'OSA'
 on run argv
-  set a to my place(item 1 of argv, "World")
-  delay 3
+  -- (8 Dec 17:13) the portrait Aurascope first, then the World: the second full screen on a Mac sometimes doesn't take
   set b to my place(item 2 of argv, "Aura")
-  return "World " & a & " · Aura " & b
+  delay 3
+  set a to my place(item 1 of argv, "World")
+  delay 2
+  return "World " & a & " · Aura " & b & " · now: " & my check("Aura")
 end run
 on place(r, ttl)
   set AppleScript's text item delimiters to ","
@@ -138,8 +140,13 @@ on place(r, ttl)
             delay 0.6
             -- (8 Dec 17:13: the portrait one stayed a window) ask again until macOS says it is full screen; the first may still be animating
             repeat 6 times
+              set frontmost of pr to true
               perform action "AXRaise" of w2
               set value of attribute "AXFullScreen" of w2 to true
+              delay 1.5
+              try
+                if value of attribute "AXFullScreen" of w2 is false then keystroke "f" using {command down, control down}
+              end try
               delay 1.5
               try
                 if value of attribute "AXFullScreen" of w2 is true then return "full screen"
@@ -154,6 +161,20 @@ on place(r, ttl)
   end tell
   return "NOT FOUND"
 end place
+on check(ttl)
+  tell application "System Events"
+    repeat with pr in (every process whose name is "Google Chrome")
+      repeat with w2 in windows of pr
+        if name of w2 starts with "CLOSER" and name of w2 contains ttl then
+          try
+            return ttl & " full screen " & ((value of attribute "AXFullScreen" of w2) as text) & " at " & ((item 1 of (get position of w2)) as text) & "," & ((item 2 of (get position of w2)) as text) & " size " & ((item 1 of (get size of w2)) as text) & "x" & ((item 2 of (get size of w2)) as text)
+          end try
+        end if
+      end repeat
+    end repeat
+  end tell
+  return ttl & " ?"
+end check
 OSA
   RES=$(osascript "$AS" "$W_RECT" "$A_RECT" 2>&1) || RES="$RES — could not move them: allow Terminal in Privacy › Accessibility (and Automation › System Events), then run again"
   echo "  → windows: $RES"
