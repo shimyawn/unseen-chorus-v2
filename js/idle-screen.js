@@ -22,7 +22,8 @@ const deep = ([h, s, l], ds, dl) => [h, Math.min(92, s + ds), Math.max(30, l + d
 // 間 = 綠紅碧紫駵黃; the Korean costume dictionary: 間色 are yin and sit between the directions). Before, water was a mid blue and read as wood's 靑,
 // and metal was a pale blue. Now: wood 靑 = blue-green (甲) and 綠 (乙); fire 赤 (丙) and 朱紅 (丁); earth 黃 (戊) and 駵黃 (己);
 // metal 白 as luminous silver (庚) and 紅 pearl (辛), never flat white; water 黑 as 玄 — indigo dyed until near black (壬) — and 紫 (癸).
-const FIVE = [[168, 58, 40], [128, 50, 46], [2, 76, 54], [16, 84, 58], [44, 86, 56], [34, 70, 52], [214, 20, 74], [345, 40, 78], [228, 58, 30], [262, 40, 38]];
+// (Hayeon, 8 Dec 09:54: "이전 게 이쁘긴 더 이쁘다 · 퍼플이 오히려 오행이랑 대응이 안 되는 듯") the earlier palette is back; the 오방색 study stays above for reference.
+const FIVE = [[152, 52, 48], [124, 48, 54], [4, 74, 60], [18, 80, 62], [42, 82, 60], [36, 76, 66], [222, 42, 70], [344, 56, 78], [212, 66, 56], [194, 64, 58]];
 export const IDLE_HSL = { body: FIVE, core: FIVE.map(c => deep(c, 8, -14)) };   // the same colours for the Auravatar (camera-avatar thermal)
 const BODY = FIVE.map(hsl2rgb), CORE = FIVE.map(c => hsl2rgb(deep(c, 8, -14))), ORDER = [8, 2, 4, 0, 7, 3, 9, 1, 6, 5];
 const VS = `#version 300 es

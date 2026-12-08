@@ -108,7 +108,7 @@ precision highp float;
 uniform sampler2D uCell; uniform ivec2 uCellN; uniform float uC, uR, uT, uHd;
 uniform vec3 uPal[8];                            // four colours per person: A = 0..3, B = 4..7
 uniform vec4 uHole[3];                           // rects (x0, y0, x1, y1) in device px, y down: the QR tiles and the photo
-uniform float uFill, uMode;
+uniform float uFill, uMode; uniform vec4 uVeil;   // (8 Dec) device px rect where the words sit: the figure thins there
 uniform vec3 uFld[8];                            // (8 Dec) the orbs that move inside the body: the quiet screen's colours
 out vec4 o;
 ${HASH}
@@ -117,6 +117,7 @@ void main(){
   float hole = 1.0; for (int i = 0; i < 3; i++){ vec4 R = uHole[i]; if (R.z <= R.x) continue; vec2 q = max(vec2(R.x, R.y) - px, px - vec2(R.z, R.w)); float sd = max(q.x, q.y);
     hole = min(hole, smoothstep(0.0, 64.0, sd)); }   // soft edges: the orb fades around the QR and the photo instead of stopping at a line
   if (hole <= 0.0){ o = vec4(0.0); return; }
+  if (uVeil.z > uVeil.x){ vec2 q = max(uVeil.xy - px, px - uVeil.zw); hole *= mix(0.22, 1.0, smoothstep(-40.0, 90.0, max(q.x, q.y))); }   /* the words stay readable over the figure */
   if (uMode > 0.5){
     // (7 Dec 21:09, Hayeon: "대기화면처럼 · 적외선 그라데이션 아우라 느낌 · 단 개별 아우라 스타일로") the figure as heat: the body is hottest at its
     // middle, cooling through the person's own colour to a ring of the spirit that feeds them, then nothing — one soft aura in the shape of
@@ -127,7 +128,7 @@ void main(){
     nr /= wn; wd /= ww; float v = clamp(0.62 * nr.x + 0.38 * wd.x * 1.15, 0.0, 1.0), ow = nr.y;   /* (8 Dec) more of the near map: the body's shape reads */
     if (v < 0.012){ o = vec4(0.0); return; }
     vec3 core = mix(uPal[0], uPal[4], ow), body = mix(uPal[1], uPal[5], ow), ring = mix(uPal[2], uPal[6], ow), edge = mix(uPal[3], uPal[7], ow);
-    vec3 col = mix(edge, ring, smoothstep(0.04, 0.22, v)); col = mix(col, body, smoothstep(0.22, 0.55, v)); col = mix(col, core, smoothstep(0.55, 0.9, v));
+    vec3 col = mix(edge, ring, smoothstep(0.04, 0.22, v)); col = mix(col, body, smoothstep(0.22, 0.55, v)); col = mix(col, body, smoothstep(0.55, 0.9, v));   /* (8 Dec 09:54) no dark core in the middle */
     // (Hayeon, 8 Dec 09:14: "단색인 게 보기 힘들다 · 대기화면 알록달록 그라데이션 수준") inside the body, the quiet screen's layered orbs drift:
     // each a colour with a ring of another, overlapping and mixing; the body's own colour stays at the edge so the figure still reads as one.
     { float asp = uC * float(uCellN.x) / uHd; vec2 pu = px / uHd; vec3 acc = vec3(0.0); float ws = 0.0;
@@ -140,9 +141,9 @@ void main(){
         acc += oc * w; ws += w; }
       vec3 fc = acc / max(ws, 1e-4); float fk = smoothstep(0.3, 0.62, v) * step(0.001, dot(uFld[0], vec3(1.0)));
       col = mix(col, fc, fk * 0.92); }
-    { float lum = dot(col, vec3(0.299, 0.587, 0.114)); col = clamp(mix(vec3(lum), col, 1.35) * 1.12 + 0.03, 0.0, 1.0); }   /* (Hayeon, 8 Dec 09:44) the figure brighter and richer than the ground behind it */
+    { float lum = dot(col, vec3(0.299, 0.587, 0.114)); col = clamp(mix(vec3(lum), col, 1.25) * 1.06, 0.0, 1.0); }   /* (Hayeon, 8 Dec 09:44) the figure brighter and richer than the ground behind it */
     /* (Hayeon, 8 Dec 08:53: "얼굴에 흰점") no white or warm light anywhere in the figure: the middle stays its deepest colour */
-    float a = smoothstep(0.012, 0.3, v);
+    float a = smoothstep(0.1, 0.34, 0.8 * nr.x + 0.2 * wd.x);   /* (8 Dec 10:06) the alpha is the body's shape: head, shoulders, arms read clearly; the colour inside comes from the quiet screen */
     float n = h1(floor(px / max(1.0, uHd / 1920.0)) + floor(uT * 14.0) * 0.371) - 0.5;   /* the idle screen's grain */
     col = clamp(col + n * 0.09, 0.0, 1.0); o = vec4(col * a, a) * hole; return; }
   ivec2 c0 = ivec2(floor(px / uC)); vec4 acc = vec4(0.0);
@@ -253,7 +254,7 @@ export function createAuravatarFX(canvas, opt = {}) {
     if (ps.length === 1) pal.copyWithin(12, 0, 12);
     gl.uniform3fv(D.U.uPal, pal);
     fld.fill(0); { const F = [...((ps[0] && ps[0].field) || []), ...((ps[1] && ps[1].field) || [])]; const pick = ps[1] && ps[1].field ? [0, 8, 1, 9, 2, 10, 3, 11] : [0, 1, 2, 3, 4, 5, 6, 7]; pick.forEach((k, i) => { if (F[k]) fld.set(hsl2rgb(F[k]), i * 3); }); } gl.uniform3fv(D.U.uFld, fld);
-    holes.fill(0); (o.holes || []).slice(0, 3).forEach((r, i) => holes.set([r[0] * Wd, r[1] * Hd, r[2] * Wd, r[3] * Hd], i * 4)); gl.uniform4fv(D.U.uHole, holes);
+    holes.fill(0); (o.holes || []).slice(0, 3).forEach((r, i) => holes.set([r[0] * Wd, r[1] * Hd, r[2] * Wd, r[3] * Hd], i * 4)); gl.uniform4fv(D.U.uHole, holes); { const v = o.veil; gl.uniform4f(D.U.uVeil, v ? v[0] * Wd : 0, v ? v[1] * Hd : 0, v ? v[2] * Wd : 0, v ? v[3] * Hd : 0); }
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
     return true;
   }

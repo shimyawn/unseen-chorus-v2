@@ -30,7 +30,7 @@ import { questOf, fateLine } from './quest.js';
 import { chemistryOf } from './chemistry.js';
 import { identityOf } from './poems.js';
 import { figureOf, drawBody } from './figure.js';
-import { mountIdle, IDLE_HSL } from './idle-screen.js';
+import { mountIdle, IDLE_HSL, createAuraIdle } from './idle-screen.js';
 import { createQiField } from './qi-field.js';   // 7 Dec: the empty screen's ground (or js/aura-ink.js when it is there, see fieldSources)
 import { createAuravatarFX } from './camera-avatar.js';   // 7 Dec: the Auravatar of fine dots after the photo
 import { drawElementFace } from './camera-face.js';
@@ -1241,6 +1241,7 @@ const tintC = document.createElement("canvas"), tintG = tintC.getContext("2d");
 // a quarter of a second, so no coloured light ever sits on a face. "Come closer": a colour (or two, with a friend) rises from the floor
 // and grows, and the threads turn around it.
 const qfCv = $('qf'), avCv = $('avf');
+if (CONFIG.avatarMode !== 'dots') avCv.style.mixBlendMode = 'normal';   /* (Hayeon, 8 Dec 09:54: "왜케 어두운지") multiply over a coloured ground darkened the figure; the words get a veil instead */
 // 13:03 (Hayeon): no abstract field floating for its own sake — colour comes out of auras and seeps and mixes from there. So the empty
 // screen's ground is fed only by aura sources: the last visitors' auras lingering where they stood, and the ten spirits' auras waiting
 // along the floor. The ground itself is pluggable: js/aura-ink.js (createAuraInk, the main session's pigment simulation) when it is there,
@@ -1310,6 +1311,21 @@ function stepField(dt){
 let avFx = null, avK = 0, avMs = 0, avLast = null;
 if (CONFIG.avatarFx && avCv){ try { avFx = createAuravatarFX(avCv, { mode: CONFIG.avatarMode }); } catch (e){ console.warn('[auravatar]', e); avFx = null; } }
 if (avCv && !avFx) avCv.style.display = 'none';
+// (Hayeon, 8 Dec 10:06: "딱 우리 포스터 / 대기화면만큼으로 하라고 · 모양이 인간 모양일 뿐") the Auravatar IS the quiet screen, cut to the shape of
+// the body: a second quiet-screen renderer (the visitor's own family of colours in its orbs) is drawn through the figure's silhouette, which
+// the thermal pass gives as alpha (holes for the QR and a veil under the words included). The thermal canvas itself is not shown.
+let figIdle = null, figDom = null, figG = null;
+if (avFx && CONFIG.avatarMode !== 'dots'){ try { const c = document.createElement('canvas'); figIdle = createAuraIdle(c, { keep: true, maxSide: 1280, seed: 11 }); figIdle.cv = c;
+  figDom = document.createElement('canvas'); figDom.id = 'avfig'; figDom.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;display:block'; avCv.after(figDom); figG = figDom.getContext('2d');
+  avCv.style.opacity = '0'; } catch (e){ console.warn('[auravatar idle]', e); figIdle = null; } }
+function figCompose(list, dt){ if (!figIdle) return; const on = list.length > 0 && avK > .001;
+  if (!on){ if (figDom.width) { figDom.width = 0; } return; }
+  const w = Math.max(2, avCv.width >> 1), h = Math.max(2, avCv.height >> 1); if (figDom.width !== w || figDom.height !== h){ figDom.width = w; figDom.height = h; }
+  const I = s => Math.max(0, STEM_ORDER.indexOf(s)), fam = r => { const own = I(r.stem), e = own >> 1, mo = ((e + 4) % 5) * 2, ch = ((e + 1) % 5) * 2; return [own, own ^ 1, mo, ch, own, mo + 1, ch + 1, own ^ 1]; };
+  const A = fam(list[0].r), B = list[1] ? fam(list[1].r) : A, L = []; for (let i = 0; i < figIdle.N; i++){ const F = i % 2 && list[1] ? B : A; L.push([F[i % 8], F[(i + 3) % 8]]); }
+  figIdle.setPeople(L); figIdle.setDissolve(1); figIdle.frame(dt);
+  figG.globalCompositeOperation = 'copy'; figG.globalAlpha = 1; figG.drawImage(figIdle.cv, 0, 0, w, h);
+  figG.globalCompositeOperation = 'destination-in'; figG.drawImage(avCv, 0, 0, w, h); figG.globalCompositeOperation = 'source-over'; }
 const avPhase = st => !!avFx && (st === 'card' || st === 'walk');
 // 7 Dec 12:53 (Hayeon): colour = 丹靑 / 오방색 pigments — clean deep red, cobalt, deep green, earth yellow, ink, peony pink accents;
 // "진하되 형광은 아닌 세련된" (deep, never fluorescent), never whitish. Per stem: [core, second].
@@ -1325,7 +1341,8 @@ function avField(r){ if (r.avFld) return r.avFld; const I = s => STEM_ORDER.inde
   /* its own family only, so the ground behind can take the other colours: self, its twin, the element that feeds it, the one it feeds */
   const e = own >> 1, tw = own ^ 1, mo = ((e + 4) % 5) * 2, ch2 = ((e + 1) % 5) * 2;
   add(own); add(ch && I(ch.useful) >= 0 && [e, (e + 4) % 5, (e + 1) % 5].includes(I(ch.useful) >> 1) ? ch.useful : mo); add(tw); add(mo + 1); add(own); add(ch2); add(tw); add(mo);
-  const L = out.slice(0, 8); return (r.avFld = L.slice(0, 8).map((i, j) => j === 0 ? IDLE_HSL.body[i] : j === 2 ? IDLE_HSL.core[i] : IDLE_HSL.body[i])); }
+  const L = out.slice(0, 8); const lift = ([h, s, l]) => [h, Math.min(95, s + 16), Math.max(46, Math.min(60, l))];   /* rich, not pastel: lightness held in the middle */   /* (Hayeon, 8 Dec 09:54: "왜케 어두운지") body colours lifted, never the dark core */
+  return (r.avFld = L.slice(0, 8).map(i => lift(IDLE_HSL.body[i]))); }
 function avColors(r){ if (r.avCol) return r.avCol;
   if (CONFIG.avatarMode !== 'dots'){ const I = s => STEM_ORDER.indexOf(s), ch = r.chart, ring = ch && I(ch.useful) >= 0 ? ch.useful : GEN[r.stem], edge = ch && I(ch.pillars.month[0]) >= 0 ? ch.pillars.month[0] : ring;   // (21:09) the idle screen's colours
     return (r.avCol = [IDLE_HSL.core[I(r.stem)], IDLE_HSL.body[I(r.stem)], IDLE_HSL.body[I(ring)], IDLE_HSL.core[I(edge)]]); }
@@ -1370,7 +1387,7 @@ function avFrame(list, dt){
   if (people.length === 2 && ps.k > 0 && ps.ev){ const o = ps.ev.outer || {}; const top = (pp, X0) => X0.x.face ? [X0.x.face.x / W, (X0.x.face.y - X0.x.face.ry * 1.45) / H] : [pp.heart[0], pp.heart[1] - .16];   // over the heads, like a rainbow: bodies that touch would hide a line between the hearts
     bridge = { a: top(people[0], list[0]), b: top(people[1], list[1]), k: ps.k * Math.min(people[0].k, people[1].k), dir: o.from === 'B' ? -1 : 1 }; }
   const wind = [CONFIG.worldSide === 'left' ? -1 : 1, st === 'walk' ? ease(clamp(flow.t / 1.5)) : 0];
-  avFx.frame(dt, { labels: vision.labels, map, people, bridge, wind, holes: qrRects.map(([x0, y0, x1, y1]) => [x0 / W, y0 / H, x1 / W, y1 / H]) });
+  avFx.frame(dt, { labels: vision.labels, map, people, bridge, wind, holes: qrRects.map(([x0, y0, x1, y1]) => [x0 / W, y0 / H, x1 / W, y1 / H]), veil: ['card', 'walk', 'cool'].includes(st) ? [0, (H - 560 * u) / H, (W - 380 * u) / W, 1] : null }); figCompose(list, dt);
   avLast = { n: people.length, bridge, pk: ps.k, ev: !!ps.ev }; avMs += (performance.now() - t0 - avMs) * .1; }
 
 // ───────── frame ─────────
