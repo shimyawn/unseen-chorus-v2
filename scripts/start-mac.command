@@ -107,17 +107,16 @@ else
   sleep 4
   open -na "$APP" --args "${FLAGS[@]}" --app="$URL/aura.html?side=$SIDE$EXTRA$A_SND" --window-position="$A_POS" --window-size=600,900
   sleep 4
-  # (Hayeon, 8 Dec 17:08: not full screen at START) with the person's own Chrome open too, "tell application Google Chrome" spoke to
-  # theirs. Now only the piece's own Chrome is moved, found by its profile: System Events, by process id.
-  PID=""; for _ in $(seq 1 20); do PID=$(pgrep -f "MacOS/Google Chrome --user-data-dir=$PROFILE" | head -1); [ -n "$PID" ] && break; sleep .3; done
-  osascript - "$W_RECT" "$A_RECT" "${PID:-0}" <<'OSA' || echo "Could not move the windows by themselves: allow Terminal in Privacy › Accessibility (and Automation › System Events), then run again."
+  # (Hayeon, 8 Dec 17:08: not full screen at START) with the person's own Chrome open too, "tell application Google Chrome" spoke to theirs.
+  # every Chrome window on this Mac is looked at by its title ("CLOSER — World" / "CLOSER — Aura"), whichever Chrome it belongs to
+  AS="${TMPDIR:-/tmp}/qi-place.applescript"; cat > "$AS" <<'OSA'
 on run argv
-  set pid to (item 3 of argv) as integer
-  my place(item 1 of argv, "World", pid)
+  set a to my place(item 1 of argv, "World")
   delay 1.5
-  my place(item 2 of argv, "Aura", pid)
+  set b to my place(item 2 of argv, "Aura")
+  return "World " & a & " · Aura " & b
 end run
-on place(r, ttl, pid)
+on place(r, ttl)
   set AppleScript's text item delimiters to ","
   set p to text items of r
   set AppleScript's text item delimiters to ""
@@ -126,33 +125,31 @@ on place(r, ttl, pid)
   set ww to (item 3 of p) as integer
   set hh to (item 4 of p) as integer
   tell application "System Events"
-    if pid > 0 then
-      set pr to first process whose unix id is pid
-    else
-      set pr to first process whose name is "Google Chrome"
-    end if
-    repeat 20 times
-      set found to false
-      repeat with w2 in windows of pr
-        if name of w2 contains ttl then
-          set found to true
-          try
-            set value of attribute "AXFullScreen" of w2 to false
-          end try
-          set position of w2 to {x + 60, y + 60}
-          set size of w2 to {ww - 120, hh - 120}
-          delay 0.6
-          perform action "AXRaise" of w2
-          set value of attribute "AXFullScreen" of w2 to true
-          exit repeat
-        end if
+    repeat 30 times
+      repeat with pr in (every process whose name is "Google Chrome")
+        repeat with w2 in windows of pr
+          if name of w2 starts with "CLOSER" and name of w2 contains ttl then
+            try
+              set value of attribute "AXFullScreen" of w2 to false
+              delay 0.8
+            end try
+            set position of w2 to {x + 60, y + 60}
+            set size of w2 to {ww - 120, hh - 120}
+            delay 0.6
+            perform action "AXRaise" of w2
+            set value of attribute "AXFullScreen" of w2 to true
+            return "full screen"
+          end if
+        end repeat
       end repeat
-      if found then exit repeat
       delay 0.5
     end repeat
   end tell
+  return "NOT FOUND"
 end place
 OSA
+  RES=$(osascript "$AS" "$W_RECT" "$A_RECT" 2>&1) || RES="$RES — could not move them: allow Terminal in Privacy › Accessibility (and Automation › System Events), then run again"
+  echo "  → windows: $RES"
 fi
 echo "Unseen Chorus running at $URL"
 echo "First run: allow Google Chrome to use the camera, and allow Terminal to control Chrome / System Events (Accessibility). Then run again."
