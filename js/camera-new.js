@@ -71,7 +71,7 @@ const CONFIG = {
   grade: q.get('grade') !== '0',   // a slight contrast and saturation lift over the whole screen (GPU, CSS filter); ?grade=0 turns it off   // size of the hands' clear zones (photos: V signs, hearts, a phone); ?hands=0 turns them off
   field: q.get('field') !== '0',           // 7 Dec: the field of qi on the empty idle screen (js/qi-field.js); ?field=0 turns it off
   avatarFx: q.get('avatarfx') !== '0',     // 7 Dec: after the photo the visitor becomes a figure of dots (js/camera-avatar.js); ?avatarfx=0 = the hopping Auravatar as before
-  avatarMode: q.get('avatar') === 'dots' ? 'dots' : 'thermal',   // (7 Dec 21:09) the Auravatar as a heat-gradient aura in the idle screen's colours; ?avatar=dots = the fine dots
+  avatarMode: ['dots', 'fill'].includes(q.get('avatar')) ? q.get('avatar') : 'thermal',   // (7 Dec 21:09) the Auravatar as a heat-gradient aura in the idle screen's colours; ?avatar=dots = the fine dots
   avatarFace: q.get('avatarface') === '1', // (15:06, Hayeon: it read as a circle stuck on the face) off: the head is dots like the rest of the body; ?avatarface=1 = the element face on the head
   avatarGhost: clamp(q.has('ghost') ? +q.get('ghost') : .06, 0, 1),   // how much of the camera picture stays under the Auravatar
   feather: clamp(+(q.get('feather') || 4), 0, 12),   // px at quarter resolution (×4 on screen): how softly the aura fades into hair, hats and edges (Hayeon, 9 Nov)
@@ -1315,9 +1315,10 @@ if (avCv && !avFx) avCv.style.display = 'none';
 // the body: a second quiet-screen renderer (the visitor's own family of colours in its orbs) is drawn through the figure's silhouette, which
 // the thermal pass gives as alpha (holes for the QR and a veil under the words included). The thermal canvas itself is not shown.
 let figIdle = null, figDom = null, figG = null;
-if (avFx && CONFIG.avatarMode !== 'dots'){ try { const c = document.createElement('canvas'); figIdle = createAuraIdle(c, { keep: true, maxSide: 1280, seed: 11 }); figIdle.cv = c;
+if (avFx && CONFIG.avatarMode === 'fill'){ try { const c = document.createElement('canvas'); figIdle = createAuraIdle(c, { keep: true, maxSide: 1280, seed: 11 }); figIdle.cv = c;
   figDom = document.createElement('canvas'); figDom.id = 'avfig'; figDom.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;display:block'; avCv.after(figDom); figG = figDom.getContext('2d');
   avCv.style.opacity = '0'; } catch (e){ console.warn('[auravatar idle]', e); figIdle = null; } }
+if (avCv && CONFIG.avatarMode === 'thermal') avCv.style.opacity = '0';   /* (8 Dec 10:15) orbs only: the thermal silhouette is not shown (?avatar=fill / dots for the older looks) */
 function figCompose(list, dt){ if (!figIdle) return; const on = list.length > 0 && avK > .001;
   if (!on){ if (figDom.width) { figDom.width = 0; } return; }
   const w = Math.max(2, avCv.width >> 1), h = Math.max(2, avCv.height >> 1); if (figDom.width !== w || figDom.height !== h){ figDom.width = w; figDom.height = h; }
@@ -1370,9 +1371,27 @@ function avGround(list, ts){ const r = list[0] && list[0].r, own = r ? Math.max(
     const q = avBgG.createRadialGradient(x, y, 0, x, y, R); const sa = c[1] * .45, li = clamp(c[2] - 2, 48, 60);   /* (Hayeon, 8 Dec 09:44: "background보다 인간 아우라가 더 밝고 진했으면") the ground muted and mid-toned */ q.addColorStop(0, hsl(c[0], sa, li, .95)); q.addColorStop(.55, hsl(c[0], sa, li - 4, .6)); q.addColorStop(1, hsl(c[0], sa, li - 4, 0));   /* a step softer than the figure, never white */
     avBgG.fillStyle = q; avBgG.fillRect(0, 0, w, h); });
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(avBgCv, 0, 0, W, H); }
+// (Hayeon, 8 Dec 10:15–10:16: "감지된 사람 라인을 딸 필요도 없어 · 그 사람 있는 곳에 아우라 동그라미를 찍는 거야 · 하늘색 부분은 불필요 ·
+// 동그라미들이 사람 궤적 따라서 + 팔까지") the Auravatar is the quiet screen's ringed orbs placed on the person: head, shoulders, elbows,
+// hands, the trunk, the hips and the legs down to the floor, in the visitor's own family of colours. Each orb leaves a short fading trail as
+// the person moves. No silhouette, no fill between the orbs.
+const AV_TRAIL = new Map();
+function avOrbs(list, ts){ const now = performance.now();
+  for (const a of list){ const P0 = a.x, r = a.r; if (!P0 || !r) continue; const R = P0.face ? Math.max(P0.face.rx, P0.face.ry) : (P0.bw || 220 * u) * .3;
+    const pts = bodyPoints(P0, R); if (P0.face) pts.unshift([P0.face.x, P0.face.y - P0.face.ry * .1, R * 1.5]);
+    const I = s => Math.max(0, STEM_ORDER.indexOf(s)), own = I(r.stem), e = own >> 1, mo = ((e + 4) % 5) * 2, ch = ((e + 1) % 5) * 2, fam = [own, mo, own ^ 1, ch, own, mo + 1, own ^ 1, ch + 1];
+    const k = a.k * avK * ease(clamp(((a.grow ?? 1) - .05) / .5));
+    let T = AV_TRAIL.get(P0.id); if (!T){ T = []; AV_TRAIL.set(P0.id, T); }
+    if (!T.length || now - T[T.length - 1].t > 90){ T.push({ t: now, pts: pts.map(q => [q[0], q[1], q[2]]) }); while (T.length > 9) T.shift(); }
+    T.forEach((F, j) => { const age = (now - F.t) / 1000, ka = k * Math.max(0, .32 - age * .38); if (ka <= .01 || j === T.length - 1) return;
+      F.pts.forEach(([x, y, s], i) => { const c = fam[i % 8], sp = orbSprite(IDLE_HSL.core[c], IDLE_HSL.body[c], IDLE_HSL.body[fam[(i + 3) % 8]]); orbDraw(sp, x, y, s * .8, ka); }); });
+    pts.forEach(([x, y, s], i) => { const c = fam[i % 8], ring = fam[(i + 3) % 8], ph = i * 1.7 + P0.id, dx = Math.sin(ts * .6 + ph) * s * .12, dy = Math.cos(ts * .5 + ph) * s * .1, br = 1 + .06 * Math.sin(ts * 1.3 + ph);
+      orbDraw(orbSprite(IDLE_HSL.core[c], IDLE_HSL.body[c], IDLE_HSL.body[ring]), x + dx, y + dy, s * 1.15 * br, .95 * k);
+      if (i % 3 === 1){ const c2 = fam[(i + 5) % 8], an = ts * .7 + ph; orbDraw(orbSprite(IDLE_HSL.core[c2], IDLE_HSL.body[c2], IDLE_HSL.body[c]), x + Math.cos(an) * s * .9, y + Math.sin(an) * s * .7, s * .38, .95 * k); } }); } }
 function avCover(list, ts){   // on the camera canvas, before the words: the picture fades to paper, and each head becomes its element face
   if (avK <= .001) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
   g.globalAlpha = avK * (1 - CONFIG.avatarGhost); avGround(list, ts); g.globalAlpha = 1;
+  if (CONFIG.avatarMode === 'thermal') avOrbs(list, ts);
   if (CONFIG.avatarFace) for (const a of list){ const f = a.x.face; if (!f) continue; const k = a.k * ease(clamp((a.grow - .25) / .5)), R = Math.max(f.rx, f.ry);
     const pg = g.createRadialGradient(f.x, f.y, R * .6, f.x, f.y, R * 1.08); pg.addColorStop(0, 'rgba(246,244,239,1)'); pg.addColorStop(1, 'rgba(246,244,239,0)');
     g.globalAlpha = a.k; g.fillStyle = pg; g.fillRect(f.x - R * 1.1, f.y - R * 1.1, R * 2.2, R * 2.2); g.globalAlpha = 1;   // the ghost of the real face is covered, not lit
