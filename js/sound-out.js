@@ -9,9 +9,8 @@
   let found = null;
   const pick = async () => {
     let outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
-    if (outs.every(d => !d.label)){   // names are only shown once the page may use a microphone (the kiosk accepts on its own)
-      try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (_) {}
-      outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput'); }
+    /* names show once this address may use the camera (granted on the Aurascope). No microphone request: that would put a prompt on
+       the wall, and the Chrome flag that skips prompts shows an "unsupported command-line flag" bar (8 Dec 15:53) */
     const d = outs.find(o => o.deviceId !== 'default' && o.deviceId !== 'communications' && o.label.toLowerCase().includes(want));
     if (d){ st.id = d.deviceId; st.label = d.label; st.note = 'sound → ' + d.label; }
     else st.note = 'no output named "' + want + '" — using the Mac output (have: ' + outs.map(o => o.label).filter(Boolean).join(' · ') + ')';

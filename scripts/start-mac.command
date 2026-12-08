@@ -88,7 +88,7 @@ caffeinate -dimsu &                          # no display sleep during the show
 # macOS, so Chrome itself never asked for the camera. `open -na` starts it as its own app: macOS asks once "Google Chrome would like to access
 # the camera" — allow it — and Chrome then appears in Privacy › Camera. The page's own camera prompt is answered once in this profile and
 # remembered (the auto-yes flag showed a warning bar on the screen: Hayeon, 7 Dec 21:48).
-FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream
+FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required
        --no-first-run --no-default-browser-check --hide-crash-restore-bubble --noerrdialogs
        --disable-features=Translate --overscroll-history-navigation=0)
 APP="${CHROME%/Contents/MacOS/Google Chrome}"
