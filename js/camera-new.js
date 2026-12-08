@@ -1619,6 +1619,7 @@ function hud(){
     `CLOSER · aura (Version NEW)   fps ${fps} · work ${workMs.toFixed(1)} ms a frame · lod ${R.q} · behind ${R.bs}×`,
     `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms · ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}${noCamera ? ' · NO CAMERA' : ''}`,
     `found       ${s.found ?? '—'} this frame · ${vision.people.filter(p => p.present).length} present · ${vision.C.poseMode}${vision.C.tiles ? ' + tiles' : ''} · ${s.pose || 'lite'} · tiles ${(vision.tiles || []).map(t => Math.round(t.w) + '×' + Math.round(t.h)).join(' + ') || '—'}`,
+    `sound       ${(window.__soundOut && window.__soundOut.note) || "-"}`,
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''} · screen ${W}×${H} · u ${u.toFixed(2)}`,
     `flow        ${flow.state} ${flow.t.toFixed(1)}s · session ${flow.session.map(e => '#' + e.id + (e.done ? (e.chart ? ' ' + e.chart.pillars.day.join('') : ' ' + (e.stem || '?')) : ' …') + (e.sent ? ' sent' : '')).join(', ') || '—'}`,
     `pair        ${pairState.on ? 'connected' : pairState.k > 0 ? 'trace' : '—'}${pairState.ev ? ' · ' + pairState.ev.outer.type + (pairState.ev.inner ? ' / ' + pairState.ev.inner.type : '') : ''} · k ${pairState.k.toFixed(2)}`,

@@ -48,8 +48,9 @@ EXTRA=${EXTRA:-&cam=C615&rotate=${CAM_ROTATE:-90}}   # the exhibition webcam (Lo
 enc(){ python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1" 2>/dev/null; }
 # the sound: AURA_SOUND / WORLD_SOUND by hand (part of the TV's name, as in Sound settings), else the screen's own name; SOUND=0 = the Mac's output
 WS="${WORLD_SOUND:-${W_NAME%% (*}}"; AS="${AURA_SOUND:-${A_NAME%% (*}}"
-# (Hayeon, 8 Dec 17:56) a "Multi-Output Device" made in Audio MIDI Setup (both TVs ticked): both screens' sound goes to it, so both TVs play
-if [ -z "$WORLD_SOUND$AURA_SOUND" ] && system_profiler SPAudioDataType 2>/dev/null | grep -q "Multi-Output Device"; then WS="Multi-Output"; AS="Multi-Output"; MULTI=1; fi
+# (Hayeon, 8 Dec 17:56) a "Multi-Output Device" made in Audio MIDI Setup (both TVs ticked) can carry both screens' sound to both TVs —
+# only when asked (SOUND_BOTH=1): by default each screen keeps its own TV — the world's music on the big one, the visit's on the small one (18:02)
+if [ "$SOUND_BOTH" = 1 ] && [ -z "$WORLD_SOUND$AURA_SOUND" ]; then WS="Multi-Output"; AS="Multi-Output"; MULTI=1; fi
 [ "$SOUND" = "0" ] && WS="" && AS=""
 [[ "$WS" == *"Built-in"* ]] && WS=""; [[ "$AS" == *"Built-in"* ]] && AS=""
 [ "$WS" = "$AS" ] && [ -z "$WORLD_SOUND$AURA_SOUND$MULTI" ] && WS="" && AS=""   # two TVs with the same name: can't tell them apart, use the Mac's output
