@@ -20,7 +20,13 @@
     st.note = outs.every(o => !o.label) ? 'waiting for the output names (camera permission) — Mac output for now'
       : 'no output named "' + want + '" — Mac output (have: ' + outs.map(o => o.label).filter(Boolean).join(' · ') + ')';
     return false; };
-  const keepLooking = () => { if (timer) return; timer = setInterval(async () => { if (await pick().catch(() => false) || tries > 30){ clearInterval(timer); timer = null; } }, 2000); };
+  /* (8 Dec 18:08: still the big TV) Chrome shows sound-output names, and lets a page choose its output, only once the address may use
+     the microphone. The Aurascope asks for it once (Allow on its screen, kept by the profile); the microphone is closed straight away.
+     The world, at the same address, then sees the names too. */
+  let asked = false;
+  const askMic = async () => { if (asked || !/aura\.html/.test(location.pathname)) return; asked = true;
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); } catch (e){ st.note = 'microphone not allowed — the TVs cannot be chosen (' + (e && e.name) + ')'; } };
+  const keepLooking = () => { if (timer) return; timer = setInterval(async () => { if (await pick().catch(() => false)){ clearInterval(timer); timer = null; } else if (tries > 3) askMic(); }, tries > 30 ? 5000 : 2000); };
   pick().then(ok => { if (!ok) keepLooking(); }).catch(keepLooking);
   navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => { tries = 0; pick().then(ok => { if (!ok) keepLooking(); }).catch(() => {}); });   // a TV switched on again
   const AC = window.AudioContext;
