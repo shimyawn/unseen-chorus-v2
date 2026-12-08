@@ -6,18 +6,19 @@
 # Run once:  bash scripts/make-desktop-shortcuts.command   (again after moving the folder)
 cd "$(dirname "$0")/.." || exit 1
 ROOT="$(pwd)"; D="$HOME/Desktop"
-cat > "$D/氣色 START.command" <<SH
+cat > "$D/.qi-start.tmp" <<SH
 #!/bin/bash
 cd '$ROOT' || { echo "The piece's folder is not at $ROOT any more."; read -r; exit 1; }
 pkill -f "user-data-dir=\$HOME/.unseen-chorus-profile" 2>/dev/null; sleep 2
 GIT_TERMINAL_PROMPT=0 git pull --ff-only -q https://github.com/shimyawn/unseen-chorus-v2.git version-new 2>/dev/null && echo "Up to date." || echo "No update (offline, or a local change) — starting as it is."
 bash scripts/start-mac.command
 SH
-cat > "$D/氣色 STOP.command" <<SH
+cat > "$D/.qi-stop.tmp" <<SH
 #!/bin/bash
 pkill -f "user-data-dir=\$HOME/.unseen-chorus-profile" 2>/dev/null
 pkill -f "while true; do python3 scripts/serve.py" 2>/dev/null; pkill -f "scripts/serve.py" 2>/dev/null; pkill caffeinate 2>/dev/null
 echo "氣色 stopped."
 SH
-chmod +x "$D/氣色 START.command" "$D/氣色 STOP.command"
+# a new file, moved into place: a START that is running right now keeps reading its old copy (8 Dec 16:38: rewriting it in place broke line 6)
+chmod +x "$D/.qi-start.tmp" "$D/.qi-stop.tmp" && mv -f "$D/.qi-start.tmp" "$D/氣色 START.command" && mv -f "$D/.qi-stop.tmp" "$D/氣色 STOP.command"
 [ "$1" = "-q" ] || echo "On the Desktop: 氣色 START and 氣色 STOP. Double-click to use (first time: right-click › Open)."
