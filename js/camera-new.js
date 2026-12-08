@@ -1035,7 +1035,7 @@ function fiveBar(chart, stem, x, y, w, a, grow = 1){   // the bar grows in (grow
   g.globalAlpha = 1; }
 const pillarsOf = c => c ? [c.pillars.year, c.pillars.month, c.pillars.day].map(p => p.join('')).join('  ·  ') : '';
 // the wide paper band the reading sits on: the camera stays visible above, and through it
-function readBand(y0, a, up = 220){ const q = g.createLinearGradient(0, y0 - up * u, 0, H); q.addColorStop(0, 'rgba(246,244,239,0)'); q.addColorStop(.25, `rgba(246,244,239,${.72 * a})`); q.addColorStop(1, `rgba(246,244,239,${.9 * a})`);
+function readBand(y0, a, up = 220){ const q = g.createLinearGradient(0, y0 - up * u, 0, H); q.addColorStop(0, 'rgba(246,244,239,0)'); q.addColorStop(.25, `rgba(246,244,239,${.42 * a})`); q.addColorStop(1, `rgba(246,244,239,${.6 * a})`);   /* (8 Dec 14:13) less milky */
   g.save(); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(0, y0 - up * u, W, H - y0 + up * u); g.restore(); }
 
 // ───────── 20 Nov (Hayeon): choose · reading · photo · the big reading ─────────

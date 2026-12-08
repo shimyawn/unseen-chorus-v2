@@ -321,8 +321,8 @@ export class CameraAura {
   }
 
   // ───────── words helpers: on the picture, large, no boxes; a paper fade at the bottom carries them ─────────
-  paper(g, u){ const W = this.W, H = this.H, y0 = H - 460 * u; let q = g.createLinearGradient(0, y0, 0, H); q.addColorStop(0, 'rgba(246,244,239,0)'); q.addColorStop(.4, 'rgba(246,244,239,.6)'); q.addColorStop(1, 'rgba(246,244,239,.88)'); g.fillStyle = q; g.fillRect(0, y0, W, H - y0);
-    q = g.createLinearGradient(0, 0, 0, 170 * u); q.addColorStop(0, 'rgba(246,244,239,.55)'); q.addColorStop(1, 'rgba(246,244,239,0)'); g.fillStyle = q; g.fillRect(0, 0, W, 170 * u); }
+  paper(g, u){ const W = this.W, H = this.H, y0 = H - 460 * u; let q = g.createLinearGradient(0, y0, 0, H); q.addColorStop(0, 'rgba(246,244,239,0)'); q.addColorStop(.4, 'rgba(246,244,239,.26)'); q.addColorStop(1, 'rgba(246,244,239,.46)');   /* (Hayeon, 8 Dec 14:13: "희끄무레한 느낌이 카메라 화면에서 최대한 없게") a thin carrier only; the words keep their own soft halo */ g.fillStyle = q; g.fillRect(0, y0, W, H - y0);
+    q = g.createLinearGradient(0, 0, 0, 170 * u); q.addColorStop(0, 'rgba(246,244,239,.22)'); q.addColorStop(1, 'rgba(246,244,239,0)'); g.fillStyle = q; g.fillRect(0, 0, W, 170 * u); }
   grain(g){ if (!this.grainPat){ const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), d = x.createImageData(256, 256);
       for (let i = 0; i < d.data.length; i += 4){ const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 14; } x.putImageData(d, 0, 0); this.grainPat = g.createPattern(c, 'repeat'); }
     g.fillStyle = this.grainPat; g.fillRect(0, 0, this.W, this.H); }
