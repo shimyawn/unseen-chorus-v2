@@ -665,7 +665,8 @@ function drawWords(t, people){
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
     const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 2 ? 'two at a time: show your QRs one after the other' : n > 1 ? 'two of you: show your QRs one after the other' : 'hold still a moment…'), .85];
     mono(g, hint[0], x + 4 * u, Y(1470), 22 * u, .6 * hint[1]);   // above the start cue (QA 2 Dec)
-    startCue(t, 1); drawDwell(1); }
+    birthdayHead(t, fadeIn(1)); startCue(t, 1); drawDwell(1); }
+  if (st === 'loop') birthdayHead(t, fadeIn(.8));
   if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stay a while.'], ['2', 'Stand comfortably,', 'just as you are.'], ['3', 'Then step into the world', '— your aura goes first.']], L = flow.C.loop;
     const bi = Math.min(2, Math.floor(e / (L / 3))), be = e - bi * L / 3, a = ease(be / .6) * (1 - ease((be - L / 3 + .6) / .6)), [n, l1, l2] = beats[bi];
     mono(g, n + ' / 3', x + 4 * u, Y(1540), 22 * u, .6 * a); fitVoice(l1, x, Y(1640), 96 * u, a, 'left', W - x - 250 * u); fitVoice(l2, x, Y(1740), 96 * u, a * .9, 'left', W - x - 250 * u); }   /* (QA 8 Dec) never under the corner QR */
@@ -775,6 +776,9 @@ function captions(P, r, t, a0){
     if (to){ g.shadowBlur = 0; g.strokeStyle = `rgba(20,24,36,${.35 * kk})`; g.lineWidth = Math.max(1, 1.4 * u); g.beginPath(); g.moveTo(tx + (align === 'left' ? -10 : 10) * u, ty - 14 * u); g.lineTo(to[0], to[1]); g.stroke(); dot(g, [40, 20, 20], to[0], to[1], 5 * u, .5 * kk, .6); g.shadowBlur = 16 * u; }
     mono(g, lab, tx, ty - 44 * u, 18 * u, .6 * kk, align); voice(g, txt, tx, ty, 46 * u, kk, align); }
   g.restore(); }
+// (Hayeon, 8 Dec 17:52: "대기화면에서 뭘 해야 하는지 불분명 — '생년월일을 입력하면 당신의 아우라를 보여드립니다' 크게") the one thing to do, large,
+// whenever the camera shows (the idle screen and its loop); the colour screen keeps no words
+function birthdayHead(t, a){ const x = X(), mw = W - 2 * x; fitVoice('Enter your birthday —', x, Y(1300), 92 * u, a, 'left', mw); fitVoice('we’ll show you your aura.', x, Y(1392), 92 * u, a, 'left', mw); }
 // 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
 function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1560), x = X();   // QA: everything ends ≥ 80 px above the bottom edge
   g.save(); g.globalAlpha = a * br; g.fillStyle = INK; g.font = `500 ${54 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${6 * u}px`;
@@ -783,7 +787,8 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   // the two seats (FLOW §4): one QR = my aura · two QRs = our chemistry
   // (21:44, Hayeon: the first line was cut at the right edge) one seat a line
   /* (Hayeon, 8 Dec 17:47) only what the flow needs: hold it close · or no QR. A QR alone now starts the visit, so no "lower your phone" */
-  const sy = y + 150 * u; mono(g, 'hold it about 30 cm from the camera', x + 4 * u, sy, 20 * u, .7 * a);   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
+  const sy = y + 150 * u; mono(g, 'hold it about 30 cm from the camera', x + 4 * u, sy, 20 * u, .7 * a);
+  mono(g, 'on your own, or two together — one QR after the other', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);   /* (Hayeon, 8 Dec 17:54) said here, before anyone starts — not after a QR */   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
   void nobodyAt; if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
     mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 142 * u, 18 * u, .8 * a); }
   else { mono(g, 'No QR yet? Scan the code at the bottom right.', x + 4 * u, sy + 108 * u, 22 * u, .9 * a);
@@ -999,9 +1004,36 @@ function idleQRCanvas(){ if (idleQR) return idleQR; const c = document.createEle
 function drawIdleQR(){ const c = idleQRCanvas(); if (!c || window.__idleOn) return;   /* (QA 8 Dec) the quiet screen shows its own QR: never two */ const S = IDLE_QR_PX * u, x = W - 60 * u - S, y = H - 60 * u - S;
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .9; g.drawImage(c, x, y, S, S); g.restore();
   mono(g, 'your birthday → your aura', x + S, y - 14 * u, 16 * u, .55, 'right'); }
+/* (Hayeon, 8 Dec 17:52: "두 사람이 같이 화면 앞에 섰을 때 서로 가까이 갈수록 뭔가 연결되는 느낌 — 서로의 아우라 공이 섞이면서 막 교환되는 효과")
+   the exchange: between every two people, balls of light leave each one's heart in their own colour, arc across and land in the
+   other, taking on the colour they arrive in. Far apart: a few, slow. The closer they stand, the more and the faster; very close, a
+   shared cloud turns between them in both colours mixed. Never across a face. Waiting in front of the screen and during a visit. */
+const exK = new Map();
+function exColour(p){ const r = p.r; if (r && r.stem && ST[r.stem]) return ST[r.stem][0]; return [idleHue(p.id), 88, 62]; }
+function drawExchange(P, ts, dt){ const live = P.filter(p => p.heart && (p.out ?? 1) > .05); if (live.length < 2){ exK.clear(); return; }
+  const faces = live.map(p => p.face).filter(Boolean), off = (x, y) => { let nf = 1; for (const f of faces){ const dx = (x - f.x) / (f.rx * 1.9), dy = (y - f.y) / (f.ry * 1.9); nf = Math.min(nf, clamp((Math.hypot(dx, dy) - .7) / .3)); } return nf; };
+  const mix = (a, b, t) => { const q = Math.round(clamp(t) * 6) / 6, dh = ((b[0] - a[0] + 540) % 360) - 180; return [Math.round((a[0] + dh * q + 360) % 360), Math.round(lerp(a[1], b[1], q)), Math.round(lerp(a[2], b[2], q))]; };
+  const seen = new Set();
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++){ const A = live[i], B = live[j], key = A.id + ':' + B.id; seen.add(key);
+    const c = closeness(A, B), want = clamp((3.4 - c) / 2.2), k = exK.get(key) ?? 0, kk = k + (want - k) * Math.min(1, dt * 1.6); exK.set(key, kk); if (kk < .02) continue;
+    const pa = A.heart, pb = B.heart, ca = exColour(A), cb = exColour(B), dx = pb[0] - pa[0], dy = pb[1] - pa[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const N = Math.round(6 + 30 * kk), sp = .16 + .5 * kk, bow = L * (.32 - .12 * kk);
+    g.save();   /* source-over: on the light paper of the room, 'screen' washed them out */
+    for (let n = 0; n < N; n++){ const from = n % 2, ph = (ts * sp * (.8 + .4 * ((n * 7) % 5) / 4) + n / N) % 1, v = ease(ph), side = (n % 4 < 2 ? 1 : -1) * (.6 + .4 * ((n * 3) % 4) / 3);
+      const s0 = from ? pb : pa, s1 = from ? pa : pb, bx = (s0[0] + s1[0]) / 2 + nx * bow * side, by = (s0[1] + s1[1]) / 2 + ny * bow * side - 40 * u * kk;
+      const x = (1 - v) * (1 - v) * s0[0] + 2 * (1 - v) * v * bx + v * v * s1[0], y = (1 - v) * (1 - v) * s0[1] + 2 * (1 - v) * v * by + v * v * s1[1];
+      const col = from ? mix(cb, ca, v) : mix(ca, cb, v), r = (13 + 20 * kk) * u * (.7 + .3 * Math.sin(ph * Math.PI)), al = Math.min(1, .45 + .6 * kk) * Math.pow(Math.sin(ph * Math.PI), .6) * off(x, y);
+      dot(g, col, x, y, r * 2.2, al * .45, .05); dot(g, col, x, y, r, al, .3); dot(g, lt(col, 18), x, y, r * .35, al, .5); }
+    if (kk > .55){ const m = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2 - 30 * u], kc = ease((kk - .55) / .45), mc = mix(ca, cb, .5);   // very close: one cloud, both colours
+      dot(g, mc, m[0], m[1], L * .55 * kc + 60 * u, .32 * kc * off(m[0], m[1]), .04);
+      for (let n = 0; n < 14; n++){ const an = ts * (.7 + (n % 3) * .25) * (n % 2 ? 1 : -1) + n * TAU / 14, rr = (L * .28 + 30 * u) * (.5 + .5 * ((n * 5) % 7) / 6), x = m[0] + Math.cos(an) * rr, y = m[1] + Math.sin(an) * rr * .6;
+        dot(g, n % 2 ? ca : cb, x, y, (10 + 8 * ((n * 3) % 4) / 3) * u, .8 * kc * off(x, y), .25); } }
+    g.restore(); }
+  for (const key of [...exK.keys()]) if (!seen.has(key)) exK.delete(key); }
 function drawIdle(P, ts, dt){
   drawIdleQR();
-  if (!CONFIG.still){ drawFaceAuras(P, ts); drawChemistry(P, ts); return; }
+  if (!CONFIG.still){ drawFaceAuras(P, ts); drawExchange(P, ts, dt); drawChemistry(P, ts); return; }
+  drawExchange(P, ts, dt);
   const live = P.filter(p => p.shimmer > 0 && p.crown), faces = live.map(p => p.face).filter(Boolean), orb = new Map();
   for (const p of live){ const [x, y] = orbAt(p, ts); orb.set(p.id, [x, y - 30 * u]); }
   // close pairs: a line between their orbs that blends their colours; the orbs lean toward each other
@@ -1091,16 +1123,14 @@ function drawReading(t, e){
   if (flow.passMode){ const still = ss.length && ss.every(r => r.byStill), nm = ss.map(r => displayName(r)).join(' & ');
     voice(g, ss.length > 1 ? `Got you both${still ? '' : ', ' + nm}.` : still ? 'There you are.' : `Hello, ${r0 ? displayName(r0) : ''}.`, x, y + 20 * u, 64 * u, ease(e / .4)); y += 70 * u;
     if (ss.length < 2){ const win = flow.session[0] && flow.session[0].still ? flow.C.look : flow.C.passRead, left = clamp(1 - e / win), k = ease((e - .6) / .5) * (left > 0 ? 1 : 0);   // FLOW §1: the second seat, with a ring that shrinks
-      voice(g, flow.session[0] && flow.session[0].still ? 'With a friend? They can stand still beside you.' : 'Came with someone? Show their QR now.', x, y + 26 * u, 44 * u, k); const rx = W - 130 * u, ry = y + 8 * u, rr = 34 * u;
-      g.save(); g.globalAlpha = k; g.strokeStyle = 'rgba(20,24,36,.18)'; g.lineWidth = Math.max(2, 4 * u); g.beginPath(); g.arc(rx, ry, rr, 0, TAU); g.stroke();
-      g.strokeStyle = 'rgba(20,24,36,.75)'; g.lineCap = 'round'; g.beginPath(); g.arc(rx, ry, rr, -Math.PI / 2, -Math.PI / 2 + TAU * left); g.stroke(); g.restore();
-      mono(g, '②', rx, ry + 8 * u, 24 * u, .8 * k, 'center'); y += 60 * u; }
+      /* (Hayeon, 8 Dec 17:54: "내 거 찍었는데 2명도 할 수 있다고 하니까 엥 뭔가 잘못됐나") after a QR: just hello and the reading. A friend's QR
+         is still taken in these seconds, silently; that two can come is said on the waiting screen */ void win; void left; void k; }
     y += 40 * u;
     if (still) return; }   /* (Hayeon, 7 Dec 21:09/21:32) no birthday: no measuring, no steps — just 'There you are.' and then the aura */
   const anyBorn = ss.some(r => r.chart);
   const steps = [[anyBorn ? 'Reading the day you were born' : 'Reading the colours you wear', r => r.chart ? pillarsOf(r.chart) : `${r.stem}${ELHZ[EL(r.stem)]} · from your clothes`],
     ...(anyBorn ? [['Finding the season you were born into', r => r.chart ? SAJU.TERMS_PLAIN[r.chart.term.i] : null]] : []),
-    ['Balancing your five elements: Wood · Fire · Earth · Metal · Water', null],   /* hanja only as stem + element */
+    ['Balancing your five elements', null],   /* (8 Dec 17:56) the bar below names them; the long line ran under the tick */   /* hanja only as stem + element */
     ['Painting your aura — for you alone', r => ss.length > 1 ? null : `${r.stem}${ELHZ[EL(r.stem)]}  ·  ${SPIRIT[r.stem]}`]];
   if (!flow.passMode) y = Y(1250);
   steps.forEach(([label, val], i) => { const at = i * (flow.passMode ? .7 : L / 4.6), k = ease((e - at) / .35), done = e > at + (flow.passMode ? .6 : .9); if (k <= 0) return;
@@ -1553,7 +1583,7 @@ function step(now, t, dt){
   if (!(st === 'idle' || st === 'loop' || st === 'choose')) idleFx.parts.length = 0;
   if (flow.state === 'meet' && !LIGHT) meetWash(P, ts);   // the meeting floods the background with both colours (13:55)
   if (st === 'reading' && flow.passMode) drawRoll(P, ts);
-  if (flow.session.length > 1 && revealK() > 0) drawOrbs(P, ts);
+  if (flow.session.length > 1 && revealK() > 0){ drawOrbs(P, ts); if (!avFull) drawExchange(P, ts, dt); }
   else if (st === 'idle' || st === 'loop' || st === 'choose'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // (20 Nov) a big orb in each person's own colour, particles, and a line that mixes when two stand close
     drawIdle(P, ts, dt); }
   else if (revealK() === 0 && flow.session.length && !flow.passMode){   /* (Hayeon, 8 Dec 08:53: "얼굴에 흰점") the pale seat orb above the head is gone from the QR / stand-still path */ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0); seatOrbs(P, ts); }
