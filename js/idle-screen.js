@@ -33,6 +33,7 @@ precision highp float; out vec4 o;
 uniform vec2 uR; uniform float uT, uGrain, uDis;
 uniform vec4 uO[${N}]; uniform vec3 uA[${N}], uB[${N}], uC[${N}];
 float h(vec2 q){ return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+float hg(vec2 p){ uvec2 q = uvec2(ivec2(mod(p, 65536.0))); q = q * uvec2(1664525u, 1013904223u) + uvec2(1013904223u, 1664525u); q.x += q.y * 1664525u; q.y += q.x * 1013904223u; q ^= q >> 16u; q.x += q.y * 1664525u; q.y += q.x * 1013904223u; q ^= q >> 16u; return float(q.x ^ q.y) * (1.0 / 4294967295.0); }   /* (8 Dec 14:07, Hayeon: diagonal lines on the TV) an integer hash: fract(sin(…)) at pixel-sized inputs drew diagonal stripes on the Mac's GPU */
 void main(){
   vec2 uv = gl_FragCoord.xy / uR.y; uv.y = 1.0 - uv.y;
   vec3 f = vec3(0.0); float sw = 0.0;   /* the ground: the light of the seven wide auras, each leading where it is nearest */
@@ -48,7 +49,7 @@ void main(){
     col = mix(col, vec3(1.0, 0.97, 0.88), exp(-t * t / 0.004) * 0.85);   /* the glowing heart, as on the poster */
     float a = uO[i].w * (1.0 - smoothstep(0.8, 1.0, t)) * mix(1.0, 0.6, smoothstep(0.5, 0.9, t));   /* rims translucent: what is behind shows through */
     a *= dk; c = col * a + c * (1.0 - a); A = a + A * (1.0 - a); }
-  vec2 g = floor(gl_FragCoord.xy / uGrain); float n = h(g + floor(uT * 14.0) * 0.371) - 0.5;
+  vec2 g = floor(gl_FragCoord.xy / uGrain); float n = hg(g + vec2(floor(uT * 14.0) * 37.0, floor(uT * 14.0) * 91.0)) - 0.5;
   c += n * 0.1 * A; o = vec4(clamp(c, 0.0, A), A); }`;
 
 export function createAuraIdle(canvas, opt = {}) {

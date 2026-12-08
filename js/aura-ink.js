@@ -88,6 +88,7 @@ vec3 lab2rgb(vec3 L){ float l = L.x + 0.3963377774 * L.y + 0.2158037573 * L.z, m
 vec3 rgb2lab(vec3 c){ float l = 0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b, m = 0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b, s = 0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b;
   l = pow(l, 1.0 / 3.0); m = pow(m, 1.0 / 3.0); s = pow(s, 1.0 / 3.0); return vec3(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s); }
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float hg(vec2 p){ uvec2 q = uvec2(ivec2(mod(p, 65536.0))); q = q * uvec2(1664525u, 1013904223u) + uvec2(1013904223u, 1664525u); q.x += q.y * 1664525u; q.y += q.x * 1013904223u; q ^= q >> 16u; q.x += q.y * 1664525u; q.y += q.x * 1013904223u; q ^= q >> 16u; return float(q.x ^ q.y) * (1.0 / 4294967295.0); }   /* (8 Dec 14:07, Hayeon: diagonal lines on the TV) an integer hash: fract(sin(…)) at pixel-sized inputs drew diagonal stripes on the Mac's GPU */
 // ten inks → one colour: the stronger ink leads (power g), pigments mix in OKLab with their chroma kept (red and blue → a clear violet)
 vec3 inkColour(vec4 a0, vec4 a1, vec4 a2, float g, out float tot){
   float w[10]; w[0] = a0.x; w[1] = a0.y; w[2] = a0.z; w[3] = a0.w; w[4] = a1.x; w[5] = a1.y; w[6] = a1.z; w[7] = a1.w; w[8] = a2.x; w[9] = a2.y;
@@ -117,7 +118,7 @@ void main(){
     // a soft aura gradient, as in the poster and her board: the heart's colour melting into the ring's, a faint warm light at the centre
     vec3 orb = mix(A, B, smoothstep(0.15, 0.95, r)); orb = mix(orb, mix(A, vec3(1.0, 0.96, 0.88), 0.35), exp(-r * r / 0.02) * 0.8);
     float al = S.w * exp(-pow(r / 0.95, 2.6)) * 0.88; c = mix(c, orb, al); }
-  vec2 g = floor(gl_FragCoord.xy / uGrain); c += (h(g + floor(uT * 10.0) * 0.37) - 0.5) * 0.05;   // very fine grain, alive
+  vec2 g = floor(gl_FragCoord.xy / uGrain); c += (hg(g + vec2(floor(uT * 10.0) * 37.0, floor(uT * 10.0) * 91.0)) - 0.5) * 0.05;   // very fine grain, alive
   o = vec4(mix(uPaper, c, uLevel), 1.0); }`;
 
 // the far light: shrink the ink (4 × 4 linear taps over each small pixel's footprint), then blur it (a 3 × 3 at 1.5 px), twice

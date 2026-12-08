@@ -96,8 +96,9 @@ precision highp float; uniform vec4 uPaper; out vec4 o; void main(){ o = uPaper;
 const SHOW_FS = `#version 300 es
 precision highp float; in vec2 vUv; uniform sampler2D uTex; uniform vec3 uPaper; uniform float uLevel, uT, uGrain, uGrainK; out vec4 o;
 float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float hg(vec2 p){ uvec2 q = uvec2(ivec2(mod(p, 65536.0))); q = q * uvec2(1664525u, 1013904223u) + uvec2(1013904223u, 1664525u); q.x += q.y * 1664525u; q.y += q.x * 1013904223u; q ^= q >> 16u; q.x += q.y * 1664525u; q.y += q.x * 1013904223u; q ^= q >> 16u; return float(q.x ^ q.y) * (1.0 / 4294967295.0); }   /* (8 Dec 14:07, Hayeon: diagonal lines on the TV) an integer hash: fract(sin(…)) at pixel-sized inputs drew diagonal stripes on the Mac's GPU */
 void main(){ vec3 c = texture(uTex, vUv).rgb;
-  vec2 g = floor(gl_FragCoord.xy / uGrain); float n = h(g + floor(uT * 12.0) * 0.37) - 0.5;   // fine grain, alive
+  vec2 g = floor(gl_FragCoord.xy / uGrain); float n = hg(g + vec2(floor(uT * 12.0) * 37.0, floor(uT * 12.0) * 91.0)) - 0.5;   // fine grain, alive
   float lum = dot(c, vec3(0.299, 0.587, 0.114)); c = clamp(mix(vec3(lum), c, 1.06), 0.0, 1.0);
   c += n * uGrainK * (0.6 + 0.4 * (1.0 - lum)); c = mix(uPaper, c, uLevel);
   o = vec4(c, 1.0); }`;
