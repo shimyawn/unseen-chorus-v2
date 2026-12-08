@@ -7,6 +7,7 @@
 //   Shift+Alt+R  restart from 0 visitors, press twice     Shift+Alt+N  a random test visitor
 //   Shift+Alt+F  fullscreen                               Shift+Alt+X  leave fullscreen (Esc also works)
 //   Shift+Alt+A  open the admin page                      Shift+Alt+C  clear the cache and restart, press twice
+//   (aura only) Shift+Alt+U  webcam picture upside down → turn it half a turn (kept)
 //   Shift+Alt+H  show / hide this list                    (world only) Shift+Alt+O  the operator menu
 // Neither R nor C touches the server's record or its backups (data/<day>/…): both send a backup first.
 

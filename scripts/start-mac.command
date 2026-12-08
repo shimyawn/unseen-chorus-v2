@@ -44,7 +44,7 @@ else
   W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"; W_RECT="${WORLD_X:-0},0,1920,1080"; A_RECT="${AURA_X:-1920},0,1080,1920"
 fi
 SIDE=${SIDE:-$( [ "${A_POS%%,*}" -ge "${W_POS%%,*}" ] 2>/dev/null && echo left || echo right )}
-EXTRA=${EXTRA:-&cam=C615&rotate=90}   # the exhibition webcam (Logitech C615), mounted turned 90° for the portrait screen (Hayeon, 7 Dec 21:32); if it is not found, the page takes whatever camera there is
+EXTRA=${EXTRA:-&cam=C615&rotate=${CAM_ROTATE:-90}}   # the exhibition webcam (Logitech C615), mounted turned 90° for the portrait screen (Hayeon, 7 Dec 21:32); if it is not found, the page takes whatever camera there is
 enc(){ python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1" 2>/dev/null; }
 # the sound: AURA_SOUND / WORLD_SOUND by hand (part of the TV's name, as in Sound settings), else the screen's own name; SOUND=0 = the Mac's output
 WS="${WORLD_SOUND:-${W_NAME%% (*}}"; AS="${AURA_SOUND:-${A_NAME%% (*}}"

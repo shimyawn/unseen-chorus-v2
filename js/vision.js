@@ -517,7 +517,7 @@ export class Vision {
       p.present = true; p.lastSeen = now; c.person = p;
     }
     for (const c of valid){
-      if (usedC.has(c) || !c.geo.faceSeen || this.people.length >= C.maxPeople) continue;   // PLAN §4: face + upper body to start
+      if (usedC.has(c) || !c.geo.faceSeen && !(this.facelessUntil > now) || this.people.length >= C.maxPeople) continue;   // PLAN §4: face + upper body to start (a QR just read: a body is enough, 8 Dec)
       const p = { id: this.nextId++, kp: JSON.parse(JSON.stringify(c.kp)), present: true, firstSeen: now, lastSeen: now, sim: c.sim || null,
         bins: new Float32Array(10), col: Array.from({ length: 10 }, () => [0, 0, 0, 0]), reading: null };
       this.people.push(p); c.person = p; if (this.onEnter) this.onEnter(p);

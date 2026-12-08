@@ -8,7 +8,7 @@
 // (SAJU.meet); stepping apart breaks it and leaves a fading trace; leaving while connected = arriving together (pairId).
 // No birthday (nothing typed for a while): the colour of their clothes decides the spirit, as in Version B.
 // Privacy: the birthday is used here only to compute the chart and is dropped at once; the world gets the pillars, not the date.
-import { Vision, frameMatrix } from './vision.js';
+import { Vision, frameMatrix, bodyGeometry } from './vision.js';
 import { readQRText, newKey, passUrl, encodeClothesPass } from './pass.js';
 import { blessing, LINES as BLESS_LINES, seasonOfTerm } from './bless.js';
 import { qiConfig } from './qi-config.js';
@@ -41,7 +41,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
 const CONFIG = {
   camera: { width: +(q.get('camw') || 1920), height: +(q.get('camh') || 1080) },   // (7 Dec 21:21, Mac mini: the face looked soft) the C615's full 1080p, not 720p; ?camw=1280&camh=720 for a slow PC
-  rotate: q.has('rotate') ? +q.get('rotate') : 90,   // (Hayeon, 7 Dec 21:54: "웹캠 90도 바로 반영") the exhibition webcam is mounted turned 90°; ?rotate=0 for a plain webcam
+  rotate: (() => { try { const v = localStorage.getItem('qi-cam-rotate'); if (v !== null) return +v; } catch (_) {} return q.has('rotate') ? +q.get('rotate') : 90; })(),   /* (8 Dec 17:02) Shift+Alt+U on site turns the picture half a turn (90 ↔ 270) and keeps it */   // (Hayeon, 7 Dec 21:54: "웹캠 90도 바로 반영") the exhibition webcam is mounted turned 90°; ?rotate=0 for a plain webcam
   mirror: q.get('mirror') !== '0',
   model: q.has('sim') ? 'sim' : (q.get('model') === 'movenet' ? 'movenet' : 'mediapipe'),
   sim: clamp(+(q.get('sim') || 1), 1, 5),
@@ -189,12 +189,19 @@ function rebuildMasks(now){
     edges.set(p.id, E);
   });
 }
-function insideFor(p){ const s = vision.people.indexOf(p) + 1, L = vision.labels; return (x, y) => { if (!L || !L.w) return false; const [fx, fy] = toFrame(x, y), lx = Math.floor(fx * L.w), ly = Math.floor(fy * L.h); return lx >= 0 && ly >= 0 && lx < L.w && ly < L.h && L.data[ly * L.w + lx] === s; }; }
+function insideFor(p){ const s = vision.people.indexOf(p) + 1, L = vision.labels; return (x, y) => { if (!L || !L.w || !s) return false; const [fx, fy] = toFrame(x, y), lx = Math.floor(fx * L.w), ly = Math.floor(fy * L.h); return lx >= 0 && ly >= 0 && lx < L.w && ly < L.h && L.data[ly * L.w + lx] === s; }; }
 
 // ───────── per-visitor records (kept across frames by vision id) ─────────
 const V = new Map();   // id → { id, code, name, typed, chart, stem, born, layers, motion, sent, sentAt, pairId, pairAt, no, qr }
 function rec(id){ let r = V.get(id); if (!r){ r = { id, code: null, name: '', typed: null, chart: null, stem: null, born: false, layers: null, motion: newMotion(), sent: false, sentAt: null, pairId: null, pairAt: -99, no: null, qr: null, out: 1 }; V.set(id, r); } return r; }
-const personOf = id => vision.people.find(p => p.id === id) || null;
+const personOf = id => vision.people.find(p => p.id === id) || (phantom && phantom.id === id ? phantomPerson() : null);
+/* the stand-in seat's body: a figure standing where the QR was, so the lights and the aura have somewhere to be (8 Dec 16:57) */
+function phantomPerson(){ if (!vision.fw) return null; const ph = phantom; if (ph.person && ph.person.x === ph.x) return ph.person;
+  const [fx] = toFrame(ph.x, H * .42), x = clamp(fx, .2, .8), bw = .3, y = .4, Pt = (dx, dy) => ({ x: x + dx * bw, y: y + dy * bw * vision.fw / vision.fh, v: 1 });
+  const kp = { nose: Pt(0, -.78), leye: Pt(-.12, -.86), reye: Pt(.12, -.86), lear: Pt(-.25, -.8), rear: Pt(.25, -.8), lsh: Pt(-.5, 0), rsh: Pt(.5, 0),
+    lel: Pt(-.64, .75), rel: Pt(.64, .75), lwr: Pt(-.68, 1.45), rwr: Pt(.68, 1.45), lhip: Pt(-.4, 1.45), rhip: Pt(.4, 1.45) };
+  const geo = bodyGeometry(kp, vision.fw, vision.fh); if (!geo) return null;
+  return ph.person = { id: ph.id, kp, geo, present: true, phantom: true, reading: null, firstSeen: 0, lastSeen: performance.now(), x: ph.x }; }
 const typedNames = new Map(); let phoneBase = null;
 // no name typed → a plain pseudonym, numbered through the day: "Anonymous 1", "Anonymous 2"… (Hayeon, 9 Nov 10:25). ?names=auto brings back
 // the automatic image names (traits.js autoName). The phone can still change it.
@@ -283,6 +290,7 @@ addEventListener('keydown', e => {
   const op = e.altKey && /^Digit([0-9])$/.exec(e.code || ''); if (op){ override = STEM_ORDER[(+op[1] + 9) % 10]; e.preventDefault(); return; }
   if (e.altKey && e.code === 'Backspace'){ override = null; return; }
   if (e.altKey && e.shiftKey && e.code === 'KeyV'){ tuneOn = !tuneOn; return; }
+  if (e.altKey && e.shiftKey && e.code === 'KeyU'){ try { localStorage.setItem('qi-cam-rotate', String((CONFIG.rotate + 180) % 360)); } catch (_) {} location.reload(); return; }   // the webcam upside down: half a turn, kept
   if (e.altKey && e.code === 'KeyD' || (st !== 'name' && (k === 'd' || k === 'D'))){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); return; }
   if (e.altKey && e.code === 'KeyM' || (st !== 'name' && st !== 'birth' && (k === 'm' || k === 'M'))){ muted = !muted; setVolume(); return; }
   if (e.altKey && e.code === 'KeyF' || (st !== 'name' && k === 'f')){ document.documentElement.requestFullscreen?.().catch(() => {}); return; }
@@ -334,7 +342,17 @@ let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k
 const QI = qiConfig();   // 2 Dec: where the visitor's page lives (the one QR points there) — js/qi-config.js
 const passFx = { busy: false, at: 0, used: new Map(), pending: null, hintAt: -99, lastName: '', seenAt: -99, next: null, nextSaidAt: -99 };
 // Q = readQRText(…): { pass, key, P } — P.chart for a birthday pass, P.chart null + P.stem for a clothes pass (QI0)
-function seatPass(Q, sx, ts, text){ const P = Q.P, cands = seenNow(); if (!cands.length){ passFx.pending = { Q, sx, ts, text }; passFx.hintAt = ts; return false; }   // the phone hides the face: wait for the face
+/* (Hayeon, 8 Dec 16:57: "얼굴 말고 QR만 인식되었을 때도 체험이 되면 — 웹캠이 흐려서 잘 못 잡거나 얼굴을 가릴 만큼 가까이 QR 드는 경우")
+   a QR is enough. Who it belongs to: a face → else a body (the phone hides the face; vision may start a person without a face for a while)
+   → else, after a moment, a stand-in seat where the QR was (`phantom`): the visit goes on with the card and the QR, and the seat moves
+   to the real person as soon as the camera finds them. */
+let phantom = null, phantomN = 0;
+const bodiesNow = () => vision.people.filter(p => p.present && p.geo && !p.nwSent).map(p => { const G = geomOf(p); return { id: p.id, x: G ? G.cx : W / 2 }; });
+function seatPass(Q, sx, ts, text){ const P = Q.P, taken0 = new Set(flow.session.map(e => e.id)); let cands = seenNow();
+  if (!cands.some(c => !taken0.has(c.id))){ vision.facelessUntil = performance.now() + 8000; cands = bodiesNow(); }
+  if (!cands.some(c => !taken0.has(c.id))){ const p0 = passFx.pending && passFx.pending.text === text ? passFx.pending : null;
+    if (!p0 || ts - p0.ts < (CONFIG.phantomAfter ?? 1.5)){ if (!p0) passFx.pending = { Q, sx, ts, text }; passFx.hintAt = ts; return false; }
+    phantom = { id: -(++phantomN), x: Math.max(W * .2, Math.min(W * .8, sx)), at: ts }; cands = [{ id: phantom.id, x: phantom.x }]; }
   const taken = new Set(flow.session.map(e => e.id)), free = cands.filter(c => !taken.has(c.id)).sort((a, b) => Math.abs(a.x - sx) - Math.abs(b.x - sx))[0]; if (!free) return false;
   const e = flow.pass(ts, free, P.chart, P.name, P.stem); if (!e) return false; const rr = rec(e.id); rr.chart = P.chart; rr.stem = P.stem; rr.born = !!P.chart; rr.name = e.name; rr.code = rr.code || newNameCode();
   rr.byPass = true; rr.byClothes = !P.chart; rr.pass = Q.pass; rr.key = Q.key || newKey(); rr.vid = String(Date.now()); rr.showQR = !Q.key;   // an old pass without a key gets one here, and its QR at the end
@@ -363,7 +381,7 @@ function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id), stem = 
   rr.byStill = true; rr.byClothes = true; rr.key = newKey(); rr.vid = String(Date.now()); rr.showQR = true; rr.pass = null; rr.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); return true; }
 const isOpen = () => { const st = flow.state; return st === 'idle' || st === 'loop' || st === 'choose' || (st === 'reading' && flow.passMode && flow.session.length < 2); };
 function scanPass(now, ts){ const st = flow.state, open = isOpen();
-  if (passFx.pending){ if (ts - passFx.pending.ts > 6 || !open) passFx.pending = null; else if (seenNow().length) seatPass(passFx.pending.Q, passFx.pending.sx, ts, passFx.pending.text); }
+  if (passFx.pending){ if (ts - passFx.pending.ts > 6 || !open) passFx.pending = null; else seatPass(passFx.pending.Q, passFx.pending.sx, ts, passFx.pending.text); }
   // a QR shown while someone else is being read waits its turn (FLOW §1): it starts the next session when the screen is free again
   if (passFx.next){ if (ts - passFx.next.at > flow.C.nextHold) passFx.next = null; else if (open && ts >= flow.restUntil && seatPass(passFx.next.Q, passFx.next.sx, ts, passFx.next.text)) passFx.next = null; }
   const busyRead = !open && flow.session.length && !passFx.next;
@@ -1467,7 +1485,13 @@ function step(now, t, dt){
   const cands = people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent).map(p => { const G = geomOf(p); return { id: p.id, x: G ? G.cx : 0 }; });
   lastCands = cands; for (const c of cands) recentSeen.set(c.id, { x: c.x, t: ts }); for (const [id, v] of recentSeen) if (ts - v.t > 5) recentSeen.delete(id);
   seenFaces = cands.length; seenBodies = people.filter(p => p.present && p.geo && !p.nwSent).length;
-  const evs = flow.update(dt, ts, cands), done = evs.length; for (let i = 0; i < done; i++) onEvent(evs[i], ts);
+  if (phantom){ const st = flow.state, inSess = flow.session.some(e => e.id === phantom.id), free = cands.filter(c => !flow.session.some(e => e.id === c.id));
+    if (!inSess && phantom.fed || st === 'idle' || st === 'loop' || ts - phantom.at > 150) phantom = null;
+    else { phantom.fed = true; if (st === 'walk'){ phantom.walkAt = phantom.walkAt ?? ts; if (ts - phantom.walkAt > 6) phantom.stop = true; }   // the card and QR stay a while, then the seat goes to the world
+      if (free.length && ['noticed', 'mission', 'name', 'birth', 'reading', 'pose', 'count', 'click', 'photo', 'reveal', 'meet', 'read', 'card'].includes(st) && !phantom.stop) phantom.stop = true;   // the real person is in view: the seat is handed to them (flow relink)
+    } }
+  const fc = phantom && !phantom.stop ? [...cands, { id: phantom.id, x: phantom.x }] : cands;
+  const evs = flow.update(dt, ts, fc), done = evs.length; for (let i = 0; i < done; i++) onEvent(evs[i], ts);
   scanPass(now, ts); dwellCheck(dt, ts); blessTick();
   for (const ev of flow.drain().slice(done)) onEvent(ev, ts);   // a seat made by a QR or by standing still (after the update) is handled too — its 'There you are.' was lost before; each event once
   for (const e of flow.session){ const p = personOf(e.id), r = rec(e.id); if (p && p.present) trackMotion(r.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt); if (!r.name && e.name) r.name = e.name; }
