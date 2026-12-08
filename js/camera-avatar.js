@@ -140,6 +140,7 @@ void main(){
         acc += oc * w; ws += w; }
       vec3 fc = acc / max(ws, 1e-4); float fk = smoothstep(0.3, 0.62, v) * step(0.001, dot(uFld[0], vec3(1.0)));
       col = mix(col, fc, fk * 0.92); }
+    { float lum = dot(col, vec3(0.299, 0.587, 0.114)); col = clamp(mix(vec3(lum), col, 1.35) * 1.12 + 0.03, 0.0, 1.0); }   /* (Hayeon, 8 Dec 09:44) the figure brighter and richer than the ground behind it */
     /* (Hayeon, 8 Dec 08:53: "얼굴에 흰점") no white or warm light anywhere in the figure: the middle stays its deepest colour */
     float a = smoothstep(0.012, 0.3, v);
     float n = h1(floor(px / max(1.0, uHd / 1920.0)) + floor(uT * 14.0) * 0.371) - 0.5;   /* the idle screen's grain */

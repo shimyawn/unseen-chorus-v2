@@ -1348,9 +1348,9 @@ const avBgCv = document.createElement('canvas'); avBgCv.width = 90; avBgCv.heigh
 function avGround(list, ts){ const r = list[0] && list[0].r, own = r ? Math.max(0, STEM_ORDER.indexOf(r.stem)) : 0;
   const e = own >> 1, a1 = ((e + 2) % 5) * 2, a2 = ((e + 3) % 5) * 2;   /* the two elements outside the figure's family: what it shapes, and what shapes it */
   const S = [a1, a2 + 1, a1 + 1, a2, a1, a2 + 1], w = avBgCv.width, h = avBgCv.height;
-  const base = IDLE_HSL.body[a2]; avBgG.globalCompositeOperation = 'source-over'; avBgG.fillStyle = hsl(base[0], base[1] * .7, Math.min(base[2] + 6, 68), 1); avBgG.fillRect(0, 0, w, h);
+  const base = IDLE_HSL.body[a2]; avBgG.globalCompositeOperation = 'source-over'; avBgG.fillStyle = hsl(base[0], base[1] * .4, clamp(base[2] - 4, 46, 58), 1); avBgG.fillRect(0, 0, w, h);
   S.forEach((si, i) => { const c = IDLE_HSL.body[si], x = w * (.2 + .6 * ((i * .37) % 1)) + Math.sin(ts * (.11 + i * .02) + i * 2.1) * w * .18, y = h * (.1 + .8 * ((i * .53 + .2) % 1)) + Math.cos(ts * (.09 + i * .02) + i * 1.3) * h * .12, R = w * (.45 + .2 * ((i * .29) % 1));
-    const q = avBgG.createRadialGradient(x, y, 0, x, y, R); const sa = c[1] * .72, li = Math.min(c[2] + 10, 72); q.addColorStop(0, hsl(c[0], sa, li, .95)); q.addColorStop(.55, hsl(c[0], sa, li - 4, .6)); q.addColorStop(1, hsl(c[0], sa, li - 4, 0));   /* a step softer than the figure, never white */
+    const q = avBgG.createRadialGradient(x, y, 0, x, y, R); const sa = c[1] * .45, li = clamp(c[2] - 2, 48, 60);   /* (Hayeon, 8 Dec 09:44: "background보다 인간 아우라가 더 밝고 진했으면") the ground muted and mid-toned */ q.addColorStop(0, hsl(c[0], sa, li, .95)); q.addColorStop(.55, hsl(c[0], sa, li - 4, .6)); q.addColorStop(1, hsl(c[0], sa, li - 4, 0));   /* a step softer than the figure, never white */
     avBgG.fillStyle = q; avBgG.fillRect(0, 0, w, h); });
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(avBgCv, 0, 0, W, H); }
 function avCover(list, ts){   // on the camera canvas, before the words: the picture fades to paper, and each head becomes its element face
