@@ -13,7 +13,7 @@ PORT=${PORT:-8000}
 # (7 Dec 21:26, Hayeon: "start 열면 LG 모니터에 카메라 화면, 파나소닉 모니터에 월드 화면") screens are found by NAME first:
 #   AURA_SCREEN (default "LG") → the Aurascope · WORLD_SCREEN (default "Panasonic") → the World. Without those names: the widest landscape
 #   screen is the World and a portrait one the Aurascope. Coordinates are macOS points, top-left of the main screen = 0,0.
-AURA_SCREEN=${AURA_SCREEN:-LG}; WORLD_SCREEN=${WORLD_SCREEN:-Panasonic}
+AURA_EXACT=${AURA_SCREEN:+1}; WORLD_EXACT=${WORLD_SCREEN:+1}; AURA_SCREEN=${AURA_SCREEN:-LG}; WORLD_SCREEN=${WORLD_SCREEN:-Panasonic}
 SCREENS=$(osascript -l JavaScript -e 'ObjC.import("AppKit"); var s = $.NSScreen.screens, H = s.objectAtIndex(0).frame.size.height, o = [];
   for (var i = 0; i < s.count; i++){ var sc = s.objectAtIndex(i), f = sc.frame, n = ""; try { n = ObjC.unwrap(sc.localizedName) || ""; } catch (e) {}
     o.push([Math.round(f.origin.x), Math.round(H - f.origin.y - f.size.height), Math.round(f.size.width), Math.round(f.size.height), n.replace(/[|;]/g, " ")].join("|")); } o.join(";")' 2>/dev/null)
@@ -21,11 +21,19 @@ if [ -z "$WORLD_X$AURA_X" ] && [ -n "$SCREENS" ]; then
   W_POS=""; A_POS=""; best=0
   IFS=';' read -ra LIST <<< "$SCREENS"
   for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"
-    shopt -s nocasematch; [[ "$n" == *"$WORLD_SCREEN"* ]] && W_POS="$pos" && W_RECT="$x,$y,$w,$h"; [[ "$n" == *"$AURA_SCREEN"* ]] && A_POS="$pos" && A_RECT="$x,$y,$w,$h"; shopt -u nocasematch; done
+    # (8 Dec, MacBook test: both TVs reported as "Panasonic-TV (1)/(2)") a name match counts only with the right shape: the World is
+    # landscape, the Aurascope portrait — unless the name was given exactly (AURA_SCREEN / WORLD_SCREEN set by hand)
+    shopt -s nocasematch
+    [[ "$n" == *"$WORLD_SCREEN"* ]] && { [ "$w" -ge "$h" ] || [ -n "$WORLD_EXACT" ]; } && W_POS="$pos" && W_RECT="$x,$y,$w,$h"
+    [[ "$n" == *"$AURA_SCREEN"* ]] && { [ "$h" -gt "$w" ] || [ -n "$AURA_EXACT" ]; } && A_POS="$pos" && A_RECT="$x,$y,$w,$h"
+    shopt -u nocasematch; done
   if [ -z "$W_POS" ]; then for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"; [ "$pos" = "$A_POS" ] && continue
       if [ "$w" -ge "$h" ] && [ "$w" -gt "$best" ]; then best=$w; W_POS="$pos"; W_RECT="$x,$y,$w,$h"; fi; done; fi
   if [ -z "$A_POS" ]; then for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"; [ "$pos" = "$W_POS" ] && continue
-      if [ "$h" -gt "$w" ] || [ -z "$A_POS" ]; then A_POS="$pos"; A_RECT="$x,$y,$w,$h"; fi; done; fi
+      if [ "$h" -gt "$w" ]; then A_POS="$pos"; A_RECT="$x,$y,$w,$h"; fi; done; fi   # a portrait screen first
+  if [ -z "$A_POS" ]; then for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"; [ "$pos" = "$W_POS" ] && continue
+      [[ "$n" == *"Built-in"* ]] && [ "${#LIST[@]}" -gt 2 ] && continue   # with two TVs plugged into a laptop, its own screen stays free
+      [ -z "$A_POS" ] && A_POS="$pos" && A_RECT="$x,$y,$w,$h"; done; fi
   [ -z "$W_POS" ] && W_POS="40,40" && W_RECT="0,0,1440,900"; [ -z "$A_POS" ] && A_POS="$W_POS" && A_RECT="$W_RECT"   # one screen only: both on it (test)
   echo "Screens: ${SCREENS//;/  ·  }"
   echo "  → World at $W_POS · Aurascope at $A_POS"
