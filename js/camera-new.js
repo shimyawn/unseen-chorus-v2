@@ -731,7 +731,7 @@ function drawWords(t, people){
         if (qs.length === 1){ const yb = wrapVoice(qs[0].q.line, x, top + 60 * u, 56 * u, k, 'left', maxW); wrapVoice(qs[0].q.why, x, yb + 46 * u, 34 * u, .85 * k, 'left', maxW); }
         else { let yy = top + 44 * u; for (const { r, q } of qs){ mono(g, displayName(r).toUpperCase(), x + 4 * u, yy, 20 * u, .7 * k); yy = wrapVoice(q.line, x, yy + 44 * u, 40 * u, k, 'left', maxW) + 26 * u; } } }
       // always on: where to go (QA: visitors were not told to leave)
-      voice(g, CONFIG.worldSide === 'left' ? `${arrow} Walk this way` : `Walk this way ${arrow}`, x, walkY, 76 * u, a);
+      /* (Hayeon, 8 Dec 17:23: the screens are not side by side — no big arrow) only the small line; leaving is the colour wash */ void arrow;
       mono(g, endQR ? (pairN ? 'scan your QRs first (30 min)' : 'scan your QR first (30 min)') : (pairN ? 'your photos are on your pages' : 'your photo is waiting on your page'), x + 4 * u, walkY + 44 * u, 22 * u, .85 * a); }
     if (avK > .05 && st !== 'cool') mono(g, pairN ? 'YOUR AURAVATARS  ·  MOVE — THEY MOVE WITH YOU' : 'YOUR AURAVATAR  ·  MOVE — IT MOVES WITH YOU', W / 2, 168 * u, 22 * u, .85 * avK * a, 'center');
     if (st === 'cool' && !pairLineOn){ voice(g, 'Your aura is in the world now.', x, Y(1620), 64 * u, a); voice(g, 'Come back with a friend.', x, Y(1700), 64 * u, a * .85); }
@@ -1502,12 +1502,16 @@ function step(now, t, dt){
   const coolK = st === 'cool' ? 1 - ease(flow.t / flow.C.cool) : 1;
   const P = [];
   for (const e of flow.session){
-    const p = personOf(e.id), G = geomOf(p), r = rec(e.id); if (!G) continue;
+    const p = personOf(e.id), r = rec(e.id); let G = geomOf(p);
+    /* (Hayeon, 8 Dec 17:23: "아우라 계산 중에 얼굴 감지가 끊어지면 … 생화면 나오다 나중에 갑자기 다시 효과") a visitor the camera loses for a moment
+       keeps their aura where they last were, until they come back or walk out */
+    if (G && p && p.present) r.lastG = G; else if (r.lastG && !r.sent && st !== 'cool') G = r.lastG;
+    if (!G) continue;
     if (r.sent) r.out = Math.max(0, r.out - dt / 1.2); else r.out = Math.min(1, r.out + dt);
     const orbsOnly = CONFIG.groupOrbs && flow.session.length > 1;   // two or more (13:41): no background colour, no body aura — just the big orbs
     const rk = r.layers && !orbsOnly ? { veil: lk('veil'), above: lk('above'), sides: lk('sides'), ground: lk('ground'), halo: lk('halo'), crown: lk('crown'), hands: lk('hands') } : { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 };
     r.hu = r.hu || [0, 0]; r.hu = [0, 1].map(i => lerp(r.hu[i], (i ? G.hands.R : G.hands.L)[2] || 0, Math.min(1, dt * 2.5)));   // a raised hand, smoothed
-    P.push({ id: e.id, r, handUp: r.hu, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p.present ? presence * (!flow.current() ? 1 : flow.current() === e ? 1.25 : .4) : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
+    P.push({ id: e.id, r, handUp: r.hu, stem: r.stem, chart: r.chart, layers: revealK() > 0 ? r.layers : null, ...G, edge: edges.get(e.id) || [], inside: insideFor(p), k: rk, shimmer: pre && p && p.present ? presence * (!flow.current() ? 1 : flow.current() === e ? 1.25 : .4) : 0, out: r.out * coolK, walking: st === 'walk' || st === 'cool' });
   }
   // before SPACE: everyone the camera sees gets the neutral shimmer — faint for a body, full once the face is seen too (so you can tell you were seen)
   if (st === 'idle' || st === 'loop' || st === 'choose') for (const p of people){ if (!p.present || p.nwSent || flow.entry(p.id)) continue; const G = geomOf(p); if (!G) continue;
