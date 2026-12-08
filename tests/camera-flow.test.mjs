@@ -152,6 +152,13 @@ test('choose: one person out of two, and the new steps', () => {
   go(5.2); assert.equal(f.state, 'name'); f.nameDone('A'); f.useStem(2, '壬'); assert.equal(f.state, 'reading');
   go(4.8); assert.equal(f.state, 'pose'); go(2.7 + 3.1 + .8); assert.equal(f.state, 'photo'); go(3.7); assert.equal(f.state, 'reveal'); go(11.2); assert.equal(f.state, 'read'); go(12.2); assert.equal(f.state, 'card');
 });
+test('QR visit: lost by the camera during the blessing, the photo is still taken (Hayeon, 8 Dec 17:57)', () => {
+  const f = new CameraFlow({ frameW: 1000 }), c = { now: 0 }, me = [{ id: 1, x: 500 }];
+  run(f, .3, me, c); f.pass(c.now, me[0], chart, 'Mina'); run(f, 1, me, c);
+  let ev = run(f, 30, [], c);   // nobody in view through the reading, the bloom and the blessing
+  f.blessDone = true; ev = ev.concat(run(f, 6, [], c));
+  assert.ok(states(ev).includes('count'), 'reaches the photo'); assert.ok(states(ev).includes('click'), 'takes it'); assert.ok(!states(ev).includes('idle'), 'never falls back to the waiting screen');
+});
 test('choose: two needs two people', () => {
   const f = new CameraFlow({ ...NEW_STEPS, frameW: 1000 }), one = [{ id: 1, x: 500 }];
   f.start(0, one, { choose: true }); assert.equal(f.choose('two', 0, one), false); assert.equal(f.state, 'choose');

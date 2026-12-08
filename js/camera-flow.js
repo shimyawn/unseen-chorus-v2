@@ -86,7 +86,10 @@ export class CameraFlow {
     }
     if (BEFORE_CLICK.has(st)){
       // while asking, a hidden seat is kept (the keypad is the input, not the body); from the pose on, it may be missing at most seatGrace s
-      if (!ASKING.has(st)) for (const e of [...this.session]) if (e.missing > C.seatGrace) this._drop(e);
+      // (Hayeon, 8 Dec 17:57: "this is your aura" → "let's keep this one photo" spoken, but the screen fell back to SHOW YOUR QR) the QR /
+      // stand-still way never drops a seat at the photo: the camera may have lost them during the blessing; the photo is taken anyway
+      // and leaving afterwards sends them to the world as usual
+      if (!ASKING.has(st) && !(this.passMode && st === 'count')) for (const e of [...this.session]) if (e.missing > C.seatGrace) this._drop(e);
       if (!this.session.length){ this.idleT = 0; this.go('idle'); return this.events; }
     } else if (AFTER_CLICK.has(st)){
       if (st === 'walk') for (const e of this.session) if (!e.sent && e.missing > C.leaveGrace) this._send(e, 'left', now);
