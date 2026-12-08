@@ -107,13 +107,17 @@ else
   sleep 4
   open -na "$APP" --args "${FLAGS[@]}" --app="$URL/aura.html?side=$SIDE$EXTRA$A_SND" --window-position="$A_POS" --window-size=600,900
   sleep 4
-  osascript - "$W_RECT" "$A_RECT" <<'OSA' || echo "Could not move the windows by themselves: allow Terminal in Privacy › Automation and Accessibility, then run again."
+  # (Hayeon, 8 Dec 17:08: not full screen at START) with the person's own Chrome open too, "tell application Google Chrome" spoke to
+  # theirs. Now only the piece's own Chrome is moved, found by its profile: System Events, by process id.
+  PID=""; for _ in $(seq 1 20); do PID=$(pgrep -f "MacOS/Google Chrome --user-data-dir=$PROFILE" | head -1); [ -n "$PID" ] && break; sleep .3; done
+  osascript - "$W_RECT" "$A_RECT" "${PID:-0}" <<'OSA' || echo "Could not move the windows by themselves: allow Terminal in Privacy › Accessibility (and Automation › System Events), then run again."
 on run argv
-  my place("world.html", item 1 of argv, "World")
-  delay 2
-  my place("aura.html", item 2 of argv, "Aura")
+  set pid to (item 3 of argv) as integer
+  my place(item 1 of argv, "World", pid)
+  delay 1.5
+  my place(item 2 of argv, "Aura", pid)
 end run
-on place(key, r, ttl)
+on place(r, ttl, pid)
   set AppleScript's text item delimiters to ","
   set p to text items of r
   set AppleScript's text item delimiters to ""
@@ -121,23 +125,30 @@ on place(key, r, ttl)
   set y to (item 2 of p) as integer
   set ww to (item 3 of p) as integer
   set hh to (item 4 of p) as integer
-  tell application "Google Chrome"
-    repeat with win in windows
-      if (URL of active tab of win) contains key then
-        set bounds of win to {x + 60, y + 60, x + ww - 60, y + hh - 60}
-        set index of win to 1
-        activate
-        exit repeat
-      end if
-    end repeat
-  end tell
-  delay 0.8
-  tell application "System Events" to tell process "Google Chrome"
-    repeat with w2 in windows
-      if name of w2 contains ttl then
-        set value of attribute "AXFullScreen" of w2 to true
-        exit repeat
-      end if
+  tell application "System Events"
+    if pid > 0 then
+      set pr to first process whose unix id is pid
+    else
+      set pr to first process whose name is "Google Chrome"
+    end if
+    repeat 20 times
+      set found to false
+      repeat with w2 in windows of pr
+        if name of w2 contains ttl then
+          set found to true
+          try
+            set value of attribute "AXFullScreen" of w2 to false
+          end try
+          set position of w2 to {x + 60, y + 60}
+          set size of w2 to {ww - 120, hh - 120}
+          delay 0.6
+          perform action "AXRaise" of w2
+          set value of attribute "AXFullScreen" of w2 to true
+          exit repeat
+        end if
+      end repeat
+      if found then exit repeat
+      delay 0.5
     end repeat
   end tell
 end place
