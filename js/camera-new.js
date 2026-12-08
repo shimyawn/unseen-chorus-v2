@@ -156,7 +156,7 @@ async function startCamera(){
       const live = cur.getVideoTracks().some(t => t.readyState === 'live'); if (!live) return regrab('device change, track not live');   /* a TV's HDMI sound coming and going also fires this: only act when the camera is really gone */
       if (w && !lab.toLowerCase().includes(w) && (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(w))){ camLog('reload: the wanted webcam is back'); location.reload(); } });
     return true;
-  } catch (e){ noCamera = true; console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => location.reload()); setTimeout(() => location.reload(), 5000); return false; }   /* plugged in again → straight back */
+  } catch (e){ noCamera = true; console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); return false; }   /* (8 Dec 15:50) no reload here: a reload is a black screen, and it kept the quiet screen from ever coming — see cameraLoop */
 }
 
 // ───────── the people masks and edges (from vision's label map, every few frames) ─────────
@@ -1581,6 +1581,11 @@ if (debugOn) $('debug').classList.add('on');
 startSound();
 Promise.all(['italic 100px "Instrument Serif"', '500 20px "IBM Plex Mono"'].map(f => document.fonts.load(f))).catch(() => {});
 if (CONFIG.model === 'sim'){ await vision.init(null); vision.setSimSize(W, H); }
-else if (await startCamera()) vision.init(video).then(() => { vision.tune(loadSettings().cv); if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
+else {   /* (Hayeon, 8 Dec 15:50: no webcam → a blackout every 5 s, never the quiet screen) the page keeps running without a camera (an empty room:
+     colour / words in turn) and asks for the webcam again every 5 s or when a device is plugged in, in place */
+  const goVision = () => vision.init(video).then(() => { vision.tune(loadSettings().cv); if (vision.stats.state === 'error') setTimeout(() => location.reload(), 30000); });
+  let trying = false; const tryCam = async () => { if (trying || !noCamera) return; trying = true; noCamera = false; if (await startCamera()) goVision(); trying = false; };
+  if (await startCamera()) goVision();
+  else { setInterval(tryCam, 5000); navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => setTimeout(tryCam, 800)); } }
 window.__aura = { R, flow, vision, rebuildMasks, drawWords, V, pad, pairState: () => pairState, people: () => vision.people, sent: () => sentCount, workMs: () => workMs, fps: () => fps, version: 'new', field: () => ({ on: !!qiField, k: fieldK, ms: fieldMs }), avatar: () => ({ on: !!avFx, k: avK, ms: avMs, last: avLast }) };
 requestAnimationFrame(frame);
