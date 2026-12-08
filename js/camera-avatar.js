@@ -109,6 +109,7 @@ uniform sampler2D uCell; uniform ivec2 uCellN; uniform float uC, uR, uT, uHd;
 uniform vec3 uPal[8];                            // four colours per person: A = 0..3, B = 4..7
 uniform vec4 uHole[3];                           // rects (x0, y0, x1, y1) in device px, y down: the QR tiles and the photo
 uniform float uFill, uMode;
+uniform vec3 uFld[8];                            // (8 Dec) the orbs that move inside the body: the quiet screen's colours
 out vec4 o;
 ${HASH}
 void main(){
@@ -123,10 +124,22 @@ void main(){
     vec2 uvc = px / (uC * vec2(uCellN)), tx = 1.0 / vec2(uCellN); vec4 nr = vec4(0.0), wd = vec4(0.0); float wn = 0.0, ww = 0.0;
     for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++){ vec2 q = vec2(float(i), float(j)); float w = exp(-dot(q, q) / 3.0);
       nr += texture(uCell, uvc + q * tx * 1.3) * w; wn += w; wd += texture(uCell, uvc + q * tx * 4.5) * w; ww += w; }
-    nr /= wn; wd /= ww; float v = clamp(0.45 * nr.x + 0.55 * wd.x * 1.15, 0.0, 1.0), ow = nr.y;
+    nr /= wn; wd /= ww; float v = clamp(0.62 * nr.x + 0.38 * wd.x * 1.15, 0.0, 1.0), ow = nr.y;   /* (8 Dec) more of the near map: the body's shape reads */
     if (v < 0.012){ o = vec4(0.0); return; }
     vec3 core = mix(uPal[0], uPal[4], ow), body = mix(uPal[1], uPal[5], ow), ring = mix(uPal[2], uPal[6], ow), edge = mix(uPal[3], uPal[7], ow);
     vec3 col = mix(edge, ring, smoothstep(0.04, 0.22, v)); col = mix(col, body, smoothstep(0.22, 0.55, v)); col = mix(col, core, smoothstep(0.55, 0.9, v));
+    // (Hayeon, 8 Dec 09:14: "단색인 게 보기 힘들다 · 대기화면 알록달록 그라데이션 수준") inside the body, the quiet screen's layered orbs drift:
+    // each a colour with a ring of another, overlapping and mixing; the body's own colour stays at the edge so the figure still reads as one.
+    { float asp = uC * float(uCellN.x) / uHd; vec2 pu = px / uHd; vec3 acc = vec3(0.0); float ws = 0.0;
+      for (int i = 0; i < 8; i++){ float fi = float(i);
+        vec2 c = vec2((0.12 + 0.76 * h1(vec2(fi, 1.3))) * asp, 0.06 + 0.92 * h1(vec2(fi, 7.1)));
+        c += vec2(sin(uT * (0.13 + 0.031 * fi) + fi * 2.1), cos(uT * (0.11 + 0.027 * fi) + fi * 1.7)) * vec2(0.10 * asp, 0.09);
+        float r = 0.08 + 0.08 * h1(vec2(fi, 4.4)), dd = length(pu - c) / r, w = exp(-dd * dd * 1.3);
+        vec3 oc = uFld[i]; float rg = exp(-pow((dd - 0.8) / 0.14, 2.0)); oc = mix(oc, uFld[(i + 3) - 8 * ((i + 3) / 8)], rg * 0.7);
+        oc = mix(oc, clamp(oc * 1.22 + 0.05, 0.0, 1.0), exp(-dd * dd * 14.0) * 0.55);   /* each orb with a light heart of its own colour, as on the quiet screen */
+        acc += oc * w; ws += w; }
+      vec3 fc = acc / max(ws, 1e-4); float fk = smoothstep(0.3, 0.62, v) * step(0.001, dot(uFld[0], vec3(1.0)));
+      col = mix(col, fc, fk * 0.92); }
     /* (Hayeon, 8 Dec 08:53: "얼굴에 흰점") no white or warm light anywhere in the figure: the middle stays its deepest colour */
     float a = smoothstep(0.012, 0.3, v);
     float n = h1(floor(px / max(1.0, uHd / 1920.0)) + floor(uT * 14.0) * 0.371) - 0.5;   /* the idle screen's grain */
@@ -198,7 +211,7 @@ export function createAuravatarFX(canvas, opt = {}) {
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, labW, labH, gl.RED_INTEGER, gl.UNSIGNED_BYTE, L.data);
     return true;
   }
-  const pal = new Float32Array(24), faces = new Float32Array(8), holes = new Float32Array(12);
+  const fld = new Float32Array(24), pal = new Float32Array(24), faces = new Float32Array(8), holes = new Float32Array(12);
   /**
    * dt in s. o = {
    *   labels: vision.labels, map: [ax, bx, ay, by] screen uv → frame uv,
@@ -238,6 +251,7 @@ export function createAuravatarFX(canvas, opt = {}) {
     pal.fill(0); ps.forEach((p, i) => (p.colors || []).slice(0, 4).forEach((c, j) => pal.set(hsl2rgb(c), (i * 4 + j) * 3)));
     if (ps.length === 1) pal.copyWithin(12, 0, 12);
     gl.uniform3fv(D.U.uPal, pal);
+    fld.fill(0); { const F = [...((ps[0] && ps[0].field) || []), ...((ps[1] && ps[1].field) || [])]; const pick = ps[1] && ps[1].field ? [0, 8, 1, 9, 2, 10, 3, 11] : [0, 1, 2, 3, 4, 5, 6, 7]; pick.forEach((k, i) => { if (F[k]) fld.set(hsl2rgb(F[k]), i * 3); }); } gl.uniform3fv(D.U.uFld, fld);
     holes.fill(0); (o.holes || []).slice(0, 3).forEach((r, i) => holes.set([r[0] * Wd, r[1] * Hd, r[2] * Wd, r[3] * Hd], i * 4)); gl.uniform4fv(D.U.uHole, holes);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null);
     return true;

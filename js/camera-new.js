@@ -1317,6 +1317,15 @@ const PIGMENT = { '甲': [[152, 62, 28], [140, 46, 40]], '乙': [[118, 44, 34], 
   '戊': [[38, 72, 42], [28, 58, 34]], '己': [[44, 68, 50], [22, 48, 44]], '庚': [[232, 58, 30], [214, 48, 42]], '辛': [[338, 56, 50], [228, 40, 30]],
   '壬': [[222, 72, 34], [230, 58, 20]], '癸': [[204, 58, 40], [222, 40, 28]] };
 const GEN = { '甲': '壬', '乙': '癸', '丙': '甲', '丁': '乙', '戊': '丙', '己': '丁', '庚': '戊', '辛': '己', '壬': '庚', '癸': '辛' };   // the stem that feeds this one (相生)
+// (Hayeon, 8 Dec 09:14: "전신이 동작감지 아우라로 물들 때 단색인 게 보기 힘들다 · 대기화면 알록달록 그라데이션 수준은 돼야지") the colours of the
+// layered orbs that move inside the Auravatar's body: the visitor's own spirit first (twice), what feeds it, the stems of their chart, then the
+// other elements, all from the quiet screen's deep five-colour palette.
+function avField(r){ if (r.avFld) return r.avFld; const I = s => STEM_ORDER.indexOf(s), ch = r.chart, own = I(r.stem), out = [];
+  const add = s => { const i = typeof s === 'number' ? s : I(s); if (i >= 0) out.push(i); };
+  /* its own family only, so the ground behind can take the other colours: self, its twin, the element that feeds it, the one it feeds */
+  const e = own >> 1, tw = own ^ 1, mo = ((e + 4) % 5) * 2, ch2 = ((e + 1) % 5) * 2;
+  add(own); add(ch && I(ch.useful) >= 0 && [e, (e + 4) % 5, (e + 1) % 5].includes(I(ch.useful) >> 1) ? ch.useful : mo); add(tw); add(mo + 1); add(own); add(ch2); add(tw); add(mo);
+  const L = out.slice(0, 8); return (r.avFld = L.slice(0, 8).map((i, j) => j === 0 ? IDLE_HSL.body[i] : j === 2 ? IDLE_HSL.core[i] : IDLE_HSL.body[i])); }
 function avColors(r){ if (r.avCol) return r.avCol;
   if (CONFIG.avatarMode !== 'dots'){ const I = s => STEM_ORDER.indexOf(s), ch = r.chart, ring = ch && I(ch.useful) >= 0 ? ch.useful : GEN[r.stem], edge = ch && I(ch.pillars.month[0]) >= 0 ? ch.pillars.month[0] : ring;   // (21:09) the idle screen's colours
     return (r.avCol = [IDLE_HSL.core[I(r.stem)], IDLE_HSL.body[I(r.stem)], IDLE_HSL.body[I(ring)], IDLE_HSL.core[I(edge)]]); }
@@ -1332,9 +1341,21 @@ function avPeople(P, ts, dt){   // the people who are their Auravatar now, left 
     if (r.avk <= 0 || !p || !x) continue;
     out.push({ r, x, slot: vision.people.indexOf(p) + 1, k: r.avk, grow: clamp((ts - (r.avAt ?? ts)) / 1.8) }); }
   return out.sort((a, b) => a.x.cx - b.x.cx).slice(0, 2); }
+// (Hayeon, 8 Dec 09:23: "배경 흰색으로 두지 말고 절대 · 다른 색 조합의 그라로") behind the Auravatar: never white paper — a slow gradient of
+// soft orbs in another colour combination (the elements the visitor's own spirit meets, not their own), from the quiet screen's palette, so the
+// figure stands out against it. Drawn small and scaled up: smooth, cheap.
+const avBgCv = document.createElement('canvas'); avBgCv.width = 90; avBgCv.height = 160; const avBgG = avBgCv.getContext('2d');
+function avGround(list, ts){ const r = list[0] && list[0].r, own = r ? Math.max(0, STEM_ORDER.indexOf(r.stem)) : 0;
+  const e = own >> 1, a1 = ((e + 2) % 5) * 2, a2 = ((e + 3) % 5) * 2;   /* the two elements outside the figure's family: what it shapes, and what shapes it */
+  const S = [a1, a2 + 1, a1 + 1, a2, a1, a2 + 1], w = avBgCv.width, h = avBgCv.height;
+  const base = IDLE_HSL.body[a2]; avBgG.globalCompositeOperation = 'source-over'; avBgG.fillStyle = hsl(base[0], base[1] * .7, Math.min(base[2] + 6, 68), 1); avBgG.fillRect(0, 0, w, h);
+  S.forEach((si, i) => { const c = IDLE_HSL.body[si], x = w * (.2 + .6 * ((i * .37) % 1)) + Math.sin(ts * (.11 + i * .02) + i * 2.1) * w * .18, y = h * (.1 + .8 * ((i * .53 + .2) % 1)) + Math.cos(ts * (.09 + i * .02) + i * 1.3) * h * .12, R = w * (.45 + .2 * ((i * .29) % 1));
+    const q = avBgG.createRadialGradient(x, y, 0, x, y, R); const sa = c[1] * .72, li = Math.min(c[2] + 10, 72); q.addColorStop(0, hsl(c[0], sa, li, .95)); q.addColorStop(.55, hsl(c[0], sa, li - 4, .6)); q.addColorStop(1, hsl(c[0], sa, li - 4, 0));   /* a step softer than the figure, never white */
+    avBgG.fillStyle = q; avBgG.fillRect(0, 0, w, h); });
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(avBgCv, 0, 0, W, H); }
 function avCover(list, ts){   // on the camera canvas, before the words: the picture fades to paper, and each head becomes its element face
   if (avK <= .001) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = avK * (1 - CONFIG.avatarGhost); g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+  g.globalAlpha = avK * (1 - CONFIG.avatarGhost); avGround(list, ts); g.globalAlpha = 1;
   if (CONFIG.avatarFace) for (const a of list){ const f = a.x.face; if (!f) continue; const k = a.k * ease(clamp((a.grow - .25) / .5)), R = Math.max(f.rx, f.ry);
     const pg = g.createRadialGradient(f.x, f.y, R * .6, f.x, f.y, R * 1.08); pg.addColorStop(0, 'rgba(246,244,239,1)'); pg.addColorStop(1, 'rgba(246,244,239,0)');
     g.globalAlpha = a.k; g.fillStyle = pg; g.fillRect(f.x - R * 1.1, f.y - R * 1.1, R * 2.2, R * 2.2); g.globalAlpha = 1;   // the ghost of the real face is covered, not lit
@@ -1344,7 +1365,7 @@ function avFrame(list, dt){
   if (!avFx) return; const t0 = performance.now(), st = flow.state;
   const fw = vision.fw || 1, fh = vision.fh || 1, S = view.S || 1, map = [W / (S * fw), -view.ox / (S * fw), H / (S * fh), -view.oy / (S * fh)];
   const people = list.map(a => { const X0 = a.x, f = X0.face; return { slot: a.slot, k: a.k, grow: a.grow, heart: X0.heart ? [X0.heart[0] / W, X0.heart[1] / H] : [X0.cx / W, X0.cy / H],
-    face: (CONFIG.avatarFace || CONFIG.avatarMode !== 'dots') && f ? { x: f.x / W, y: f.y / H, rx: f.rx * 1.05 / W, ry: f.ry * 1.05 / H } : null, colors: avColors(a.r) }; });
+    face: (CONFIG.avatarFace || CONFIG.avatarMode !== 'dots') && f ? { x: f.x / W, y: f.y / H, rx: f.rx * 1.05 / W, ry: f.ry * 1.05 / H } : null, colors: avColors(a.r), field: avField(a.r) }; });
   let bridge = null; const ps = pairState;
   if (people.length === 2 && ps.k > 0 && ps.ev){ const o = ps.ev.outer || {}; const top = (pp, X0) => X0.x.face ? [X0.x.face.x / W, (X0.x.face.y - X0.x.face.ry * 1.45) / H] : [pp.heart[0], pp.heart[1] - .16];   // over the heads, like a rainbow: bodies that touch would hide a line between the hearts
     bridge = { a: top(people[0], list[0]), b: top(people[1], list[1]), k: ps.k * Math.min(people[0].k, people[1].k), dir: o.from === 'B' ? -1 : 1 }; }
