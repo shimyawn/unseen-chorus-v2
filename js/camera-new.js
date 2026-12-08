@@ -1060,11 +1060,12 @@ function drawReading(t, e){
       g.save(); g.globalAlpha = k; g.strokeStyle = 'rgba(20,24,36,.18)'; g.lineWidth = Math.max(2, 4 * u); g.beginPath(); g.arc(rx, ry, rr, 0, TAU); g.stroke();
       g.strokeStyle = 'rgba(20,24,36,.75)'; g.lineCap = 'round'; g.beginPath(); g.arc(rx, ry, rr, -Math.PI / 2, -Math.PI / 2 + TAU * left); g.stroke(); g.restore();
       mono(g, '②', rx, ry + 8 * u, 24 * u, .8 * k, 'center'); y += 60 * u; }
-    y += 40 * u; }
+    y += 40 * u;
+    if (still) return; }   /* (Hayeon, 7 Dec 21:09/21:32) no birthday: no measuring, no steps — just 'There you are.' and then the aura */
   const anyBorn = ss.some(r => r.chart);
   const steps = [[anyBorn ? 'Reading the day you were born' : 'Reading the colours you wear', r => r.chart ? pillarsOf(r.chart) : `${r.stem}${ELHZ[EL(r.stem)]} · from your clothes`],
     ...(anyBorn ? [['Finding the season you were born into', r => r.chart ? SAJU.TERMS_PLAIN[r.chart.term.i] : null]] : []),
-    ['Balancing your five elements  木 火 土 金 水', null],
+    ['Balancing your five elements: Wood · Fire · Earth · Metal · Water', null],   /* hanja only as stem + element */
     ['Painting your aura — for you alone', r => ss.length > 1 ? null : `${r.stem}${ELHZ[EL(r.stem)]}  ·  ${SPIRIT[r.stem]}`]];
   if (!flow.passMode) y = Y(1250);
   steps.forEach(([label, val], i) => { const at = i * L / 4.6, k = ease((e - at) / .45), done = e > at + .9; if (k <= 0) return;
