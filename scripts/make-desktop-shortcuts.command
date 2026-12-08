@@ -2,6 +2,7 @@
 # 氣色 — puts two icons on this Mac's Desktop (Hayeon, 7 Dec 21:16: "바탕화면 바로가기로 한번에"):
 #   氣色 START.command   quits Chrome, takes the latest code (git pull; skipped when offline), starts both screens
 #   氣色 STOP.command    quits Chrome, the server and the keep-awake
+# (8 Dec) the pull names the repository and branch, so it works on any copy (the MacBook's was cloned differently)
 # Run once:  bash scripts/make-desktop-shortcuts.command   (again after moving the folder)
 cd "$(dirname "$0")/.." || exit 1
 ROOT="$(pwd)"; D="$HOME/Desktop"
@@ -9,7 +10,7 @@ cat > "$D/氣色 START.command" <<SH
 #!/bin/bash
 cd '$ROOT' || { echo "The piece's folder is not at $ROOT any more."; read -r; exit 1; }
 osascript -e 'quit app "Google Chrome"' 2>/dev/null; sleep 2
-GIT_TERMINAL_PROMPT=0 git pull --ff-only -q 2>/dev/null && echo "Up to date." || echo "No update (offline, or a local change) — starting as it is."
+GIT_TERMINAL_PROMPT=0 git pull --ff-only -q https://github.com/shimyawn/unseen-chorus-v2.git version-new 2>/dev/null && echo "Up to date." || echo "No update (offline, or a local change) — starting as it is."
 bash scripts/start-mac.command
 SH
 cat > "$D/氣色 STOP.command" <<SH
