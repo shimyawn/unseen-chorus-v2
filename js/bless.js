@@ -91,9 +91,9 @@ export function blessing(rs, rel){
   // (7 Dec 21:09, Hayeon: "생일 안 넣고 아우라 감지됐을 때는 … 구체적으로 다 설명해주는 거 필요 없을 듯 — 그냥 이게 네 아우라야!! :)") no birthday: one line
   if (rs.every(r => !r.chart)) return [step(rs.length < 2 ? 'own' : 'own2', rs.length < 2 ? 0 : -1)];
   if (rs.length < 2){ const r = rs[0], i = S.indexOf(r.stem);
-    return [step(first(r), 0), step(`place_${i}`, 0), step(cheerOf(r), 0), step(`guard_${i}`, 0), step(`power_${i}`, 0), step('own', 0)]; }
+    return [step(first(r), 0), step(`place_${i}`, 0), step(`power_${i}`, 0), step('own', 0)]; }   // (Hayeon, 8 Dec 17:47: too long) four lines, was six (cheer, guard)
   const [a, b] = rs, ia = S.indexOf(a.stem), ib = S.indexOf(b.stem);
-  return [step('left', 0), step(first(a), 0), step(`power_${ia}`, 0), step('right', 1), step(first(b), 1), step(`power_${ib}`, 1),
+  return [step('left', 0), step(first(a), 0), step('right', 1), step(first(b), 1),   // (8 Dec 17:47) six lines, was eight (the powers)
     step(`rel_${REL_OF[rel] || 'twin'}`, -1), step('own2', -1)];
 }
 export const shared = id => ({ id, text: LINES[id] });

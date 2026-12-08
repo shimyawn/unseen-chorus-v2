@@ -355,7 +355,7 @@ function seatPass(Q, sx, ts, text){ const P = Q.P, taken0 = new Set(flow.session
     phantom = { id: -(++phantomN), x: Math.max(W * .2, Math.min(W * .8, sx)), at: ts }; cands = [{ id: phantom.id, x: phantom.x }]; }
   const taken = new Set(flow.session.map(e => e.id)), free = cands.filter(c => !taken.has(c.id)).sort((a, b) => Math.abs(a.x - sx) - Math.abs(b.x - sx))[0]; if (!free) return false;
   const e = flow.pass(ts, free, P.chart, P.name, P.stem); if (!e) return false; const rr = rec(e.id); rr.chart = P.chart; rr.stem = P.stem; rr.born = !!P.chart; rr.name = e.name; rr.code = rr.code || newNameCode();
-  rr.byPass = true; rr.byClothes = !P.chart; rr.pass = Q.pass; rr.key = Q.key || newKey(); rr.vid = String(Date.now()); rr.showQR = !Q.key;   // an old pass without a key gets one here, and its QR at the end
+  rr.byPass = true; rr.byClothes = !P.chart; rr.pass = Q.pass; rr.key = Q.key || newKey(); rr.vid = String(Date.now()); rr.showQR = false;   /* (Hayeon, 8 Dec 17:47: "이미 QR로 체험한 사람한테 왜 또 QR") they already have theirs: the end shows the photo, never a QR */   // an old pass without a key gets one here, and its QR at the end
   rr.layers = makeLayers(P.chart, rr.stem, e.id * 31 + (P.chart ? P.chart.term.i * 7 : 3) + 11); if (P.chart) snd(A => A.UI.date(P.chart)); passFx.used.set(text, ts); passFx.pending = null; passFx.lastName = e.name; passFx.seenAt = ts; nameBuf = ''; pad.clear(); return true; }
 // standing still (2 Dec): seat a visitor with no QR; their stem comes from the colour of their clothes, and they get their QR at the end
 // (7 Dec 21:09, Hayeon: "생일 안 넣고 아우라 감지할 때 … 사람 얼굴 특징에 따라서 바뀌게 — 배경색이나 옷색이 다들 비슷해도 각각 다르게") with no birthday
@@ -653,7 +653,7 @@ function drawGhosts(g, ce, cyc, two, a){
 function drawWords(t, people){
   const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
   if (st !== 'idle' && nowSec() - passFx.nextSaidAt < 5) mono(g, 'QR RECEIVED · YOU’RE NEXT — PLEASE WAIT A MOMENT', W / 2, 150 * u, 22 * u, .9 * clamp((5 - (nowSec() - passFx.nextSaidAt)) / .6), 'center');
-  if (st !== 'idle'){ mono(g, 'THE COLOUR OF QI', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); } if (STEP_OF[st]) mono(g, STEP_OF[st] + ' / 05', W - 60 * u, 118 * u, 18 * u, .45, 'right');
+  if (st !== 'idle'){ mono(g, 'THE COLOUR OF QI', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); } /* (Hayeon, 8 Dec 17:47: no words the flow doesn't need) no step counter */
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];
@@ -782,11 +782,9 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 560 * u, Math.max(1, 2.5 * u));
   // the two seats (FLOW §4): one QR = my aura · two QRs = our chemistry
   // (21:44, Hayeon: the first line was cut at the right edge) one seat a line
-  const sy = y + 150 * u; mono(g, '①  ALONE — ONE QR', x + 4 * u, sy, 20 * u, .7 * a); mono(g, '②  TOGETHER — ONE AFTER THE OTHER', x + 4 * u, sy + 30 * u, 20 * u, .7 * a);
-  mono(g, 'hold it close: about 30 cm from the camera', x + 4 * u, sy + 62 * u, 20 * u, .7 * a);   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
-  if (nowSec() - passFx.hintAt < 4) mono(g, 'QR read — lower your phone slightly so we can see you', x + 4 * u, sy + 108 * u, 22 * u, .9);
-  else if (nowSec() - nobodyAt < 3) mono(g, 'we can’t see anyone yet — step into the light', x + 4 * u, sy + 108 * u, 22 * u, .75);
-  else if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
+  /* (Hayeon, 8 Dec 17:47) only what the flow needs: hold it close · or no QR. A QR alone now starts the visit, so no "lower your phone" */
+  const sy = y + 150 * u; mono(g, 'hold it about 30 cm from the camera', x + 4 * u, sy, 20 * u, .7 * a);   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
+  void nobodyAt; if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
     mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 142 * u, 18 * u, .8 * a); }
   else { mono(g, 'No QR yet? Scan the code at the bottom right.', x + 4 * u, sy + 108 * u, 22 * u, .9 * a);
     mono(g, CONFIG.hold > 0 ? 'or stay a while, facing the screen' : 'your birthday, your aura — then show it here', x + 4 * u, sy + 140 * u, 18 * u, .8 * a); } }
@@ -836,8 +834,8 @@ function blessTick(){ const st = flow.state, t = nowSec();
   if (st !== 'bless') return;
   if (t < blessFx.next) return;
   if (blessFx.i < blessFx.steps.length - 1){ const s = blessFx.steps[++blessFx.i], marker = s.id === 'left' || s.id === 'right', last = blessFx.i === blessFx.steps.length - 1;
-    blessFx.lineAt = t; blessFx.next = t + say(s.id) + (marker ? .1 : last ? 1.8 : .62); }
-  else if (flow.t >= (blessFx.steps.length < 2 ? 6 : 0)) flow.blessDone = true; }   // (21:32) one line (no birthday): the aura still has 6 s to gather around them before the photo
+    blessFx.lineAt = t; blessFx.next = t + say(s.id) + (marker ? .1 : last ? 1.1 : .3); }   /* (8 Dec 17:47) tighter: was 1.8 / .62 */
+  else if (flow.t >= (blessFx.steps.length < 2 ? 3.5 : 0)) flow.blessDone = true; }   /* one line (no birthday): 3.5 s for the aura to gather (was 6) */   // (21:32) one line (no birthday): the aura still has 6 s to gather around them before the photo
 // the swarm: each person's aura arrives as ~64 blurred balls flying out from the heart along curved paths, slowing as they land, and
 // staying on as a light drift (the aura IS these balls). With two people, a slow stream of balls crosses between them while the voice speaks of both.
 // 2 Dec 23:55 (Hayeon: "빛공 먼저 뿅뿅뿅뿅 나타나고 마지막에 블러안개가 슈우 채워지면"): the lights pop into place one by one — nearest the
@@ -1105,7 +1103,7 @@ function drawReading(t, e){
     ['Balancing your five elements: Wood · Fire · Earth · Metal · Water', null],   /* hanja only as stem + element */
     ['Painting your aura — for you alone', r => ss.length > 1 ? null : `${r.stem}${ELHZ[EL(r.stem)]}  ·  ${SPIRIT[r.stem]}`]];
   if (!flow.passMode) y = Y(1250);
-  steps.forEach(([label, val], i) => { const at = i * L / 4.6, k = ease((e - at) / .45), done = e > at + .9; if (k <= 0) return;
+  steps.forEach(([label, val], i) => { const at = i * (flow.passMode ? .7 : L / 4.6), k = ease((e - at) / .35), done = e > at + (flow.passMode ? .6 : .9); if (k <= 0) return;
     voice(g, label + (done ? '' : '…'), x, y, 44 * u, k * (done ? .62 : 1)); mono(g, done ? '✓' : '', W - 90 * u, y - 4 * u, 26 * u, .7 * k, 'right'); y += 52 * u;
     if (i === 2) ss.forEach((r, j) => { const gk = ease((e - at - .2) / 1.2); if (ss.length > 1) mono(g, displayName(r).toUpperCase(), x + 4 * u, y + 8 * u, 18 * u, .6 * k); fiveBar(r.chart, r.stem, x + (ss.length > 1 ? 170 * u : 0), y - 8 * u, (ss.length > 1 ? 730 : 900) * u, k, gk); y += 78 * u; });
     else if (val && done) ss.forEach(r => { if (val(r) == null) return; mono(g, (ss.length > 1 ? displayName(r) + ' — ' : '') + val(r), x + 4 * u, y, 22 * u, .8 * ease((e - at - .9) / .4)); y += 34 * u; });
