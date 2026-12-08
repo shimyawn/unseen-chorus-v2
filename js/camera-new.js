@@ -132,12 +132,18 @@ async function startCamera(){
   try {
     const want = { width: { ideal: CONFIG.camera.width }, height: { ideal: CONFIG.camera.height } };
     if (q.get('cam')){ const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach(t => t.stop());
-      const c = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(q.get('cam').toLowerCase())); if (c) want.deviceId = { exact: c.deviceId }; }
+      const c = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(q.get('cam').toLowerCase())); if (c) want.deviceId = { exact: c.deviceId }; else throw new Error('the webcam "' + q.get('cam') + '" is not connected');   /* (Hayeon, 8 Dec 14:08: the webcam keeps dropping) never fall back to the laptop's own camera: wait for the right one */ }
     const stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false });
     video.srcObject = stream; await new Promise(ok => { if (video.readyState >= 1) ok(); else video.onloadedmetadata = ok; }); await video.play().catch(() => {});
     stream.getVideoTracks().forEach(tr => tr.addEventListener('ended', () => setTimeout(() => location.reload(), 3000)));
+    /* (8 Dec 14:08) a webcam on a hub can drop without telling: if the picture stops moving for 6 s, start again; and if the wanted webcam
+       comes back while another camera is in use, switch to it */
+    let lastT = -1, stuck = 0; setInterval(() => { if (video.currentTime === lastT && !document.hidden){ stuck += 2; if (stuck >= 6) location.reload(); } else stuck = 0; lastT = video.currentTime; }, 2000);
+    navigator.mediaDevices.addEventListener('devicechange', async () => { const lab = (stream.getVideoTracks()[0] || {}).label || '', w = (q.get('cam') || '').toLowerCase();
+      const live = stream.getVideoTracks().some(t => t.readyState === 'live'); if (!live) return location.reload();
+      if (w && !lab.toLowerCase().includes(w) && (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(w))) location.reload(); });
     return true;
-  } catch (e){ noCamera = true; console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); setTimeout(() => location.reload(), 10000); return false; }
+  } catch (e){ noCamera = true; console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => location.reload()); setTimeout(() => location.reload(), 5000); return false; }   /* plugged in again → straight back */
 }
 
 // ───────── the people masks and edges (from vision's label map, every few frames) ─────────
