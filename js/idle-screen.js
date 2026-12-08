@@ -82,7 +82,7 @@ export function createAuraIdle(canvas, opt = {}) {
 }
 
 export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null, corner = null } = {}) {
-  const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 3 : +q, auto = now || min > 0;   /* ?idle=0: no quiet screen by itself, but the walk-out wash still uses it (QA 8 Dec) */
+  const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 1 : +q,   /* (Hayeon, 8 Dec 13:56: "대기화면 이뻐서 자주 보고 싶으니") one quiet minute, was three */ auto = now || min > 0;   /* ?idle=0: no quiet screen by itself, but the walk-out wash still uses it (QA 8 Dec) */
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%'; wrap.appendChild(cv);
@@ -100,13 +100,17 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   document.body.appendChild(wrap);
   let idle = null; try { idle = createAuraIdle(cv); } catch (e){ console.warn('[idle]', e); } if (!idle){ wrap.remove(); return null; }
   let ch = null; try { ch = new BroadcastChannel('unseen-chorus-idle'); } catch (e){}
+  /* (8 Dec 13:56) the operator can call the quiet screen at any moment: the I key on either screen (both follow) — it still leaves when someone comes */
+  let forced = false; const force = () => { forced = true; quietSince = -1e12; };
+  addEventListener('keydown', e => { if ((e.key === 'i' || e.key === 'I') && !e.metaKey && !e.ctrlKey && !e.altKey){ force(); if (ch) ch.postMessage({ forceIdle: true }); } });
+  let lastTeaserAt = -1e12;
   let fl = null, lastPeople = null, ct = 0, waited = false, on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
-  if (ch) ch.onmessage = e => { const m = e.data || {}; if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ lastPeople = m.people; if (!fl) idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
+  if (ch) ch.onmessage = e => { const m = e.data || {}; if (m.forceIdle) force(); if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ lastPeople = m.people; if (!fl) idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
   const stemsOf = () => { const l = (people ? people() : []).slice().sort((a, b) => b.age - a.age).slice(0, idle.N); return l.map(p => [Math.max(0, KEYS.indexOf(p.day)), p.month && KEYS.indexOf(p.month) >= 0 ? KEYS.indexOf(p.month) : null]); };
   function tick(t) {
     requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
-    const isQ = !!quiet(); if (!isQ) quietSince = null; else if (quietSince === null) quietSince = t;
-    waited = auto && quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
+    const isQ = !!quiet(); if (!isQ){ quietSince = null; forced = false; } else if (quietSince === null) quietSince = t;
+    waited = (auto || forced) && quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
     if (fl){ const e = (t - fl.at) / 1000, F = fl, L = F.inS + F.hold + F.outS;
       if (e > L){ fl = null; if (lastPeople) idle.setPeople(lastPeople); if (capEl) capEl.style.opacity = ''; lineEl.style.opacity = '0'; ct = 0; }
       else { const k = e < F.inS ? e / F.inS : e < F.inS + F.hold ? 1 : 1 - (e - F.inS - F.hold) / F.outS;
@@ -119,7 +123,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
     else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60));
       // (14:46, Hayeon) three quiet minutes → the world's own teaser plays once → then this screen, and it stays, moving, until someone comes
       if (teaser){ if (!want){ if (phase !== 'off'){ phase = 'off'; teaser.auto(true); } }
-        else if (phase === 'off'){ phase = 'teaser'; teaserAt = t; teaser.play(); }
+        else if (phase === 'off'){ if (t - lastTeaserAt > 10 * 60e3){ phase = 'teaser'; teaserAt = t; lastTeaserAt = t; teaser.play(); } else { phase = 'show'; teaser.auto(false); } }   /* the teaser at most every 10 minutes; otherwise straight to the colour */
         else if (phase === 'teaser' && t - teaserAt > 1500 && !teaser.on()){ phase = 'show'; teaser.auto(false); }
         want = phase === 'show'; } }
     if (want !== on){ on = want; wrap.style.transition = on ? (role === 'camera' ? 'opacity .3s ease' : 'opacity 2.4s ease') : (role === 'camera' ? 'opacity .8s ease' : 'opacity .6s ease');   /* leaving: a soft fade, not a cut (8 Dec) */ wrap.style.opacity = on ? '1' : '0'; if (on) shownAt = t; }

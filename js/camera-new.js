@@ -1267,8 +1267,12 @@ function fieldSources(){   // auras only: who was just here (lingering where the
 const mvC = document.createElement('canvas'); mvC.width = 32; mvC.height = 18; const mvG = mvC.getContext('2d', { willReadFrequently: true }); let mvPrev = null, mvAt = 0, mvLast = -99;
 function movedLately(){ const n = performance.now(); if (n - mvAt > 250 && video && video.videoWidth){ mvAt = n; try { mvG.drawImage(video, 0, 0, 32, 18); const d = mvG.getImageData(0, 0, 32, 18).data, cur = new Uint8Array(576); let sum = 0, big = 0;
       for (let i = 0; i < 576; i++){ cur[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) / 10; if (mvPrev){ const e = Math.abs(cur[i] - mvPrev[i]); sum += e; if (e > 28) big++; } }
-      if (mvPrev && (big >= 6 || sum / 576 > 7)) mvLast = n; mvPrev = cur; } catch (e){} }
-  return n - mvLast < 2500; }
+      /* (Hayeon, 8 Dec 13:55) a screen or a flickering light in view kept counting as someone: now a real change (4 % of the picture, or a
+         general shift), seen in at least 3 of the last 5 looks (about 1 s), counts — and only for 1.2 s after */
+      const moved = mvPrev && (big >= 24 || sum / 576 > 9); mvHist.push(moved ? 1 : 0); if (mvHist.length > 5) mvHist.shift();
+      if (mvHist.reduce((a, b) => a + b, 0) >= 3) mvLast = n; mvPrev = cur; } catch (e){} }
+  return n - mvLast < 1200; }
+const mvHist = [];
 let cameraEmpty = false;   // nobody in front, no session: after a few minutes the quiet-moment screen comes (js/idle-screen.js)
 let idleM = null;
 qrReady.then(() => idleM = mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer', corner: () => idleQRCanvas() }));   // after the QR library, so its corner QR can be drawn
