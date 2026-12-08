@@ -62,6 +62,8 @@ CHROME=""
 for c in "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" "$HOME/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
   [ -x "$c" ] && CHROME="$c" && break
 done
+# (8 Dec 15:58) refresh the Desktop icons if they are there, so they never quit the person's own Chrome again
+[ -f "$HOME/Desktop/氣色 START.command" ] && bash scripts/make-desktop-shortcuts.command -q 2>/dev/null
 [ -z "$CHROME" ] && { echo "Google Chrome not found. Install it, then run again."; read -r; exit 1; }
 
 # already running? (a second launch would open duplicate windows → duplicate residents)
