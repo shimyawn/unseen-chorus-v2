@@ -127,7 +127,7 @@ void main(){
     if (v < 0.012){ o = vec4(0.0); return; }
     vec3 core = mix(uPal[0], uPal[4], ow), body = mix(uPal[1], uPal[5], ow), ring = mix(uPal[2], uPal[6], ow), edge = mix(uPal[3], uPal[7], ow);
     vec3 col = mix(edge, ring, smoothstep(0.04, 0.22, v)); col = mix(col, body, smoothstep(0.22, 0.55, v)); col = mix(col, core, smoothstep(0.55, 0.9, v));
-    col = mix(col, vec3(1.0, 0.97, 0.88), smoothstep(0.985, 1.0, v) * 0.18);   /* a faint warm light only at the very middle; the body stays its deep colour */
+    /* (Hayeon, 8 Dec 08:53: "얼굴에 흰점") no white or warm light anywhere in the figure: the middle stays its deepest colour */
     float a = smoothstep(0.012, 0.3, v);
     float n = h1(floor(px / max(1.0, uHd / 1920.0)) + floor(uT * 14.0) * 0.371) - 0.5;   /* the idle screen's grain */
     col = clamp(col + n * 0.09, 0.0, 1.0); o = vec4(col * a, a) * hole; return; }

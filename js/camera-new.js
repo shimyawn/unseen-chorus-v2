@@ -816,7 +816,7 @@ function orbSprite(core, body, ring){ const key = core.join() + '|' + body.join(
   q.addColorStop(0, C(core, 1)); q.addColorStop(.16, C(core, 1)); q.addColorStop(.44, C(body, 1)); q.addColorStop(.56, C(body, .95));
   q.addColorStop(.74, C(ring, .7)); q.addColorStop(.86, C(ring, .45)); q.addColorStop(1, C(ring, 0));
   x.fillStyle = q; x.fillRect(0, 0, N, N);
-  const w = x.createRadialGradient(m, m, 0, m, m, N * .06); w.addColorStop(0, 'rgba(255,247,224,.85)'); w.addColorStop(1, 'rgba(255,247,224,0)'); x.fillStyle = w; x.fillRect(0, 0, N, N);
+  const w = x.createRadialGradient(m, m, 0, m, m, N * .06); w.addColorStop(0, hsl(core[0], core[1], Math.min(core[2] + 22, 78), .7)); w.addColorStop(1, hsl(core[0], core[1], Math.min(core[2] + 22, 78), 0));   /* (8 Dec 08:53) the light heart takes its own colour, never a white point */ x.fillStyle = w; x.fillRect(0, 0, N, N);
   const d = x.getImageData(0, 0, N, N), r = rng(N + core[0]); for (let i = 0; i < d.data.length; i += 4){ if (!d.data[i + 3]) continue; const n = (r() - .5) * 26; d.data[i] += n; d.data[i + 1] += n; d.data[i + 2] += n; }
   x.putImageData(d, 0, 0); ORB_SPR.set(key, cv); return cv; }
 function orbDraw(sp, x, y, R, a){ if (a <= .003 || R <= 0) return; const k = g.globalAlpha; g.globalAlpha = clamp(a) * k; g.drawImage(sp, x - R, y - R, R * 2, R * 2); g.globalAlpha = k; }
@@ -1436,7 +1436,7 @@ function step(now, t, dt){
   if (flow.session.length > 1 && revealK() > 0) drawOrbs(P, ts);
   else if (st === 'idle' || st === 'loop' || st === 'choose'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // (20 Nov) a big orb in each person's own colour, particles, and a line that mixes when two stand close
     drawIdle(P, ts, dt); }
-  else if (revealK() === 0 && flow.session.length){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0); seatOrbs(P, ts); }
+  else if (revealK() === 0 && flow.session.length && !flow.passMode){   /* (Hayeon, 8 Dec 08:53: "얼굴에 흰점") the pale seat orb above the head is gone from the QR / stand-still path */ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0); seatOrbs(P, ts); }
   if (st === 'reveal' && !photoDone && revealK() > .97) takePhoto();
   if (shootNow){ snapPending = false; photoDone = true; snapshot(true); sendPhoto(); }
   avCover(avList, ts);
