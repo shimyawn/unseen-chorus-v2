@@ -112,7 +112,7 @@ else
   AS="${TMPDIR:-/tmp}/qi-place.applescript"; cat > "$AS" <<'OSA'
 on run argv
   set a to my place(item 1 of argv, "World")
-  delay 1.5
+  delay 3
   set b to my place(item 2 of argv, "Aura")
   return "World " & a & " · Aura " & b
 end run
@@ -136,9 +136,16 @@ on place(r, ttl)
             set position of w2 to {x + 60, y + 60}
             set size of w2 to {ww - 120, hh - 120}
             delay 0.6
-            perform action "AXRaise" of w2
-            set value of attribute "AXFullScreen" of w2 to true
-            return "full screen"
+            -- (8 Dec 17:13: the portrait one stayed a window) ask again until macOS says it is full screen; the first may still be animating
+            repeat 6 times
+              perform action "AXRaise" of w2
+              set value of attribute "AXFullScreen" of w2 to true
+              delay 1.5
+              try
+                if value of attribute "AXFullScreen" of w2 is true then return "full screen"
+              end try
+            end repeat
+            return "moved, NOT full screen (press Shift+Alt+F on it)"
           end if
         end repeat
       end repeat
