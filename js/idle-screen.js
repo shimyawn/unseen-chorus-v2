@@ -18,7 +18,11 @@ const hsl2rgb = ([h, s, l]) => { s /= 100; l /= 100; const k = n => (n + h / 30)
 // (15:01, Hayeon: "너무 연하고 파스텔 … 좀더 오색 위주, 살짝 더 진하게") the body is the world's pigment now, a step deeper, and the yin stem of each
 // element sits close to its yang, so the screen reads as five colours (green, red, yellow, white-pink metal, blue), not ten pastels
 const deep = ([h, s, l], ds, dl) => [h, Math.min(92, s + ds), Math.max(30, l + dl)];
-const FIVE = [[152, 52, 48], [124, 48, 54], [4, 74, 60], [18, 80, 62], [42, 82, 60], [36, 76, 66], [222, 42, 70], [344, 56, 78], [212, 66, 56], [194, 64, 58]];
+// (Hayeon, 8 Dec 09:46: "비주얼들이 오행의 색이라고 할 수 있을지 · 리서치 철저하게 · 살짝 수정") checked against 오방색 (禮記·玉藻: 正 = 靑赤黃白黑,
+// 間 = 綠紅碧紫駵黃; the Korean costume dictionary: 間色 are yin and sit between the directions). Before, water was a mid blue and read as wood's 靑,
+// and metal was a pale blue. Now: wood 靑 = blue-green (甲) and 綠 (乙); fire 赤 (丙) and 朱紅 (丁); earth 黃 (戊) and 駵黃 (己);
+// metal 白 as luminous silver (庚) and 紅 pearl (辛), never flat white; water 黑 as 玄 — indigo dyed until near black (壬) — and 紫 (癸).
+const FIVE = [[168, 58, 40], [128, 50, 46], [2, 76, 54], [16, 84, 58], [44, 86, 56], [34, 70, 52], [214, 20, 74], [345, 40, 78], [228, 58, 30], [262, 40, 38]];
 export const IDLE_HSL = { body: FIVE, core: FIVE.map(c => deep(c, 8, -14)) };   // the same colours for the Auravatar (camera-avatar thermal)
 const BODY = FIVE.map(hsl2rgb), CORE = FIVE.map(c => hsl2rgb(deep(c, 8, -14))), ORDER = [8, 2, 4, 0, 7, 3, 9, 1, 6, 5];
 const VS = `#version 300 es
