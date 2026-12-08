@@ -1297,7 +1297,11 @@ function movedLately(){ const n = performance.now(); if (n - mvAt > 250 && video
 const mvHist = [];
 let cameraEmpty = false;   // nobody in front, no session: after a few minutes the quiet-moment screen comes (js/idle-screen.js)
 let idleM = null;
-qrReady.then(() => idleM = mountIdle({ role: 'camera', quiet: () => cameraEmpty, caption: 'Come closer', corner: () => idleQRCanvas() }));   // after the QR library, so its corner QR can be drawn
+qrReady.then(() => idleM = mountIdle({ role: 'camera', quiet: () => cameraEmpty, after: EMPTY_FIELD ? null : +(q.get('idlecam') ?? 3), caption: 'Come closer', corner: () => idleQRCanvas() }));   // after the QR library, so its corner QR can be drawn
+/* (Hayeon, 8 Dec 15:18: "그라데이션 / 카메라(자막) / 그라데이션 / 카메라(자막) 번갈아가며 … 뚝! 뚝!만 안 되면") an empty room is one layer only:
+   the quiet screen's colour auras (idle-screen.js) and the camera with its words, crossfading in turn. The camera's own multiply-blended
+   colour field under the words is off (?field=1 brings it back): two loops on top of each other were what cut. */
+const EMPTY_FIELD = q.get('field') === '1', HAZE = q.get('haze') === '1';
 function stepField(dt){
   const st = flow.state;
   // (8 Dec 00:39, Hayeon: "사람이 안 감지될 때나 애매하게 감지될 때 컬러 아우라에서 카메라 또는 희끄무레로 왔다갔다 끊기더라") one decision, with
@@ -1316,7 +1320,7 @@ function stepField(dt){
   // (someone far behind, a shadow) no longer cuts it: it leaves only after 0.5 s of someone really there, and then orb by orb in 0.9 s
   // (still at once for a visitor). It arrives orb by orb over 3 s. The pictures inside loop on their own, each changing orb by orb.
   fieldT = empty ? fieldT + dt : 0; busyT = empty ? 0 : busyT + dt;   /* `empty` already carries the hysteresis above */
-  fieldK = empty ? Math.min(1, fieldK + dt / 3) : Math.max(0, fieldK - dt / (leaveFast ? .9 : 1.8));   /* orb by orb either way */
+  fieldK = empty && EMPTY_FIELD ? Math.min(1, fieldK + dt / 3) : Math.max(0, fieldK - dt / (leaveFast ? .9 : 1.8));   /* orb by orb either way */
   hazeK = empty ? Math.min(1, hazeK + dt / 1.5) : Math.max(0, hazeK - dt / (leaveFast ? .6 : 1.5));
   // the loop: colour arrives orb by orb (4 s), stays (22 s), leaves orb by orb (4 s), the softened camera alone (9 s), again
   cycT = fieldK > .999 ? cycT + dt : 0; const P_ = [4, 22, 4, 9], ph = (cycT + P_[0]) % (P_[0] + P_[1] + P_[2] + P_[3]);   // it has just arrived (fieldK): start in the hold
@@ -1497,7 +1501,8 @@ function step(now, t, dt){
   vision.drawSource(g, view.S, view.ox, view.oy, 1);
   // (7 Dec 20:12, Hayeon: "흰색-컬러 반복이 아니라 카메라화면-컬러-카메라화면-컬러 · 카메라화면은 대기때는 뿌얘도 되고 · 제목 등 잘 보이게")
   // the empty room is never covered: it stays the camera, softened (blurred, a thin paper veil) so the words read and a passer-by still sees themself
-  if (hazeK > .01){ g.save(); g.filter = `blur(${(9 * hazeK * u).toFixed(1)}px)`; g.drawImage(g.canvas, 0, 0); g.restore();
+  /* (Hayeon, 8 Dec 15:22: "그 흰색 블러되는 효과 없어도 돼 카메라 화면에서") the camera stays clear: no softening, no veil, no paper bands (?haze=1 brings them back) */
+  if (HAZE && hazeK > .01){ g.save(); g.filter = `blur(${(9 * hazeK * u).toFixed(1)}px)`; g.drawImage(g.canvas, 0, 0); g.restore();
     /* (Hayeon, 8 Dec 10:22: "대기화면 루핑 때 흰색으로 물들며 끊기는") no paper veil: a light lobby wall made the camera part cream-white. The softened
        camera takes a soft tint of the five colours instead (the spirit drifts with time), so it is never a white screen */
     g.globalAlpha = .5 * hazeK; groundOf(Math.floor(performance.now() / 47000) % 10, nowSec(), .8); g.globalAlpha = 1; }
@@ -1530,7 +1535,7 @@ function step(now, t, dt){
   if (shootNow){ snapPending = false; photoDone = true; snapshot(true); sendPhoto(); }
   avCover(avList, ts);
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
-  R.paper(g, u); R.grain(g); drawWords(t, P); drawBlessWords();
+  if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawBlessWords();
   avFrame(avList, dt); stepField(dt);
   if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
 }

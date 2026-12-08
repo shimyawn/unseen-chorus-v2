@@ -82,7 +82,7 @@ export function createAuraIdle(canvas, opt = {}) {
   return { frame, setPeople, N, setDissolve(k) { dis = Math.max(0, Math.min(1, k)); } };
 }
 
-export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null, corner = null } = {}) {
+export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null, corner = null, after = null } = {}) {
   const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 1 : +q,   /* (Hayeon, 8 Dec 13:56: "대기화면 이뻐서 자주 보고 싶으니") one quiet minute, was three */ auto = now || min > 0;   /* ?idle=0: no quiet screen by itself, but the walk-out wash still uses it (QA 8 Dec) */
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
@@ -111,7 +111,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   function tick(t) {
     requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
     const isQ = !!quiet(); if (!isQ){ quietSince = null; forced = false; } else if (quietSince === null) quietSince = t;
-    waited = (auto || forced) && quietSince !== null && (now ? t - quietSince > 1500 : t - quietSince > min * 60e3);
+    waited = (auto || forced) && quietSince !== null && (now ? t - quietSince > 1500 : after != null ? t - quietSince > after * 1000 : t - quietSince > min * 60e3);   /* camera: `after` s of an empty room (8 Dec 15:18) */
     if (fl){ const e = (t - fl.at) / 1000, F = fl, L = F.inS + F.hold + F.outS;
       if (e > L){ fl = null; if (lastPeople) idle.setPeople(lastPeople); if (capEl) capEl.style.opacity = ''; lineEl.style.opacity = '0'; ct = 0; }
       else { const k = e < F.inS ? e / F.inS : e < F.inS + F.hold ? 1 : 1 - (e - F.inS - F.hold) / F.outS;
@@ -120,7 +120,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
         idle.setDissolve(k * k * (3 - 2 * k)); idle.frame(dt); window.__idleFlash = true; return; } }
     window.__idleFlash = false;
     let want;
-    if (role === 'camera') want = waited && (t - worldAt < 6000 ? worldShow : true);   // with the world open, wait for its teaser to finish: both screens change together
+    if (role === 'camera') want = waited && (after != null || (t - worldAt < 6000 ? worldShow : true));   /* with `after`, the Aurascope keeps its own rhythm; the world follows when it is calm */   // with the world open, wait for its teaser to finish: both screens change together
     else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60));
       // (14:46, Hayeon) three quiet minutes → the world's own teaser plays once → then this screen, and it stays, moving, until someone comes
       if (teaser){ if (!want){ if (phase !== 'off'){ phase = 'off'; teaser.auto(true); } }

@@ -36,12 +36,23 @@ if [ -z "$WORLD_X$AURA_X" ] && [ -n "$SCREENS" ]; then
       [ -z "$A_POS" ] && A_POS="$pos" && A_RECT="$x,$y,$w,$h"; done; fi
   [ -z "$W_POS" ] && W_POS="40,40" && W_RECT="0,0,1440,900"; [ -z "$A_POS" ] && A_POS="$W_POS" && A_RECT="$W_RECT"   # one screen only: both on it (test)
   echo "Screens: ${SCREENS//;/  ·  }"
+  # (Hayeon, 8 Dec 15:21) each window's sound from its own TV: the page looks for an audio output with its screen's name (js/sound-out.js)
+  for sc in "${LIST[@]}"; do IFS='|' read -r x y w h n <<< "$sc"; pos="$((x + 40)),$((y + 40))"
+    [ "$pos" = "$W_POS" ] && W_NAME="$n"; [ "$pos" = "$A_POS" ] && A_NAME="$n"; done
   echo "  → World at $W_POS · Aurascope at $A_POS"
 else
   W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"; W_RECT="${WORLD_X:-0},0,1920,1080"; A_RECT="${AURA_X:-1920},0,1080,1920"
 fi
 SIDE=${SIDE:-$( [ "${A_POS%%,*}" -ge "${W_POS%%,*}" ] 2>/dev/null && echo left || echo right )}
 EXTRA=${EXTRA:-&cam=C615&rotate=90}   # the exhibition webcam (Logitech C615), mounted turned 90° for the portrait screen (Hayeon, 7 Dec 21:32); if it is not found, the page takes whatever camera there is
+enc(){ python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1" 2>/dev/null; }
+# the sound: AURA_SOUND / WORLD_SOUND by hand (part of the TV's name, as in Sound settings), else the screen's own name; SOUND=0 = the Mac's output
+WS="${WORLD_SOUND:-${W_NAME%% (*}}"; AS="${AURA_SOUND:-${A_NAME%% (*}}"
+[ "$SOUND" = "0" ] && WS="" && AS=""
+[[ "$WS" == *"Built-in"* ]] && WS=""; [[ "$AS" == *"Built-in"* ]] && AS=""
+[ "$WS" = "$AS" ] && [ -z "$WORLD_SOUND$AURA_SOUND" ] && WS="" && AS=""   # two TVs with the same name: can't tell them apart, use the Mac's output
+W_SND=""; [ -n "$WS" ] && W_SND="&sound=$(enc "$WS")"; A_SND=""; [ -n "$AS" ] && A_SND="&sound=$(enc "$AS")"
+echo "  → sound: World ${WS:-Mac output} · Aurascope ${AS:-Mac output}"
 # the record service (cloud/deploy.sh writes this file, readable by this user only; it is never in git)
 [ -f "$HOME/.qi-cloud.env" ] && . "$HOME/.qi-cloud.env" && export QI_CLOUD_URL QI_CLOUD_TOKEN
 PROFILE="$HOME/.unseen-chorus-profile"      # keeps residents (IndexedDB) and settings between days
@@ -77,7 +88,7 @@ caffeinate -dimsu &                          # no display sleep during the show
 # macOS, so Chrome itself never asked for the camera. `open -na` starts it as its own app: macOS asks once "Google Chrome would like to access
 # the camera" — allow it — and Chrome then appears in Privacy › Camera. The page's own camera prompt is answered once in this profile and
 # remembered (the auto-yes flag showed a warning bar on the screen: Hayeon, 7 Dec 21:48).
-FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required
+FLAGS=(--user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required --use-fake-ui-for-media-stream
        --no-first-run --no-default-browser-check --hide-crash-restore-bubble --noerrdialogs
        --disable-features=Translate --overscroll-history-navigation=0)
 APP="${CHROME%/Contents/MacOS/Google Chrome}"
@@ -86,13 +97,13 @@ APP="${CHROME%/Contents/MacOS/Google Chrome}"
 # (Chrome's own AppleScript, by the page's address) and make it full screen there (System Events, AXFullScreen). The first time, macOS asks
 # whether Terminal (or bash) may control Chrome and "System Events" / use Accessibility: allow both. KIOSK=1 = the old way.
 if [ "${KIOSK:-0}" = 1 ]; then
-  open -na "$APP" --args "${FLAGS[@]}" --kiosk --window-position="$W_POS" "$URL/world.html?side=$SIDE$EXTRA"
+  open -na "$APP" --args "${FLAGS[@]}" --kiosk --window-position="$W_POS" "$URL/world.html?side=$SIDE$EXTRA$W_SND"
   sleep 3
-  open -na "$APP" --args "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA"
+  open -na "$APP" --args "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA$A_SND"
 else
-  open -na "$APP" --args "${FLAGS[@]}" --app="$URL/world.html?side=$SIDE$EXTRA" --window-position="$W_POS" --window-size=900,600
+  open -na "$APP" --args "${FLAGS[@]}" --app="$URL/world.html?side=$SIDE$EXTRA$W_SND" --window-position="$W_POS" --window-size=900,600
   sleep 4
-  open -na "$APP" --args "${FLAGS[@]}" --app="$URL/aura.html?side=$SIDE$EXTRA" --window-position="$A_POS" --window-size=600,900
+  open -na "$APP" --args "${FLAGS[@]}" --app="$URL/aura.html?side=$SIDE$EXTRA$A_SND" --window-position="$A_POS" --window-size=600,900
   sleep 4
   osascript - "$W_RECT" "$A_RECT" <<'OSA' || echo "Could not move the windows by themselves: allow Terminal in Privacy › Automation and Accessibility, then run again."
 on run argv
