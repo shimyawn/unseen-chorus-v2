@@ -135,13 +135,26 @@ async function startCamera(){
       const c = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(q.get('cam').toLowerCase())); if (c) want.deviceId = { exact: c.deviceId }; else throw new Error('the webcam "' + q.get('cam') + '" is not connected');   /* (Hayeon, 8 Dec 14:08: the webcam keeps dropping) never fall back to the laptop's own camera: wait for the right one */ }
     const stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false });
     video.srcObject = stream; await new Promise(ok => { if (video.readyState >= 1) ok(); else video.onloadedmetadata = ok; }); await video.play().catch(() => {});
-    stream.getVideoTracks().forEach(tr => tr.addEventListener('ended', () => setTimeout(() => location.reload(), 3000)));
-    /* (8 Dec 14:08) a webcam on a hub can drop without telling: if the picture stops moving for 6 s, start again; and if the wanted webcam
-       comes back while another camera is in use, switch to it */
-    let lastT = -1, stuck = 0; setInterval(() => { if (video.currentTime === lastT && !document.hidden){ stuck += 2; if (stuck >= 6) location.reload(); } else stuck = 0; lastT = video.currentTime; }, 2000);
-    navigator.mediaDevices.addEventListener('devicechange', async () => { const lab = (stream.getVideoTracks()[0] || {}).label || '', w = (q.get('cam') || '').toLowerCase();
-      const live = stream.getVideoTracks().some(t => t.readyState === 'live'); if (!live) return location.reload();
-      if (w && !lab.toLowerCase().includes(w) && (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(w))) location.reload(); });
+    /* (Hayeon, 8 Dec 15:10: "a blackout once every loop") a page reload is a black screen for seconds, so it is the last resort.
+       A picture that stops: play() again → after 8 s take the webcam again in place (the screen keeps drawing) → only after 40 s reload.
+       The video is kept on the page (aura.html #cam), so Chrome never pauses it as an unseen muted video. Each step goes to localStorage 'qi-cam-log'. */
+    const camLog = m => { try { const l = JSON.parse(localStorage.getItem('qi-cam-log') || '[]'); l.push(new Date().toTimeString().slice(0, 8) + ' ' + m); localStorage.setItem('qi-cam-log', JSON.stringify(l.slice(-30))); } catch (_) {} console.warn('camera:', m); };
+    let cur = stream, regrabbing = false;
+    const regrab = async why => { if (regrabbing) return; regrabbing = true; camLog('take the webcam again (' + why + ')');
+      try { cur.getTracks().forEach(t => t.stop()); const s2 = await navigator.mediaDevices.getUserMedia({ video: want, audio: false }); cur = s2; video.srcObject = s2; await video.play().catch(() => {}); watchEnd(s2); if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onF); }
+      catch (e){ camLog('webcam not back yet: ' + (e && e.name)); } regrabbing = false; };
+    const watchEnd = s => s.getVideoTracks().forEach(tr => tr.addEventListener('ended', () => regrab('track ended')));
+    watchEnd(stream);
+    video.addEventListener('pause', () => video.play().catch(() => {}));
+    /* a stopped webcam can keep currentTime moving in Chrome: count real frames where the browser can */
+    let frames = 0; const onF = () => { frames++; video.requestVideoFrameCallback(onF); }; if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onF);
+    const tick = () => video.requestVideoFrameCallback ? frames : video.currentTime;
+    let lastT = -1, stuck = 0; setInterval(() => { if (document.hidden) return; if (tick() === lastT){ stuck += 2;
+        if (stuck === 2) video.play().catch(() => {}); if (stuck === 8 || stuck === 20) regrab('picture stopped ' + stuck + ' s'); if (stuck >= 40){ camLog('reload: picture stopped 40 s'); location.reload(); } }
+      else { if (stuck >= 4) camLog('picture back after ' + stuck + ' s'); stuck = 0; } lastT = tick(); }, 2000);
+    navigator.mediaDevices.addEventListener('devicechange', async () => { const lab = (cur.getVideoTracks()[0] || {}).label || '', w = (q.get('cam') || '').toLowerCase();
+      const live = cur.getVideoTracks().some(t => t.readyState === 'live'); if (!live) return regrab('device change, track not live');   /* a TV's HDMI sound coming and going also fires this: only act when the camera is really gone */
+      if (w && !lab.toLowerCase().includes(w) && (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(w))){ camLog('reload: the wanted webcam is back'); location.reload(); } });
     return true;
   } catch (e){ noCamera = true; console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => location.reload()); setTimeout(() => location.reload(), 5000); return false; }   /* plugged in again → straight back */
 }

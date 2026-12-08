@@ -12,7 +12,7 @@
   /* aura layer: GPU particles, screen-blended over the camera */
   #gl { position:fixed; inset:0; width:100vw; height:100vh; display:block; mix-blend-mode:screen; pointer-events:none; }
   #art { position:fixed; inset:0; width:100vw; height:100vh; display:block; pointer-events:none; }   /* relation pictures, above the particles */
-  #cam { position:fixed; top:-9999px; left:-9999px; width:2px; height:2px; opacity:0; pointer-events:none; }
+  #cam { position:fixed; top:0; left:0; width:2px; height:2px; opacity:.01; z-index:-1; pointer-events:none; }   /* on the page, not off it: Chrome may pause an unseen muted video (8 Dec 15:10) */
   .hz { font-family:'Noto Serif KR', serif; }
   /* CLOSER: solid black boxes, white type */
   .box { background:#000; color:#fff; border:1px solid #262626; }
