@@ -137,8 +137,11 @@ on run argv
   if my findWin("Aura") is missing value or my findWin("World") is missing value then return "NOT FOUND"
   my moveTo("Aura", item 2 of argv)
   my moveTo("World", item 1 of argv)
-  set b to my goFull("Aura")
+  -- (Hayeon, 9 Dec 14:45: "거대 TV 쪽(월드)은 전체화면이 자꾸 안 돼") the World first, the Aura after, then the World checked once more:
+  -- the Aura's full-screen animation could take the World's turn away
   set a to my goFull("World")
+  set b to my goFull("Aura")
+  if a is not "full screen" then set a to my goFull("World")
   return "World " & a & " · Aura " & b
 end run
 on findWin(ttl)
