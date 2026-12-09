@@ -65,6 +65,8 @@ const SHARED = {
   own2: 'These are your own auras — and the light between you.',
   // (Hayeon, 9 Dec 12:08: "this is your aura 할 때 and your auravatar! + 아우라바타 화면 중앙 아래쪽에 뿅 — 월드 속 아우라바타랑 같다는 게 매치가 안 돼서")
   av: 'And this is your Auravatar!',
+  // (Hayeon, 9 Dec 22:07: "사람 얼굴 딱 감지되면 도로롱 효과음 + Stand still… or scan your birthday code to the camera")
+  greet: 'Stand still for a moment — or show your birthday QR to the camera.',
   av2: 'And these are your Auravatars!',
   left: 'You, on the left —',
   right: 'And you, on the right —',

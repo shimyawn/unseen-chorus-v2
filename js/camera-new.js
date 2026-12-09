@@ -180,6 +180,13 @@ function rebuildMasks(now){
   const d = maskImg.data, lab = L.data, w = L.w, h = L.h;
   for (let i = 0; i < lab.length; i++){ const o = i * 4; d[o] = d[o + 1] = d[o + 2] = 0; d[o + 3] = lab[i] ? 255 : 0; }
   labG.putImageData(maskImg, 0, 0);
+  /* (Hayeon, 9 Dec 22:07, a photo of the screen: the waiting aura stopped at a straight line in the top right) the segmentation took a
+     dark panel of the room for a person, and the aura was cut out there along the edge of the model's view. Only what is around a
+     person the pose model really follows keeps the cut: from above the head to the bottom, a body and a half to each side */
+  labG.save(); labG.globalCompositeOperation = 'destination-in'; labG.fillStyle = '#fff'; labG.beginPath(); const sx = w / vision.fw, sy = h / vision.fh; let anyP = false;
+  for (const p of vision.people){ if (!p.present || !p.geo) continue; const G = p.geo, bw = Math.max(G.bw, (G.face && G.face.r) ? G.face.r * 3 : 0), top = G.face ? G.face.y - G.face.r * 2.4 : G.cy - bw * 2;
+    labG.rect((G.cx - bw * 1.6) * sx, top * sy, bw * 3.2 * sx, (vision.fh - top) * sy); anyP = true; }
+  if (anyP) labG.fill(); else labG.clearRect(0, 0, w, h); labG.restore();
   maskG.setTransform(1, 0, 0, 1, 0, 0); maskG.clearRect(0, 0, maskQ.width, maskQ.height); maskG.imageSmoothingEnabled = true;
   const k = maskQ.width / W, x0 = view.ox * k, y0 = view.oy * k, ww = vision.fw * view.S * k, hh = vision.fh * view.S * k;
   // a soft border: a wide, blurred, slightly grown silhouette first — the aura fades into hair, hats and odd shapes instead of
@@ -466,11 +473,15 @@ function scanPass(now, ts){ const st = flow.state, open = isOpen();
    QR-like is in the picture (its square eyes, js/pass-reader.js findQRZones), and wherever a QR was just read, the plain camera picture
    is drawn back over the aura, a rounded square a little larger than the code; it stays 1.2 s after the code was last seen */
 let qrZones = [], qrZoneAt = 0, qrRaw = [], qrRawAt = -9, qrSeenSince = 0, qrReadAt = -9;   // qrRaw: the last zones in the frame's pixels, for readQR
-function addQRZone(fx, fy, fs){ const v = vision.video; if (!v || !v.videoWidth) return; const { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror);
+function addQRZone(fx, fy, fs, guess = false){ const v = vision.video; if (!v || !v.videoWidth) return; const { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror);
   const [x, y] = toScreen(m[0] * fx + m[2] * fy + m[4], m[1] * fx + m[3] * fy + m[5]), r = fs * Math.hypot(m[0], m[1]) * view.S * 1.15, until = nowSec() + 1.2;
+  /* (Hayeon, 9 Dec 22:07: "우측 상단에 자꾸 이펙트가 끊겨 보여") something in the room itself (a window grid, a poster) looked like a QR's eyes and
+     the aura was cut there: a square that was only guessed (not read) counts only in front of a person — between their shoulders'
+     reach and above their hips — where a phone is actually held up */
+  if (guess && !vision.people.some(p => { if (!p.present) return false; const G = geomOf(p); return G && Math.abs(x - G.cx) < G.bw * 1.5 && y > G.face.y - G.face.ry * 2.5 && y < G.cy + G.bw * 1.2; })) return;
   const near = qrZones.find(z => Math.hypot(z.x - x, z.y - y) < Math.max(z.r, r)); if (near){ near.x += (x - near.x) * .5; near.y += (y - near.y) * .5; near.r += (r - near.r) * .5; near.until = until; } else qrZones.push({ x, y, r, until, k: 0 }); }
 function scanQRZones(){ const now = performance.now(); if (now - qrZoneAt < 160 || !vision.video || !vision.video.videoWidth || q.get('qrclear') === '0') return; qrZoneAt = now;
-  try { const zs = findQRZones(vision.video); if (zs.length){ qrRaw = zs.sort((a, b) => b.s - a.s); qrRawAt = nowSec(); if (!qrSeenSince) qrSeenSince = qrRawAt; } else if (nowSec() - qrRawAt > 1.5) qrSeenSince = 0; for (const z of zs) addQRZone(z.x, z.y, z.s); } catch (_) {} }
+  try { const zs = findQRZones(vision.video); if (zs.length){ qrRaw = zs.sort((a, b) => b.s - a.s); qrRawAt = nowSec(); if (!qrSeenSince) qrSeenSince = qrRawAt; } else if (nowSec() - qrRawAt > 1.5) qrSeenSince = 0; for (const z of zs) addQRZone(z.x, z.y, z.s, true); } catch (_) {} }
 function clearQRZones(){ scanQRZones(); const t = nowSec(); qrZones = qrZones.filter(z => z.until > t - .5); if (!qrZones.length) return;
   for (const z of qrZones) z.k = z.until > t ? 1 : clamp(1 - (t - z.until) / .5);   // by the clock, not by frames
   for (const z of qrZones){ if (z.k <= 0) continue; g.save(); g.globalAlpha = z.k; g.beginPath(); g.roundRect(z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r, z.r * .25); g.clip(); vision.drawSource(g, view.S, view.ox, view.oy, 1); g.restore(); } }
@@ -493,6 +504,14 @@ function drawQRHint(){ const t = nowSec(), st = flow.state; if (!(st === 'idle' 
   for (let i = 0; i < 8; i++){ const a = i / 8 * TAU; g.beginPath(); g.moveTo(sx + Math.cos(a) * R * .85, sy + Math.sin(a) * R * .85); g.lineTo(sx + Math.cos(a) * R * 1.25 * br, sy + Math.sin(a) * R * 1.25 * br); g.stroke(); }
   const ax = cx + 36 * u, ay = sy + Math.sin(t * 4) * 5 * u; g.beginPath(); g.moveTo(ax, ay + 22 * u); g.lineTo(ax, ay - 20 * u); g.moveTo(ax - 13 * u, ay - 7 * u); g.lineTo(ax, ay - 20 * u); g.lineTo(ax + 13 * u, ay - 7 * u); g.stroke(); g.restore();
   voice(g, 'Brighter screen · a little closer', cx, top + 14 * u, 40 * u, k, 'center'); }
+/* (Hayeon, 9 Dec 22:07) a face appears on the waiting screen after nobody for a while: a little rising run of bells (도로롱) and the
+   voice says what to do. Once per arrival: not again for 25 s, nor while anyone is still there */
+let greetAt = -99, nobodySince = 0;
+function greetCheck(){ const t = nowSec(), face = vision.people.some(p => p.present && p.geo && p.geo.faceSeen);
+  if (!face){ if (!nobodySince) nobodySince = t; return; } const away = nobodySince ? t - nobodySince : 0; nobodySince = 0;
+  if (flow.state !== 'idle' || flow.session.length || away < 4 || t - greetAt < 25 || q.get('greet') === '0') return; greetAt = t;
+  try { if (AURA_SOUND && AURA_SOUND.pop) [0, 1, 2, 3, 5].forEach((i, n) => setTimeout(() => { try { AURA_SOUND.pop('庚', i); } catch (_) {} }, n * 75)); } catch (_) {}
+  setTimeout(() => { if (flow.state === 'idle' && !flow.session.length) say('greet'); }, 520); }
 window.__qrZones = () => qrZones;   // tests
 
 window.__pass = (text, xn = .5) => { const Q = readQRText(text); if (!Q) return false; const ts = nowSec();   // test hook: a QR shown at this share of the screen's width
@@ -1805,7 +1824,7 @@ function step(now, t, dt){
   if (shootNow){ snapPending = false; photoDone = true; snapshot(true); sendPhoto(); }
   avCover(avList, ts);
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
-  clearQRZones(); if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawQRHint(); drawAvPop(ts); drawBlessWords();
+  greetCheck(); clearQRZones(); if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawQRHint(); drawAvPop(ts); drawBlessWords();
   avFrame(avList, dt); stepField(dt);
   if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
 }
