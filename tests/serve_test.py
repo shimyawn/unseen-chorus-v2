@@ -179,6 +179,24 @@ def set_aside():
     assert not os.listdir(os.path.join(r, "_set-aside", name, "photos")), "a visitor's Delete reaches the set-aside copy"
 
 
+def archive_photos():
+    r = tempfile.mkdtemp()
+    a = serve.Archive(root=r, mirror="")
+    visitor(a, "BORN0001", born=True, event="shot"); visitor(a, "CLOTHES1", born=False, event="shot")
+    a.photo("BORN0001", "壬", b"\xff\xd8a"); a.photo("CLOTHES1", "甲", b"\xff\xd8b"); a.wait()
+    left = lambda: sorted(f.rsplit("-", 1)[-1][:-4] for f in os.listdir(os.path.join(r, day, "photos"))) if os.path.isdir(os.path.join(r, day, "photos")) else []
+    real = serve.hk_today
+    try:
+        serve.hk_today = lambda now=None: "2026-12-12"; a.purge_photos(); assert left() == ["BORN0001", "CLOTHES1"], "during the show both stay"
+        serve.hk_today = lambda now=None: "2027-02-01"; a.purge_photos(); assert left() == ["BORN0001"], "after 18 Jan only a birthday visitor's photo stays"
+        serve.hk_today = lambda now=None: "2027-12-11"; a.purge_photos(); assert left() == [], "after a year, none"
+    finally:
+        serve.hk_today = real
+
+
+test("9 Dec: a birthday visitor's photo is kept a year (QI_ARCHIVE_UNTIL), the others until 18 Jan, as the phone page says", archive_photos)
+
+
 test("9 Dec: Shift+Option+R sets today's record aside (data/_set-aside/) and starts an empty day; Delete still reaches it", set_aside)
 
 

@@ -114,6 +114,7 @@ PASS_RE = re.compile(r"^QI0-[0-9A-Za-z%._~-]{1,180}$")
 MAX_CLOUD_PHOTO = 600 * 1024      # what goes out (the worker's own limit)
 MAX_CLOUD_RECORD = 8 * 1024
 QI_UNTIL = os.environ.get("QI_UNTIL", "2027-01-18")
+QI_ARCHIVE_UNTIL = os.environ.get("QI_ARCHIVE_UNTIL", "2027-12-10")   # (Hayeon, 9 Dec 12:05) the photos of visitors who entered a birthday stay this long
 RELATIONS = {"feeds", "fed", "sharpens", "sharpened", "twin", "union", "wake", "signature"}
 CLOUD_RATE = 120                  # phone calls to the stand-in that find nothing, per address per minute
 HOLD_MIN = float(os.environ.get("QI_HOLD_MIN", "30"))     # a visitor without their own QR: minutes their upload waits to be scanned
@@ -777,18 +778,47 @@ class Archive:
                     pass
         return codes
 
+    def born_codes(self):
+        """The codes of visitors who entered a birthday (born: true in any day's record, set-aside ones too)."""
+        codes = set()
+        for place in self._places():
+            for path in self._all_days(place, "visitors.jsonl"):
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        for line in f:
+                            if '"born": true' not in line and '"born":true' not in line:
+                                continue
+                            try:
+                                e = json.loads(line)
+                            except ValueError:
+                                continue
+                            if e.get("born") is True and e.get("code"):
+                                codes.add(e["code"])
+                except OSError:
+                    pass
+        return codes
+
     def purge_photos(self):
-        """After the last day (QI_UNTIL, Hong Kong date) no photo stays on this computer: the notice promises it. QI_KEEP_LOCAL_PHOTOS=1 keeps them."""
-        if hk_today() <= QI_UNTIL or os.environ.get("QI_KEEP_LOCAL_PHOTOS") == "1":
+        """(Hayeon, 9 Dec 12:05, told on the phone page) After the show's record closes (QI_UNTIL, Hong Kong date) the only photos
+        left on this computer are those of visitors who entered a birthday, kept for the artist's research and the exhibition's
+        promotion until QI_ARCHIVE_UNTIL; then none. A visitor's Delete removes theirs at any time. QI_KEEP_LOCAL_PHOTOS=1 keeps all."""
+        today = hk_today()
+        if today <= QI_UNTIL or os.environ.get("QI_KEEP_LOCAL_PHOTOS") == "1":
             return 0
+        keep = self.born_codes() if today <= QI_ARCHIVE_UNTIL else set()
         n = 0
         for place in self._places():
             for folder in self._all_days(place, "photos"):
-                n += len(glob.glob(os.path.join(folder, "*.jpg")))
-                shutil.rmtree(folder, ignore_errors=True)
+                for f in glob.glob(os.path.join(folder, "*.jpg")):
+                    code = os.path.basename(f)[:-4].rsplit("-", 1)[-1]
+                    if code not in keep:
+                        os.remove(f)
+                        n += 1
+                if not os.listdir(folder):
+                    shutil.rmtree(folder, ignore_errors=True)
         photos.clear()
         if n:
-            print(f"The show ended on {QI_UNTIL}: {n} photos deleted from this computer (and the backup copy), as the notice promises.", flush=True)
+            print(f"{n} photos deleted from this computer (and the backup copy), as the notice promises" + (f"; birthday visitors' photos are kept until {QI_ARCHIVE_UNTIL}." if keep else "."), flush=True)
         return n
 
     def _purger(self):
