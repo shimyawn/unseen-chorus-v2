@@ -125,7 +125,7 @@ export const COPY = {
   "noun.4": {"cn": "晨雾", "en": "dawn mist", "ko": "새벽 안개", "zh": "晨霧"},
   "noun.6": {"cn": "午后微光", "en": "afternoon light", "ko": "오후의 햇살", "zh": "午後微光"},
   "noun.7": {"cn": "敞开的窗", "en": "an open window", "ko": "열린 창", "zh": "敞開的窗"},
-  "role.丁": {"cn": "你逐一走近身边的人，递上一簇微暖的火种。", "en": "You visit one person at a time, leaving a quiet ember with each.", "ko": "한 사람 한 사람 곁에 다가가 작은 불씨를 건네요.", "zh": "你逐一走近身邊的人，遞上一簇微暖的火種。"},
+  "role.丁": {"cn": "你逐一走近身边的人，递上一簇微暖的火种。", "en": "You come close to every single person, and leave each one a small, warm flame.", "ko": "한 사람 한 사람 곁에 다가가 작은 불씨를 건네요.", "zh": "你逐一走近身邊的人，遞上一簇微暖的火種。"},
   "role.丙": {"cn": "你向身边每个人洒落温暖的光粒。", "en": "You scatter warm beads of light to everyone standing near you.", "ko": "당신의 곁에 선 모두에게 따뜻한 빛알을 흩뿌려요.", "zh": "你向身邊每個人灑落溫暖的光粒。"},
   "role.乙": {"cn": "与你擦肩而过的人，都会被花藤轻轻相连。", "en": "A thread of blossoms links everyone you brush past.", "ko": "당신과 스친 이들을 꽃 덩굴로 이어 줘요.", "zh": "與你擦身而過的人，都會被花藤輕輕相連。"},
   "role.壬": {"cn": "你如江河、如大海般涌入，让众人乘着浪潮前行。", "en": "Like a river, like the sea, you surge in and lift everyone on your wave.", "ko": "당신은 강물처럼, 바다처럼 밀려들어와 사람들을 파도에 태워요.", "zh": "你如江河、如大海般湧入，讓眾人乘著浪潮前行。"},

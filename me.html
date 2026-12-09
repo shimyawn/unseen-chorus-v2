@@ -45,8 +45,15 @@
   html[lang^=zh] .cap, html[lang=ko] .cap{ letter-spacing:.04em; font-size:11px; }
   header{ display:flex; justify-content:space-between; align-items:flex-start; gap:12px; } .mark{ display:flex; align-items:baseline; gap:10px; } .mark b{ font:700 22px "Qi Title","Noto Serif KR",serif; letter-spacing:.06em; } .mark span{ font:500 10px var(--mono); letter-spacing:.1em; white-space:nowrap; }
   .langs{ display:flex; } .langs button{ background:none; border:0; padding:6px 5px; min-height:44px; min-width:36px; font:500 11px var(--mono); color:var(--soft); cursor:pointer; border-bottom:1px solid transparent; white-space:nowrap; } .langs button.on{ color:var(--ink); border-bottom-color:var(--ink); }
-  nav.tabs{ display:flex; gap:18px; margin-top:14px; } nav.tabs[hidden]{ display:none; } nav.tabs button{ background:none; border:0; padding:8px 0; min-height:44px; font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--soft); cursor:pointer; border-bottom:1px solid transparent; } nav.tabs button.on{ color:var(--ink); border-bottom-color:var(--ink); } nav.tabs .restart{ margin-left:auto; color:var(--ink); } nav.tabs .restart::before{ content:"↺ "; }
-  nav.tabs b{ display:inline-block; width:6px; height:6px; border-radius:50%; background:#d2452f; margin-left:6px; vertical-align:2px; } nav.tabs b[hidden]{ display:none; }
+  nav.tabs{ position:sticky; top:0; z-index:6; display:flex; flex-direction:column; align-items:stretch; margin:10px -24px 0; padding:8px 24px 2px; }
+  nav.tabs[hidden]{ display:none; }
+  nav.tabs .seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:28px; background:rgba(255,255,255,.82); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); box-shadow:0 8px 22px -12px rgba(20,30,50,.45); }
+  nav.tabs .seg button{ position:relative; display:flex; align-items:center; justify-content:center; gap:6px; min-height:46px; padding:0 6px; border:0; border-radius:24px; background:transparent; color:var(--ink); font:700 14.5px/1.1 var(--text); letter-spacing:0; cursor:pointer; white-space:nowrap; transition:background .2s ease, color .2s ease; }
+  nav.tabs .seg button.on{ background:var(--ink); color:#fff; }
+  nav.tabs .restart{ align-self:flex-end; background:none; border:0; padding:8px 2px; min-height:40px; color:var(--ink); font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; cursor:pointer; } nav.tabs .restart::before{ content:"↺ "; }
+  nav.tabs b{ display:inline-block; width:8px; height:8px; border-radius:50%; background:#d2452f; box-shadow:0 0 0 3px rgba(210,69,47,.22); animation:ping 1.6s ease-in-out infinite; } nav.tabs b[hidden]{ display:none; }
+  @keyframes ping{ 50%{ box-shadow:0 0 0 6px rgba(210,69,47,0); } }
+  @media (max-width:360px){ nav.tabs .seg button{ font-size:13.5px; } }
   section{ flex:1; display:flex; flex-direction:column; } section[hidden], [hidden]{ display:none !important; }
   h1, .voice{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); letter-spacing:var(--v-ls); line-height:var(--v-lh); font-size:var(--h1); margin:0; text-wrap:balance; }
   h2{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); letter-spacing:var(--v-ls); line-height:1.15; font-size:var(--h2); margin:0; text-wrap:balance; }
@@ -115,7 +122,7 @@
 <canvas class="ground" id="groundG" aria-hidden="true"></canvas><canvas class="ground" id="groundC" aria-hidden="true"></canvas>
 <main>
   <header><div class="mark"><b>氣色</b><span>THE COLOUR OF QI</span></div><div class="langs"><button data-l="en">EN</button><button data-l="zh">繁體</button><button data-l="cn">简体</button><button data-l="ko">한국어</button></div></header>
-  <nav class="tabs" id="tabs" hidden><button data-go="s5" data-t="tabQR"></button><button data-go="s4" data-t="tabAura"></button><button data-go="s6"><span data-t="tabVisit"></span><b id="visitDot" hidden></b></button><button id="restart" class="restart" data-t="restart"></button></nav>
+  <nav class="tabs" id="tabs" hidden><div class="seg"><button data-go="s5" data-t="tabQR"></button><button data-go="s4" data-t="tabAura"></button><button data-go="s6"><span data-t="tabVisit"></span><b id="visitDot" hidden></b></button></div><button id="restart" class="restart" data-t="restart"></button></nav>
 
   <!-- BEFORE: you are one of the world's grey figures, not yet read -->
   <section id="s0">
@@ -236,7 +243,7 @@ const T = {
     dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your QR', passP: 'Show it to the Aurascope.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026',
     moreA: 'More about your aura', save: 'Save / share my Auravatar', again: 'Another birthday', forget: 'Forget me on this phone', forgetNote: 'This erases the QR saved here. It does not delete your photo — use “Delete” on My visit first.',
     clothesLine: 'Read from the colours you wore at the Aurascope.', addBirth: 'Add your birthday for your full chart',
-    tabQR: 'My QR', tabAura: 'My aura', tabVisit: 'My visit', restart: 'Start again', toMine: 'Back to my aura',
+    tabQR: 'My QR', tabAura: 'My aura', tabVisit: 'My photo', restart: 'Start again', toMine: 'Back to my aura',
     showK: 'Your QR · 氣色', showP: 'Turn your brightness up and hold this close to the Aurascope’s camera — about 30 cm.', showTwo: 'Came together? Show yours one after the other.', toAura: 'See my aura',
     otherP: 'This is not the QR saved on this phone.', otherSave: 'Save this one here', otherBack: 'Back to mine', photoHere: 'Your photo is here — see it',
     visitK: 'Your visit', place: 'Aurascope · CMC, CityU', readWith: n => `Read with ${n}`, visitN: n => `Visit ${n}`, visitsN: n => `${n} visits`, entered: 'Your Auravatar walked into the World of Auravatars.',
@@ -258,7 +265,7 @@ const T = {
     dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 QR', passP: '아우라스코프에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일',
     moreA: '내 아우라 더 보기', save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '이 폰에서 나를 잊기', forgetNote: '여기 저장된 QR만 지워요. 사진은 지워지지 않으니, 먼저 ‘내 방문’에서 삭제해 주세요.',
     clothesLine: '아우라스코프 앞에서 입은 옷의 색으로 읽었어요.', addBirth: '생일을 넣고 사주 전체 보기',
-    tabQR: '내 QR', tabAura: '내 아우라', tabVisit: '내 방문', restart: '처음으로', toMine: '내 아우라로 돌아가기',
+    tabQR: '내 QR', tabAura: '내 아우라', tabVisit: '내 사진', restart: '처음으로', toMine: '내 아우라로 돌아가기',
     showK: '나의 QR · 氣色', showP: '화면 밝기를 올리고, 아우라스코프 카메라 가까이(약 30cm) 보여 주세요.', showTwo: '함께 왔나요? 한 사람씩 차례로 보여 주세요.', toAura: '내 아우라 보기',
     otherP: '이 폰에 저장된 QR과 다른 QR이에요.', otherSave: '이걸로 저장하기', otherBack: '내 것으로 돌아가기', photoHere: '사진이 도착했어요 — 보기',
     visitK: '나의 방문', place: '아우라스코프 · CityU CMC', readWith: n => `함께 읽은 사람 · ${n}`, visitN: n => `${n}번째 방문`, visitsN: n => `방문 ${n}번`, entered: '아우라바타가 아우라바타의 세계로 걸어 들어갔어요.',
@@ -280,7 +287,7 @@ const T = {
     dexK: 'Auradex · 10 之 1', dexP: '氣場共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的 QR', passP: '給 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
     moreA: '更多關於你的氣場', save: '儲存 · 分享我的 Auravatar', again: '換一個生日', forget: '在這部手機上忘記我', forgetNote: '只會清除存在這裡的 QR，不會刪除照片——請先在「我的到訪」刪除。',
     clothesLine: '這是在 Aurascope 前，從你身上衣服的顏色讀出的氣場。', addBirth: '加上生日，看完整命盤',
-    tabQR: '我的 QR', tabAura: '我的氣場', tabVisit: '我的到訪', restart: '重新開始', toMine: '回到我的氣場',
+    tabQR: '我的 QR', tabAura: '我的氣場', tabVisit: '我的相片', restart: '重新開始', toMine: '回到我的氣場',
     showK: '你的 QR · 氣色', showP: '調高螢幕亮度，拿到 Aurascope 鏡頭前約 30 厘米。', showTwo: '一起來的？請一個接一個出示。', toAura: '看我的氣場',
     otherP: '這不是存在這部手機上的 QR。', otherSave: '改存這一個', otherBack: '回到我的', photoHere: '你的照片到了——去看看',
     visitK: '你的到訪', place: 'Aurascope · 城大 CMC', readWith: n => `一起被讀到 · ${n}`, visitN: n => `第 ${n} 次到訪`, visitsN: n => `到訪 ${n} 次`, entered: '你的 Auravatar 已經走進 Auravatar 的世界。',
@@ -302,7 +309,7 @@ const T = {
     dexK: 'Auradex · 10 之 1', dexP: '气场共有十种。你的已经收进来了，其余九种要到展场亲自遇见才能收集。', passK: '你的 QR', passP: '给 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
     moreA: '更多关于你的气场', save: '保存 · 分享我的 Auravatar', again: '换一个生日', forget: '在这部手机上忘记我', forgetNote: '只会清除存在这里的 QR，不会删除照片——请先在“我的到访”删除。',
     clothesLine: '这是在 Aurascope 前，从你身上衣服的颜色读出的气场。', addBirth: '加上生日，看完整命盘',
-    tabQR: '我的 QR', tabAura: '我的气场', tabVisit: '我的到访', restart: '重新开始', toMine: '回到我的气场',
+    tabQR: '我的 QR', tabAura: '我的气场', tabVisit: '我的照片', restart: '重新开始', toMine: '回到我的气场',
     showK: '你的 QR · 氣色', showP: '调高屏幕亮度，拿到 Aurascope 镜头前约 30 厘米。', showTwo: '一起来的？请一个接一个出示。', toAura: '看我的气场',
     otherP: '这不是存在这部手机上的 QR。', otherSave: '改存这一个', otherBack: '回到我的', photoHere: '你的照片到了——去看看',
     visitK: '你的到访', place: 'Aurascope · 城大 CMC', readWith: n => `一起被读到 · ${n}`, visitN: n => `第 ${n} 次到访`, visitsN: n => `到访 ${n} 次`, entered: '你的 Auravatar 已经走进 Auravatar 的世界。',
@@ -317,7 +324,7 @@ const T = {
 function J(w, withC, without){ const c = w.charCodeAt(w.length - 1); return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? withC : without; }
 const SP = { en: { 甲: 'a Great Tree', 乙: 'a Vine in Blossom', 丙: 'the Sun', 丁: 'a Candle Flame', 戊: 'a Mountain', 己: 'a Garden', 庚: 'a Rock', 辛: 'a Jewel', 壬: 'the Ocean', 癸: 'Rain' },
   ko: { 甲: '큰 나무', 乙: '꽃 피는 덩굴', 丙: '태양', 丁: '촛불', 戊: '산', 己: '정원', 庚: '바위', 辛: '보석', 壬: '바다', 癸: '비' }, zh: { 甲: '大樹', 乙: '開花的藤', 丙: '太陽', 丁: '燭火', 戊: '高山', 己: '田園', 庚: '岩石', 辛: '寶石', 壬: '大海', 癸: '雨' }, cn: { 甲: '大树', 乙: '开花的藤', 丙: '太阳', 丁: '烛火', 戊: '高山', 己: '田园', 庚: '岩石', 辛: '宝石', 壬: '大海', 癸: '雨' } };
-const WORDS = { en: { 甲: ['upright', 'pioneering', 'keeps growing'], 乙: ['supple', 'finds a way', 'makes things bloom'], 丙: ['generous', 'bright', 'seen from far'], 丁: ['warm', 'attentive', 'lights one person at a time'], 戊: ['steady', 'trusted', 'holds the ground'], 己: ['nurturing', 'patient', 'raises what is planted'], 庚: ['direct', 'decisive', 'cuts to the truth'], 辛: ['refined', 'exact', 'keeps its shine'], 壬: ['wide', 'restless', 'carries everything along'], 癸: ['quiet', 'perceptive', 'soaks in'] },
+const WORDS = { en: { 甲: ['upright', 'pioneering', 'keeps growing'], 乙: ['supple', 'finds a way', 'makes things bloom'], 丙: ['generous', 'bright', 'seen from far'], 丁: ['warm', 'attentive', 'comes close to everyone'], 戊: ['steady', 'trusted', 'holds the ground'], 己: ['nurturing', 'patient', 'raises what is planted'], 庚: ['direct', 'decisive', 'cuts to the truth'], 辛: ['refined', 'exact', 'keeps its shine'], 壬: ['wide', 'restless', 'carries everything along'], 癸: ['quiet', 'perceptive', 'soaks in'] },
   ko: { 甲: ['곧음', '개척', '쉬지 않고 자람'], 乙: ['유연함', '길을 찾아냄', '꽃 피움'], 丙: ['넉넉함', '밝음', '멀리서도 보임'], 丁: ['따뜻함', '세심함', '한 사람씩 밝힘'], 戊: ['듬직함', '믿음', '자리를 지킴'], 己: ['보살핌', '기다림', '심은 것을 키움'], 庚: ['직진', '결단', '진실을 가름'], 辛: ['섬세함', '정확함', '빛을 잃지 않음'], 壬: ['넓음', '멈추지 않음', '모두 실어 감'], 癸: ['고요함', '눈썰미', '스며듦'] },
   zh: { 甲: ['挺直', '開路', '不停生長'], 乙: ['柔韌', '總能找到路', '讓事物開花'], 丙: ['慷慨', '明亮', '遠遠就看見'], 丁: ['溫暖', '細心', '一次照亮一個人'], 戊: ['穩重', '可靠', '守住大地'], 己: ['滋養', '耐心', '把種下的養大'], 庚: ['直接', '果斷', '切中真相'], 辛: ['精緻', '準確', '保持光澤'], 壬: ['寬廣', '不停歇', '帶著一切前行'], 癸: ['安靜', '敏銳', '慢慢滲入'] },
   cn: { 甲: ['挺直', '开路', '不停生长'], 乙: ['柔韧', '总能找到路', '让事物开花'], 丙: ['慷慨', '明亮', '远远就看见'], 丁: ['温暖', '细心', '一次照亮一个人'], 戊: ['稳重', '可靠', '守住大地'], 己: ['滋养', '耐心', '把种下的养大'], 庚: ['直接', '果断', '切中真相'], 辛: ['精致', '准确', '保持光泽'], 壬: ['宽广', '不停歇', '带着一切前行'], 癸: ['安静', '敏锐', '慢慢渗入'] } };
