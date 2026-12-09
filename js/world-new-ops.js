@@ -136,6 +136,7 @@ export function startWorld() {
   }
   var runOp = bindOperatorKeys({
     teaser: ({ remote }) => { if (!remote) shared('teaser'); world.playTeaser(); return remote ? null : 'Teaser playing'; },
+    zero: ({ remote }) => { if (!remote) shared('zero'); return remote ? null : 'Zeroing the camera on the empty room…'; },   // the Aurascope does it (9 Dec 22:26)
     latest: ({ remote }) => { if (!remote) shared('latest'); loadLatest().then(t => remote || toastLater(t)); return remote ? null : 'Loading the latest data…'; },
     /* (Hayeon, 9 Dec 11:57) the world's backup goes first, then today's record folder is set aside on the server (data/_set-aside/…) and
        the day starts empty — nothing is deleted. Whichever screen the keys were pressed on, the world does this once. */

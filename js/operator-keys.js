@@ -15,6 +15,7 @@ export const KEYS = [
   ['T', 'teaser', 'Play the teaser — on both screens'],
   ['L', 'latest', 'Load the latest data (settings; the world: the newest saved state) — on both screens'],
   ['R', 'reset', 'Start the day fresh — press twice within 3 s: 0 visitors, today\'s record moved to data/_set-aside/ (nothing deleted)'],
+  ['Z', 'zero', 'Zero the camera on the empty room (영점): with nobody in front, the room as it is now is learned; anything there is never taken for a person or a QR'],
   ['F', 'full', 'Fullscreen (no browser bars)'],
   ['X', 'exitFull', 'Leave fullscreen (Esc also works)'],
   ['A', 'admin', 'Open the admin page (a new tab)'],

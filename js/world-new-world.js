@@ -701,13 +701,19 @@ function drawScene(g, t, RS = 1) {
    Aurascope, breathing, with a hand-drawn arrow nudging towards it, on a white halo. ?side= is the camera's: side=left (the world on the
    camera's left) puts the Aurascope to the world's right. ?guide=0 hides it. */
 const GUIDE = (() => { if (typeof location === 'undefined') return null; const q = new URLSearchParams(location.search); if (q.get('guide') === '0') return null; return q.get('side') === 'right' ? 'left' : 'right'; })();
-function drawGuide(g, t) { if (!GUIDE) return; const right = GUIDE === 'right', br = .62 + .25 * Math.sin(t * 1.3), nudge = Math.sin(t * 2.2) * 6 * (right ? 1 : -1);
-  const txt = 'FIND YOUR AURA', fs = 24, x = right ? UW - 190 : 190, y = 120;   // (9 Dec 22:06) well inside the edge: TVs crop it
-  g.save(); g.globalAlpha = br; g.fillStyle = INK(1); g.font = `600 ${fs}px "IBM Plex Mono", monospace`; g.letterSpacing = '4px'; g.textAlign = right ? 'right' : 'left';   /* (Hayeon, 9 Dec 15:09: "FIND YOUR AURA → 이렇게만") */
-  g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = 16; g.fillText(txt, x, y); g.shadowBlur = 6; g.fillText(txt, x, y); g.shadowBlur = 0; g.fillText(txt, x, y);
-  const ax = right ? UW - 170 + nudge : 170 + nudge, d = right ? 1 : -1; g.strokeStyle = INK(1); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = 10; g.beginPath(); g.moveTo(ax, y - 9); g.quadraticCurveTo(ax + 22 * d, y - 13, ax + 46 * d, y - 9);
-  g.moveTo(ax + 36 * d, y - 19); g.lineTo(ax + 47 * d, y - 9); g.lineTo(ax + 35 * d, y + 1); g.stroke(); g.restore(); }
+function drawGuide(g, t) { if (!GUIDE) return; const right = GUIDE === 'right', d = right ? 1 : -1, nudge = Math.sin(t * 2.4) * 8 * d;
+  /* (Hayeon, 9 Dec 22:25 → 22:27: "MAKE YOUR OWN AURAVATAR → 강조 — 무드는 맞추면서, 원래 버전에서 빛이 나는 모션을 계속") the same quiet ink line
+     as before, a little larger, wrapped in a warm light that keeps breathing, with a few small sparks drifting off it towards the
+     Aurascope; still inside the edge the TVs crop */
+  const txt = 'MAKE YOUR OWN AURAVATAR', fs = 28, x = right ? UW - 200 : 200, y = 122, glow = .5 + .5 * Math.sin(t * 1.5);
+  g.save(); g.font = `600 ${fs}px "IBM Plex Mono", monospace`; g.letterSpacing = '5px'; g.textAlign = right ? 'right' : 'left'; const tw = g.measureText(txt).width, cx = x - d * tw / 2;
+  const halo = g.createRadialGradient(cx, y - fs * .35, 0, cx, y - fs * .35, tw * .62); halo.addColorStop(0, `rgba(255,236,170,${.34 + .26 * glow})`); halo.addColorStop(.55, `rgba(255,214,140,${.12 + .1 * glow})`); halo.addColorStop(1, 'rgba(255,214,140,0)');
+  g.fillStyle = halo; g.beginPath(); g.ellipse(cx, y - fs * .35, tw * .64, fs * 1.9, 0, 0, Math.PI * 2); g.fill();
+  for (let i = 0; i < 6; i++){ const ph = (t * .32 + i / 6) % 1, sx = (right ? x - tw * (1 - ph) : x + tw * (1 - ph)) + d * ph * 40, sy = y - fs * .4 + Math.sin(i * 2.1 + t * 1.7) * fs * .9, a = Math.sin(ph * Math.PI);
+    const sp = g.createRadialGradient(sx, sy, 0, sx, sy, 7); sp.addColorStop(0, `rgba(255,244,200,${.9 * a})`); sp.addColorStop(1, 'rgba(255,214,140,0)'); g.fillStyle = sp; g.beginPath(); g.arc(sx, sy, 7, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = INK(1); g.shadowColor = `rgba(255,${226 + 20 * glow | 0},${150 + 60 * glow | 0},${.75 + .25 * glow})`; g.shadowBlur = 18 + 14 * glow; g.fillText(txt, x, y); g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = 6; g.fillText(txt, x, y); g.shadowBlur = 0; g.fillText(txt, x, y);
+  const ax = (right ? UW - 182 : 182) + nudge; g.strokeStyle = INK(1); g.lineWidth = 2.8; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = `rgba(255,232,160,${.7 + .3 * glow})`; g.shadowBlur = 14;
+  g.beginPath(); g.moveTo(ax, y - 10); g.quadraticCurveTo(ax + 24 * d, y - 14, ax + 50 * d, y - 10); g.moveTo(ax + 39 * d, y - 21); g.lineTo(ax + 51 * d, y - 10); g.lineTo(ax + 38 * d, y + 1); g.stroke(); g.restore(); }
 function drawFooter(g) { g.fillStyle = INK(.7); g.font = '500 15px "IBM Plex Mono", "Qi Title"'; g.fillText('氣色 THE COLOUR OF QI · everybody has their own aura', 40, UH - 36); g.textAlign = 'right'; g.fillText('SHIM YEON 심연', UW - 40, UH - 36); g.textAlign = 'left'; }
 // ─────────────── persistence: a snapshot every few seconds; restore on load ───────────────
 const SNAP_V = 3;
