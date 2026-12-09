@@ -554,7 +554,10 @@ $('read').onclick = async () => { const y = fullYear($('y').value), m = +$('m').
   const keep = addMode && me ? me : null, oldName = keep ? (decodeAny(keep.pass) || {}).name : '';
   const chart = SAJU.chart(y, m, d), name = (keep && oldName) || cleanPassName($('nm').value) || NOUNS[lang][(y * 7 + m * 13 + d * 3) % 10], pass = encodePass(chart, name);
   $('y').value = ''; $('m').value = ''; $('d').value = '';   // the birthday is gone from the page as soon as the chart is made
-  me = { pass, key: keep ? keep.key : newKey(), made: keep ? keep.made : Date.now() }; saveMe(me); view = me; other = null; addMode = false;
+  /* (Hayeon, 9 Dec 11:56: "본인 폰 QR에서 다시 하기 한 경우에는 그냥 덮어쓰기") another birthday on this phone overwrites the one before:
+     the same key, so the same page — its photos stay and new ones join; the Aurascope remembers the face with the newest reading */
+  const same = keep || me;
+  me = { pass, key: same ? same.key : newKey(), made: same ? same.made : Date.now() }; saveMe(me); view = me; other = null; addMode = false;
   const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]], el);
   const ps = [...$('s3').querySelectorAll('p')]; ps.forEach(p => p.className = ''); const quick = matchMedia('(prefers-reduced-motion: reduce)').matches || window.__fast;
   waitFx = stage($('fig3'), { stem: chart.pillars.day[0], chart }, { still: quick }); waitFx.set(0);
