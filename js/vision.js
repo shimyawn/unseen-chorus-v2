@@ -25,7 +25,7 @@ export const CONFIG = {
   tiles: false,          // (camera-new: on) cover the part of the frame on screen with square tiles, one detection each, merged
   minRel: 0.3,           // a body narrower than this share of the widest one is someone far behind (or a face on a phone): not a visitor (9 Dec: was .45 — several people at different distances should all show)
   faceAssist: true,      // (9 Dec 08:45) a second look for faces alone (vendor/models/face_landmarker.task): a face low in the picture, or one the pose model misses, still counts
-  minBw: 0.05,           // and never narrower than this share of the frame width
+  minBw: 0.035,          // and never narrower than this share of the frame width (9 Dec: .05 — groups further back were dropped)
   presentHold: 0.8,     // s: not found for a moment still counts as present (the model often finds people on alternate frames)
   voteSmooth: 0.12,      // colour vote EMA per detection
   minPixels: 24,         // fewer sampled pixels than this → keep the previous reading
@@ -387,7 +387,7 @@ export class Vision {
     try { this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); this.stats.delegate = 'GPU'; }
     catch (e){ console.warn('GPU delegate failed, using CPU', e); this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); this.stats.delegate = 'CPU'; }
     if (this.C.faceAssist) try {   // never in the way: without the model the pose model alone works as before
-      const fm = new URL('./vendor/models/face_landmarker.task', location.href).href, fo = d => ({ baseOptions: { modelAssetPath: fm, delegate: d }, runningMode: this.C.poseMode, numFaces: this.C.maxPeople, minFaceDetectionConfidence: .5, minFacePresenceConfidence: .5 });
+      const fm = new URL('./vendor/models/face_landmarker.task', location.href).href, fo = d => ({ baseOptions: { modelAssetPath: fm, delegate: d }, runningMode: 'IMAGE', numFaces: this.C.maxPeople,   /* IMAGE: it takes turns over different squares, nothing to follow */ minFaceDetectionConfidence: .5, minFacePresenceConfidence: .5 });
       try { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('GPU')); } catch (_) { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('CPU')); }
       this.stats.faceAssist = 'on'; } catch (e){ console.warn('face assist off', e); this.stats.faceAssist = 'off'; }
   }
@@ -503,9 +503,19 @@ export class Vision {
       // each becomes a person with a body set under the face (bodyGeometry), every other detection
       if (this.faceLm){ this._fN = (this._fN || 0) + 1;
         const V = this.visible && this.visible.w > 0 ? this.visible : { x: 0, y: 0, w: this.fw, h: this.fh };   // the whole of what is on screen
-        if (this._fN % 2 === 1 || !this._faces){ try { const F = this._faceCv || (this._faceCv = document.createElement('canvas')), fg = F.getContext('2d'), sc = this.C.detW / V.w;
-            F.width = this.C.detW; F.height = Math.round(V.h * sc); fg.setTransform(a * sc, b * sc, c * sc, d * sc, (e - V.x) * sc, (f - V.y) * sc); fg.drawImage(this.video, 0, 0); fg.setTransform(1, 0, 0, 1, 0, 0);
-            const fr = image ? this.faceLm.detect(F) : this.faceLm.detectForVideo(F, ts); this._faces = fr.faceLandmarks || []; } catch (_) { this._faces = []; } }
+        /* (QA 9 Dec, three or four people in one picture: none found) the face model looks at a small copy of what it is given, so a
+           far face in the whole view is a few pixels to it. It now takes turns: the whole view (close faces), then small squares over
+           it (far faces, groups), one per detection; what each saw is kept 1.2 s. Faces seen in two squares are kept once. */
+        if (!this._fTiles || this._fTilesFor !== V.w + 'x' + V.h){ const S = Math.min(V.w, V.h) / 2, T = [V], cols = Math.max(1, Math.ceil((V.w - S * .25) / (S * .75))), rows = Math.max(1, Math.ceil((V.h - S * .25) / (S * .75)));
+          for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) T.push({ x: V.x + (cols > 1 ? c * (V.w - S) / (cols - 1) : (V.w - S) / 2), y: V.y + (rows > 1 ? r * (V.h - S) / (rows - 1) : (V.h - S) / 2), w: S, h: S });
+          this._fTiles = T; this._fTilesFor = V.w + 'x' + V.h; this._fSeen = []; }
+        { const ti = this._fN % this._fTiles.length, R = this._fTiles[ti];
+          try { const F = this._faceCv || (this._faceCv = document.createElement('canvas')), fg = F.getContext('2d'), sc = this.C.detW / R.w;
+            F.width = this.C.detW; F.height = Math.round(R.h * sc); fg.setTransform(a * sc, b * sc, c * sc, d * sc, (e - R.x) * sc, (f - R.y) * sc); fg.drawImage(this.video, 0, 0); fg.setTransform(1, 0, 0, 1, 0, 0);
+            const fr = this.faceLm.detect(F);
+            this._fSeen[ti] = { at: now, list: (fr.faceLandmarks || []).map(lm => lm.map(q => ({ x: (R.x + q.x * R.w - V.x) / V.w, y: (R.y + q.y * R.h - V.y) / V.h, z: q.z }))) }; } catch (_) { this._fSeen[ti] = { at: now, list: [] }; } }
+        this._faces = []; for (const sn of this._fSeen) if (sn && now - sn.at < 1200) for (const lm of sn.list){
+          const fwid = Math.abs(lm[454].x - lm[234].x); if (!this._faces.some(o => Math.hypot(o[1].x - lm[1].x, (o[1].y - lm[1].y) * V.h / V.w) < Math.max(fwid, Math.abs(o[454].x - o[234].x)) * .5)) this._faces.push(lm); }
         for (const lm of this._faces){ const at = i => ({ x: (V.x + lm[i].x * V.w) / this.fw, y: (V.y + lm[i].y * V.h) / this.fh, v: 1 });
           const e1 = at(33), e2 = at(263), a1 = at(234), a2 = at(454), kp = { nose: at(1), leye: e1.x < e2.x ? e1 : e2, reye: e1.x < e2.x ? e2 : e1, lear: a1.x < a2.x ? a1 : a2, rear: a1.x < a2.x ? a2 : a1 };
           for (const n of ['lsh', 'rsh', 'lel', 'rel', 'lwr', 'rwr', 'lhip', 'rhip']) kp[n] = { x: 0, y: 0, v: 0 };

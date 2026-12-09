@@ -393,7 +393,10 @@ function faceRecognise(ts){ if (!faceId || ts - fidAt < .9) return; fidAt = ts; 
     .sort((a, b) => (a.fidAt || 0) - (b.fidAt || 0));   // the one looked at longest ago first
   for (const p of ppl){ const f = faceOfPerson(p); if (!f) continue; p.fidAt = ts;
     faceId.embedFor(f).then(e => { if (!e) return; p.fidEmb = e; const m = faceId.match(e);
-      p.fidStem = (m && m.entry.stem) || p.fidStem || stemFromFace(e);   // remembered, or the face's own
+      // a new face's own spirit from the mean of its first three looks (QA 9 Dec, 40 people × 10 photos: one look agrees 66%, three 79%),
+      // then kept for as long as the camera follows them; a remembered face takes its spirit at once
+      if (!p.fidSum){ p.fidSum = new Float32Array(512); p.fidN = 0; } if (p.fidN < 3){ for (let i = 0; i < 512; i++) p.fidSum[i] += e[i]; p.fidN++; }
+      p.fidStem = (m && m.entry.stem) || p.fidStem || (p.fidN >= 3 ? stemFromFace(p.fidSum) : null);
       if (!m){ fidHits.delete(p.id); return; }
       if (!m.entry.text || !open || nowSec() < (flow.restUntil || 0)) return;   // only a QR visitor is seated by their face
       if (nowSec() - (lastSeated.get(m.key) ?? -1e9) < 300) return;   // just here: not again for five minutes
