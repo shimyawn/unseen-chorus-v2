@@ -54,9 +54,14 @@ export function createFaceId(vision, { model = './vendor/models/face_id_mbf.onnx
       for (let i = 0; i < N; i++){ x[i] = (px[i * 4] - 127.5) / 127.5; x[N + i] = (px[i * 4 + 1] - 127.5) / 127.5; x[2 * N + i] = (px[i * 4 + 2] - 127.5) / 127.5; }
       const r = await ask(x); return r.e || null; } catch (err){ console.warn('[face-id]', err); return null; } finally { busy = false; } }
 
+  const FACE_SAME = .5;
   const cos = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
   function remember(key, entry, emb){ fresh(); if (!key || !emb) return; const m0 = mem.get(key) || { entry, embs: [], at: Date.now() };
     m0.entry = entry; if (!m0.embs.some(e => cos(e, emb) > .97)) m0.embs.push(emb); if (m0.embs.length > 4) m0.embs.shift(); m0.at = Date.now(); mem.set(key, m0);
+    /* (Hayeon, 9 Dec 11:04: "생일을 다시 넣으면 최근 걸로") one face, one memory: the newest visit wins — any older entry that is clearly
+       this same face (similarity ≥ FACE_SAME, stricter than a match) is let go, so coming back shows the latest aura and seats the latest
+       page, where the new photos keep gathering. Older pages and their photos stay where they are. */
+    for (const [k, o] of [...mem]) if (k !== key && o.embs.some(e => cos(e, emb) >= FACE_SAME)) mem.delete(k);
     if (mem.size > 3000){ const old = [...mem.entries()].sort((a, b) => a[1].at - b[1].at)[0]; mem.delete(old[0]); } save(); }
   function match(emb){ fresh(); if (!emb) return null; let best = null;
     for (const [key, m0] of mem) for (const e of m0.embs){ const s = cos(e, emb); if (!best || s > best.sim) best = { key, entry: m0.entry, sim: s }; }
