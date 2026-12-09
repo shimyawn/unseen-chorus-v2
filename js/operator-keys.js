@@ -9,12 +9,12 @@
 //   Shift+Alt+A  open the admin page                      Shift+Alt+C  clear the cache and restart, press twice
 //   (aura only) Shift+Alt+U  webcam picture upside down → turn it half a turn (kept)
 //   Shift+Alt+H  show / hide this list                    (world only) Shift+Alt+O  the operator menu
-// Neither R nor C touches the server's record or its backups (data/<day>/…): both send a backup first.
+// R sends a backup, then moves today's record folder (data/<day>/) to data/_set-aside/<day>-<time>/ and starts empty (9 Dec). C keeps the record.
 
 export const KEYS = [
   ['T', 'teaser', 'Play the teaser — on both screens'],
   ['L', 'latest', 'Load the latest data (settings; the world: the newest saved state) — on both screens'],
-  ['R', 'reset', 'Restart from 0 visitors — press twice within 3 s (a backup is sent first; backups are never deleted)'],
+  ['R', 'reset', 'Start the day fresh — press twice within 3 s: 0 visitors, today\'s record moved to data/_set-aside/ (nothing deleted)'],
   ['F', 'full', 'Fullscreen (no browser bars)'],
   ['X', 'exitFull', 'Leave fullscreen (Esc also works)'],
   ['A', 'admin', 'Open the admin page (a new tab)'],

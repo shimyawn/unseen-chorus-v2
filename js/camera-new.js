@@ -289,7 +289,10 @@ const shareOp = act => adminCh.post({ type: 'op', act, from: 'camera' });
 const runOp = bindOperatorKeys({
   teaser: ({ remote }) => { if (!remote) shareOp('teaser'); const ok = flow.playLoop(); return remote ? null : ok ? 'Teaser playing (camera loop + world)' : 'World teaser playing · the camera loop waits until nobody is being read'; },
   latest: ({ remote }) => { if (!remote) shareOp('latest'); applySettings(loadSettings()); return remote ? null : 'Settings reloaded · the world is loading its latest data'; },
-  reset: ({ remote }) => { if (!remote) shareOp('reset'); flow.opReset(); V.clear(); nameBuf = ''; pad.clear(); try { localStorage.removeItem('uc-day-count'); localStorage.removeItem('uc-anon-count'); } catch (e){} return remote ? null : 'Restarted from 0 visitors (camera and world; backups are kept)'; },
+  reset: ({ remote }) => { if (!remote) shareOp('reset'); flow.opReset(); V.clear(); nameBuf = ''; pad.clear(); try { localStorage.removeItem('uc-day-count'); localStorage.removeItem('uc-anon-count'); } catch (e){}
+    // (9 Dec 11:57) the faces remembered so far are set aside too (kept under qi-face-mem-aside, the last set-aside only), memory starts empty
+    try { const m = localStorage.getItem('qi-face-mem'); if (m){ localStorage.removeItem('qi-face-mem'); localStorage.setItem('qi-face-mem-aside', m); } } catch (e){} if (faceId) faceId.clear();
+    return remote ? null : 'Restarted from 0 visitors (camera and world) · today\'s record and face memory set aside, nothing deleted'; },
   test: () => { if ((flow.state === 'name' || flow.state === 'birth') && testBirth()) return 'Test: a random birthday for the person being asked';
     const chart = randomChart(); channel.post(enterMessage({ id: 't' + Date.now().toString(36), name: null, chart, stem: chart.pillars.day[0] })); return 'Test: a random visitor sent to the world'; },
   clear: () => { clearAndRestart('aura.html' + location.search, ['uc-settings-b3', 'uc-day-count', 'uc-anon-count']); return 'Clearing the cache and restarting…'; },

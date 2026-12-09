@@ -63,7 +63,7 @@ Shift+Option(Alt)+T teaser · L latest data · R restart from 0 (twice) · F / X
 
 | Key | What it does |
 | --- | --- |
-| 1 | **Reset to 0 visitors.** Press twice within 3 s. It clears the world and its saved state. Use it after an error that doesn't recover by itself. The exhibition record (data/) is not touched. |
+| 1 | **Reset to 0 visitors.** Press twice within 3 s. It clears the world and its saved state. Use it after an error that doesn't recover by itself. The exhibition record (data/) is not touched. To start the visitor data fresh (today's record set aside in data/_set-aside/), use Shift+Option+R instead. |
 | 2 | **Back up now.** Saves the people on the wall to `data/<day>/backups/` through scripts/serve.py, and also downloads a JSON copy: names, the three pillars and the solar term, enough to draw them again. No birthdays. |
 | 3 | **Play the teaser.** About 10 s: everyone wears a random aura, like the poster, then all the auras fade, then everything returns, with a short description, the slogan and an invitation. Arrivals during it are held and walk in after it. |
 | Esc | Close the menu. |

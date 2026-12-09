@@ -10,7 +10,7 @@
 |---|---|---|
 | **Shift+Option+T** | 티저 재생 | 두 화면 모두 (어느 창에서 눌러도 돼요) |
 | **Shift+Option+L** | 최신 데이터 불러오기 — 관리자 설정을 다시 읽고, 월드는 가장 최근에 저장된 상태(이 브라우저에 저장된 것과 서버 백업 중 더 새것)를 불러와요 | 두 화면 모두 |
-| **Shift+Option+R** | 관객 0명에서 다시 시작 — **3초 안에 두 번** 눌러야 해요. 누르기 직전에 서버로 백업을 보내요. 서버의 기록과 백업은 지우지 않아요 | 두 화면 모두 |
+| **Shift+Option+R** | 관객 데이터 새로 시작 — **3초 안에 두 번**. 월드 관객 0명, 얼굴 기억 비움, 오늘 기록 폴더(`data/<날짜>/`: 관객 목록·사진·백업)는 `data/_set-aside/<날짜>-<시각>/`로 옮기고 오늘은 빈 폴더로 시작. 아무것도 지우지 않아요 (9 Dec) | 두 화면 모두 |
 | **Shift+Option+F** | 전체화면 (브라우저 상단바와 탭이 보이지 않아요) | 누른 창만 |
 | **Shift+Option+X** | 전체화면 끄기 (Esc도 돼요) | 누른 창만 |
 | **Shift+Option+A** | 관리자 페이지 열기 (새 탭) | — |
@@ -29,8 +29,8 @@
 ## 꼭 알아둘 것
 - **전체화면은 키를 눌러야 켜져요.** 브라우저가 키 입력 없이 자동으로 켜는 걸 막기 때문이에요. 창마다 한 번씩 클릭한 다음 Shift+Option+F를 눌러요.
 - 아예 브라우저 테두리 없이 켜고 싶으면 Chrome을 **키오스크 모드**로 실행해요: `scripts/start-mac.command` / `start-windows.bat`가 이미 그렇게 열어요. 키오스크 모드에서 나가려면 Cmd+Q(Windows: Alt+F4)를 눌러요.
-- **R과 C는 서버의 기록을 지우지 않아요.** 하루 기록(`data/<날짜>/`)과 백업(`data/<날짜>/backups/`)은 그대로 있어요. L을 누르면 그 백업에서 다시 불러올 수 있어요.
+- **R은 기록을 옮기기만 해요.** 오늘 기록은 `data/_set-aside/`에 그대로 있고(관객의 삭제 버튼과 전시 종료 후 사진 삭제는 거기까지 닿아요), 얼굴 기억은 브라우저의 `qi-face-mem-aside`에 마지막 한 번분이 남아요. **C는 서버 기록을 건드리지 않아요.**
 - 티저는 세 컷이에요: ① 모두에게 아우라가 켜짐(빈 사람은 무작위 색) + CLOSER ② 모든 아우라가 꺼짐 + 한 줄 ③ 다시 켜지며 관객 이름이 뜸. 끝에는 안내 문장 / 전시 기간 / SHIM YEON ⏎ 심연이 차례로 나와요. 티저가 도는 동안 도착한 사람은 끝난 뒤에 들어와요.
 
 ---
-English, briefly: every key is Shift+Option/Alt+letter, on both screens. T teaser (both), L load the latest data (both), R restart from 0 visitors (press twice; both; a backup is sent first), F fullscreen, X leave fullscreen, A admin page, N random test visitor, C clear the cache and restart (press twice; keeps settings, the day's visitor number, and every server record and backup), H the list of keys. Code: `js/operator-keys.js`.
+English, briefly: every key is Shift+Option/Alt+letter, on both screens. T teaser (both), L load the latest data (both), R start the visitor data fresh (press twice; both; 0 visitors, face memory emptied, today's data/<day>/ moved to data/_set-aside/<day>-<time>/, nothing deleted), F fullscreen, X leave fullscreen, A admin page, N random test visitor, C clear the cache and restart (press twice; keeps settings, the day's visitor number, and every server record and backup), H the list of keys. Code: `js/operator-keys.js`.

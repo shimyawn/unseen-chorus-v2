@@ -761,7 +761,7 @@ class Archive:
     def codes_of(self, rec):
         codes = set()
         for place in self._places():
-            for path in glob.glob(os.path.join(place, "*", "visitors.jsonl")):
+            for path in self._all_days(place, "visitors.jsonl"):
                 try:
                     with open(path, encoding="utf-8") as f:
                         for line in f:
@@ -783,7 +783,7 @@ class Archive:
             return 0
         n = 0
         for place in self._places():
-            for folder in glob.glob(os.path.join(place, "*", "photos")):
+            for folder in self._all_days(place, "photos"):
                 n += len(glob.glob(os.path.join(folder, "*.jpg")))
                 shutil.rmtree(folder, ignore_errors=True)
         photos.clear()
@@ -823,6 +823,21 @@ class Archive:
 
     def _places(self):
         return [self.root] + ([self.mirror] if self.mirror else [])
+
+    SET_ASIDE = "_set-aside"
+
+    def _all_days(self, place, *rest):
+        """Day folders and the set-aside ones: a visitor's Delete and the end-of-show purge reach both."""
+        return glob.glob(os.path.join(place, "*", *rest)) + glob.glob(os.path.join(place, self.SET_ASIDE, "*", *rest))
+
+    def set_aside(self):
+        """(Hayeon, 9 Dec 11:57: "관객 데이터 초기화 — 완전 초기화가 아니라 안 쓰는 폴더로 백업하고 오늘은 빈 폴더로 시작")
+        Today's folder (visitors, photos, backups) moves to data/_set-aside/<day>-<time>/, in order after anything already queued;
+        the next visitor starts an empty one. Nothing is deleted. Returns the folder name."""
+        at = time.time()
+        name = self._day(at) + "-" + time.strftime("%H%M%S", time.localtime(at))
+        self._put(("set-aside", at, name))
+        return name
 
     @staticmethod
     def _day(at):
@@ -868,15 +883,27 @@ class Archive:
                 with open(os.path.join(folder, name + ".part"), "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False)
                 os.replace(os.path.join(folder, name + ".part"), os.path.join(folder, name))
+        elif job[0] == "set-aside":
+            _, at, name = job
+            for place in self._places():
+                src = os.path.join(place, self._day(at))
+                if os.path.isdir(src):
+                    dst = os.path.join(place, self.SET_ASIDE, name)
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                    shutil.move(src, dst)
+            self.checked.clear()
+            self.seen_scan.clear()
+            self.last_summary = {}
+            print(f"Today's record set aside in {self.SET_ASIDE}/{name}; starting an empty day.", flush=True)
         elif job[0] == "forget":
             for place in self._places():
-                for old in glob.glob(os.path.join(place, "*", "photos", f"*-{job[1]}.jpg")):
+                for old in self._all_days(place, "photos", f"*-{job[1]}.jpg"):
                     os.remove(old)
         elif job[0] == "forget-rec":
             for code in self.codes_of(job[1]):
                 photos.pop(code, None)
                 for place in self._places():
-                    for old in glob.glob(os.path.join(place, "*", "photos", f"*-{code}.jpg")):
+                    for old in self._all_days(place, "photos", f"*-{code}.jpg"):
                         os.remove(old)
                 self.log(event="photo-deleted", code=code)
         elif job[0] == "purge":
@@ -1304,6 +1331,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 fields.update(chart_fields(data))
                 archive.log(**{k: v for k, v in fields.items() if v is not None})
             return self.reply(200, {"ok": True})
+        if path.path == "/api/set-aside":
+            return self.reply(200, {"ok": True, "folder": archive.set_aside()})
         if path.path in ("/api/backup", "/backup"):
             data = self.read_json(MAX_BACKUP)
             if data is None:

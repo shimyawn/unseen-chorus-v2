@@ -164,6 +164,24 @@ def backups():
 test("Version NEW: the world's backup is written to both places and the latest can be read back", backups)
 
 
+def set_aside():
+    r, m = tempfile.mkdtemp(), tempfile.mkdtemp()
+    a = serve.Archive(root=r, mirror=m)
+    visitor(a, "SETASIDE"); a.photo("SETASIDE", "壬", b"\xff\xd8jpg"); a.wait()
+    name = a.set_aside(); a.wait()
+    for place in (r, m):
+        assert not os.path.exists(os.path.join(place, day)), "today starts empty"
+        kept = os.path.join(place, "_set-aside", name)
+        assert os.path.exists(os.path.join(kept, "visitors.jsonl")) and os.listdir(os.path.join(kept, "photos")), "nothing is deleted"
+    visitor(a, "NEWDAY01"); a.wait()
+    assert a.days() == [day] and len(open(os.path.join(r, day, "visitors.jsonl")).read().splitlines()) == 1, "a fresh day"
+    a.forget("SETASIDE"); a.wait()
+    assert not os.listdir(os.path.join(r, "_set-aside", name, "photos")), "a visitor's Delete reaches the set-aside copy"
+
+
+test("9 Dec: Shift+Option+R sets today's record aside (data/_set-aside/) and starts an empty day; Delete still reaches it", set_aside)
+
+
 def phone_files():
     base = os.path.join(os.path.dirname(__file__), "..")
     missing = [f for f in serve.PHONE_FILES if not os.path.exists(os.path.join(base, f.lstrip("/")))]

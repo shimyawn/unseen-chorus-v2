@@ -134,7 +134,10 @@ export function startWorld() {
   var runOp = bindOperatorKeys({
     teaser: ({ remote }) => { if (!remote) shared('teaser'); world.playTeaser(); return remote ? null : 'Teaser playing'; },
     latest: ({ remote }) => { if (!remote) shared('latest'); loadLatest().then(t => remote || toastLater(t)); return remote ? null : 'Loading the latest data…'; },
-    reset: ({ remote }) => { if (!remote) shared('reset'); backupNow(); storage.clear(); world.reset({ seed: Date.now() % 100000 }); return remote ? null : 'Restarted from 0 visitors (backup sent; nothing deleted on the server)'; },
+    /* (Hayeon, 9 Dec 11:57) the world's backup goes first, then today's record folder is set aside on the server (data/_set-aside/…) and
+       the day starts empty — nothing is deleted. Whichever screen the keys were pressed on, the world does this once. */
+    reset: ({ remote }) => { if (!remote) shared('reset'); backupNow().finally(() => fetch('/api/set-aside', { method: 'POST' }).then(r => r.json()).then(j => toastLater('Today\'s record set aside → data/_set-aside/' + j.folder)).catch(() => {}));
+      storage.clear(); world.reset({ seed: Date.now() % 100000 }); return remote ? null : 'Restarted from 0 visitors · today\'s record set aside (nothing deleted)'; },
     test: () => { testArrival(); return 'A random test visitor is arriving'; },
     clear: () => { Promise.race([backupNow(), new Promise(r => setTimeout(r, 1500))]).then(() => clearAndRestart('world.html?fresh=1', ['uc-settings-b3', 'uc-day-count', 'uc-anon-count'])); return 'Clearing the cache and restarting…'; },
   }, { title: 'World' });
