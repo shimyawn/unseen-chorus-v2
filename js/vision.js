@@ -23,7 +23,8 @@ export const CONFIG = {
   poseMode: 'VIDEO',     // 'IMAGE' (the aura screen): a fresh detection every time. In VIDEO mode MediaPipe follows the people it already has
                          // and finds a second one only now and then, so two people took turns being seen (Hayeon, 9 Nov 13:21)
   tiles: false,          // (camera-new: on) cover the part of the frame on screen with square tiles, one detection each, merged
-  minRel: 0.45,          // a body narrower than this share of the widest one is someone far behind (or a face on a phone): not a visitor
+  minRel: 0.3,           // a body narrower than this share of the widest one is someone far behind (or a face on a phone): not a visitor (9 Dec: was .45 — several people at different distances should all show)
+  faceAssist: true,      // (9 Dec 08:45) a second look for faces alone (vendor/models/face_landmarker.task): a face low in the picture, or one the pose model misses, still counts
   minBw: 0.05,           // and never narrower than this share of the frame width
   presentHold: 0.8,     // s: not found for a moment still counts as present (the model often finds people on alternate frames)
   voteSmooth: 0.12,      // colour vote EMA per detection
@@ -219,7 +220,16 @@ const FACE_KP = ['nose', 'leye', 'reye', 'lear', 'rear'];
  */
 export function bodyGeometry(kp, fw, fh, C = CONFIG){
   const P = n => kp[n] && kp[n].v >= C.minVis ? [kp[n].x * fw, kp[n].y * fh] : null;
-  const ls = P('lsh'), rs = P('rsh'); if (!ls || !rs) return null;
+  let ls = P('lsh'), rs = P('rsh');
+  /* (Hayeon, 9 Dec 08:45: "얼굴 인식이 잘 안 되는 사람 — 얼굴이 카메라 아래쪽에 있어도 되면") a face low in the picture leaves the shoulders
+     outside it, and without both shoulders nobody was found. Now a face is enough: the missing shoulder mirrors the other across
+     the nose, and with none, both are set where a body would be under that face (they may lie below the picture). */
+  if (!ls || !rs){ const n = P('nose'), le = P('leye'), re = P('reye'), la = P('lear'), ra = P('rear');
+    const span = la && ra ? Math.hypot(ra[0] - la[0], ra[1] - la[1]) : le && re ? Math.hypot(re[0] - le[0], re[1] - le[1]) * 2.3 : 0;
+    if (n && span > 4){ const fwid = span * 1.15;
+      if (ls && !rs) rs = [2 * n[0] - ls[0], ls[1]]; else if (rs && !ls) ls = [2 * n[0] - rs[0], rs[1]];
+      else { const y = n[1] + fwid * 1.25; ls = [n[0] - fwid * 1.05, y]; rs = [n[0] + fwid * 1.05, y]; if ((le && re && le[0] > re[0]) || (la && ra && la[0] > ra[0])){ const t = ls; ls = rs; rs = t; } } } }
+  if (!ls || !rs) return null;
   const bw = Math.hypot(rs[0] - ls[0], rs[1] - ls[1]); if (bw < 4) return null;
   const cx = (ls[0] + rs[0]) / 2, cy = (ls[1] + rs[1]) / 2;
   const sx = (rs[0] - ls[0]) / bw, sy = (rs[1] - ls[1]) / bw;     // along the shoulders
@@ -376,6 +386,10 @@ export class Vision {
     });
     try { this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); this.stats.delegate = 'GPU'; }
     catch (e){ console.warn('GPU delegate failed, using CPU', e); this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); this.stats.delegate = 'CPU'; }
+    if (this.C.faceAssist) try {   // never in the way: without the model the pose model alone works as before
+      const fm = new URL('./vendor/models/face_landmarker.task', location.href).href, fo = d => ({ baseOptions: { modelAssetPath: fm, delegate: d }, runningMode: this.C.poseMode, numFaces: this.C.maxPeople, minFaceDetectionConfidence: .5, minFacePresenceConfidence: .5 });
+      try { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('GPU')); } catch (_) { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('CPU')); }
+      this.stats.faceAssist = 'on'; } catch (e){ console.warn('face assist off', e); this.stats.faceAssist = 'off'; }
   }
   async _loadMoveNet(){
     for (const src of this.C.movenet) await loadScript(src);
@@ -410,7 +424,10 @@ export class Vision {
     const fw = this.fw, fh = this.fh; if (!fw) return;
     const V = this.C.tiles && this.visible && this.visible.w > 0 ? this.visible : { x: 0, y: 0, w: fw, h: fh }, T = [];
     if (!this.C.tiles && !this.C.detectCrop) T.push({ x: 0, y: 0, w: fw, h: fh });
-    else if (V.h > V.w * 1.15){ const sd = V.w; T.push({ x: V.x, y: V.y + Math.min(V.h - sd, V.h * this.C.cropTop), w: sd, h: sd }); }
+    else if (V.h > V.w * 1.15){ const sd = V.w; T.push({ x: V.x, y: V.y + Math.min(V.h - sd, V.h * this.C.cropTop), w: sd, h: sd });
+      /* (Hayeon, 9 Dec 08:45: a face low in the picture was never found) the lower part of a tall view had no tile at all: a second
+         square from the bottom, overlapping the first (people seen in both are kept once) */
+      if (this.C.tiles !== false && V.h - sd > sd * .15) T.push({ x: V.x, y: V.y + V.h - sd, w: sd, h: sd }); }
     else if (V.w > V.h * 1.15){ const sd = V.h, n = this.C.tiles ? Math.ceil(V.w / sd - .05) : 1;   // (a landscape window is only for testing; the exhibition screen is portrait = one tile)
       if (n === 1) T.push({ x: V.x + (V.w - sd) / 2, y: V.y, w: sd, h: sd });
       else for (let i = 0; i < n; i++) T.push({ x: V.x + i * (V.w - sd) / (n - 1), y: V.y, w: sd, h: sd }); }
@@ -482,6 +499,19 @@ export class Vision {
           const keep = mid(n) < mid(o) ? n : o, drop = keep === n ? o : n;
           keep.extra = [...(keep.extra || []), ...(drop.extra || []), ...(drop.mask ? [{ mask: drop.mask, crop: drop.crop }] : [])]; cands[k] = keep; }
       });
+      // (Hayeon, 9 Dec 08:45: "얼굴 인식이 잘 안 되는 사람 — 얼굴이 카메라 아래쪽에 있어도") faces the pose model missed, from the face model:
+      // each becomes a person with a body set under the face (bodyGeometry), every other detection
+      if (this.faceLm){ this._fN = (this._fN || 0) + 1;
+        const V = this.visible && this.visible.w > 0 ? this.visible : { x: 0, y: 0, w: this.fw, h: this.fh };   // the whole of what is on screen
+        if (this._fN % 2 === 1 || !this._faces){ try { const F = this._faceCv || (this._faceCv = document.createElement('canvas')), fg = F.getContext('2d'), sc = this.C.detW / V.w;
+            F.width = this.C.detW; F.height = Math.round(V.h * sc); fg.setTransform(a * sc, b * sc, c * sc, d * sc, (e - V.x) * sc, (f - V.y) * sc); fg.drawImage(this.video, 0, 0); fg.setTransform(1, 0, 0, 1, 0, 0);
+            const fr = image ? this.faceLm.detect(F) : this.faceLm.detectForVideo(F, ts); this._faces = fr.faceLandmarks || []; } catch (_) { this._faces = []; } }
+        for (const lm of this._faces){ const at = i => ({ x: (V.x + lm[i].x * V.w) / this.fw, y: (V.y + lm[i].y * V.h) / this.fh, v: 1 });
+          const e1 = at(33), e2 = at(263), a1 = at(234), a2 = at(454), kp = { nose: at(1), leye: e1.x < e2.x ? e1 : e2, reye: e1.x < e2.x ? e2 : e1, lear: a1.x < a2.x ? a1 : a2, rear: a1.x < a2.x ? a2 : a1 };
+          for (const n of ['lsh', 'rsh', 'lel', 'rel', 'lwr', 'rwr', 'lhip', 'rhip']) kp[n] = { x: 0, y: 0, v: 0 };
+          const nx = kp.nose.x * this.fw, ny = kp.nose.y * this.fh;
+          if (cands.some(o => o.geo && Math.hypot(o.geo.face.x - nx, o.geo.face.y - ny) < Math.max(o.geo.face.r * 1.6, o.geo.bw * .5))) continue;   // the pose model has them
+          const geo = bodyGeometry(kp, this.fw, this.fh, this.C); if (geo) cands.push({ kp, crop: cr, mask: null, geo, faceOnly: true }); } }
       // someone far behind, or a face on a phone screen, is much narrower than the visitors at the front: leave them out
       const widest = Math.max(0, ...cands.map(c => c.geo.bw));
       cands = cands.filter(c => { const ok = c.geo.bw >= widest * this.C.minRel && c.geo.bw >= this.fw * this.C.minBw; if (!ok){ c.mask && c.mask.close(); (c.extra || []).forEach(x => x.mask.close()); } return ok; });

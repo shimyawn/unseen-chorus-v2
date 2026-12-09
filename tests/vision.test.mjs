@@ -130,7 +130,11 @@ test('bodyGeometry: torso below shoulders, face above, hands up', () => {
   // mirrored person (left shoulder on the right) still points down
   const flip = { ...kp, lsh: P(600, 400), rsh: P(400, 400) };
   assert.ok(bodyGeometry(flip, 1000, 1000).quad.every(([, y]) => y > 400));
-  assert.equal(bodyGeometry({ ...kp, rsh: P(600, 400, .1) }, 1000, 1000), null);   // shoulder not visible
+  // (9 Dec) one shoulder hidden: mirrored across the nose; no shoulders, a face: a body set under it; neither: nobody
+  assert.equal(bodyGeometry({ ...kp, rsh: P(600, 400, .1) }, 1000, 1000).bw, 200);
+  const faceOnly = { nose: P(500, 800), leye: P(470, 780), reye: P(530, 780), lear: P(440, 790), rear: P(560, 790) }, gf = bodyGeometry(faceOnly, 1000, 1000);
+  assert.ok(gf && gf.cy > 800 && gf.bw > 200 && gf.faceSeen, 'a face low in the picture is a person');
+  assert.equal(bodyGeometry({ lhip: P(420, 680), rhip: P(580, 680) }, 1000, 1000), null);
 });
 
 test('CONFIG keeps Step 1 within 5 people (Hayeon, 7 Dec 21:44)', () => assert.equal(CONFIG.maxPeople, 5));
