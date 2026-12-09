@@ -155,13 +155,7 @@ function endStage() { Object.assign(W.stage, { state: 'idle', since: W.t, a: nul
 // ─────────────── the step ───────────────
 function step(dt) {
   W.t += dt; const t = W.t, r = W.r;
-  /* (Hayeon, 9 Dec 08:32: "월드용 음악은 전혀 아무 데서도 안 나와") the world's own music, from who is in it: on the pulse (66 BPM),
-     one of the auras in the town sounds its call softly — its element's instrument, its stem's pitch, its animal's rhythm. More
-     auras, more notes (up to one a beat); a meeting on the stage plays over it. Nothing when the town holds no aura yet. */
-  if (SOUND.on && !W.teaser.on){ const BEAT = 60 / 66, hold = auraHolders(); if (W.musicAt == null) W.musicAt = t;
-    if (t >= W.musicAt && hold.length){ const busy = W.stage.state === 'meet' || W.stage.state === 'part', p = hold[Math.floor(r() * hold.length)];
-      if (p.branch && !busy) AURA_SOUND.call(p.day, p.branch, undefined, { vel: .22 + .1 * r() });
-      W.musicAt = t + BEAT * (hold.length >= 8 ? 1 : hold.length >= 3 ? 2 : 4); } }
+  // the world's music is js/world-music.js now (9 Dec 09:46), started with the sound in world-new-ops.js
   // scripted arrivals (exports, tests)
   if (W.script) while (W.script.length && W.script[0][0] <= t) { const [, msg] = W.script.shift(); enter(msg); }
   // teaser: only in a quiet moment (or from the operator menu)

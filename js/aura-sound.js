@@ -138,7 +138,9 @@ const root = globalThis;
     walk(stem, at = now()) { [3, 2, 0].forEach((k, i) => hit(EL(stem), step(rootOf(stem, 1), k), .8, at + i * E8 * 1.4, .4 - i * .1)); return at + 2.5; },
   };
   // public API
-  globalThis.__AURA_SOUND_API = { STEMS, EL, YANG, NOTE, GESTURE, BPM, E8, build, start, hit, call, relation, inner, extra, meeting, UI, rootOf, step, len, get ready() { return !!V; } };
+  // the ground's soft chord (js/world-music.js, 9 Dec)
+  function pad(chord, dur, at = now(), vel = .3) { if (V) V.pad.triggerAttackRelease(chord, dur, at, vel); }
+  globalThis.__AURA_SOUND_API = { STEMS, EL, YANG, NOTE, GESTURE, BPM, E8, build, start, hit, call, pad, relation, inner, extra, meeting, UI, rootOf, step, len, get ready() { return !!V; } };
 
 }
 export const AURA_SOUND = globalThis.__AURA_SOUND_API;

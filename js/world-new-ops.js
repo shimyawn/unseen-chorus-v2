@@ -8,6 +8,7 @@ import { createAuraInk } from './aura-ink.js';
 import { mountIdle } from './idle-screen.js';
 import { SAJU } from './saju.js';
 import { AURA_SOUND } from './aura-sound.js';
+import { WORLD_MUSIC } from './world-music.js';
 import { createChannel } from './channel.js';
 import { loadSettings } from './settings.js';
 import { followNames, tellPhone } from './names.js';
@@ -24,7 +25,7 @@ export function startWorld() {
   // ── sound: only after a key (S) or the kiosk's autoplay flag ──
   const sound = {
     on: false,
-    async toggle() { if (!this.on) { try { await AURA_SOUND.start(); this.on = true; setVolume(); } catch (e) { console.warn('[world] sound', e); } } else this.on = false; },
+    async toggle() { if (!this.on) { try { await AURA_SOUND.start(); this.on = true; setVolume(); await WORLD_MUSIC.start(() => world.auraHolders()); } catch (e) { console.warn('[world] sound', e); } } else { this.on = false; WORLD_MUSIC.stop(); } },   /* 9 Dec: the world's own music (js/world-music.js) */
     call(day, branch, at, opts) { if (this.on && branch) try { AURA_SOUND.call(day, branch, at, opts); } catch (e) {} },
     noticed() { if (this.on) try { AURA_SOUND.UI.noticed(); } catch (e) {} },
     meeting(S) { if (!this.on || !S.ev) return; try { const A = { day: S.a.day, branch: S.a.branch || '子' }, B = { day: S.b.day, branch: S.b.branch || '子' };

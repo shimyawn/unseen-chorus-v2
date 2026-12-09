@@ -68,7 +68,7 @@ export const COPY = {
   "bless.guard_5": {"en": "Soft earth is the strongest kind; it holds everything you plant."},
   "bless.guard_6": {"en": "Your clear edges protect what you hold dear."},
   "bless.guard_9": {"en": "Every quiet drop of you belongs to the wide sky."},
-  "bless.photo": {"en": "Let's keep this moment. One photo."},
+  "bless.photo": {"en": "Let's keep this moment — one photo. Smile if you like."},
   "bless.place_0": {"en": "The east is your sky; every morning begins where you stand."},
   "bless.place_1": {"en": "The east wind moves with you — soft and green."},
   "bless.place_2": {"en": "The south grows warm where you stand."},
