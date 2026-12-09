@@ -26,12 +26,12 @@
      No cards, no shadows but the polaroid's (a real object). Spacing 8 · 16 · 24 · 40 · 64. docs/TYPE.md. */
   :root{ --paper:#EFECE7; --ink:#141824; --soft:rgba(20,24,36,.7); --line:rgba(20,24,36,.22); --a:hsl(208 78% 60%); --tint:#D3E9F7; --warn:#8A2A22;
     --mono:"IBM Plex Mono","Gowun Batang","Qi HK","Qi SC",ui-monospace,monospace;
-    --voice:"Familjen Grotesk","Gowun Batang","Qi HK",system-ui,sans-serif; --v-style:normal; --v-w:700; --v-ls:-.02em; --v-lh:1.08;
+    --voice:"Gowun Batang","Gowun Batang","Qi HK",system-ui,sans-serif; --v-style:normal; --v-w:700; --v-ls:-.02em; --v-lh:1.08;
     --text:"Familjen Grotesk","Gowun Batang","Qi HK",system-ui,sans-serif; --t-size:16.5px; --t-lh:1.45; --t-ls:0;
     --h1:40px; --h2:28px; --polg:radial-gradient(60% 45% at 50% 42%, #F4F5F7 0%, #C9CDD3 45%, #A9AEB6 75%, #959AA3 100%); }
-  html[lang=ko]{ --voice:"Familjen Grotesk","Gowun Batang","Noto Serif KR",serif; --v-style:normal; --v-w:700; --v-ls:-.03em; --v-lh:1.34; --text:"Familjen Grotesk","Gowun Batang",serif; --t-size:15.5px; --t-lh:1.75; --t-ls:-.01em; --h1:31px; --h2:24px; }
-  html[lang=zh-Hant]{ --voice:"Familjen Grotesk","Qi HK","Noto Serif HK","Songti TC",serif; --v-style:normal; --v-w:700; --v-ls:.04em; --v-lh:1.42; --text:"Qi HK","Noto Serif HK",serif; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --h1:29px; --h2:23px; }
-  html[lang=zh-Hans]{ --voice:"Familjen Grotesk","Qi SC","Noto Serif SC","Songti SC",serif; --v-style:normal; --v-w:700; --v-ls:.04em; --v-lh:1.42; --text:"Qi SC","Noto Serif SC",serif; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --h1:29px; --h2:23px; }
+  html[lang=ko]{ --voice:"Gowun Batang","Gowun Batang","Noto Serif KR",serif; --v-style:normal; --v-w:700; --v-ls:-.03em; --v-lh:1.34; --text:"Familjen Grotesk","Gowun Batang",serif; --t-size:15.5px; --t-lh:1.75; --t-ls:-.01em; --h1:31px; --h2:24px; }
+  html[lang=zh-Hant]{ --voice:"Gowun Batang","Qi HK","Noto Serif HK","Songti TC",serif; --v-style:normal; --v-w:700; --v-ls:.04em; --v-lh:1.42; --text:"Qi HK","Noto Serif HK",serif; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --h1:29px; --h2:23px; }
+  html[lang=zh-Hans]{ --voice:"Gowun Batang","Qi SC","Noto Serif SC","Songti SC",serif; --v-style:normal; --v-w:700; --v-ls:.04em; --v-lh:1.42; --text:"Qi SC","Noto Serif SC",serif; --t-size:15.5px; --t-lh:1.8; --t-ls:.03em; --h1:29px; --h2:23px; }
   *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body{ margin:0; color:var(--ink); overflow-x:hidden; -webkit-font-smoothing:antialiased; } html{ background:#DFE2E6; } body{ background:transparent; }
   /* 7 Dec, canvas ⑦ (Hayeon: "그라데이션 + 동그라미", "배경색은 각 아우라색과 연관되게"): the ground is the work's waiting field (js/me-field.js),
@@ -424,11 +424,11 @@ function storyCard({ P, title, line, photo = null }){ const W = 1080, H = 1920, 
   const F = figureOf({ stem: P.stem, chart: P.chart || null }, 7); bloomOn(g, F, W / 2, H * .42, 470);
   if (photo){ g.save(); g.translate(W / 2, H * .43); g.rotate(-.035); const pw = 640, ph = 800; g.shadowColor = 'rgba(20,24,36,.35)'; g.shadowBlur = 40; g.shadowOffsetY = 18; g.fillStyle = '#FBFAF7'; g.fillRect(-pw / 2 - 30, -ph / 2 - 30, pw + 60, ph + 170); g.shadowColor = 'transparent';
     const k = Math.max(pw / photo.width, ph / photo.height), sw = pw / k, sh = ph / k; g.drawImage(photo, (photo.width - sw) / 2, (photo.height - sh) / 2, sw, sh, -pw / 2, -ph / 2, pw, ph);
-    g.fillStyle = '#141824'; g.font = '700 54px "Familjen Grotesk", system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(title, 0, ph / 2 + 92); g.restore(); }
+    g.fillStyle = '#141824'; g.font = '700 54px "Gowun Batang", serif'; g.textAlign = 'center'; g.fillText(title, 0, ph / 2 + 92); g.restore(); }
   else { g.save(); g.translate(W / 2, H * .56); g.scale(1, .32); for (const [k, a] of [[1, .14], [.72, .18], [.46, .26]]){ g.strokeStyle = `rgba(120,126,142,${a})`; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 360 * k, 0, Math.PI * 2); g.stroke(); } g.restore();
     drawBody(g, F, W / 2, H * .55, 330, 7.3, { pool: 0 }); }
   g.fillStyle = '#141824'; g.textAlign = 'left'; g.font = '700 66px "Qi Title", "Noto Serif KR", serif'; g.fillText('氣色', 90, 150); g.font = '500 28px "IBM Plex Mono", monospace'; g.fillText('THE COLOUR OF QI', 260, 140);
-  const cjk = lang !== 'en', vf = cjk ? (lang === 'ko' ? '"Gowun Batang"' : lang === 'cn' ? '"Qi SC"' : '"Qi HK"') : '"Familjen Grotesk"';
+  const cjk = lang !== 'en', vf = cjk ? (lang === 'ko' ? '"Gowun Batang"' : lang === 'cn' ? '"Qi SC"' : '"Qi HK"') : '"Gowun Batang"';
   g.font = `700 ${cjk ? 54 : 70}px ${vf}, system-ui, sans-serif`; const words = cjk ? [...String(line)] : String(line).split(' '), lines = []; let cur = '';
   for (const w of words){ const tr = cur ? cur + (cjk ? '' : ' ') + w : w; if (g.measureText(tr).width > W - 180 && cur){ lines.push(cur); cur = w; } else cur = tr; } if (cur) lines.push(cur);
   const lh = cjk ? 80 : 78; lines.slice(-4).forEach((l, i, a) => g.fillText(l, 90, H - 200 - (a.length - 1 - i) * lh));

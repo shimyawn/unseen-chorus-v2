@@ -13,3 +13,7 @@
 @font-face{ font-family:"Qi SC"; font-style:normal; font-weight:700; font-display:swap; src:url(qi-sc-700.woff2) format("woff2"); unicode-range:U+2E80-9FFF,U+F900-FAFF,U+3000-303F,U+FF00-FFEF; }
 @font-face{ font-family:"Familjen Grotesk"; font-style:normal; font-weight:500; font-display:swap; src:url(familjen-grotesk-latin-500-normal.woff2) format("woff2"); }
 @font-face{ font-family:"Familjen Grotesk"; font-style:normal; font-weight:700; font-display:swap; src:url(familjen-grotesk-latin-700-normal.woff2) format("woff2"); }
+
+/* 9 Dec: Gowun Batang Latin, the voice in English too (Hayeon: 정갈한 손글씨 명조) */
+@font-face{ font-family:"Gowun Batang"; font-style:normal; font-weight:400; font-display:swap; src:url(gowun-batang-latin-400-normal.woff2) format("woff2"); unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122; }
+@font-face{ font-family:"Gowun Batang"; font-style:normal; font-weight:700; font-display:swap; src:url(gowun-batang-latin-700-normal.woff2) format("woff2"); unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122; }
