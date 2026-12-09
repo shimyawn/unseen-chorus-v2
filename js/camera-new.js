@@ -475,7 +475,7 @@ function scanPass(now, ts){ const st = flow.state, open = isOpen();
       const claimed = claimShot(Q, sx); if (claimed && !isOpen()){ passFx.used.set(h.text, t2); continue; }   // during the goodbye: only the photo
       // (Hayeon, 9 Dec 22:33: "사진을 아직 안 찍은 사람이면?") the one holding it up is already being read without it: their photo, when it is
       // taken, goes to this QR's page too — no second seat for the same person
-      if (linkToSeat(Q, sx)){ passFx.used.set(h.text, t2); continue; }
+      if (linkToSeat(Q, sx, h.text)){ passFx.used.set(h.text, t2); continue; }
       if (isOpen()) seatPass(Q, sx, t2, h.text); else if (!flow.session.some(e => rec(e.id).pass === Q.pass)){ passFx.next = { Q, sx, at: t2, text: h.text }; passFx.nextSaidAt = t2; passFx.used.set(h.text, t2); } } }).catch(() => {}).finally(() => { passFx.busy = false; }); }
 /* (Hayeon, 9 Dec 15:44: "QR 위에도 아우라가 떠서 곤란 — QR 비슷한 게 뜨면 완전히 인식하기 전에도 그 부분은 아우라 지워 줘") wherever something
    QR-like is in the picture (its square eyes, js/pass-reader.js findQRZones), and wherever a QR was just read, the plain camera picture
@@ -791,9 +791,20 @@ function handCrops(){ const out = []; for (const p of vision.people){ if (!p.pre
     if (p.geo && p.geo.face) out.push({ x: p.geo.face.x, y: p.geo.face.y, s: p.geo.face.r * 2.2 }); }
   return out.sort((a, b) => b.s - a.s).slice(0, 4); }
 window.__handCrops = handCrops; window.__anyQR = () => anyQR();   // tests
-function linkToSeat(Q, sx){ const hd = holderAt(sx), e0 = hd && flow.session.find(e => e.id === hd.id); if (!e0 || !Q || !Q.key) return false; const r0 = rec(e0.id);
-  if (!r0.byStill || (r0.links || []).some(l => l.key === Q.key)) return false; (r0.links ||= []).push({ key: Q.key, pass: Q.pass }); claimSaid = nowSec(); claimMsg = 'Your photo will go to your page too ✓'; return true; }
-window.__link = (text, sx = W / 2) => linkToSeat(readQRText(text), sx);   // tests
+/* (Hayeon, 10 Dec 01:44: "사진 찍기 전, 얼굴 인식된 뒤 멘트 나오는 동안 QR을 보여 주는 경우 — 어디로 넘어가서 재생할지") someone already being read by
+   their face shows their birthday QR:
+   · while the reading and the blessing still play (reading, look, bloom, bless) and they are on their own — the visit starts again
+     from the beginning with their birthday: the voice stops, "Hi, <name>", their birthday aura is read, and the photo goes to their page;
+   · from the countdown on (count, click, photo), or with a friend beside them — nothing restarts: the photo about to be taken (or just
+     taken) also goes to their QR's page, and the screen says so. */
+const RESTART_STATES = new Set(['reading', 'look', 'bloom', 'bless']);
+function linkToSeat(Q, sx, text){ const hd = holderAt(sx), e0 = hd && flow.session.find(e => e.id === hd.id); if (!e0 || !Q || !Q.key) return false; const r0 = rec(e0.id);
+  if (!r0.byStill || (r0.links || []).some(l => l.key === Q.key)) return false;
+  if (RESTART_STATES.has(flow.state) && flow.session.length === 1 && text){ const ts = nowSec();
+    try { if (blessFx.audio) blessFx.audio.pause(); } catch (_) {} blessFx.steps = []; blessFx.i = -1; blessFx.next = 0;
+    flow.opReset(); V.delete(e0.id); passFx.used.delete(text); if (seatPass(Q, sx, ts, text)) return true; }
+  (r0.links ||= []).push({ key: Q.key, pass: Q.pass }); claimSaid = nowSec(); claimMsg = 'Your photo will go to your page too ✓'; return true; }
+window.__link = (text, sx = W / 2) => linkToSeat(readQRText(text), sx, text);   // tests
 function holderAt(sx, needEmb = false){ let holder = null, best = 1e9; for (const p of vision.people){ if (!p.present || !p.geo || (needEmb && !p.fidEmb)) continue; const [px] = toScreen(p.geo.cx, p.geo.cy), d = Math.abs(px - sx); if (d < best){ best = d; holder = p; } }
   return holder && best < W * .3 ? holder : null; }
 function claimShot(Q, sx){ const t = nowSec(); if (!Q || !Q.key || !shots.length) return false;
