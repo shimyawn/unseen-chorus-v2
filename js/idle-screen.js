@@ -82,7 +82,7 @@ export function createAuraIdle(canvas, opt = {}) {
   return { frame, setPeople, N, setDissolve(k) { dis = Math.max(0, Math.min(1, k)); } };
 }
 
-export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null, corner = null, after = null } = {}) {
+export function mountIdle({ role, quiet = () => true, people = null, sinceArrival = null, caption = '', teaser = null, corner = null, after = null, onFlash = null } = {}) {
   const q = new URLSearchParams(location.search).get('idle'), now = q === 'now', min = q === null || now ? 1 : +q,   /* (Hayeon, 8 Dec 13:56: "대기화면 이뻐서 자주 보고 싶으니") one quiet minute, was three */ auto = now || min > 0;   /* ?idle=0: no quiet screen by itself, but the walk-out wash still uses it (QA 8 Dec) */
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
@@ -106,7 +106,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   addEventListener('keydown', e => { if ((e.key === 'i' || e.key === 'I') && !e.metaKey && !e.ctrlKey && !e.altKey){ force(); if (ch) ch.postMessage({ forceIdle: true }); } });
   let lastTeaserAt = -1e12;
   let fl = null, lastPeople = null, ct = 0, waited = false, on = false, quietSince = null, camSays = null, camAt = 0, last = performance.now(), postAt = 0, shownAt = 0, phase = 'off', teaserAt = 0, worldShow = false, worldAt = 0;
-  if (ch) ch.onmessage = e => { const m = e.data || {}; if (m.forceIdle) force(); if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ lastPeople = m.people; if (!fl) idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
+  if (ch) ch.onmessage = e => { const m = e.data || {}; if (m.forceIdle) force(); if (role === 'world' && m.flash){ flash(m.flash.stems || [], { hold: m.flash.hold || 4.5 }); if (onFlash) onFlash(1.4 + (m.flash.hold || 4.5) + 1.2); } if (role === 'world' && 'idle' in m){ camSays = !!m.idle; camAt = performance.now(); } if (role === 'camera' && m.people){ lastPeople = m.people; if (!fl) idle.setPeople(m.people); worldShow = !!m.show; worldAt = performance.now(); } };
   const stemsOf = () => { const l = (people ? people() : []).slice().sort((a, b) => b.age - a.age).slice(0, idle.N); return l.map(p => [Math.max(0, KEYS.indexOf(p.day)), p.month && KEYS.indexOf(p.month) >= 0 ? KEYS.indexOf(p.month) : null]); };
   function tick(t) {
     requestAnimationFrame(tick); const dt = (t - last) / 1000; last = t;
@@ -142,6 +142,9 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
     if (fl){ /* (QA 8 Dec) a wash already showing (the second of a pair a few seconds later): carry on from where it is, never collapse and restart */
       const e = (tn - fl.at) / 1000, k = e < fl.inS ? e / fl.inS : e < fl.inS + fl.hold ? 1 : Math.max(0, 1 - (e - fl.inS - fl.hold) / fl.outS);
       fl = { at: tn - k * fl.inS * 1000, inS: fl.inS, hold, outS: fl.outS, line: !!line || fl.line }; return; }
-    fl = { at: tn, inS: 1.4, hold, outS: 1.6, line: !!line }; }
+    fl = { at: tn, inS: 1.4, hold, outS: 1.6, line: !!line };
+    /* (Hayeon, 9 Dec 09:42: "같은 타이밍에 월드 화면도 자연스럽게 그라데이션으로 물들고 다시 월드로 돌아오면서 뉴비 보여주는 거") the camera's wash goes to the world:
+       it washes over with the same colours, and the newcomer walks in as it clears */
+    if (role === 'camera' && ch) ch.postMessage({ flash: { stems, hold, line: '' } }); }
   return { get on() { return on; }, idle, flash };
 }

@@ -79,7 +79,7 @@ function enter(msg) {
   if (!chart && msg.stem) chart = { pillars: { day: [msg.stem, null] }, useful: msg.stem };   // clothing colour only: a self, no pillars
   if (!chart) chart = randomChart(W.r);
   const a = { id: msg.id, chart, name: msg.name || null, at: W.t, code: msg.code || null, no: msg.no ?? null, pairId: msg.pairId || null, photo: !!msg.photo };
-  if (W.teaser.on) { W.pending.push(a); return true; }   // queued while the teaser plays
+  if (W.teaser.on || W.t < (W.holdUntil || 0)) { W.pending.push(a); return true; }   // queued while the teaser plays, or the colour wash (9 Dec)
   startArrival(a); return true;
 }
 function startArrival(a) {   // a grey walks in from the bottom edge (the side of the camera screen) and lights up
@@ -165,6 +165,7 @@ function step(dt) {
   // scripted arrivals (exports, tests)
   if (W.script) while (W.script.length && W.script[0][0] <= t) { const [, msg] = W.script.shift(); enter(msg); }
   // teaser: only in a quiet moment (or from the operator menu)
+  if (!W.teaser.on && W.holdUntil && t >= W.holdUntil) { W.holdUntil = 0; const p = W.pending.splice(0); p.forEach(startArrival); }   // the wash has gone: the newcomer walks in
   if (W.teaser.on && t - W.teaser.t0 > CFG.teaserLen) { W.teaser.on = false; W.teaser.last = t; const p = W.pending.splice(0); p.forEach(startArrival); onEvent('teaser', false); }
   if (!W.teaser.on && W.autoTeaser !== false && !W.queue.length && W.stage.state === 'idle' && t - W.teaser.last > CFG.teaserGap && t - W.lastArrival > CFG.teaserQuiet && !W.people.some(p => p.state === 'enterNew' || p.state === 'convert')) playTeaser();
   stageStep();
@@ -714,5 +715,5 @@ function applyVnew(v = {}) { const n = x => (typeof x === 'number' && Number.isF
   applySettings({ auraCap: n(v.auraCap), lifetime: v.lifetimeMin != null ? n(v.lifetimeMin * 60) : undefined, greyMin: n(v.greyMin), greyMax: n(v.greyMax), totalCap: n(v.totalCap),
     meet: n(v.meetSec), meetBusy: n(v.meetBusySec), crowdMeet: n(v.crowdMeetSec), queueCap: n(v.queueCap), idleWait: n(v.idleWaitSec),
     teaserGap: v.teaserEveryMin != null ? n(v.teaserEveryMin * 60) : undefined, teaserQuiet: n(v.teaserQuietSec) }); }
-return { CFG, dbg, get W() { return W; }, setClearPaper(v) { clearPaper = !!v; }, setUnderlay(f) { underlay = f || null; }, fieldSources, fieldPushers, fieldStream, fieldBusy, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
+return { CFG, dbg, get W() { return W; }, holdArrivals(sec) { if (W) W.holdUntil = Math.max(W.holdUntil || 0, W.t + sec); }, setClearPaper(v) { clearPaper = !!v; }, setUnderlay(f) { underlay = f || null; }, fieldSources, fieldPushers, fieldStream, fieldBusy, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };
 }

@@ -15,7 +15,7 @@ async def main():
         br = await pw.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', f'--use-file-for-fake-video-capture={y4m}'])
         VW, VH = [int(x) for x in os.environ.get('VIEW', '720x1280').split('x')]; ctx = await br.new_context(viewport={'width': VW, 'height': VH}); await ctx.grant_permissions(['camera', 'microphone'])
         c = await ctx.new_page(); errs = []; c.on('pageerror', lambda e: errs.append(str(e)))
-        await c.goto(f'http://127.0.0.1:{port}/aura.html?rotate=0&hold=' + os.environ.get('HOLD', '6') + os.environ.get('QS', '')); await c.wait_for_function('window.__aura', timeout=60000)
+        await c.goto(f'http://127.0.0.1:{port}/aura.html?rotate=0&stillok=1&hold=' + os.environ.get('HOLD', '6') + os.environ.get('QS', '')); await c.wait_for_function('window.__aura', timeout=60000)
         for i in range(N):
             await c.wait_for_timeout(STEP); st = await c.evaluate("window.__aura.flow.state + ' · people ' + window.__aura.vision.people.filter(p => p.present).length")
             await c.screenshot(path=f'{out}{i}.png'); print(i, st, flush=True)

@@ -66,8 +66,9 @@ const SHARED = {
   right: 'And you, on the right —',
   photo: 'Let’s keep it. One photo.',
   photo2: 'One photo, together.',
-  walk: 'Now, walk this way. Your aura goes first.',
-  walk2: 'Now walk this way, together. Your auras go first.' };
+  // (Hayeon, 9 Dec 09:37: "now step this way는 안 어울리니 — photo in your QR page, come back with your friends · your auravatar is on the auraworld, check out behind")
+  walk: 'Your photo is waiting on your page. And your Auravatar is going into the world — look behind you. Come back with a friend.',
+  walk2: 'Your photos are waiting on your pages. And your Auravatars are going into the world — look behind you. Come back with more friends.' };
 
 // every line the voice must know: id → text
 export const LINES = (() => { const L = { ...SHARED };

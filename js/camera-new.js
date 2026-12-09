@@ -445,16 +445,20 @@ function dwellCheck(dt, ts){ const longHold = !CONFIG.still; if (longHold && !(C
   // two friends standing still together: the second joins while the first one's signal is on. A friend beside a QR visitor shows their own QR (QA).
   const join = st0 === 'reading' && flow.passMode && ss0.length === 1 && ss0[0].still;
   const open = ((st0 === 'idle' || st0 === 'loop') && ts >= flow.restUntil || join) && !passFx.pending && !passFx.next, live = new Set();   // QA: a friend beside a reading is not taken by standing still — they show their QR
-  for (const p of vision.people){ if (!p.present || p.nwSent || !p.geo || !p.geo.faceSeen || flow.entry(p.id)) continue; live.add(p.id);
+  /* (Hayeon, 9 Dec 09:39: "얼굴 아닌 것도 자꾸 얼굴로 인식해서 지 혼자 사진 찍어") standing still starts a visit only for someone the pose model sees
+     as a whole person (not a face the face model alone found), who is a real body — not a picture: a living face never holds
+     perfectly still, so one that has not moved at all in the hold is a poster, a screen or a pattern */
+  for (const p of vision.people){ if (!p.present || p.nwSent || !p.geo || !p.geo.faceSeen || flow.entry(p.id) || (p.byPose ?? 1) < .5) continue; live.add(p.id);
     const fw = vision.fw || 1, f = p.geo.face, fx = f.x / fw, fy = f.y / fw, size = 2 * f.r / fw, inZone = Math.abs(fx - .5) <= D.zone / 2 && size >= (CONFIG.still ? D.face : D.face * .5);   /* (8 Dec) the long hold also takes someone standing further back, full body in view */
-    let d = dwell.get(p.id); if (!d){ d = { t: 0, ax: fx, ay: fy, size, inZone }; dwell.set(p.id, d); }
-    d.size = size; d.inZone = inZone; d.fx = fx;
+    let d = dwell.get(p.id); if (!d){ d = { t: 0, ax: fx, ay: fy, size, inZone, jit: 0, lx: fx, ly: fy }; dwell.set(p.id, d); }
+    d.size = size; d.inZone = inZone; d.fx = fx; d.jit += Math.hypot(fx - d.lx, fy - d.ly) / Math.max(size, .01); d.lx = fx; d.ly = fy;   // how much the face lives, in face widths
     if (longHold && inZone && open){ d.ax += (fx - d.ax) * Math.min(1, dt * 1.2); d.ay += (fy - d.ay) * Math.min(1, dt * 1.2); }   /* a long hold: small sways are fine */
-    if (!inZone || !open || Math.hypot(fx - d.ax, fy - d.ay) > D.move * (longHold ? 2.5 : 1)){ d.t = 0; d.ax = fx; d.ay = fy; continue; }
-    d.t += join ? dt * 2 : dt; if (d.t >= need && seatStill(p, ts)){ dwell.clear(); return; } }   // joining takes half as long: the first one is already lit
+    if (!inZone || !open || Math.hypot(fx - d.ax, fy - d.ay) > D.move * (longHold ? 2.5 : 1)){ d.t = 0; d.jit = 0; d.ax = fx; d.ay = fy; continue; }
+    d.t += join ? dt * 2 : dt; if (d.t >= need){ if (vision.model !== 'sim' && !q.has('stillok') && d.jit < .08 * d.t){ d.t = need * .5; continue; }   // never moved: not a person (tests with a still photo: ?stillok)
+      if (seatStill(p, ts)){ dwell.clear(); return; } } }   // joining takes half as long: the first one is already lit
   for (const id of [...dwell.keys()]) if (!live.has(id)) dwell.delete(id); }
 window.__bless = () => { const c = blessFx.steps[blessFx.i]; return c ? c.id : null; };   // test hook: the line being spoken
-window.__dwell = () => [...dwell.entries()].map(([id, d]) => ({ id, t: +d.t.toFixed(2), size: +d.size.toFixed(3), inZone: d.inZone }));
+window.__dwell = () => [...dwell.entries()].map(([id, d]) => ({ id, t: +d.t.toFixed(2), size: +d.size.toFixed(3), inZone: d.inZone, jit: +(d.jit || 0).toFixed(3) }));
 // the dwell ring around a still face, and (?tune=1 · Shift+Alt+V) the zone and every face's numbers for tuning on site
 function drawDwell(a){ const D = CONFIG.dwell;
   for (const p of vision.people){ const d = dwell.get(p.id), G = geomOf(p); if (!d || !G) continue; const k = clamp(d.t / holdSec());
@@ -606,7 +610,7 @@ function sendToWorld(id, why, now){
   // (8 Dec 00:33, Hayeon) the walk-out wash is the quiet screen's colour auras, their own spirit first, held ~4 s (?wash=flat = the old flat wash)
   if (idleM && idleM.flash && q.get('wash') !== 'flat'){ const pair = flow.session.length > 1 && meet.line, prev = idleM.__fl && nowP - idleM.__fl.at < 12 ? idleM.__fl : null;
     const stems = prev ? [...prev.stems, r.stem] : [r.stem, r.stem]; idleM.__fl = { at: prev ? prev.at : nowP, stems };
-    idleM.flash(stems, { hold: pair ? (prev ? 5 : 10) : 4,   /* (QA 8 Dec) the first of a pair holds the wash for the other */ line: pair && prev ? meet.line[0] : pair ? '' : 'Your aura is in the world now.' }); }   /* (QA 8 Dec) the line was hidden under the wash */
+    idleM.flash(stems, { hold: pair ? (prev ? 5 : 10) : 4.5,   /* (9 Dec 09:42) 4–5 s, unhurried */   /* (QA 8 Dec) the first of a pair holds the wash for the other */ line: pair && prev ? meet.line[0] : pair ? '' : 'Your aura is in the world now.' }); }   /* (QA 8 Dec) the line was hidden under the wash */
   else if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
   else exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: nowP, side, session: sessionNo, line: flow.session.length > 1 ? meet.line : null, hold: flow.session.length > 1 ? 2.6 : 0 });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }

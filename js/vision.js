@@ -387,7 +387,7 @@ export class Vision {
     try { this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); this.stats.delegate = 'GPU'; }
     catch (e){ console.warn('GPU delegate failed, using CPU', e); this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); this.stats.delegate = 'CPU'; }
     if (this.C.faceAssist) try {   // never in the way: without the model the pose model alone works as before
-      const fm = new URL('./vendor/models/face_landmarker.task', location.href).href, fo = d => ({ baseOptions: { modelAssetPath: fm, delegate: d }, runningMode: 'IMAGE', numFaces: this.C.maxPeople,   /* IMAGE: it takes turns over different squares, nothing to follow */ minFaceDetectionConfidence: .5, minFacePresenceConfidence: .5 });
+      const fm = new URL('./vendor/models/face_landmarker.task', location.href).href, fo = d => ({ baseOptions: { modelAssetPath: fm, delegate: d }, runningMode: 'IMAGE', numFaces: this.C.maxPeople,   /* IMAGE: it takes turns over different squares, nothing to follow */ minFaceDetectionConfidence: .7, minFacePresenceConfidence: .7 });   /* 9 Dec 09:37: things taken for faces → .7 */
       try { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('GPU')); } catch (_) { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('CPU')); }
       this.stats.faceAssist = 'on'; } catch (e){ console.warn('face assist off', e); this.stats.faceAssist = 'off'; }
   }
@@ -515,8 +515,14 @@ export class Vision {
             const fr = this.faceLm.detect(F);
             this._fSeen[ti] = { at: now, list: (fr.faceLandmarks || []).map(lm => lm.map(q => ({ x: (R.x + q.x * R.w - V.x) / V.w, y: (R.y + q.y * R.h - V.y) / V.h, z: q.z }))) }; } catch (_) { this._fSeen[ti] = { at: now, list: [] }; } }
         this._faces = []; for (const sn of this._fSeen) if (sn && now - sn.at < 1200) for (const lm of sn.list){
-          const fwid = Math.abs(lm[454].x - lm[234].x); if (!this._faces.some(o => Math.hypot(o[1].x - lm[1].x, (o[1].y - lm[1].y) * V.h / V.w) < Math.max(fwid, Math.abs(o[454].x - o[234].x)) * .5)) this._faces.push(lm); }
-        for (const lm of this._faces){ const at = i => ({ x: (V.x + lm[i].x * V.w) / this.fw, y: (V.y + lm[i].y * V.h) / this.fh, v: 1 });
+          const fwid = Math.abs(lm[454].x - lm[234].x), eg = Math.abs(lm[263].x - lm[33].x), fh2 = Math.abs(lm[152].y - lm[10].y) * V.h / V.w;
+          if (fwid * V.w < 14 || eg < fwid * .35 || eg > fwid * .85 || fh2 < fwid * .9 || fh2 > fwid * 2.2) continue;   // (9 Dec 09:37: "얼굴 아닌 것도 얼굴로") a face's own proportions, or not a face
+          if (!this._faces.some(o => Math.hypot(o[1].x - lm[1].x, (o[1].y - lm[1].y) * V.h / V.w) < Math.max(fwid, Math.abs(o[454].x - o[234].x)) * .5)) this._faces.push(lm); }
+        /* and it must hold its place: a face the face model alone sees counts after it was seen three times within two seconds */
+        this._fTrack = (this._fTrack || []).filter(t => now - t.last < 2000);
+        for (const lm of this._faces){ const t = this._fTrack.find(t => Math.hypot(t.x - lm[1].x, t.y - lm[1].y) < .06); if (t){ if (now - t.last > 40){ t.n++; t.last = now; } t.x = lm[1].x; t.y = lm[1].y; } else this._fTrack.push({ x: lm[1].x, y: lm[1].y, n: 1, last: now }); }
+        const steady = lm => { const t = this._fTrack.find(t => Math.hypot(t.x - lm[1].x, t.y - lm[1].y) < .06); return t && t.n >= 3; };
+        for (const lm of this._faces){ if (!steady(lm)) continue; const at = i => ({ x: (V.x + lm[i].x * V.w) / this.fw, y: (V.y + lm[i].y * V.h) / this.fh, v: 1 });
           const e1 = at(33), e2 = at(263), a1 = at(234), a2 = at(454), kp = { nose: at(1), leye: e1.x < e2.x ? e1 : e2, reye: e1.x < e2.x ? e2 : e1, lear: a1.x < a2.x ? a1 : a2, rear: a1.x < a2.x ? a2 : a1 };
           for (const n of ['lsh', 'rsh', 'lel', 'rel', 'lwr', 'rwr', 'lhip', 'rhip']) kp[n] = { x: 0, y: 0, v: 0 };
           const nx = kp.nose.x * this.fw, ny = kp.nose.y * this.fh;
@@ -554,12 +560,12 @@ export class Vision {
     for (const [, c, p] of pairs){
       if (usedC.has(c) || usedP.has(p)) continue; usedC.add(c); usedP.add(p);
       for (const n of KP){ const a = p.kp[n], b = c.kp[n]; if (!b) continue; if (!a || a.v < C.minVis) p.kp[n] = { ...b }; else { a.x = lerp(a.x, b.x, C.smooth); a.y = lerp(a.y, b.y, C.smooth); a.v = lerp(a.v, b.v, .5); } }
-      p.present = true; p.lastSeen = now; c.person = p;
+      p.present = true; p.lastSeen = now; c.person = p; p.byPose = (p.byPose || 0) * .9 + (c.faceOnly ? 0 : .1);   /* how much of it the pose model sees (0…1) */
     }
     for (const c of valid){
       if (usedC.has(c) || !c.geo.faceSeen && !(this.facelessUntil > now) || this.people.length >= C.maxPeople) continue;   // PLAN §4: face + upper body to start (a QR just read: a body is enough, 8 Dec)
       const p = { id: this.nextId++, kp: JSON.parse(JSON.stringify(c.kp)), present: true, firstSeen: now, lastSeen: now, sim: c.sim || null,
-        bins: new Float32Array(10), col: Array.from({ length: 10 }, () => [0, 0, 0, 0]), reading: null };
+        bins: new Float32Array(10), col: Array.from({ length: 10 }, () => [0, 0, 0, 0]), reading: null, byPose: c.faceOnly ? 0 : .1 };
       this.people.push(p); c.person = p; if (this.onEnter) this.onEnter(p);
     }
     for (let i = this.people.length - 1; i >= 0; i--){
