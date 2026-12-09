@@ -169,17 +169,20 @@ on moveTo(ttl, r)
   end tell
 end moveTo
 on goFull(ttl)
+  -- the window is found once and kept: a window gone full screen sits in its own Space, where a new search may not see it
+  set w2 to my findWin(ttl)
+  if w2 is missing value then return "NOT FOUND"
   repeat 2 times
-    set w2 to my findWin(ttl)
-    tell application "System Events"
-      perform action "AXRaise" of w2
-      set value of attribute "AXFullScreen" of w2 to true
-    end tell
+    try
+      tell application "System Events"
+        perform action "AXRaise" of w2
+        set value of attribute "AXFullScreen" of w2 to true
+      end tell
+    end try
     repeat 24 times
       delay 0.25
       try
-        set w3 to my findWin(ttl)
-        tell application "System Events" to set fs to value of attribute "AXFullScreen" of w3
+        tell application "System Events" to set fs to value of attribute "AXFullScreen" of w2
         if fs is true then return "full screen"
       end try
     end repeat
