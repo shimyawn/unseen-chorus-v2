@@ -7,7 +7,25 @@ async function engine(){ if (detector || jsqr) return; if (loading) return loadi
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/jsqr.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); jsqr = window.jsQR; })();
   return loading; }
 /** source: a video, canvas or image. → [{ text, x, y, w }] in the source's own pixels (not mirrored), or [] */
-export async function readQR(source, maxW = 720){ await engine(); const sw = source.videoWidth || source.naturalWidth || source.width, sh = source.videoHeight || source.naturalHeight || source.height; if (!sw || !sh) return [];
+/* (Hayeon, 9 Dec 21:30: "카메라가 흐려서 해상도 엄청 낮은 QR — 카메라 자체에서 CV를 컨트롤해서 인식률을 높인다든지") where something QR-like was
+   seen (findQRZones), that square is cut out of the full-resolution frame, enlarged about twice, turned grey and its contrast stretched
+   (darkest 3 % → black, brightest 3 % → white: a phone screen's glare and a webcam's haze both lift), then read — before the usual views. */
+const zcv = document.createElement('canvas'), zcx = zcv.getContext('2d', { willReadFrequently: true });
+async function readZones(source, zones, sw, sh){ const out = [];
+  for (const z of zones.slice(0, 2)){ const side = Math.min(Math.max(sw, sh), z.s * 2.3), x0 = Math.max(0, Math.round(z.x - side / 2)), y0 = Math.max(0, Math.round(z.y - side / 2)), cw = Math.min(sw - x0, Math.round(side)), ch = Math.min(sh - y0, Math.round(side));
+    if (cw < 24 || ch < 24) continue; const k = Math.max(1, Math.min(3, 640 / Math.max(cw, ch))), w = Math.round(cw * k), h = Math.round(ch * k);
+    if (zcv.width !== w || zcv.height !== h){ zcv.width = w; zcv.height = h; } zcx.imageSmoothingQuality = 'high'; zcx.drawImage(source, x0, y0, cw, ch, 0, 0, w, h);
+    const im = zcx.getImageData(0, 0, w, h), d = im.data, n = w * h, Y = new Uint8Array(n), hist = new Uint32Array(256);
+    for (let i = 0, p = 0; i < n; i++, p += 4){ const v = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8; Y[i] = v; hist[v]++; }
+    let lo = 0, hi = 255, acc = 0; for (; lo < 255; lo++){ acc += hist[lo]; if (acc > n * .03) break; } acc = 0; for (; hi > 0; hi--){ acc += hist[hi]; if (acc > n * .03) break; }
+    const sc = 255 / Math.max(24, hi - lo); for (let i = 0, p = 0; i < n; i++, p += 4){ const v = Math.max(0, Math.min(255, (Y[i] - lo) * sc)); d[p] = d[p + 1] = d[p + 2] = v; d[p + 3] = 255; }
+    zcx.putImageData(im, 0, 0);
+    try { if (detector){ const r = await detector.detect(zcv); for (const b of r) out.push({ text: b.rawValue, x: x0 + (b.boundingBox.x + b.boundingBox.width / 2) / k, y: y0 + (b.boundingBox.y + b.boundingBox.height / 2) / k, w: b.boundingBox.width / k }); }
+      else if (jsqr){ const r = jsqr(d, w, h, { inversionAttempts: 'attemptBoth' }); if (r && r.data){ const L = r.location; out.push({ text: r.data, x: x0 + (L.topLeftCorner.x + L.bottomRightCorner.x) / 2 / k, y: y0 + (L.topLeftCorner.y + L.bottomRightCorner.y) / 2 / k, w: Math.hypot(L.topRightCorner.x - L.topLeftCorner.x, L.topRightCorner.y - L.topLeftCorner.y) / k }); } } } catch (_) {}
+    if (out.length) break; }
+  return out; }
+export async function readQR(source, maxW = 720, zones = null){ await engine(); const sw = source.videoWidth || source.naturalWidth || source.width, sh = source.videoHeight || source.naturalHeight || source.height; if (!sw || !sh) return [];
+  if (zones && zones.length){ const z = await readZones(source, zones, sw, sh); if (z.length) return z; }
   if (detector){ try { const r = await detector.detect(source); return r.map(b => ({ text: b.rawValue, x: b.boundingBox.x + b.boundingBox.width / 2, y: b.boundingBox.y + b.boundingBox.height / 2, w: b.boundingBox.width })); } catch (_) { return []; } }
   if (!jsqr) return [];
   // 6 Dec (tests/qr-e2e.py): a phone QR 40 cm from a 1280×720 webcam is about 110 px; shrunk to 720 px that is 1.4 px a module and
@@ -32,7 +50,7 @@ export const readerKind = () => detector ? 'BarcodeDetector' : jsqr ? 'jsQR' : '
    ratios 1:1:3:1:1 across and down) are looked for in a small grey copy of the frame; two or more eyes of one size close together make a
    zone. Returns [{ x, y, s }] in the source's pixels (centre, half-size). A few ms a look. */
 const zc = document.createElement('canvas'), zg = zc.getContext('2d', { willReadFrequently: true });
-export function findQRZones(source, maxW = 720){   // 720: a phone QR held up is found (QA 9 Dec: 480 missed them), ≈ 6–15 ms
+export function findQRZones(source, maxW = 720, loose = 0){   // 720: a phone QR held up is found (QA 9 Dec: 480 missed them), ≈ 6–15 ms
   const sw = source.videoWidth || source.width, sh = source.videoHeight || source.height; if (!sw || !sh) return [];
   const k = Math.min(1, maxW / sw), w = Math.round(sw * k), h = Math.round(sh * k); if (zc.width !== w || zc.height !== h){ zc.width = w; zc.height = h; }
   zg.drawImage(source, 0, 0, w, h); const d = zg.getImageData(0, 0, w, h).data, n = w * h, Y = new Uint8Array(n), I = new Uint32Array((w + 1) * (h + 1));
@@ -40,8 +58,8 @@ export function findQRZones(source, maxW = 720){   // 720: a phone QR held up is
   for (let y = 0; y < h; y++){ let row = 0; for (let x = 0; x < w; x++){ row += Y[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
   const R = 8, dark = new Uint8Array(n);
   for (let y = 0; y < h; y++){ const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1); for (let x = 0; x < w; x++){ const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
-    const s = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0], mean = s / ((x1 - x0) * (y1 - y0)); dark[y * w + x] = Y[y * w + x] < mean * .82 ? 1 : 0; } }
-  const ok = (c, m) => { const t = m * .7; return Math.abs(c[0] - m) < t && Math.abs(c[1] - m) < t && Math.abs(c[2] - 3 * m) < 3 * t && Math.abs(c[3] - m) < t && Math.abs(c[4] - m) < t; };
+    const s = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0], mean = s / ((x1 - x0) * (y1 - y0)); dark[y * w + x] = Y[y * w + x] < mean * (.82 + .08 * loose) ? 1 : 0; } }
+  const ok = (c, m) => { const t = m * (.7 + .3 * loose); return Math.abs(c[0] - m) < t && Math.abs(c[1] - m) < t && Math.abs(c[2] - 3 * m) < 3 * t && Math.abs(c[3] - m) < t && Math.abs(c[4] - m) < t; };
   const vert = (x, y, m) => { if (!dark[y * w + x]) return false; let a = y; while (a > 0 && dark[(a - 1) * w + x]) a--; let b = y; while (b < h - 1 && dark[(b + 1) * w + x]) b++;
     const mid = b - a + 1; if (mid < 1.6 * m || mid > 4.6 * m) return false; let la = 0, p = a - 1; while (p >= 0 && !dark[p * w + x] && la < 3 * m){ la++; p--; } let lb = 0; p = b + 1; while (p < h && !dark[p * w + x] && lb < 3 * m){ lb++; p++; }
     return la > .3 * m && la < 2 * m && lb > .3 * m && lb < 2 * m ? (a + b) / 2 : false; };

@@ -382,9 +382,13 @@ const faceId = q.get('facemem') === '0' ? null : createFaceId(vision), lastSeate
 function faceOfPerson(p){ if (!faceId || !p || !p.geo || !p.geo.face) return null; const F = p.geo.face;
   let best = null, bd = 1e9; for (const f of faceId.facesNow()){ const d = Math.hypot(f.nose[0] - F.x, f.nose[1] - F.y); if (d < bd){ bd = d; best = f; } }
   return best && bd < Math.max(F.r * 1.8, 40) ? best : null; }
-async function rememberFace(r){ if (!faceId || !r || !r.stem || !(r.byPass || r.byStill)) return; const p = personOf(r.id), f = faceOfPerson(p); if (!f) return;
+/* (Hayeon, 9 Dec 21:33: "감지는 옷 참고하더라도 기억은 꼭 얼굴 단위로 — 생년월일 인식하면 얼굴에 그 아우라 저장, 얼굴·옷 인식으로 해도 그 얼굴에 아우라 저장")
+   every visitor's face keeps their aura: a QR visitor's pass, a keypad birthday's pass (the link of their photo page), or a face-only
+   spirit. One face, one memory: the newest visit replaces what that face had (js/face-id.js remember). */
+async function rememberFace(r){ if (!faceId || !r || !r.stem) return; const p = personOf(r.id), f = faceOfPerson(p); if (!f) return;
   const e = await faceId.embedFor(f); if (!e) return;
   if (r.byPass && r.qtext) faceId.remember(r.Q && r.Q.key || r.qtext, { text: r.qtext, stem: r.stem }, e);
+  else if (r.chart && !r.byStill){ const t = qrTextOf(r); if (t) faceId.remember(r.key || t, { text: t, stem: r.stem }, e); }   // a birthday from the keypad
   else if (r.byStill){ const m = faceId.match(e); faceId.remember(m && !m.entry.text ? m.key : 'f:' + r.key, { stem: r.stem }, e); } }   // a face only: its spirit
 /* (Hayeon, 9 Dec 09:06: "생년월일 안 기록하고 얼굴만으로 하는 경우에도 같은 얼굴 다시 오면 같은 아우라 — 가급적 얼굴 특징으로 아우라 판별, 기억 다 하든지")
    every face in front of the screen is looked at about once a second (one face a turn, off the page's thread): remembered → its
@@ -429,13 +433,18 @@ function faceFeat(p){ const k = p.kp; if (!k) return; const V = n => k[n] && k[n
   const D = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), de = D(le, re), dear = D(la, ra); if (de < 3 || dear < 3) return;
   const f = [dear / de, (no[1] - (le[1] + re[1]) / 2) / de, D(ls, rs) / dear];
   if (!p.faceF){ p.faceF = f; p.faceN = 1; return; } const a = Math.max(.05, 1 / (++p.faceN)); for (let i = 0; i < 3; i++) p.faceF[i] += (f[i] - p.faceF[i]) * a; }
-function faceStem(p){ const r = p.reading; if (!r) return null; if (!p.faceF || p.faceN < 8) return r.stem;
+/* (Hayeon, 9 Dec 21:30: "옷 색 참고하더라도 너무 뻔하지 않게 — 파란 옷은 무조건 파랗게 말고, 오히려 파란 옷은 노랗게라든지") the clothes are read for
+   what they reach for, not what they are: each colour's element gives way to the element it overcomes (相剋) — blue and green (Wood)
+   → yellow (Earth), red (Fire) → white (Metal), yellow (Earth) → black (Water), white (Metal) → green (Wood), black (Water) → red (Fire);
+   light or dark (陰陽) stays. So the aura is rarely the colour you wear. */
+const reach = stem => { const i = STEM_ORDER.indexOf(stem); return i < 0 ? stem : STEM_ORDER[((Math.floor(i / 2) + 2) % 5) * 2 + (i % 2)]; };
+function faceStem(p){ const r = p.reading; if (!r) return null; if (!p.faceF || p.faceN < 8) return reach(r.stem);
   const z = p.faceF.map((x, i) => (x - FACE_POP.m[i]) / Math.sqrt(FACE_POP.v[i]));
   for (let i = 0; i < 3; i++){ const d = p.faceF[i] - FACE_POP.m[i]; FACE_POP.m[i] += d * .08; FACE_POP.v[i] = Math.max(.002, FACE_POP.v[i] + (d * d - FACE_POP.v[i]) * .08); }   // today's visitors
   const [za, zb, zc] = z, sc = [zb - za, zb - zc, za + .8 * zc, za - zb, -za - zb].map(x => Math.exp(1.2 * x)), st = sc.reduce((a, b) => a + b, 0);
-  const cloth = ELEMENT_ORDER.map(el => { const q = (r.ratio || []).find(x => x[0] === el); return q ? q[1] : 0; });
+  const cloth = ELEMENT_ORDER.map((_, i) => { const el = ELEMENT_ORDER[(i + 3) % 5], q = (r.ratio || []).find(x => x[0] === el); return q ? q[1] : 0; });   // the element each colour overcomes (reach)
   const mix = ELEMENT_ORDER.map((_, i) => .5 * cloth[i] + .5 * sc[i] / st); let top = 0; for (let i = 1; i < 5; i++) if (mix[i] > mix[top]) top = i;
-  const yin = ELEMENT_ORDER[top] === r.element ? r.yin : zc < 0; return STEM_ORDER[top * 2 + (yin ? 1 : 0)]; }
+  const yin = ELEMENT_ORDER[(top + 3) % 5] === r.element ? r.yin : zc < 0; return STEM_ORDER[top * 2 + (yin ? 1 : 0)]; }
 function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id);
   // (9 Dec 21:23) with the face model working, a face's own spirit is waited for (three looks, about 3 s, at most 6 s) before the
   // clothes are used: blue and green clothes (Wood) are everywhere, and made too many visitors alike
@@ -450,21 +459,40 @@ function scanPass(now, ts){ const st = flow.state, open = isOpen();
   if (passFx.next){ if (ts - passFx.next.at > flow.C.nextHold) passFx.next = null; else if (open && ts >= flow.restUntil && seatPass(passFx.next.Q, passFx.next.sx, ts, passFx.next.text)) passFx.next = null; }
   const busyRead = !open && flow.session.length && !passFx.next;
   if ((!open && !busyRead) || passFx.busy || now - passFx.at < (open ? 220 : 600) || !vision.video || !vision.video.videoWidth) return; passFx.at = now; passFx.busy = true;
-  readQR(vision.video).then(hits => { for (const h of hits){ if (h.w) addQRZone(h.x, h.y, h.w * .7); const Q = readQRText(h.text); if (!Q) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same QR is not read twice in a row
+  readQR(vision.video, 720, nowSec() - qrRawAt < 1 ? qrRaw : null).then(hits => { if (hits.length){ qrReadAt = nowSec(); qrSeenSince = 0; } for (const h of hits){ if (h.w) addQRZone(h.x, h.y, h.w * .7); const Q = readQRText(h.text); if (!Q) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same QR is not read twice in a row
       const v = vision.video, { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror), [sx] = toScreen(m[0] * h.x + m[2] * h.y + m[4], m[1] * h.x + m[3] * h.y + m[5]);
       if (isOpen()) seatPass(Q, sx, t2, h.text); else if (!flow.session.some(e => rec(e.id).pass === Q.pass)){ passFx.next = { Q, sx, at: t2, text: h.text }; passFx.nextSaidAt = t2; passFx.used.set(h.text, t2); } } }).catch(() => {}).finally(() => { passFx.busy = false; }); }
 /* (Hayeon, 9 Dec 15:44: "QR 위에도 아우라가 떠서 곤란 — QR 비슷한 게 뜨면 완전히 인식하기 전에도 그 부분은 아우라 지워 줘") wherever something
    QR-like is in the picture (its square eyes, js/pass-reader.js findQRZones), and wherever a QR was just read, the plain camera picture
    is drawn back over the aura, a rounded square a little larger than the code; it stays 1.2 s after the code was last seen */
-let qrZones = [], qrZoneAt = 0;
+let qrZones = [], qrZoneAt = 0, qrRaw = [], qrRawAt = -9, qrSeenSince = 0, qrReadAt = -9;   // qrRaw: the last zones in the frame's pixels, for readQR
 function addQRZone(fx, fy, fs){ const v = vision.video; if (!v || !v.videoWidth) return; const { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror);
   const [x, y] = toScreen(m[0] * fx + m[2] * fy + m[4], m[1] * fx + m[3] * fy + m[5]), r = fs * Math.hypot(m[0], m[1]) * view.S * 1.15, until = nowSec() + 1.2;
   const near = qrZones.find(z => Math.hypot(z.x - x, z.y - y) < Math.max(z.r, r)); if (near){ near.x += (x - near.x) * .5; near.y += (y - near.y) * .5; near.r += (r - near.r) * .5; near.until = until; } else qrZones.push({ x, y, r, until, k: 0 }); }
 function scanQRZones(){ const now = performance.now(); if (now - qrZoneAt < 160 || !vision.video || !vision.video.videoWidth || q.get('qrclear') === '0') return; qrZoneAt = now;
-  try { for (const z of findQRZones(vision.video)) addQRZone(z.x, z.y, z.s); } catch (_) {} }
+  try { const zs = findQRZones(vision.video); if (zs.length){ qrRaw = zs.sort((a, b) => b.s - a.s); qrRawAt = nowSec(); if (!qrSeenSince) qrSeenSince = qrRawAt; } else if (nowSec() - qrRawAt > 1.5) qrSeenSince = 0; for (const z of zs) addQRZone(z.x, z.y, z.s); } catch (_) {} }
 function clearQRZones(){ scanQRZones(); const t = nowSec(); qrZones = qrZones.filter(z => z.until > t - .5); if (!qrZones.length) return;
   for (const z of qrZones) z.k = z.until > t ? 1 : clamp(1 - (t - z.until) / .5);   // by the clock, not by frames
   for (const z of qrZones){ if (z.k <= 0) continue; g.save(); g.globalAlpha = z.k; g.beginPath(); g.roundRect(z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r, z.r * .25); g.clip(); vision.drawSource(g, view.S, view.ox, view.oy, 1); g.restore(); } }
+/* (Hayeon, 9 Dec 21:30: "QR 비슷한 게 나오면 화면 밝기를 높이고 더 가까이 보여 주세요 — 자막 + 아이콘") a QR-like square seen for 1.5 s and still
+   not read: a small sun (brightness) and an arrow towards the camera above the code, and one line under it */
+/* a blurred QR shows no eyes to find: a hand held up in front of the body (forearm pointing up, the way a phone is shown) for 2 s on
+   the waiting screen, with nobody read yet, gets the same hint above that hand */
+let handUp = { id: null, since: 0 };
+function raisedHand(t){ if (flow.session.length) return null; let best = null;
+  for (const p of vision.people){ if (!p.present) continue; const G = geomOf(p); if (!G) continue; const z = G.zones.find(z => z.up && z.y1 < G.face.y + G.face.ry * 1.6); if (z && (!best || z.y1 < best.y)) best = { id: p.id, x: z.x1, y: z.y1, r: G.face.rx * 1.1 }; }
+  if (!best){ handUp = { id: null, since: 0 }; return null; } if (handUp.id !== best.id) handUp = { id: best.id, since: t }; return t - handUp.since > 2 ? best : null; }
+function drawQRHint(){ const t = nowSec(), st = flow.state; if (!(st === 'idle' || st === 'loop' || st === 'reading') || t - qrReadAt < 3) return;
+  let z = null, k = 0;
+  if (qrSeenSince && t - qrSeenSince >= 1.5 && qrZones.length){ z = qrZones.reduce((a, b) => (b.until > a.until || (b.until === a.until && b.r > a.r)) ? b : a); k = clamp((t - qrSeenSince - 1.5) / .5) * z.k; }
+  else if (st !== 'reading'){ const h = raisedHand(t); if (h){ z = h; k = clamp((t - handUp.since - 2) / .5); } }
+  if (!z || k <= .02) return;
+  const cx = clamp(z.x, 260 * u, W - 260 * u), top = Math.max(150 * u, z.y - z.r - 40 * u), br = .85 + .15 * Math.sin(t * 5), R = 22 * u;
+  g.save(); g.globalAlpha = k; g.shadowColor = 'rgba(255,252,246,.95)'; g.shadowBlur = 14 * u; g.strokeStyle = INK; g.fillStyle = '#ffd34d'; g.lineWidth = 3.5 * u; g.lineCap = 'round';
+  const sx = cx - 46 * u, sy = top - 30 * u; g.beginPath(); g.arc(sx, sy, R * .55 * br, 0, TAU); g.fill(); g.stroke();
+  for (let i = 0; i < 8; i++){ const a = i / 8 * TAU; g.beginPath(); g.moveTo(sx + Math.cos(a) * R * .85, sy + Math.sin(a) * R * .85); g.lineTo(sx + Math.cos(a) * R * 1.25 * br, sy + Math.sin(a) * R * 1.25 * br); g.stroke(); }
+  const ax = cx + 36 * u, ay = sy + Math.sin(t * 4) * 5 * u; g.beginPath(); g.moveTo(ax, ay + 22 * u); g.lineTo(ax, ay - 20 * u); g.moveTo(ax - 13 * u, ay - 7 * u); g.lineTo(ax, ay - 20 * u); g.lineTo(ax + 13 * u, ay - 7 * u); g.stroke(); g.restore();
+  voice(g, 'Brighter screen · a little closer', cx, top + 14 * u, 40 * u, k, 'center'); }
 window.__qrZones = () => qrZones;   // tests
 
 window.__pass = (text, xn = .5) => { const Q = readQRText(text); if (!Q) return false; const ts = nowSec();   // test hook: a QR shown at this share of the screen's width
@@ -528,7 +556,7 @@ function onEvent(ev, now){
     if (st === 'idle'){ pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' }; }
   }
   if (ev.type === 'fallback'){
-    const p = personOf(ev.id), stem = override || (p && p.reading && p.reading.stem) || null;
+    const p = personOf(ev.id), stem = override || (p && p.reading && reach(p.reading.stem)) || null;
     if (stem){ const e = flow.useStem(ev.id, stem); if (e){ const r = rec(e.id); r.stem = stem; r.chart = null; r.born = false; r.name = e.name; r.code = r.code || newNameCode(); r.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); } }
   }
   if (ev.type === 'relink'){ const r = V.get(ev.from); if (r){ V.delete(ev.from); r.id = ev.to; r.qr = null; V.set(ev.to, r); } }   // a hidden seat came back under a new camera id
@@ -699,7 +727,7 @@ function takePhoto(){ photoDone = true; snapshot(true); sendPhoto(); }
 // (20 Nov) the QR is shown right after the click, so the phone is told and gets a first photo (the camera alone) at once; the one with the aura replaces it
 function sendPhoto(){
   const people = flow.session.map(e => rec(e.id)).filter(r => r.stem);
-  for (const r of people) rememberFace(r);   // the face at the photo, the clearest look (QR visitors only; memory only)
+  for (const r of people) rememberFace(r);   // the face at the photo, the clearest look (every visitor, 9 Dec 21:33; memory only)
   if (!people.length) return;
   for (const r of people) tellPhone(r.code, { state: 'here', stem: r.stem, hanja: STEM[r.stem].hanja, spirit: STEM[r.stem].en, name: displayName(r), born: !!r.born, reason: reasonOf(r), chart: chartOut(r) });
   for (const r of people) if (!r.key){ r.key = newKey(); r.vid = String(Date.now()); }   // everyone read here has a record key (FLOW §2)
@@ -1777,7 +1805,7 @@ function step(now, t, dt){
   if (shootNow){ snapPending = false; photoDone = true; snapshot(true); sendPhoto(); }
   avCover(avList, ts);
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
-  clearQRZones(); if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawAvPop(ts); drawBlessWords();
+  clearQRZones(); if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawQRHint(); drawAvPop(ts); drawBlessWords();
   avFrame(avList, dt); stepField(dt);
   if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
 }

@@ -442,7 +442,7 @@ async function shareOrSave(blob, fileName, text){ const file = new File([blob], 
 
 // ── AT THE SHOW: the QR first ──
 function renderShow(){ if (!view) return; const P = decodeAny(view.pass);
-  drawLinkQR($('bigqr'), qrText(view), Math.max(150, Math.min(440, innerWidth - 36, innerHeight - 110)), Math.min(3, devicePixelRatio || 1), qrOpts(P)); $('other').hidden = !other;
+  drawLinkQR($('bigqr'), view.pass + (view.key ? '~' + view.key : ''), Math.max(150, Math.min(440, innerWidth - 36, innerHeight - 110)), Math.min(3, devicePixelRatio || 1), qrOpts(P)); $('other').hidden = !other;
   if (P){ $('sname').textContent = `${P.stem}${EL[ELI(elOf(P.stem))][1]}  ${P.name || ''}`; setLights(HSL[elOf(P.stem)], HSL[elOf(P.stem)], elOf(P.stem)); }
   const pu = pupilsOf(P), lab = lang === 'en' ? ['year', 'month', 'day'] : lang === 'ko' ? ['해', '달', '날'] : ['年', '月', '日'];
   $('eyes').innerHTML = '' && pu ? ['year', 'month', 'day'].map((k, i) => `<span><i style="background:${pu[i]}"></i>${P.chart.pillars[k][0]}${EL[ELI(elOf(P.chart.pillars[k][0]))][1]} ${lab[i]}</span>`).join('') : ''; }

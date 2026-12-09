@@ -73,7 +73,7 @@ async def main():
             await P.click('nav.tabs button[data-go=s5]'); await P.wait_for_timeout(900)
             await P.screenshot(path=f'{OUT}/04-phone-qr.png')
             await (await P.query_selector('#bigqr')).screenshot(path=f'{OUT}/qr-phone.png')
-            want = f'https://shimyawn.github.io/unseen-chorus-v2/me.html#{pas}~{key}'
+            want = f'{pas}~{key}'   # 9 Dec 21:30: the QR shown to the camera carries the pass alone (fewer, bigger squares)
 
             # ── 2. the webcam's view ──
             D = await br.new_page(viewport={'width': 800, 'height': 600}); await D.goto(base + '/camera-test.html' if os.path.exists(os.path.join(ROOT, 'camera-test.html')) else base + '/me.html')
