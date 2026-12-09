@@ -8,7 +8,13 @@ import { SAJU } from './saju.js';
 const BASE = { '合': 92, sig: 88, '生': 84, '比和': 76, '剋': 68, '沖': 62 };
 const INNER = { '六合': 4, '半合': 2, '方合': 2, '沖': -3, '刑': -2, '破': -1, '害': -2 };
 
+// (Hayeon, 9 Dec 10:24: an easter egg) these two always read 100%. Kept as their three pillars, never as dates: together the year,
+// month and day pillars name one day, so nothing else can match them.
+const EGG = [{ year: '辛巳', month: '癸巳', day: '丙戌' }, { year: '辛巳', month: '乙未', day: '甲申' }];
+const pil = (c, k) => { const v = c && c.pillars && c.pillars[k]; return v ? (Array.isArray(v) ? v.join('') : String(v)) : ''; };
+const isEgg = (c, e) => pil(c, 'year') === e.year && pil(c, 'month') === e.month && pil(c, 'day') === e.day;
 export function pairScore(a, b, chartA = null, chartB = null, rel = null){
+  if ((isEgg(chartA, EGG[0]) && isEgg(chartB, EGG[1])) || (isEgg(chartA, EGG[1]) && isEgg(chartB, EGG[0]))) return 100;
   let s = BASE[rel && rel.type] ?? BASE[(SAJU.stemRelation(a, b) || {}).type] ?? 74;
   if (chartA && chartB && chartA.pillars && chartB.pillars){
     try { const ev = SAJU.meet(chartA, chartB);

@@ -349,6 +349,14 @@ function stageEffects(t) {   // per-person pose effects for this frame (scale, g
   if (o.type === '剋') { const [w, l] = o.from === 'A' ? [a, b] : [b, a]; w.fx.scale = 1 + .16 * oA; w.fx.glow = 1 + .5 * oA; l.fx.scale = 1 - .16 * oA; l.fx.pale = .7 * oA; l.fx.bow = oA; l.fx.bowDir = l.x < w.x ? -1 : 1; }
   if (o.type === '比和') { const pu = .06 * Math.sin(e / B * TAU) * oA; a.fx.pulse = pu; b.fx.pulse = pu; a.fx.glow = b.fx.glow = 1 + .4 * oA; }
   if (o.type === '合') { a.fx.glow = b.fx.glow = 1 + .5 * oA; }
+  /* (Hayeon, 9 Dec 10:24: "상호작용 시 아우라바타들 + 주위 빛 이펙트랑 모션 더 화려하고 알록달록하게 — 상생 상극 동일 관계성에 맞게") they dance on the beat:
+     生 the giver hops as it gives, 剋 the winner jumps, 比和 both hop together, 合 both rise and sway into each other, 沖 both recoil */
+  { const hop = Math.abs(Math.sin(e / B * Math.PI)) * oA;
+    if (o.type === '生'){ const gv = o.from === 'A' ? a : b; gv.fx.lift = (gv.fx.lift || 0) + .14 * hop; }
+    else if (o.type === '剋'){ const w = o.from === 'A' ? a : b; w.fx.lift = (w.fx.lift || 0) + .18 * hop; }
+    else if (o.type === '比和'){ a.fx.lift = (a.fx.lift || 0) + .12 * hop; b.fx.lift = (b.fx.lift || 0) + .12 * hop; }
+    else if (o.type === '合'){ a.fx.lift = (a.fx.lift || 0) + .1 + .06 * hop; b.fx.lift = (b.fx.lift || 0) + .1 + .06 * hop; a.fx.pulse = b.fx.pulse = .05 * Math.sin(e * 3) * oA; }
+    else if (o.type === '沖'){ const rc = Math.max(0, Math.sin(e / B * TAU)) * oA; a.fx.squash = 1 - .12 * rc; b.fx.squash = 1 - .12 * rc; a.fx.lift = (a.fx.lift || 0) + .08 * hop; b.fx.lift = (b.fx.lift || 0) + .08 * hop; } }
   if (FIG) stageGag(S, t, e, partK);
 }
 // (20 Nov 16:12, Hayeon: "월드에도 가급적 같은 연출") the phone's seven scenes, played once on the stage by the two figures (js/figure.js interactionOf):
@@ -428,9 +436,33 @@ function drawStage(g, t, layer) {
     for (let q = 0; q < 12; q++) { const u = Math.min(1, st * .6 + q * .02), an = q / 12 * TAU + e * 1.6;
       const x2 = u < 1 ? hs[0] + (ht[0] - hs[0]) * u : ht[0] + Math.cos(an) * 26, y2 = u < 1 ? hs[1] + (ht[1] - hs[1]) * u - Math.sin(u * Math.PI) * 46 : ht[1] + Math.sin(an) * 9;
       dot(g, [44, 92, 64], x2, y2, 1.9, .95 * k, .25); } });
+  stageConfetti(g, e, oA, o, a, b, ha, hb, mid, beatK);
   if (S.state === 'part') { const u = ease((t - S.since) / CFG.part); for (let q = 0; q < 8; q++) {
     dot(g, P[b.day], hb[0] + (ha[0] - hb[0]) * u + Math.sin(q) * 10, hb[1] + (ha[1] - hb[1]) * u - Math.sin(u * Math.PI) * 40 + Math.cos(q) * 8, 2, 1 - u * .5, .22);
     dot(g, P[a.day], ha[0] + (hb[0] - ha[0]) * u + Math.cos(q) * 10, ha[1] + (hb[1] - ha[1]) * u - Math.sin(u * Math.PI) * 40 + Math.sin(q) * 8, 2, 1 - u * .5, .22); } }
+}
+/* (9 Dec 10:24) the colour of the meeting, larger and brighter, in the shape of the relation (both colours, and the new one for 合):
+   生 a ribbon of light pours from the giver into the one fed, who blooms; 剋 darts strike and burst into sparks; 合 a double spiral
+   rises and turns into the new colour; 沖 a shock ring and flying sparks from the middle; 比和 two rings turning in step, and a
+   shimmering arch between them. Confetti of both colours rains around them throughout. */
+function stageConfetti(g, e, k, o, a, b, ha, hb, mid, beatK) { if (k <= .02) return;
+  const ca = P[a.day], cb = P[b.day], into = o.into ? ELCOL[o.into] : mixc(ca, cb, .5), sp = (c, d) => light(c, d);
+  for (let q = 0; q < 46; q++){ const ph = (e * .22 + q / 46) % 1, an = q * 2.39996 + e * .4, rr = 90 + (q % 7) * 22, x = mid[0] + Math.cos(an) * rr * (1 + ph * .4), y = mid[1] - 40 - ph * 170 + Math.sin(an * 1.7) * 18;
+    dot(g, q % 3 === 0 ? sp(ca, 12) : q % 3 === 1 ? sp(cb, 12) : sp(into, 16), x, y, 5 + (q % 4) * 1.6, .85 * k * Math.sin(ph * Math.PI), .3); }
+  if (o.type === '生'){ const [s0, s1, c0, c1] = o.from === 'A' ? [ha, hb, ca, cb] : [hb, ha, cb, ca];
+    for (let q = 0; q < 40; q++){ const u = (e * .45 + q / 40) % 1, x = s0[0] + (s1[0] - s0[0]) * u + Math.sin(u * 9 + q) * 8, y = s0[1] + (s1[1] - s0[1]) * u - Math.sin(u * Math.PI) * 70 + Math.cos(q) * 5;
+      dot(g, sp(mixc(c0, c1, u), 14), x, y, 7 + 6 * Math.sin(u * Math.PI), .9 * k, .3); }
+    for (let r = 0; r < 3; r++){ const u = (e / 1.6 + r / 3) % 1; ring(g, sp(c0, 10), s1[0], s1[1] + 20, 40 + u * 120, 36, .7 * k * (1 - u), e); } }
+  else if (o.type === '剋'){ const [s0, s1, c0] = o.from === 'A' ? [ha, hb, ca] : [hb, ha, cb], u0 = (e / .9) % 1;
+    for (let q = 0; q < 12; q++){ const u = Math.min(1, u0 * 1.3 - q * .02); if (u <= 0) continue; const x = s0[0] + (s1[0] - s0[0]) * u + ((q % 2) ? 10 : -10), y = s0[1] + (s1[1] - s0[1]) * u + ((q % 3) - 1) * 9; dot(g, sp(c0, 18), x, y, 8, .95 * k, .35); }
+    if (u0 > .7) for (let q = 0; q < 24; q++){ const an = q / 24 * TAU, d = (u0 - .7) / .3 * 110; dot(g, q % 2 ? sp(c0, 20) : [44, 96, 72], s1[0] + Math.cos(an) * d, s1[1] + Math.sin(an) * d * .7, 6, .9 * k * (1 - (u0 - .7) / .3), .35); } }
+  else if (o.type === '合'){ for (let q = 0; q < 60; q++){ const u = (e * .25 + q / 60) % 1, an = u * TAU * 3 + (q % 2) * Math.PI, rr = 70 * (1 - u * .7), x = mid[0] + Math.cos(an) * rr, y = mid[1] - u * 240 + Math.sin(an) * rr * .35;
+      dot(g, sp(mixc(q % 2 ? ca : cb, into, u), 14), x, y, 6 + 4 * (1 - u), .9 * k * Math.sin(u * Math.PI + .3), .3); }
+    dot(g, sp(into, 18), mid[0], mid[1] - 120, 60 + 18 * beatK, .35 * k, .15); }
+  else if (o.type === '沖'){ const u = (e / 1.1) % 1; ring(g, [44, 96, 70], mid[0], mid[1], 30 + u * 220, 54, .85 * k * (1 - u), 0); ring(g, sp(ca, 10), mid[0], mid[1], 20 + u * 160, 40, .7 * k * (1 - u), 1);
+    for (let q = 0; q < 30; q++){ const an = q * 2.4, d = u * (120 + (q % 5) * 30); dot(g, q % 2 ? sp(ca, 12) : sp(cb, 12), mid[0] + Math.cos(an) * d, mid[1] - 30 + Math.sin(an) * d * .6, 6, .9 * k * (1 - u), .35); } }
+  else { for (const [h, c, dir] of [[ha, ca, 1], [hb, cb, -1]]) ring(g, sp(c, 12), h[0], h[1] + 10, 70 + 8 * beatK, 40, .85 * k, e * 1.6 * dir);
+    for (let q = 0; q < 34; q++){ const u = q / 33, x = ha[0] + (hb[0] - ha[0]) * u, y = ha[1] + (hb[1] - ha[1]) * u - Math.sin(u * Math.PI) * 110; dot(g, sp(mixc(ca, cb, u), 16), x, y, 6, .8 * k * (.6 + .4 * Math.sin(e * 6 + q)), .3); } }
 }
 function ring(g, c, x, y, R, n, a, rot) { for (let k = 0; k < n; k++) { const an = k / n * TAU + rot; dot(g, c, x + Math.cos(an) * R, y + Math.sin(an) * R * SQ, 1.8, a * (.6 + .4 * Math.sin(an * 5)), .22); } }
 
@@ -540,8 +572,8 @@ function drawStageWords(g, t) {
      (js/pair-score.js), handwritten large above their words, counting up as the meeting begins */
   if (S._scoreKey !== S.pick){ S._scoreKey = S.pick; try { S._score = pairScore(S.a.day, S.b.day, S.a.full ? S.a.chart : null, S.b.full ? S.b.chart : null); } catch (_) { S._score = 0; } }
   if (S._score){ const up = S.state === 'part' ? 1 : ease(Math.min(1, Math.max(0, (e - B) / 2))), n = Math.round(S._score * up);
-    dotE(g, P[S.a.day], MEET[0] - 70, cy - 112, 220, 120, .35 * k, .1); dotE(g, P[S.b.day], MEET[0] + 70, cy - 112, 220, 120, .35 * k, .1);
-    g.globalAlpha = k * .9; g.font = 'italic 96px "Instrument Serif"'; g.fillText(n + '%', MEET[0], cy - 78); g.globalAlpha = k * .55; g.font = '500 13px "IBM Plex Mono"'; g.fillText('CHEMISTRY', MEET[0], cy - 160); }
+    dotE(g, P[S.a.day], MEET[0] - 50, cy - 80, 150, 80, .3 * k, .1); dotE(g, P[S.b.day], MEET[0] + 50, cy - 80, 150, 80, .3 * k, .1);
+    g.globalAlpha = k * .9; g.font = 'italic 58px "Instrument Serif"'; g.fillText(n + '%', MEET[0], cy - 62); g.globalAlpha = k * .55; g.font = '500 12px "IBM Plex Mono"'; g.fillText('CHEMISTRY', MEET[0], cy - 118); }   /* 9 Dec 10:24: smaller (was 96 px) */
   g.globalAlpha = k * .6; g.font = '500 13px "IBM Plex Mono"'; g.fillText(w.head, MEET[0], cy - 28);
   g.globalAlpha = S.state === 'part' ? k : k * win(e, B * 2.5, (S.len || 10) + 2, .9); g.font = 'italic 32px "Instrument Serif"'; let fs = 32; while (g.measureText(w.line).width > 860 && fs > 22) { fs -= 2; g.font = `italic ${fs}px "Instrument Serif"`; } g.fillText(w.line, MEET[0], cy + 16);
   g.globalAlpha = 1; g.textAlign = 'left';

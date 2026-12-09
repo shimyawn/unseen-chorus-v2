@@ -1039,10 +1039,22 @@ function drawVisitBody(P, ts, k){ const live = P.filter(p => p.r && p.r.stem && 
   if (haloCv.width !== W || haloCv.height !== H){ haloCv.width = W; haloCv.height = H; } haloG.setTransform(1, 0, 0, 1, 0, 0); haloG.clearRect(0, 0, W, H);
   for (const p of live){ const av = avColors({ stem: p.r.stem }), R = Math.max(p.face.rx, p.face.ry), big = orbSprite(av[0], av[1], av[2]), small = orbSprite(av[1], av[0], av[3]);
     bodyOrbs(p, big, small, R, k, ts);
+    /* (Hayeon, 9 Dec 10:24: "팔(손)에 있는 빛공들은 천간 다른 오행들로") the hands hold the chart's other elements: the year's and the month's
+       stems when their element is not the self's (else what feeds the self) — one in each hand, the biggest light stays the self's */
+    { const vp = personOf(p.id), fw = vision.fw || 1, fh = vision.fh || 1, ch = p.r.chart, me = SAJU.stemEl(p.r.stem), others = [];
+      if (ch && ch.pillars) for (const k2 of ['month', 'year']){ const st2 = ch.pillars[k2] && ch.pillars[k2][0]; if (st2 && SAJU.stemEl(st2) !== me && !others.includes(st2)) others.push(st2); }
+      const feed = Object.keys(SAJU.GEN).find(e => SAJU.GEN[e] === me); while (others.length < 2) others.push(STEM_OF_EL[{ wood: '木', fire: '火', earth: '土', metal: '金', water: '水' }[others.length ? SAJU.GEN[me] : feed]] || p.r.stem);
+      ['lwr', 'rwr'].forEach((n, i) => { const a2 = vp && vp.kp && vp.kp[n]; if (!a2 || a2.v < .4) return; const [x, y] = toScreen(a2.x * fw, a2.y * fh), oc = avColors({ stem: others[i] }), sp = orbSprite(oc[0], oc[1], oc[2]), sz = R * (.62 + .08 * Math.sin(ts * 1.4 + i * 2));
+        haloG.globalAlpha = .95 * k; haloG.drawImage(sp, x - sz, y - sz, sz * 2, sz * 2);
+        for (let j = 0; j < 4; j++){ const an = ts * 1.1 + j * TAU / 4 + i, r2 = sz * 1.05, s3 = sz * .2; haloG.globalAlpha = .8 * k; haloG.drawImage(orbSprite(oc[1], oc[0], oc[3]), x + Math.cos(an) * r2 - s3, y + Math.sin(an) * r2 * .8 - s3, s3 * 2, s3 * 2); } }); }
     const pts = bodyPoints(p, R);   // a few sparks drifting up from the hands and the trunk
     pts.forEach(([x, y, s0], i) => { if (i % 2) return; for (let j = 0; j < 3; j++){ const ph = ((ts * .35 + j / 3 + i * .17) % 1), sx = x + Math.sin(ts * 1.3 + i + j * 2) * s0 * .5, sy = y - ph * s0 * 2.2;
       haloG.globalAlpha = .7 * k * Math.sin(ph * Math.PI); const r2 = s0 * .12; haloG.drawImage(j % 2 ? big : small, sx - r2, sy - r2, r2 * 2, r2 * 2); } }); }
-  clearFaces(haloG, live, 1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(haloCv, 0, 0); g.restore(); }
+  clearFaces(haloG, live, 1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(haloCv, 0, 0); g.restore();
+  /* (9 Dec 10:24: "볼터치가 일지 컬러로") a blush on each cheek in the day branch's element (日支); with no birthday, the self's own colour */
+  for (const p of live){ const f = p.face, ch = p.r.chart, br = ch && ch.pillars && ch.pillars.day && ch.pillars.day[1], el = br ? SAJU.BR_EL[br] : SAJU.stemEl(p.r.stem);
+    const col = ST[STEM_OF_EL[{ wood: '木', fire: '火', earth: '土', metal: '金', water: '水' }[el]] || p.r.stem][0], c2 = [col[0], Math.min(90, col[1] + 10), Math.min(80, col[2] + 12)];
+    for (const sgn of [-1, 1]) dot(g, c2, f.x + sgn * f.rx * .46, f.y + f.ry * .3, f.rx * .26, .3 * k, .12); } }
 function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face); if (!live.length) return;
   if (haloCv.width !== W || haloCv.height !== H){ haloCv.width = W; haloCv.height = H; } haloG.setTransform(1, 0, 0, 1, 0, 0); haloG.clearRect(0, 0, W, H);
   for (const p of live){ const stem = idleStemOf(p), av = avColors({ stem }), f = p.face, R = Math.max(f.rx, f.ry), k = Math.min(1, p.shimmer);
