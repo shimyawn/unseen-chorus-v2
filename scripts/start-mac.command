@@ -142,6 +142,16 @@ on run argv
   set a to my goFull("World")
   set b to my goFull("Aura")
   if a is not "full screen" then set a to my goFull("World")
+  -- (Hayeon, 9 Dec 15:22: "World full screen" was reported, yet the big TV showed the Terminal windows) bring each full-screen window
+  -- forward once more, so each display shows its Space and not the desktop the Terminal sits on
+  try
+    tell application "System Events"
+      set w2 to my findWin("World")
+      if w2 is not missing value then perform action "AXRaise" of w2
+      set w3 to my findWin("Aura")
+      if w3 is not missing value then perform action "AXRaise" of w3
+    end tell
+  end try
   return "World " & a & " · Aura " & b
 end run
 on findWin(ttl)
@@ -199,3 +209,9 @@ fi
 echo "Unseen Chorus running at $URL"
 echo "First run: allow Google Chrome to use the camera, and allow Terminal to control Chrome / System Events (Accessibility). Then run again."
 echo "Admin: scripts/admin-mac.command"
+# (9 Dec 15:22) the START windows piled up on the big TV: once the screens are placed, this Terminal window closes itself (and any old
+# START windows with it) a few seconds later; ⌘Tab to Terminal still works for whoever runs the room. KEEP_TERMINAL=1 keeps them.
+if [ "${KEEP_TERMINAL:-0}" != 1 ]; then
+  ( sleep 4; osascript -e 'tell application "Terminal" to close (every window whose name contains "START")' >/dev/null 2>&1 ) &
+  disown 2>/dev/null || true
+fi

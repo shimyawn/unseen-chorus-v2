@@ -348,7 +348,7 @@ const recentSeen = new Map();
 function seenNow(){ const ts = nowSec(), alive = new Set(vision.people.filter(p => !p.nwSent).map(p => p.id)); return [...recentSeen.entries()].filter(([id, v]) => ts - v.t < 1.5 && alive.has(id)).map(([id, v]) => ({ id, x: v.x })); }
 let closerK = 0, chooseSel = 'one', needTwoAt = -99, chosenAt = -99;
 function doChoose(mode){ chooseSel = mode; if (flow.choose(mode, nowSec(), seenNow())){ chosenAt = nowSec(); snd(A => A.UI.noticed()); } }
-let sessionNo = 0, meet = { pairs: [], line: null, at: -99 }, endAt = 0, lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
+let cardHold = null, sessionNo = 0, meet = { pairs: [], line: null, at: -99 }, endAt = 0, lastCands = [], nobodyAt = -99, seenBodies = 0, seenFaces = 0;
 let flash = 0, photoDone = false, revealSoundAt = -1, pairState = { on: false, k: 0, ev: null, a: null, b: null, at: -99, e: 0, playedAt: -99, key: '' };
 // ───────── QR first (27 Nov, Hayeon: "패스에 사주를 담는 방식이 좋군!" · docs/QR-FIRST.md) ─────────
 // A pass held up to the camera is read from the camera picture itself (js/pass-reader.js) and seats the person standing nearest to it:
@@ -482,7 +482,9 @@ function onEvent(ev, now){
     /* (Hayeon, 9 Dec 10:04: "사진 찍고 나서 — 화면 알록달록으로 물들이고 — 다시 대기화면으로 바로. 사람들도 바로 아 끝났구나 이제 뒤에 뭐 나오나") the Auravatar
        stage is gone: after the photo everyone goes into the world at once — the colour wash on both screens, then the waiting screen
        (?card=1 brings back the card and the Auravatar) */
-    if (st === 'card' && flow.passMode && !q.has('card')) for (const e of flow.session) flow._send(e, 'done', now);
+    /* (Hayeon, 9 Dec 15:20: "사진 받는 QR코드가 너무 금방 사라지네 — 얼굴 감지 중이면 좀 더 넉넉하게 그 상태 보여주다가 물들면") with a photo QR to scan,
+       the QR stays while anyone is still in front of the screen (at least 8 s, at most 30 s); the wash comes once they step away. No QR: at once. */
+    if (st === 'card' && flow.passMode && !q.has('card')){ if (anyQR()) cardHold = { at: now }; else for (const e of flow.session) flow._send(e, 'done', now); }
     if (st === 'choose'){ chooseSel = seenNow().length >= 2 ? 'two' : 'one'; needTwoAt = -99; }
     if (st === 'click'){ snapPending = true; }
     if (st === 'meet') meetStart(now);
@@ -778,7 +780,11 @@ function drawWords(t, people){
   if (pairLineOn && st === 'reveal'){ const [l1] = pairState.line || [''], mw = W - 2 * x - (anyQR() ? 260 * u : 0); wrapVoice(l1, x, YL(1560), 66 * u, pairState.k, 'left', mw); }
   if (st === 'card' || st === 'walk' || st === 'cool'){ const a = st === 'card' ? fadeIn(.8) : st === 'walk' ? 1 : 1 - ease(e / flow.C.cool);
     const arrow = CONFIG.worldSide === 'left' ? '←' : '→', walkY = pairN && endQR ? Y(1830) : Y(1800);
-    if (st !== 'cool'){ const T = nowSec() - endAt, per = 5, side = Math.floor(T / per) % 2, maxW = pairN ? W - 2 * x : colW;
+    /* (Hayeon, 9 Dec 15:20, the photo QR held while they stand there) in the Aurascope's own flow the card says only what to do: scan, then walk on */
+    if (st !== 'cool' && flow.passMode && !q.has('card')){ const ka = a * ease((nowSec() - endAt) / .6), mw = endQR ? W - x - 470 * u : W - 2 * x;
+      wrapVoice(endQR ? (pairN ? 'Scan to keep your photos.' : 'Scan to keep your photo.') : 'Your photo is on your page.', x, Y(1560), 64 * u, ka, 'left', mw);
+      wrapVoice('Then walk on — your aura goes into the world.', x, Y(1700), 38 * u, .9 * ka, 'left', mw); }
+    else if (st !== 'cool'){ const T = nowSec() - endAt, per = 5, side = Math.floor(T / per) % 2, maxW = pairN ? W - 2 * x : colW;
       const k = a * clamp(Math.min((T % per) / .6, (per - T % per) / .6)), top = pairN && endQR ? Y(1400) : Y(1500);
       if (pairN && endQR){}   // two QR codes on screen: only the codes and the way to walk (the names would sit behind the tiles)
       else if (side === 0){
@@ -890,7 +896,7 @@ function blessTick(){ const st = flow.state, t = nowSec();
   if (st !== 'bless') return;
   if (t < blessFx.next) return;
   if (blessFx.i < blessFx.steps.length - 1){ const s = blessFx.steps[++blessFx.i], marker = s.id === 'left' || s.id === 'right', last = blessFx.i === blessFx.steps.length - 1;
-    blessFx.lineAt = t; blessFx.next = t + say(s.id) + (marker ? .1 : last ? 1.1 : .3); }   /* (8 Dec 17:47) tighter: was 1.8 / .62 */
+    blessFx.lineAt = t; blessFx.next = t + say(s.id) + (marker ? .1 : last ? 1.1 : .3); if (s.id.startsWith('av')) blessFx.next = Math.max(blessFx.next, t + 4); }   /* (Hayeon, 9 Dec 15:20: the Auravatar was hardly seen) it stays at least 4 s */   /* (8 Dec 17:47) tighter: was 1.8 / .62 */
   else if (flow.t >= (blessFx.steps.length < 2 ? 3.5 : 0)) flow.blessDone = true; }   /* one line (no birthday): 3.5 s for the aura to gather (was 6) */   // (21:32) one line (no birthday): the aura still has 6 s to gather around them before the photo
 // the swarm: each person's aura arrives as ~64 blurred balls flying out from the heart along curved paths, slowing as they land, and
 // staying on as a light drift (the aura IS these balls). With two people, a slow stream of balls crosses between them while the voice speaks of both.
@@ -1073,7 +1079,7 @@ function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.fac
       haloG.globalAlpha = .9 * k; haloG.drawImage(i % 2 ? small : big, f.x + Math.cos(an) * rr * 1.1 - sz, f.y + Math.sin(an) * rr - sz, sz * 2, sz * 2); }
     bodyOrbs(p, big, small, R, k, ts);
     haloG.globalAlpha = ka; }
-  clearFaces(haloG, live, 1); { const S = IDLE_QR_PX * u, m = 60 * u; haloG.save(); haloG.globalCompositeOperation = 'destination-out'; haloG.filter = `blur(${Math.round(18 * u)}px)`; haloG.fillStyle = '#000'; haloG.fillRect(W - m - S - 300 * u, H - m - S - 90 * u, S + 320 * u, S + 110 * u); haloG.restore(); }   /* (QA 8 Dec) no light over the corner QR, so phones can scan it */
+  clearFaces(haloG, live, 1); { const S = IDLE_QR_PX * u, m = 60 * u; haloG.save(); haloG.globalCompositeOperation = 'destination-out'; haloG.filter = `blur(${Math.round(18 * u)}px)`; haloG.fillStyle = '#000'; haloG.fillRect(W - m - S - 480 * u, H - m - S - 110 * u, S + 500 * u, S + 130 * u); haloG.restore(); }   /* (QA 8 Dec) no light over the corner QR, so phones can scan it */
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(haloCv, 0, 0); g.restore(); }
 // (21:44, Hayeon: "화면에 잡힌 사람끼리의 궁합 점수가 우측 하단에 퍼센티지로 연하게 (계속 바뀌면)") everyone in the picture, two or more: their
 // spirits' relation sets the score (合 the highest, 沖 the lowest), standing closer raises it, and it breathes a little; one number for all
@@ -1130,7 +1136,12 @@ function drawIdleQR(){ const c = idleQRCanvas(); if (!c || window.__idleOn || wi
   const cx = x + S / 2, cy = y + S / 2, br = .9 + .1 * Math.sin(nowSec() * 1.6);
   dot(g, [40, 30, 99], cx, cy, S * 1.05 * br, .55, .05); dot(g, [40, 25, 99], cx, cy, S * .78, .92, .45);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = .95; g.drawImage(c, x, y, S, S); g.restore();
-  g.save(); g.fillStyle = INK; g.textAlign = 'right'; g.font = `${30 * u}px "Instrument Serif", Georgia, serif`; g.shadowColor = 'rgba(255,252,245,.95)'; g.shadowBlur = 18 * u; g.fillText('write down your birthday here!!!', x + S + 20 * u, y - 34 * u); g.restore(); }
+  /* (Hayeon, 9 Dec 15:20: "write down your birthday here! 을 은은하게 반짝이며 크기가 커졌다 작아졌다 살짝 — 사람들이 찍어 보고 싶게") the line breathes
+     (±5 %), and a few small lights twinkle around it and the code */
+  const tt = nowSec(), sc = 1 + .05 * Math.sin(tt * 2.1), tx = x + S + 20 * u, ty = y - 34 * u, TW = 430 * u;
+  for (let j = 0; j < 7; j++){ const ph = (tt * .45 + j * .37) % 1, tw = Math.sin(ph * Math.PI), sx = tx - TW * ((j * .61) % 1) - 10 * u, sy = ty - 34 * u + ((j * 37) % 5) * 14 * u;
+    dot(g, [44, 95, 70 + (j % 3) * 8], sx, sy, (5 + 4 * (j % 2)) * u * tw, .85 * tw, .4); dot(g, [48, 30, 100], sx, sy, 2 * u * tw, tw, .6); }
+  g.save(); g.translate(tx, ty - 10 * u); g.scale(sc, sc); g.fillStyle = INK; g.textAlign = 'right'; g.font = `${30 * u}px "Instrument Serif", Georgia, serif`; g.shadowColor = `rgba(255,236,170,${.55 + .4 * Math.sin(tt * 2.1)})`; g.shadowBlur = 22 * u; g.fillText('write down your birthday here!!!', 0, 10 * u); g.shadowColor = 'rgba(255,252,245,.95)'; g.shadowBlur = 10 * u; g.fillText('write down your birthday here!!!', 0, 10 * u); g.restore(); }
 /* (Hayeon, 8 Dec 17:52: "두 사람이 같이 화면 앞에 섰을 때 서로 가까이 갈수록 뭔가 연결되는 느낌 — 서로의 아우라 공이 섞이면서 막 교환되는 효과")
    the exchange: between every two people, balls of light leave each one's heart in their own colour, arc across and land in the
    other, taking on the colour they arrive in. Far apart: a few, slow. The closer they stand, the more and the faster; very close, a
@@ -1664,6 +1675,9 @@ function step(now, t, dt){
     } }
   const fc = phantom && !phantom.stop ? [...cands, { id: phantom.id, x: phantom.x }] : cands;
   const evs = flow.update(dt, ts, fc), done = evs.length; for (let i = 0; i < done; i++) onEvent(evs[i], ts);
+  if (cardHold){ const st = flow.state, e = ts - cardHold.at, here = seenNow().length > 0; if (here) cardHold.seen = ts;
+    if (st !== 'card' && st !== 'walk') cardHold = null;
+    else if (e > 30 || (e > 8 && ts - (cardHold.seen ?? cardHold.at) > 1.5)){ cardHold = null; for (const x of flow.session) flow._send(x, 'done', ts); } }
   scanPass(now, ts); dwellCheck(dt, ts); blessTick();
   for (const ev of flow.drain().slice(done)) onEvent(ev, ts);   // a seat made by a QR or by standing still (after the update) is handled too — its 'There you are.' was lost before; each event once
   for (const e of flow.session){ const p = personOf(e.id), r = rec(e.id); if (p && p.present) trackMotion(r.motion, p.kp, p.bw, vision.fh / vision.fw, p.handsUp || 0, dt); if (!r.name && e.name) r.name = e.name; }
