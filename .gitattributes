@@ -3,3 +3,4 @@
 *.wasm binary
 *.task binary
 *.woff2 binary
+*.onnx binary

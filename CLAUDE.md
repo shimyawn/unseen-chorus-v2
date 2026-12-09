@@ -70,6 +70,7 @@ The design lives in `design/version-new/`. `BRIEF-2026-11-09.md` holds Hayeon's 
 
 ## Privacy and the record
 Version NEW: as below, plus the solar term and the element balance in the record. The three pillars are kept only when switched on, and the birth date never (see the Version NEW section).
+Face memory (Hayeon, 9 Dec 09:00): a QR visitor's face is kept as an embedding (numbers, never a picture) in the exhibition browser's localStorage for a year, for the exhibition and research, to recognise them when they return (js/face-id.js); told on the screen and the phone page; never sent; ?facemem=0 turns it off.
 No video, skin tone or voice is written to disk or leaves this computer (the face colour is used in memory only, to leave skin out of the vote). A birthday is never kept: it is gone once the stem is worked out.
 Hayeon decided the exhibition's record keeps a copy of every photo, told to visitors in the exhibition text and on the phone page, and the phone's delete button removes it. admin.html can turn this off.
 scripts/serve.py writes data/<day>/ as things happen (visitors.jsonl, visitors.csv, summary.json, photos/): spirit, birthday or clothes, name, movement word, clothing colour, entered, scanned. Message text is never kept, only how many. data/ is never in git and phones can't reach it. UC_DATA moves it, UC_BACKUP_DIR adds a second copy.

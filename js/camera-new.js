@@ -28,7 +28,8 @@ import { AURA_SOUND } from './aura-sound.js';
 import { CameraFlow, NEW_STEPS } from './camera-flow.js';
 import { questOf, fateLine } from './quest.js';
 import { chemistryOf } from './chemistry.js';
-import { pairScore } from './pair-score.js';   // 9 Dec: the same number on the camera and in the world
+import { pairScore } from './pair-score.js';
+import { createFaceId } from './face-id.js';   // 9 Dec: a QR visitor's face, remembered until tonight (memory only)   // 9 Dec: the same number on the camera and in the world
 import { identityOf } from './poems.js';
 import { figureOf, drawBody } from './figure.js';
 import { mountIdle, IDLE_HSL, createAuraIdle } from './idle-screen.js';
@@ -366,8 +367,28 @@ function seatPass(Q, sx, ts, text){ const P = Q.P, taken0 = new Set(flow.session
     phantom = { id: -(++phantomN), x: Math.max(W * .2, Math.min(W * .8, sx)), at: ts }; cands = [{ id: phantom.id, x: phantom.x }]; }
   const taken = new Set(flow.session.map(e => e.id)), free = cands.filter(c => !taken.has(c.id)).sort((a, b) => Math.abs(a.x - sx) - Math.abs(b.x - sx))[0]; if (!free) return false;
   const e = flow.pass(ts, free, P.chart, P.name, P.stem); if (!e) return false; const rr = rec(e.id); rr.chart = P.chart; rr.stem = P.stem; rr.born = !!P.chart; rr.name = e.name; rr.code = rr.code || newNameCode();
+  rr.Q = Q; rr.qtext = text; lastSeated.set(Q.key || text, nowSec());
   rr.byPass = true; rr.byClothes = !P.chart; rr.pass = Q.pass; rr.key = Q.key || newKey(); rr.vid = String(Date.now()); rr.showQR = false;   /* (Hayeon, 8 Dec 17:47: "이미 QR로 체험한 사람한테 왜 또 QR") they already have theirs: the end shows the photo, never a QR */   // an old pass without a key gets one here, and its QR at the end
   rr.layers = makeLayers(P.chart, rr.stem, e.id * 31 + (P.chart ? P.chart.term.i * 7 : 3) + 11); if (P.chart) snd(A => A.UI.date(P.chart)); passFx.used.set(text, ts); passFx.pending = null; passFx.lastName = e.name; passFx.seenAt = ts; nameBuf = ''; pad.clear(); return true; }
+/* (Hayeon, 9 Dec 08:49–08:54: "한 번 코드 찍고 얼굴 찍었으면 얼굴 기억해서 다시 친구 데려오면 내 얼굴은 다시 인식" — told at the start, with what it
+   is for) a QR visitor's face is remembered until tonight (js/face-id.js: numbers only, this page's memory, never a file, never sent).
+   Seen again in front of the screen, they are seated as if they had shown their QR; a friend beside them joins as usual. ?facemem=0 = off */
+const faceId = q.get('facemem') === '0' ? null : createFaceId(vision), lastSeated = new Map(), fidHits = new Map(); let fidAt = 0; window.__faceId = faceId;   // tests only
+function faceOfPerson(p){ if (!faceId || !p || !p.geo || !p.geo.face) return null; const F = p.geo.face;
+  let best = null, bd = 1e9; for (const f of faceId.facesNow()){ const d = Math.hypot(f.nose[0] - F.x, f.nose[1] - F.y); if (d < bd){ bd = d; best = f; } }
+  return best && bd < Math.max(F.r * 1.8, 40) ? best : null; }
+async function rememberFace(r){ if (!faceId || !r || !r.byPass || !r.Q) return; const f = faceOfPerson(personOf(r.id)); if (!f) return;
+  const e = await faceId.embedFor(f); if (e && r.qtext) faceId.remember(r.Q.key || r.qtext, { text: r.qtext }, e); }
+function faceRecognise(ts){ if (!faceId || !faceId.size || ts - fidAt < 1.1) return; const st = flow.state;
+  const open = st === 'idle' || st === 'loop' || (st === 'reading' && flow.passMode && flow.session.length < 2); if (!open || ts < (flow.restUntil || 0)) return; fidAt = ts;
+  const taken = new Set(flow.session.map(e => e.id)), ppl = vision.people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent && !taken.has(p.id));
+  for (const p of ppl){ const f = faceOfPerson(p); if (!f) continue;
+    faceId.embedFor(f).then(e => { const m = faceId.match(e); if (!m){ fidHits.delete(p.id); return; }
+      if (nowSec() - (lastSeated.get(m.key) ?? -1e9) < 300) return;   // just here: not again for five minutes
+      const h = (fidHits.get(p.id) || 0) + 1; fidHits.set(p.id, h); if (h < 2) return; fidHits.clear();
+      let Q = null; try { Q = readQRText(m.entry.text); } catch (_) {} if (!Q || !Q.P) return;
+      const G = geomOf(p); if (G && seatPass(Q, G.cx, nowSec(), m.entry.text)) console.info('[face-id] welcome back', m.sim.toFixed(2)); });
+    break; } }   // one face a turn
 // standing still (2 Dec): seat a visitor with no QR; their stem comes from the colour of their clothes, and they get their QR at the end
 // (7 Dec 21:09, Hayeon: "생일 안 넣고 아우라 감지할 때 … 사람 얼굴 특징에 따라서 바뀌게 — 배경색이나 옷색이 다들 비슷해도 각각 다르게") with no birthday
 // the spirit comes half from the clothes (as before) and half from the proportions of the face, read as in 觀相's five face shapes:
@@ -621,6 +642,7 @@ function takePhoto(){ photoDone = true; snapshot(true); sendPhoto(); }
 // (20 Nov) the QR is shown right after the click, so the phone is told and gets a first photo (the camera alone) at once; the one with the aura replaces it
 function sendPhoto(){
   const people = flow.session.map(e => rec(e.id)).filter(r => r.stem);
+  for (const r of people) rememberFace(r);   // the face at the photo, the clearest look (QR visitors only; memory only)
   if (!people.length) return;
   for (const r of people) tellPhone(r.code, { state: 'here', stem: r.stem, hanja: STEM[r.stem].hanja, spirit: STEM[r.stem].en, name: displayName(r), born: !!r.born, reason: reasonOf(r), chart: chartOut(r) });
   for (const r of people) if (!r.key){ r.key = newKey(); r.vid = String(Date.now()); }   // everyone read here has a record key (FLOW §2)
@@ -799,7 +821,8 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   // (21:44, Hayeon: the first line was cut at the right edge) one seat a line
   /* (Hayeon, 8 Dec 17:47) only what the flow needs: hold it close · or no QR. A QR alone now starts the visit, so no "lower your phone" */
   const sy = y + 150 * u; mono(g, 'hold it about 30 cm from the camera', x + 4 * u, sy, 20 * u, .7 * a);
-  mono(g, 'on your own, or two together — one QR after the other', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);   /* (Hayeon, 8 Dec 17:54) said here, before anyone starts — not after a QR */   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
+  mono(g, 'on your own, or two together — one QR after the other', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);
+  if (faceId) mono(g, 'with your QR we keep your face, as numbers, for a year — for this exhibition and research', x + 4 * u, sy + 60 * u, 15 * u, .55 * a);   /* (Hayeon, 9 Dec 09:00) told before anyone shows a QR */   /* (Hayeon, 8 Dec 17:54) said here, before anyone starts — not after a QR */   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
   void nobodyAt; if (noCamera) mono(g, 'no webcam — check its USB cable (it connects by itself)', x + 4 * u, sy + 108 * u, 20 * u, .8);   /* for whoever runs the room */
   else if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
     mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 142 * u, 18 * u, .8 * a); }
@@ -1558,6 +1581,7 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 function step(now, t, dt){
+  faceRecognise(nowSec()); if (flow.state === 'bless' && flow.t > 1) for (const e of flow.session){ const r = rec(e.id); if (!r.fid2){ r.fid2 = true; rememberFace(r); } }   // a first look, before the photo
   const people = vision.step(now); fitView(); for (const p of people) if (p.present && !p.nwSent) faceFeat(p);
   const ts = nowSec(); qrRects = [];
   // someone who entered and is still standing here a while later is read as someone new (Version B)
