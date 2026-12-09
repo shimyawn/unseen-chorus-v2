@@ -474,6 +474,10 @@ function onEvent(ev, now){
   if (ev.type === 'state'){
     const st = ev.state;
     if (st === 'card') endAt = nowSec();
+    /* (Hayeon, 9 Dec 10:04: "사진 찍고 나서 — 화면 알록달록으로 물들이고 — 다시 대기화면으로 바로. 사람들도 바로 아 끝났구나 이제 뒤에 뭐 나오나") the Auravatar
+       stage is gone: after the photo everyone goes into the world at once — the colour wash on both screens, then the waiting screen
+       (?card=1 brings back the card and the Auravatar) */
+    if (st === 'card' && flow.passMode && !q.has('card')) for (const e of flow.session) flow._send(e, 'done', now);
     if (st === 'choose'){ chooseSel = seenNow().length >= 2 ? 'two' : 'one'; needTwoAt = -99; }
     if (st === 'click'){ snapPending = true; }
     if (st === 'meet') meetStart(now);
@@ -610,7 +614,8 @@ function sendToWorld(id, why, now){
   // (8 Dec 00:33, Hayeon) the walk-out wash is the quiet screen's colour auras, their own spirit first, held ~4 s (?wash=flat = the old flat wash)
   if (idleM && idleM.flash && q.get('wash') !== 'flat'){ const pair = flow.session.length > 1 && meet.line, prev = idleM.__fl && nowP - idleM.__fl.at < 12 ? idleM.__fl : null;
     const stems = prev ? [...prev.stems, r.stem] : [r.stem, r.stem]; idleM.__fl = { at: prev ? prev.at : nowP, stems };
-    idleM.flash(stems, { hold: pair ? (prev ? 5 : 10) : 4.5,   /* (9 Dec 09:42) 4–5 s, unhurried */   /* (QA 8 Dec) the first of a pair holds the wash for the other */ line: pair && prev ? meet.line[0] : pair ? '' : 'Your aura is in the world now.' }); }   /* (QA 8 Dec) the line was hidden under the wash */
+    const qrs = []; { const t = qrTextOf(r); if (t){ const c = document.createElement('canvas'); try { if (drawQRLink(c, t, 420, { dark: '#141824', light: 'rgba(0,0,0,0)', minCell: 4 })) qrs.push(c.toDataURL()); } catch (_) {} } }   /* no QR of their own: theirs, in the wash (9 Dec 10:04) */
+    idleM.flash(stems, { qr: qrs, hold: qrs.length ? 14 : pair ? (prev ? 5 : 10) : 4.5,   /* (9 Dec 09:42) 4–5 s, unhurried */   /* (QA 8 Dec) the first of a pair holds the wash for the other */ line: pair && prev ? meet.line[0] : pair ? '' : 'Your aura is in the world now.' }); }   /* (QA 8 Dec) the line was hidden under the wash */
   else if (mate && meet.line){ mate.more = [...(mate.more || []), { stem: r.stem, side }]; mate.line = meet.line; mate.at = Math.min(mate.at, nowP - .2); mate.hold = 2.6; }   // the second of a pair joins the first wash: colours mix, their relation is told
   else exitFills.push({ stem: r.stem, term: r.chart ? r.chart.term.i : null, at: nowP, side, session: sessionNo, line: flow.session.length > 1 ? meet.line : null, hold: flow.session.length > 1 ? 2.6 : 0 });   // walking out: the screen fills with their aura once
   const p = personOf(id); if (p){ p.nwSent = true; p.nwSentAt = now; }
@@ -1027,6 +1032,17 @@ function bodyOrbs(p, big, small, R, k, ts){ const pts = bodyPoints(p, R);
     haloG.globalAlpha = .55 * k; haloG.drawImage(big, x + dx - sz, y + dy - sz, sz * 2, sz * 2);
     const an = ts * (.35 + (i % 4) * .05) + ph, r2 = s * .9, s2 = s * (.22 + .1 * (i % 3));
     haloG.globalAlpha = .85 * k; haloG.drawImage(i % 2 ? small : big, x + Math.cos(an) * r2 - s2, y + Math.sin(an) * r2 * .8 - s2, s2 * 2, s2 * 2); }); }
+/* (Hayeon, 9 Dec 10:04: "얼굴 보이면서 아우라일 때 이미 전신 아우라가 되도록 팔다리 몸통 팔로우하는 아우라 공이랑 이펙트를 기존 무드에 맞게") during the
+   reading itself the whole body wears the aura: orbs in the person's own colours on the shoulders, elbows, wrists, hips and trunk,
+   following every move, with small lights circling them — under the reading's own light, never over a face */
+function drawVisitBody(P, ts, k){ const live = P.filter(p => p.r && p.r.stem && p.heart && p.face); if (!live.length || k <= .01) return;
+  if (haloCv.width !== W || haloCv.height !== H){ haloCv.width = W; haloCv.height = H; } haloG.setTransform(1, 0, 0, 1, 0, 0); haloG.clearRect(0, 0, W, H);
+  for (const p of live){ const av = avColors({ stem: p.r.stem }), R = Math.max(p.face.rx, p.face.ry), big = orbSprite(av[0], av[1], av[2]), small = orbSprite(av[1], av[0], av[3]);
+    bodyOrbs(p, big, small, R, k, ts);
+    const pts = bodyPoints(p, R);   // a few sparks drifting up from the hands and the trunk
+    pts.forEach(([x, y, s0], i) => { if (i % 2) return; for (let j = 0; j < 3; j++){ const ph = ((ts * .35 + j / 3 + i * .17) % 1), sx = x + Math.sin(ts * 1.3 + i + j * 2) * s0 * .5, sy = y - ph * s0 * 2.2;
+      haloG.globalAlpha = .7 * k * Math.sin(ph * Math.PI); const r2 = s0 * .12; haloG.drawImage(j % 2 ? big : small, sx - r2, sy - r2, r2 * 2, r2 * 2); } }); }
+  clearFaces(haloG, live, 1); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.drawImage(haloCv, 0, 0); g.restore(); }
 function drawFaceAuras(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face); if (!live.length) return;
   if (haloCv.width !== W || haloCv.height !== H){ haloCv.width = W; haloCv.height = H; } haloG.setTransform(1, 0, 0, 1, 0, 0); haloG.clearRect(0, 0, W, H);
   for (const p of live){ const stem = idleStemOf(p), av = avColors({ stem }), f = p.face, R = Math.max(f.rx, f.ry), k = Math.min(1, p.shimmer);
@@ -1497,7 +1513,7 @@ function figCompose(list, dt){ if (!figIdle) return; const on = list.length > 0 
   figIdle.setPeople(L); figIdle.setDissolve(1); figIdle.frame(dt);
   figG.globalCompositeOperation = 'copy'; figG.globalAlpha = 1; figG.drawImage(figIdle.cv, 0, 0, w, h);
   figG.globalCompositeOperation = 'destination-in'; figG.drawImage(avCv, 0, 0, w, h); figG.globalCompositeOperation = 'source-over'; }
-const avPhase = st => !!avFx && (st === 'card' || st === 'walk');
+const avPhase = st => !!avFx && q.has('card') && (st === 'card' || st === 'walk');   /* the Auravatar only with ?card=1 (9 Dec 10:04) */
 // 7 Dec 12:53 (Hayeon): colour = 丹靑 / 오방색 pigments — clean deep red, cobalt, deep green, earth yellow, ink, peony pink accents;
 // "진하되 형광은 아닌 세련된" (deep, never fluorescent), never whitish. Per stem: [core, second].
 const PIGMENT = { '甲': [[152, 62, 28], [140, 46, 40]], '乙': [[118, 44, 34], [92, 48, 40]], '丙': [[356, 72, 44], [10, 74, 50]], '丁': [[12, 70, 48], [340, 56, 56]],
@@ -1678,6 +1694,7 @@ function step(now, t, dt){
   if (!(st === 'idle' || st === 'loop' || st === 'choose')) idleFx.parts.length = 0;
   if (flow.state === 'meet' && !LIGHT) meetWash(P, ts);   // the meeting floods the background with both colours (13:55)
   if (st === 'reading' && flow.passMode) drawRoll(P, ts);
+  if (revealK() > 0 && ['bloom', 'bless', 'count', 'click', 'photo', 'reveal', 'meet', 'read'].includes(st)) drawVisitBody(P, ts, Math.min(1, revealK() / .62));
   { const sp = flow.session.length > 1 && ['bless', 'count', 'meet', 'read', 'card'].includes(st) ? P.filter(p => p.heart && p.r && p.r.stem) : []; if (!['idle', 'loop', 'choose'].includes(st)) drawPairScore(sp.length >= 2 ? chemPair(sp) : null, ts, sp.length >= 2 && !avFull); }
   if (flow.session.length > 1 && revealK() > 0){ drawOrbs(P, ts); if (!avFull) drawExchange(P, ts, dt); }
   else if (st === 'idle' || st === 'loop' || st === 'choose'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // (20 Nov) a big orb in each person's own colour, particles, and a line that mixes when two stand close

@@ -137,7 +137,13 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   }
   requestAnimationFrame(tick);
   /** show the colour auras now for `hold` seconds (stems: indices or hanja of the visitors, first = biggest), whatever the quiet clock says */
-  function flash(stems = [], { hold = 4, line = '' } = {}){ const own = stems.map(x => [typeof x === 'number' ? x : Math.max(0, KEYS.indexOf(x)), null]);
+  /* (9 Dec 10:04) a visitor with no QR of their own gets it in the wash, large, to scan from the screen */
+  const qrBox = document.createElement('div'); qrBox.style.cssText = 'position:absolute;left:0;right:0;bottom:12%;display:none;flex-direction:column;align-items:center;gap:1.2vmin;opacity:0;transition:opacity .8s ease';
+  qrBox.innerHTML = '<div style="background:rgba(246,244,239,.92);padding:2.2vmin;border-radius:1.4vmin;display:flex;gap:3vmin"></div><div style="color:#1A1E2B;font:italic clamp(22px,3.4vmin,70px)/1.1 \'Instrument Serif\',Georgia,serif">your photo and your aura — scan to keep</div>';
+  wrap.appendChild(qrBox);
+  function flash(stems = [], { hold = 4, line = '', qr = [] } = {}){
+    if (qr && qr.length){ const box = qrBox.firstChild; if (qrBox.style.display !== 'flex') box.innerHTML = '';   // the second of two joins the first for (const src of qr){ const im = document.createElement('img'); im.src = src; im.style.cssText = 'width:clamp(160px,22vmin,420px);height:auto;display:block'; box.appendChild(im); }
+      qrBox.style.display = 'flex'; requestAnimationFrame(() => { qrBox.style.opacity = '1'; }); clearTimeout(qrBox._t); qrBox._t = setTimeout(() => { qrBox.style.opacity = '0'; setTimeout(() => { qrBox.style.display = 'none'; }, 900); }, (1.4 + hold) * 1000); } const own = stems.map(x => [typeof x === 'number' ? x : Math.max(0, KEYS.indexOf(x)), null]);
     idle.setPeople([...own, ...(lastPeople || [])].slice(0, idle.N)); lineEl.textContent = line || ''; const tn = performance.now();
     if (fl){ /* (QA 8 Dec) a wash already showing (the second of a pair a few seconds later): carry on from where it is, never collapse and restart */
       const e = (tn - fl.at) / 1000, k = e < fl.inS ? e / fl.inS : e < fl.inS + fl.hold ? 1 : Math.max(0, 1 - (e - fl.inS - fl.hold) / fl.outS);
@@ -145,6 +151,6 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
     fl = { at: tn, inS: 1.4, hold, outS: 1.6, line: !!line };
     /* (Hayeon, 9 Dec 09:42: "같은 타이밍에 월드 화면도 자연스럽게 그라데이션으로 물들고 다시 월드로 돌아오면서 뉴비 보여주는 거") the camera's wash goes to the world:
        it washes over with the same colours, and the newcomer walks in as it clears */
-    if (role === 'camera' && ch) ch.postMessage({ flash: { stems, hold, line: '' } }); }
+    if (role === 'camera' && ch) ch.postMessage({ flash: { stems, hold: Math.min(hold, 6), line: '' } }); }   /* the world's wash stays 4–6 s even when the camera holds a QR longer */
   return { get on() { return on; }, idle, flash };
 }
