@@ -71,7 +71,7 @@ function drawElementFace(g, stem, x, y, r, t, alpha = 1) {
 const UW = 1920, UH = 1080, TAU = Math.PI * 2;
 const hsl = (h, s, l, a = 1) => `hsla(${h},${s}%,${l}%,${a})`;
 function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
-const P = { '甲': [158, 52, 46], '乙': [96, 52, 58], '丙': [8, 84, 60], '丁': [26, 92, 64], '戊': [40, 86, 56], '己': [46, 78, 64], '庚': [212, 30, 62], '辛': [36, 62, 72], '壬': [202, 70, 52], '癸': [186, 66, 62] };
+const P = { '甲': [158, 52, 46], '乙': [96, 52, 58], '丙': [8, 84, 60], '丁': [26, 92, 64], '戊': [38, 84, 54], '己': [46, 76, 64], '庚': [210, 24, 62], '辛': [36, 60, 76], '壬': [202, 70, 52], '癸': [186, 66, 62] };   // (Hayeon, 9 Dec 08:28: the avatar in the world in exactly the aura's palette) = the Aurascope's ST[stem][0] (js/camera-aura.js), four were a step off
 const KEYS = Object.keys(P), GREY = [222, 8, 66], GREY_D = [222, 8, 50];
 const EL = { '甲': 'wood', '乙': 'wood', '丙': 'fire', '丁': 'fire', '戊': 'earth', '己': 'earth', '庚': 'metal', '辛': 'metal', '壬': 'water', '癸': 'water' };
 const ELCOL = { wood: P['甲'], fire: P['丙'], earth: P['戊'], metal: P['庚'], water: P['壬'] };

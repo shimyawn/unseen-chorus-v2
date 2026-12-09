@@ -57,6 +57,10 @@ if [ "$SOUND_BOTH" = 1 ] && [ -z "$WORLD_SOUND$AURA_SOUND" ]; then WS="Multi-Out
 W_SND=""; [ -n "$WS" ] && W_SND="&sound=$(enc "$WS")"; A_SND=""; [ -n "$AS" ] && A_SND="&sound=$(enc "$AS")"
 echo "  → sound: World ${WS:-Mac output} · Aurascope ${AS:-Mac output}"
 # the record service (cloud/deploy.sh writes this file, readable by this user only; it is never in git)
+# (Hayeon, 9 Dec 08:27: "QR로 체험한 사람한테 찍은 사진이 안 와") without this file nothing reaches the phones: the photos stay on this Mac.
+# A copy left on the Desktop or in Downloads (AirDrop) is moved into place, readable by this user only. Its contents are never printed.
+if [ ! -f "$HOME/.qi-cloud.env" ]; then for f in "$HOME/Desktop/qi-cloud.env" "$HOME/Desktop/.qi-cloud.env" "$HOME/Downloads/qi-cloud.env" "$HOME/Downloads/.qi-cloud.env"; do
+  [ -f "$f" ] && grep -q "QI_CLOUD_TOKEN=" "$f" && { cp "$f" "$HOME/.qi-cloud.env" && chmod 600 "$HOME/.qi-cloud.env" && echo "  → record service: key file moved into place from ${f/#$HOME/~}"; break; }; done; fi
 [ -f "$HOME/.qi-cloud.env" ] && . "$HOME/.qi-cloud.env" && export QI_CLOUD_URL QI_CLOUD_TOKEN
 PROFILE="$HOME/.unseen-chorus-profile"      # keeps residents (IndexedDB) and settings between days
 URL="http://127.0.0.1:$PORT"
@@ -86,6 +90,18 @@ else
   nohup bash -c "while true; do python3 scripts/serve.py $PORT; sleep 1; done" >/tmp/unseen-chorus-server.log 2>&1 &
   for _ in $(seq 1 50); do curl -fs "$URL/world.html" >/dev/null && break; sleep 0.2; done
 fi
+# the record service: is this server sending to it? A server left running from before the key file came is started again with it.
+cloud_mode(){ curl -fs "$URL/api/cloud/status" 2>/dev/null | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d.get("mode",""),"on" if d.get("enabled") else "off",(d.get("urlError") or d.get("lastError") or "")[:80])' 2>/dev/null; }
+CM=$(cloud_mode)
+if [ -n "$QI_CLOUD_URL" ] && [[ "$CM" != cloud* ]]; then
+  pkill -f "while true; do python3 scripts/serve.py $PORT" 2>/dev/null; pkill -f "scripts/serve.py $PORT" 2>/dev/null; sleep 1
+  nohup bash -c "while true; do python3 scripts/serve.py $PORT; sleep 1; done" >/tmp/unseen-chorus-server.log 2>&1 &
+  for _ in $(seq 1 50); do curl -fs "$URL/world.html" >/dev/null && break; sleep 0.2; done; CM=$(cloud_mode)
+fi
+case "$CM" in
+  "cloud on"*) echo "  → photos & records: sent to phones ✓ ($CM)";;
+  *) echo "  → photos & records: NOT reaching phones ($CM) — put qi-cloud.env (from the Mac mini / AirDrop) on the Desktop and press START again";;
+esac
 
 caffeinate -dimsu &                          # no display sleep during the show
 
