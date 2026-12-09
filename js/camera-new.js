@@ -883,6 +883,7 @@ function seatMarks(t, st){ const cur = flow.current(), ts = nowSec();
 // then a warm voice and its captions tell you who you are, where your side of the sky is, who is cheering for you, what keeps you and
 // what you can do — "너만의 아우라야" — then one photo, and the walk. The same for a QR and for standing still; two people get their own script.
 const blessFx = { steps: [], i: -1, next: 0, idx: null, audio: null, lineAt: 0, hello2: false, swarm: new Map() };
+window.__blessFx = blessFx;   // tests only
 fetch('assets/bless/index.json').then(r => r.ok ? r.json() : null).then(j => { blessFx.idx = j; }).catch(() => {});
 const lineSec = id => (blessFx.idx && blessFx.idx[id] && blessFx.idx[id].sec) || Math.max(1.2, (BLESS_LINES[id] || '').length / 14);
 function say(id){ try { if (blessFx.audio) blessFx.audio.pause(); const a = new Audio(`assets/bless/${id}.m4a`); a.volume = clamp(CONFIG.soundVolume ?? .7); a.play().catch(() => {}); blessFx.audio = a; } catch (_) {}
@@ -953,16 +954,32 @@ function drawSwarm(P, ts){ const st = flow.state, C = flow.C, bl = flow.session.
     for (let j = 0; j < 18; j++){ const fw = j % 2 === 0, ph = ((ts * .32 + j / 18) % 1), [x, y] = fw ? bez(ha, ctl, hb, ph) : bez(hb, [ctl[0], ctl[1] + R0 * .5], ha, ph);
       dot(g, (fw ? ca : cb)[j % 4], x, y, (14 + 12 * Math.sin(j * 1.7)) * u, .55 * Math.sin(ph * Math.PI) * k, .05); } }
   g.restore(); }
+/* (Hayeon, 9 Dec 12:08: "this is your aura 할 때 and your auravatar! + 아우라바타 화면 중앙 아래쪽에 뿅 — 월드 속 아우라바타랑 같다는 게
+   매치가 안 돼서") with the line "And this is your Auravatar!" each visitor's Auravatar — the same figure the world and the phone page
+   draw (js/figure.js) — pops up in the lower middle of the screen with a small burst of their colours, and stays until the photo countdown. */
+const avPopF = new Map();
+function drawAvPop(ts){ const st = flow.state; if (!flow.passMode || st !== 'bless') return; const ss = sessRecs(); if (!ss.length) return;
+  if (st === 'bless'){ const cur = blessFx.steps[blessFx.i]; if (!cur || !cur.id.startsWith('av')) return; if (blessFx.avAt == null || blessFx.avSess !== blessFx.steps) { blessFx.avAt = blessFx.lineAt; blessFx.avSess = blessFx.steps; } }
+  const since = nowSec() - blessFx.avAt, out = 1;
+  const n = ss.length, S = (n > 1 ? 210 : 250) * u, feet = Y(1590);
+  ss.forEach((r, i) => { if (!r.stem) return; const key = r.id + ':' + r.stem; let F = avPopF.get(key); if (!F){ F = figureOf({ stem: r.stem, chart: r.chart || null }, 7); if (avPopF.size > 40) avPopF.clear(); avPopF.set(key, F); } if (!F) return;
+    const t0 = since - i * .18, p = clamp(t0 / .55); if (p <= 0) return;
+    const back = 1 + 2.4 * Math.pow(p - 1, 3) + 1.4 * Math.pow(p - 1, 2), grow = Math.max(.01, p < 1 ? back : 1), cx = n > 1 ? W * (i ? .7 : .3) : W / 2;
+    // the burst: a ring of small lights in the spirit's colours, flying out and fading
+    const c = ST[r.stem], b = clamp(t0 / 1.1); if (b < 1) for (let j = 0; j < 14; j++){ const a = j / 14 * TAU + i, d = S * (.25 + 1.1 * ease(b)); dot(g, c[j % 2] || c[0], cx + Math.cos(a) * d, feet - S * .55 + Math.sin(a) * d * .8, S * .06 * (1 - b), .9 * (1 - b) * out, .2); }
+    g.save(); g.globalAlpha = out; dot(g, c[0], cx, feet - S * .5, S * 1.05 * grow, .28 * out, .05);
+    try { drawBody(g, F, cx, feet, S, ts, { grow }); } catch (_) {} g.restore(); }); }
+
 // the captions of the blessing, below the bodies: the line being spoken, the one before it faint above, a small label, and where it is going
 function drawBlessWords(){ const st = flow.state; if (!flow.passMode) return; const x = X(), mw = W - 2 * x, ss = sessRecs(); if (!ss.length) return;
   if (st === 'bloom'){ const k = clamp(flow.t / .8) * clamp((flow.C.bloom - flow.t) / .6 + .4); mono(g, ss.length > 1 ? 'YOUR AURAS ARE COMING' : 'YOUR AURA IS COMING', x + 4 * u, Y(1600), 24 * u, .9 * k); return; }
   if (st === 'count'){ voice(g, ss.length > 1 ? 'One photo, together.' : 'Let’s keep this moment — one photo.', x, Y(1490), 52 * u, ease(flow.t / .5)); return; }
   if (st !== 'bless') return; const cur = blessFx.steps[blessFx.i]; if (!cur) return;
   const r0 = ss[0], label = ss.length > 1 ? 'TWO AURAS · LEFT AND RIGHT' : r0.chart ? `READ FROM YOUR BIRTHDAY · ${r0.stem}${ELHZ[EL(r0.stem)]} · BORN IN ${seasonOfTerm(r0.chart.term.i).toUpperCase()}` : `YOUR AURA · ${r0.stem}${ELHZ[EL(r0.stem)]}`;
-  mono(g, label, x + 4 * u, Y(1470), 20 * u, .85);
+  const avNow = cur.id.startsWith('av'); if (!avNow) mono(g, label, x + 4 * u, Y(1470), 20 * u, .85);   // the Auravatar stands there (drawAvPop)
   const k = ease((nowSec() - blessFx.lineAt) / .45), prev = blessFx.steps.slice(0, blessFx.i).reverse().find(s => s.id !== 'left' && s.id !== 'right');
-  if (prev && cur.id !== 'left' && cur.id !== 'right') wrapVoice(prev.text, x, Y(1530), 30 * u, .38 * k + .1, 'left', mw);
-  const own = cur.id.startsWith('own'), marker = cur.id === 'left' || cur.id === 'right';
+  if (prev && !avNow && cur.id !== 'left' && cur.id !== 'right') wrapVoice(prev.text, x, Y(1530), 30 * u, .38 * k + .1, 'left', mw);
+  const own = cur.id.startsWith('own') || cur.id.startsWith('av'), marker = cur.id === 'left' || cur.id === 'right';
   if (marker) voice(g, cur.text, x, Y(1610), 44 * u, k);
   else wrapVoice(cur.text, x, Y(own ? 1640 : 1610), (own ? 74 : 54) * u, k, 'left', mw);
   // who it is about, for two: a small word above that person's head
@@ -1719,7 +1736,7 @@ function step(now, t, dt){
   if (shootNow){ snapPending = false; photoDone = true; snapshot(true); sendPhoto(); }
   avCover(avList, ts);
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
-  if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawBlessWords();
+  if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawAvPop(ts); drawBlessWords();
   avFrame(avList, dt); stepField(dt);
   if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
 }

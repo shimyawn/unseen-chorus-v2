@@ -63,6 +63,9 @@ const SHARED = {
   hello2: 'Hi, both of you! I’m the Aurascope — I read the colour of your qi. Stay a moment to see your auras.',
   own: 'And this — this is your own aura. Isn’t it lovely?',
   own2: 'These are your own auras — and the light between you.',
+  // (Hayeon, 9 Dec 12:08: "this is your aura 할 때 and your auravatar! + 아우라바타 화면 중앙 아래쪽에 뿅 — 월드 속 아우라바타랑 같다는 게 매치가 안 돼서")
+  av: 'And this is your Auravatar!',
+  av2: 'And these are your Auravatars!',
   left: 'You, on the left —',
   right: 'And you, on the right —',
   photo: 'Let’s keep it. One photo.',
@@ -91,11 +94,11 @@ const cheerOf = r => { const u = r.chart && r.chart.useful; return `cheer_${u &&
 export function blessing(rs, rel){
   const step = (id, who = -1) => ({ id, text: LINES[id], who });
   // (7 Dec 21:09, Hayeon: "생일 안 넣고 아우라 감지됐을 때는 … 구체적으로 다 설명해주는 거 필요 없을 듯 — 그냥 이게 네 아우라야!! :)") no birthday: one line
-  if (rs.every(r => !r.chart)) return [step(rs.length < 2 ? 'own' : 'own2', rs.length < 2 ? 0 : -1)];
+  if (rs.every(r => !r.chart)) return rs.length < 2 ? [step('own', 0), step('av', 0)] : [step('own2', -1), step('av2', -1)];
   if (rs.length < 2){ const r = rs[0], i = S.indexOf(r.stem);
-    return [step(first(r), 0), step(`place_${i}`, 0), step(`power_${i}`, 0), step('own', 0)]; }   // (Hayeon, 8 Dec 17:47: too long) four lines, was six (cheer, guard)
+    return [step(first(r), 0), step(`place_${i}`, 0), step(`power_${i}`, 0), step('own', 0), step('av', 0)]; }   // (Hayeon, 8 Dec 17:47: too long) four lines, was six (cheer, guard)
   const [a, b] = rs, ia = S.indexOf(a.stem), ib = S.indexOf(b.stem);
   return [step('left', 0), step(first(a), 0), step('right', 1), step(first(b), 1),   // (8 Dec 17:47) six lines, was eight (the powers)
-    step(`rel_${REL_OF[rel] || 'twin'}`, -1), step('own2', -1)];
+    step(`rel_${REL_OF[rel] || 'twin'}`, -1), step('own2', -1), step('av2', -1)];
 }
 export const shared = id => ({ id, text: LINES[id] });

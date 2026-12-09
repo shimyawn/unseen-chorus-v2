@@ -331,6 +331,13 @@ function drawFigure(g, p, t, RS, alpha = 1) {
     dot(g, light(P[p.mstem], 12), mx, my, 5 * p.s, .35, .2); dot(g, P[p.mstem], mx, my, 2 * p.s, .9, .25);
     const ga = t * .5 + p.ph, gx = p.x + Math.cos(ga) * R_OF(p) * 1.1, gy = p.y - H * .72 + Math.sin(ga) * R_OF(p) * 1.1 * SQ;
     dot(g, light(P[p.guard], 12), gx, gy, 6 * p.s, .3, .2); dot(g, P[p.guard], gx, gy, 2.4 * p.s, .85, .25);
+    /* (Hayeon, 9 Dec 12:08: "월드에 돌아다니는 아우라바타들은 카메라에 나타나는 이펙트랑 같은 이펙트 — 바타들 주위로 같은 색 빛공들 몇 개 둥둥 작게, 오오라처럼")
+       the camera's orbs, small: a few soft balls of light in the visitor's own colours (day stem, month stem, guard, season) float
+       around the body, each with a bright core, drifting slowly and breathing, as on the Aurascope */
+    const orbN = W.lod >= 2 ? 3 : 6 + tier, orbC = [P[p.day], P[p.mstem] || P[p.day], P[p.guard] || P[p.day], seasonCol(p.env, P[p.month]) || P[p.day]], pale = 1 - (fx.pale || 0) * .7;
+    for (let i = 0; i < orbN; i++) { const s0 = p.seed * .37 + i * 2.39, a = s0 + t * (.22 + .07 * (i % 3)) * (i % 2 ? 1 : -1), rr = H * (.34 + .16 * ((i * 7) % 5) / 4), lift = .25 + .6 * (((i * 5 + 1) % 7) / 6);
+      const ox = p.x + Math.cos(a) * rr, oy = p.y - H * lift - bob * H + Math.sin(t * .9 + s0) * H * .05 + Math.sin(a) * rr * SQ * .5, br = .75 + .25 * Math.sin(t * 1.6 + s0), c = orbC[i % orbC.length], R0 = H * (.15 + .06 * (i % 3)) * (fx.glow > 1 ? 1.25 : 1);
+      dot(g, light(c, 6), ox, oy, R0, .7 * br * pale, .18); dot(g, c, ox, oy, R0 * .55, .9 * br * pale, .35); dot(g, light(c, 30), ox, oy, R0 * .2, 1 * br * pale, .45); }
   }
   g.globalAlpha = 1;
 }
