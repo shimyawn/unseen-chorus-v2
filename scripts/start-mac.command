@@ -44,7 +44,7 @@ else
   W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"; W_RECT="${WORLD_X:-0},0,1920,1080"; A_RECT="${AURA_X:-1920},0,1080,1920"
 fi
 SIDE=${SIDE:-$( [ "${A_POS%%,*}" -ge "${W_POS%%,*}" ] 2>/dev/null && echo left || echo right )}
-EXTRA=${EXTRA:-&cam=C615&rotate=${CAM_ROTATE:-90}}   # the exhibition webcam (Logitech C615), mounted turned 90° for the portrait screen (Hayeon, 7 Dec 21:32); if it is not found, the page takes whatever camera there is
+EXTRA=${EXTRA:-${CAM:+&cam=$CAM}&rotate=${CAM_ROTATE:-90}}   # the webcam turned 90 deg for the portrait screen (7 Dec 21:32). Which webcam: any USB one, never the Mac own (9 Dec); CAM=<part of its name> picks one
 enc(){ python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1" 2>/dev/null; }
 # the sound: AURA_SOUND / WORLD_SOUND by hand (part of the TV's name, as in Sound settings), else the screen's own name; SOUND=0 = the Mac's output
 WS="${WORLD_SOUND:-${W_NAME%% (*}}"; AS="${AURA_SOUND:-${A_NAME%% (*}}"
@@ -107,77 +107,69 @@ if [ "${KIOSK:-0}" = 1 ]; then
   open -na "$APP" --args "${FLAGS[@]}" --new-window --kiosk --window-position="$A_POS" "$URL/aura.html?side=$SIDE$EXTRA$A_SND"
 else
   open -na "$APP" --args "${FLAGS[@]}" --app="$URL/world.html?side=$SIDE$EXTRA$W_SND" --window-position="$W_POS" --window-size=900,600
-  sleep 4
+  for _ in $(seq 1 40); do pgrep -f "user-data-dir=$PROFILE" >/dev/null && break; sleep .25; done; sleep 1.5   # Chrome is up: the second window joins it
   open -na "$APP" --args "${FLAGS[@]}" --app="$URL/aura.html?side=$SIDE$EXTRA$A_SND" --window-position="$A_POS" --window-size=600,900
-  sleep 4
   # (Hayeon, 8 Dec 17:08: not full screen at START) with the person's own Chrome open too, "tell application Google Chrome" spoke to theirs.
   # every Chrome window on this Mac is looked at by its title ("CLOSER — World" / "CLOSER — Aura"), whichever Chrome it belongs to
   AS="${TMPDIR:-/tmp}/qi-place.applescript"; cat > "$AS" <<'OSA'
+-- (Hayeon, 9 Dec 08:00: "full screen takes too long, fumbling - do it at once") one pass: wait for both windows, put each on its
+-- display, then ask once for full screen and wait until macOS says yes (no toggling key, which could undo a full screen still animating)
 on run argv
-  -- (8 Dec 17:13) the portrait Aurascope first, then the World: the second full screen on a Mac sometimes doesn't take
-  set b to my place(item 2 of argv, "Aura")
-  delay 3
-  set a to my place(item 1 of argv, "World")
-  delay 2
-  return "World " & a & " · Aura " & b & " · now: " & my check("Aura")
+  -- each step finds its window again by title: System Events numbers windows by their order, which raising one changes
+  if my findWin("Aura") is missing value then my waitFor("Aura")
+  if my findWin("World") is missing value then my waitFor("World")
+  if my findWin("Aura") is missing value or my findWin("World") is missing value then return "NOT FOUND"
+  my moveTo("Aura", item 2 of argv)
+  my moveTo("World", item 1 of argv)
+  set b to my full("Aura")
+  set a to my full("World")
+  return "World " & a & " · Aura " & b
 end run
-on place(r, ttl)
-  set AppleScript's text item delimiters to ","
-  set p to text items of r
-  set AppleScript's text item delimiters to ""
-  set x to (item 1 of p) as integer
-  set y to (item 2 of p) as integer
-  set ww to (item 3 of p) as integer
-  set hh to (item 4 of p) as integer
-  tell application "System Events"
-    repeat 30 times
-      repeat with pr in (every process whose name is "Google Chrome")
-        repeat with w2 in windows of pr
-          if name of w2 starts with "CLOSER" and name of w2 contains ttl then
-            try
-              set value of attribute "AXFullScreen" of w2 to false
-              delay 0.8
-            end try
-            set position of w2 to {x + 60, y + 60}
-            set size of w2 to {ww - 120, hh - 120}
-            delay 0.6
-            -- (8 Dec 17:13: the portrait one stayed a window) ask again until macOS says it is full screen; the first may still be animating
-            repeat 6 times
-              set frontmost of pr to true
-              perform action "AXRaise" of w2
-              set value of attribute "AXFullScreen" of w2 to true
-              delay 1.5
-              try
-                if value of attribute "AXFullScreen" of w2 is false then keystroke "f" using {command down, control down}
-              end try
-              delay 1.5
-              try
-                if value of attribute "AXFullScreen" of w2 is true then return "full screen"
-              end try
-            end repeat
-            return "moved, NOT full screen (press Shift+Alt+F on it)"
-          end if
-        end repeat
-      end repeat
-      delay 0.5
-    end repeat
-  end tell
-  return "NOT FOUND"
-end place
-on check(ttl)
+on findWin(ttl)
   tell application "System Events"
     repeat with pr in (every process whose name is "Google Chrome")
       repeat with w2 in windows of pr
-        if name of w2 starts with "CLOSER" and name of w2 contains ttl then
-          try
-            return ttl & " full screen " & ((value of attribute "AXFullScreen" of w2) as text) & " at " & ((item 1 of (get position of w2)) as text) & "," & ((item 2 of (get position of w2)) as text) & " size " & ((item 1 of (get size of w2)) as text) & "x" & ((item 2 of (get size of w2)) as text)
-          end try
-        end if
+        if name of w2 starts with "CLOSER" and name of w2 contains ttl then return w2
       end repeat
     end repeat
   end tell
-  return ttl & " ?"
-end check
+  return missing value
+end findWin
+on waitFor(ttl)
+  repeat 80 times
+    if my findWin(ttl) is not missing value then return true
+    delay 0.25
+  end repeat
+  return false
+end waitFor
+on moveTo(ttl, r)
+  set AppleScript's text item delimiters to ","
+  set p to text items of r
+  set AppleScript's text item delimiters to ""
+  set w2 to my findWin(ttl)
+  tell application "System Events"
+    set position of w2 to {((item 1 of p) as integer) + 60, ((item 2 of p) as integer) + 60}
+    set size of w2 to {((item 3 of p) as integer) - 120, ((item 4 of p) as integer) - 120}
+  end tell
+end moveTo
+on full(ttl)
+  repeat 2 times
+    set w2 to my findWin(ttl)
+    tell application "System Events"
+      perform action "AXRaise" of w2
+      set value of attribute "AXFullScreen" of w2 to true
+    end tell
+    repeat 24 times
+      delay 0.25
+      try
+        set w3 to my findWin(ttl)
+        tell application "System Events" to set fs to value of attribute "AXFullScreen" of w3
+        if fs is true then return "full screen"
+      end try
+    end repeat
+  end repeat
+  return "NOT full screen (click it, then ctrl-cmd-F)"
+end full
 OSA
   RES=$(osascript "$AS" "$W_RECT" "$A_RECT" 2>&1) || RES="$RES — could not move them: allow Terminal in Privacy › Accessibility (and Automation › System Events), then run again"
   echo "  → windows: $RES"

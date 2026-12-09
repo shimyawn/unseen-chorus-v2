@@ -128,11 +128,21 @@ function fitView(){ if (!vision.fw) return; const S = Math.max(W / vision.fw, H 
   vision.setVisible({ x: -view.ox / S, y: -view.oy / S, w: W / S, h: H / S }); }   // the pose model looks only at what is on screen (in square tiles)
 const toScreen = (fx, fy) => [view.ox + fx * view.S, view.oy + fy * view.S];          // frame px → screen
 const toFrame = (sx, sy) => [(sx - view.ox) / view.S / vision.fw, (sy - view.oy) / view.S / vision.fh];   // screen → normalized frame
+const camState = { list: [], using: '', note: '' };
 async function startCamera(){
   try {
     const want = { width: { ideal: CONFIG.camera.width }, height: { ideal: CONFIG.camera.height } };
-    if (q.get('cam')){ const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach(t => t.stop());
-      const c = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(q.get('cam').toLowerCase())); if (c) want.deviceId = { exact: c.deviceId }; else throw new Error('the webcam "' + q.get('cam') + '" is not connected');   /* (Hayeon, 8 Dec 14:08: the webcam keeps dropping) never fall back to the laptop's own camera: wait for the right one */ }
+    /* (Hayeon, 9 Dec 08:00: "웹캠을 다른 걸 써봤는데도 연결이 잘 안 돼 — 웹캠 사용을 반드시") the USB webcam, whichever it is: the one named in
+       ?cam if it is there, else any camera that is not the Mac's own (FaceTime / built-in / iPhone / virtual). Never the Mac's own camera
+       unless ?cam=any; with no webcam the page waits as an empty room and tries again every 5 s. */
+    const pickCam = async () => { let list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      if (list.every(d => !d.label)){ const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach(t => t.stop()); list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); }
+      const w = (q.get('cam') || '').toLowerCase(), own = /facetime|built-?in|macbook|iphone|ipad|continuity|desk view|virtual|obs|snap camera|zoom/i;
+      const c = (w && w !== 'any' && list.find(d => d.label.toLowerCase().includes(w))) || list.find(d => !own.test(d.label)) || (w === 'any' ? list[0] : null);
+      camState.list = list.map(d => d.label || '?'); camState.using = c ? c.label : '';
+      if (!c) throw new Error('no USB webcam (have: ' + camState.list.join(' · ') + ')');
+      return c.deviceId; };
+    want.deviceId = { exact: await pickCam() };
     const stream = await navigator.mediaDevices.getUserMedia({ video: want, audio: false });
     video.srcObject = stream; await new Promise(ok => { if (video.readyState >= 1) ok(); else video.onloadedmetadata = ok; }); await video.play().catch(() => {});
     /* (Hayeon, 8 Dec 15:10: "a blackout once every loop") a page reload is a black screen for seconds, so it is the last resort.
@@ -142,7 +152,7 @@ async function startCamera(){
     let cur = stream, regrabbing = false;
     const regrab = async why => { if (regrabbing) return; regrabbing = true; camLog('take the webcam again (' + why + ')');
       try { cur.getTracks().forEach(t => t.stop()); const s2 = await navigator.mediaDevices.getUserMedia({ video: want, audio: false }); cur = s2; video.srcObject = s2; await video.play().catch(() => {}); watchEnd(s2); if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onF); }
-      catch (e){ camLog('webcam not back yet: ' + (e && e.name)); } regrabbing = false; };
+      catch (e){ camLog('webcam not back yet: ' + (e && e.name)); try { want.deviceId = { exact: await pickCam() }; } catch (_) {} } regrabbing = false; };   // plugged into another port: a new id
     const watchEnd = s => s.getVideoTracks().forEach(tr => tr.addEventListener('ended', () => regrab('track ended')));
     watchEnd(stream);
     video.addEventListener('pause', () => video.play().catch(() => {}));
@@ -154,9 +164,9 @@ async function startCamera(){
       else { if (stuck >= 4) camLog('picture back after ' + stuck + ' s'); stuck = 0; } lastT = tick(); }, 2000);
     navigator.mediaDevices.addEventListener('devicechange', async () => { const lab = (cur.getVideoTracks()[0] || {}).label || '', w = (q.get('cam') || '').toLowerCase();
       const live = cur.getVideoTracks().some(t => t.readyState === 'live'); if (!live) return regrab('device change, track not live');   /* a TV's HDMI sound coming and going also fires this: only act when the camera is really gone */
-      if (w && !lab.toLowerCase().includes(w) && (await navigator.mediaDevices.enumerateDevices()).some(d => d.kind === 'videoinput' && d.label.toLowerCase().includes(w))){ camLog('reload: the wanted webcam is back'); location.reload(); } });
+      void lab; void w; });
     return true;
-  } catch (e){ noCamera = true; console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); return false; }   /* (8 Dec 15:50) no reload here: a reload is a black screen, and it kept the quiet screen from ever coming — see cameraLoop */
+  } catch (e){ noCamera = true; camState.note = String(e && e.message || e); console.warn('camera failed', e, '— test without a camera: aura.html?sim=2'); return false; }   /* (8 Dec 15:50) no reload here: a reload is a black screen, and it kept the quiet screen from ever coming — see cameraLoop */
 }
 
 // ───────── the people masks and edges (from vision's label map, every few frames) ─────────
@@ -789,7 +799,8 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   /* (Hayeon, 8 Dec 17:47) only what the flow needs: hold it close · or no QR. A QR alone now starts the visit, so no "lower your phone" */
   const sy = y + 150 * u; mono(g, 'hold it about 30 cm from the camera', x + 4 * u, sy, 20 * u, .7 * a);
   mono(g, 'on your own, or two together — one QR after the other', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);   /* (Hayeon, 8 Dec 17:54) said here, before anyone starts — not after a QR */   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
-  void nobodyAt; if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
+  void nobodyAt; if (noCamera) mono(g, 'no webcam — check its USB cable (it connects by itself)', x + 4 * u, sy + 108 * u, 20 * u, .8);   /* for whoever runs the room */
+  else if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
     mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 142 * u, 18 * u, .8 * a); }
   else { mono(g, 'No QR yet? Scan the code at the bottom right.', x + 4 * u, sy + 108 * u, 22 * u, .9 * a);
     mono(g, CONFIG.hold > 0 ? 'or stay a while, facing the screen' : 'your birthday, your aura — then show it here', x + 4 * u, sy + 140 * u, 18 * u, .8 * a); } }
@@ -1619,6 +1630,7 @@ function hud(){
     `CLOSER · aura (Version NEW)   fps ${fps} · work ${workMs.toFixed(1)} ms a frame · lod ${R.q} · behind ${R.bs}×`,
     `detect      ${s.detectFps} fps · ${s.detectMs.toFixed(1)} ms · ${s.model}${s.delegate ? ' (' + s.delegate + ')' : ''} · ${s.state}${noCamera ? ' · NO CAMERA' : ''}`,
     `found       ${s.found ?? '—'} this frame · ${vision.people.filter(p => p.present).length} present · ${vision.C.poseMode}${vision.C.tiles ? ' + tiles' : ''} · ${s.pose || 'lite'} · tiles ${(vision.tiles || []).map(t => Math.round(t.w) + '×' + Math.round(t.h)).join(' + ') || '—'}`,
+    `camera      ${camState.using || '—'}${camState.note ? ' · ' + camState.note : ''}`,
     `sound       ${(window.__soundOut && window.__soundOut.note) || "-"}`,
     `frame       ${vision.fw}×${vision.fh} rot ${CONFIG.rotate}${CONFIG.mirror ? ' mirror' : ''} · screen ${W}×${H} · u ${u.toFixed(2)}`,
     `flow        ${flow.state} ${flow.t.toFixed(1)}s · session ${flow.session.map(e => '#' + e.id + (e.done ? (e.chart ? ' ' + e.chart.pillars.day.join('') : ' ' + (e.stem || '?')) : ' …') + (e.sent ? ' sent' : '')).join(', ') || '—'}`,
