@@ -20,7 +20,7 @@ const dbg = { on: false, fps: 0, frameMs: 0 };
 // ─────────────── config (all timings in seconds) ───────────────
 const CFG = {
   greyMin: 34, greyMax: 62, totalCap: 120, greyEvery: 2.2, greyLeaveRate: 1 / 120,
-  auraCap: 60, lifetime: 25 * 60, leaveEvery: 2,
+  auraCap: 60, lifetime: 0, leaveEvery: 2,   // lifetime 0: Auravatars stay; only the oldest leave when over auraCap (9 Dec 20:19)
   walk: [8, 15], walkIn: 80, stageWalk: 220, convert: 3,
   meet: 12, meetBusy: 8, queueBusy: 2, queueCap: 6, solo: 7, soloShort: 4, part: 1.4,
   crowdMeet: 10, idleWait: 3, partnerCooldown: 30,
@@ -169,7 +169,7 @@ function step(dt) {
   if (nG > target + 2 && t - W.lastGrey > CFG.greyEvery) { W.lastGrey = t; const g = greys().find(p => p.state === 'wander'); if (g) leave(g); }
   // the oldest aura-holders walk out: past their lifetime, or over the cap
   if (t - W.lastLeave > CFG.leaveEvery) { const wand = auraHolders().filter(p => p.state === 'wander').sort((a, b) => a.born - b.born);
-    const over = nA - CFG.auraCap, old = wand.find(p => t - p.born > CFG.lifetime);
+    const over = nA - CFG.auraCap, old = CFG.lifetime > 0 ? wand.find(p => t - p.born > CFG.lifetime) : null;
     if ((over > 0 || old) && wand.length) { leave(over > 0 ? wand[0] : old); W.lastLeave = t; } }
   // people
   const stageBusy = W.stage.state !== 'idle' || W.queue.length;
@@ -757,7 +757,7 @@ function recover() { endStage(); W.people.forEach(p => { if (p.state === 'stage'
 function applySettings(o = {}) { for (const k of Object.keys(o)) if (k in CFG && typeof o[k] === typeof CFG[k] && Number.isFinite(o[k])) CFG[k] = o[k]; }
 // settings.vnew (js/settings.js) → CFG; CFG keeps the defaults for anything missing
 function applyVnew(v = {}) { const n = x => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
-  applySettings({ auraCap: n(v.auraCap), lifetime: v.lifetimeMin != null ? n(v.lifetimeMin * 60) : undefined, greyMin: n(v.greyMin), greyMax: n(v.greyMax), totalCap: n(v.totalCap),
+  applySettings({ auraCap: n(v.auraCap), lifetime: v.lifetimeMin != null && v.lifetimeMin !== 25 ? n(v.lifetimeMin * 60) : v.lifetimeMin === 25 ? 0 : undefined,   /* 25 was the old default, saved in some browsers: read as 'stay' */ greyMin: n(v.greyMin), greyMax: n(v.greyMax), totalCap: n(v.totalCap),
     meet: n(v.meetSec), meetBusy: n(v.meetBusySec), crowdMeet: n(v.crowdMeetSec), queueCap: n(v.queueCap), idleWait: n(v.idleWaitSec),
     teaserGap: v.teaserEveryMin != null ? n(v.teaserEveryMin * 60) : undefined, teaserQuiet: n(v.teaserQuietSec) }); }
 return { CFG, dbg, get W() { return W; }, holdArrivals(sec) { if (W) W.holdUntil = Math.max(W.holdUntil || 0, W.t + sec); }, setClearPaper(v) { clearPaper = !!v; }, setUnderlay(f) { underlay = f || null; }, fieldSources, fieldPushers, fieldStream, fieldBusy, reset, enter, step, drawScene, drawFooter, playTeaser, snapshotData, saveSnapshot, restoreSnapshot, find, findMe, rename, hide, stats, recover, applySettings, applyVnew, endStage, byId, auraHolders };

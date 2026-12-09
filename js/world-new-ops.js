@@ -124,6 +124,9 @@ export function startWorld() {
   // ── operator keys, Shift+Alt+… (js/operator-keys.js · docs/OPERATOR-KEYS.md). T, L and R also reach the camera screen. ──
   const shared = act => adminCh.post({ type: 'op', act, from: 'world' });
   const backupNow = () => fetch('/api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(backupData()) }).catch(() => {});
+  // (9 Dec 20:19) the world also leaves a backup on the computer every 5 minutes when its people changed, so a new profile or a lost
+  // browser store still finds the latest crowd (the browser's own save, every 3 s, stays the first choice when it is newer)
+  let lastBack = ''; setInterval(() => { try { const ps = world.snapshotData().people || [], sig = ps.length + ':' + (ps.length ? ps[ps.length - 1].id : ''); if (sig !== lastBack && world.W.t > 60){ lastBack = sig; backupNow(); } } catch (_) {} }, 5 * 60 * 1000);
   async function loadLatest() {
     Object.assign(settings, loadSettings()); world.applyVnew(settings.vnew || {}); setVolume();
     const local = storage.load(); let server = null;
@@ -185,6 +188,12 @@ export function startWorld() {
   // (27 Nov 14:04, Hayeon: "아무도 없을 때의 작품이 안 예뻐") ?demo=N opens the world with N sample Auravatars made from generated charts — no visitor data — so an empty room can be shown full
   else if (+QS.get('demo') > 0) world.reset({ seed: Date.now() % 100000, residents: Math.min(60, +QS.get('demo')) });
   else if (QS.get('fresh') === '1' || !world.restoreSnapshot()) world.reset({ seed: Date.now() % 100000 });
+  /* (Hayeon, 9 Dec 20:19: "재부팅 시 / 시간이 많이 지나도 따로 초기화 안 했으면 최근 데이터로 불러오기") on opening, after this browser's own save,
+     the server's backup is asked too, and the newer of the two is the world — so a reboot, a new browser profile or a cleared cache
+     still opens on the latest crowd. Only Shift+Option+R (or ?fresh=1) starts from nobody. */
+  if (QS.get('fresh') !== '1' && !(+QS.get('demo') > 0) && QS.get('script') !== '1') (async () => { try {
+    const local = storage.load(), r = await fetch('/api/backup', { cache: 'no-store' }); if (!r.ok) return; const server = (await r.json()).snapshot;
+    if (server && (!local || String(server.savedAt) > String(local.savedAt)) && world.W.t < 30) world.restoreSnapshot(server); } catch (_) {} })();
   if (QS.has('debug')) world.dbg.on = true;
   const fpsCap = QS.get('fps') === '0' ? 0 : 1000 / 61;
   let prev = performance.now(), acc = 0, last = 0, fpsT = performance.now(), frames = 0;

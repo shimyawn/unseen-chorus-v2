@@ -16,7 +16,7 @@ export const SETTINGS_DEFAULT = {
   // Version NEW (docs/SETTINGS-NEW.md). world.html and aura.html read these; admin.html sets them live.
   vnew: {
     auraCap: 60,          // aura-holders on the wall at once; past it the oldest walks out
-    lifetimeMin: 25,      // an aura-holder walks out after this many minutes
+    lifetimeMin: 0,       // an aura-holder walks out after this many minutes; 0 = never by age, only the oldest when over auraCap (Hayeon, 9 Dec 20:19: the world was empty after 5 hours)
     greyMin: 34, greyMax: 62, totalCap: 120,   // the grey crowd (people without an aura yet)
     meetSec: 12,          // a newcomer's meeting at the centre
     meetBusySec: 8,       // … when two or more are waiting
