@@ -961,7 +961,7 @@ const avPopF = new Map();
 function drawAvPop(ts){ const st = flow.state; if (!flow.passMode || st !== 'bless') return; const ss = sessRecs(); if (!ss.length) return;
   if (st === 'bless'){ const cur = blessFx.steps[blessFx.i]; if (!cur || !cur.id.startsWith('av')) return; if (blessFx.avAt == null || blessFx.avSess !== blessFx.steps) { blessFx.avAt = blessFx.lineAt; blessFx.avSess = blessFx.steps; } }
   const since = nowSec() - blessFx.avAt, out = 1;
-  const n = ss.length, S = (n > 1 ? 210 : 250) * u, feet = Y(1590);
+  const n = ss.length, S = (n > 1 ? 210 : 250) * u, feet = Y(1530);
   ss.forEach((r, i) => { if (!r.stem) return; const key = r.id + ':' + r.stem; let F = avPopF.get(key); if (!F){ F = figureOf({ stem: r.stem, chart: r.chart || null }, 7); if (avPopF.size > 40) avPopF.clear(); avPopF.set(key, F); } if (!F) return;
     const t0 = since - i * .18, p = clamp(t0 / .55); if (p <= 0) return;
     const back = 1 + 2.4 * Math.pow(p - 1, 3) + 1.4 * Math.pow(p - 1, 2), grow = Math.max(.01, p < 1 ? back : 1), cx = n > 1 ? W * (i ? .7 : .3) : W / 2;
