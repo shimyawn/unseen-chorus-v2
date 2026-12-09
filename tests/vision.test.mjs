@@ -110,6 +110,9 @@ test('frameMatrix: mirror and rotation map video corners to frame corners', () =
   assert.deepEqual([a.fw, a.fh], [640, 480]); assert.deepEqual(ap(a, 0, 0), [640, 0]);
   const b = frameMatrix(640, 480, 90, false);
   assert.deepEqual([b.fw, b.fh], [480, 640]); assert.deepEqual(ap(b, 0, 0), [480, 0]); assert.deepEqual(ap(b, 640, 480), [0, 640]);
+  // (QA 10 Dec) the upside-down mount: Shift+Alt+U adds 180, which used to fall through to the identity
+  const u = frameMatrix(640, 480, 180, false); assert.deepEqual([u.fw, u.fh], [640, 480]); assert.deepEqual(ap(u, 0, 0), [640, 480]); assert.deepEqual(ap(u, 640, 480), [0, 0]);
+  const um = frameMatrix(640, 480, 180, true); assert.deepEqual(ap(um, 0, 0), [0, 480]); assert.deepEqual(ap(um, 640, 0), [640, 480]);
   const c = frameMatrix(640, 480, -90, false);
   assert.deepEqual(ap(c, 0, 0), [0, 640]); assert.deepEqual(ap(c, 640, 480), [480, 0]);
   const d = frameMatrix(640, 480, 90, true);

@@ -203,6 +203,8 @@ export function frameMatrix(vw, vh, rot = 0, mirror = true){
   let m, fw = vw, fh = vh;
   if (rot === 90){ m = [0, 1, -1, 0, vh, 0]; fw = vh; fh = vw; }
   else if (rot === -90 || rot === 270){ m = [0, -1, 1, 0, 0, vw]; fw = vh; fh = vw; }
+  // (QA 10 Dec) the upside-down mount (Shift+Alt+U adds 180) fell through to the identity: the flip did nothing
+  else if (rot === 180 || rot === -180){ m = [-1, 0, 0, -1, vw, vh]; }
   else m = [1, 0, 0, 1, 0, 0];
   if (mirror) m = [-m[0], m[1], -m[2], m[3], fw - m[4], m[5]];
   return { m, fw, fh };
@@ -374,7 +376,10 @@ export class Vision {
   async _loadMediaPipe(){
     const M = this.C.mediapipe;
     const full = this.poseSize === 'full';
-    let base = new URL(M.local, location.href).href, pose = new URL(full ? M.localFull : M.localPose, location.href).href, vision;
+    // (QA 10 Dec) the vendored files are found from this module (js/ → the repo root), not from the page: a page in another folder (tests/) used to
+    // miss them, fall back to the internet and lose the face model
+    const ROOT = new URL('../', import.meta.url);
+    let base = new URL(M.local, ROOT).href, pose = new URL(full ? M.localFull : M.localPose, ROOT).href, vision;
     try { vision = await import(`${base}/vision_bundle.mjs`); const r = await fetch(pose, { method: 'HEAD' }); if (!r.ok) throw new Error('no local model'); this.stats.source = 'local'; }
     catch (e){ try { vision = vision || await import(`${base}/vision_bundle.mjs`); } catch (e2){ base = M.cdn; vision = await import(`${base}/vision_bundle.mjs`); } pose = full ? M.poseFull : M.pose; this.stats.source = 'cdn model'; }
     this.stats.pose = full ? 'full' : 'lite';
@@ -387,7 +392,7 @@ export class Vision {
     try { this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('GPU')); this.stats.delegate = 'GPU'; }
     catch (e){ console.warn('GPU delegate failed, using CPU', e); this.pose = await vision.PoseLandmarker.createFromOptions(fileset, opts('CPU')); this.stats.delegate = 'CPU'; }
     if (this.C.faceAssist) try {   // never in the way: without the model the pose model alone works as before
-      const fm = new URL('./vendor/models/face_landmarker.task', location.href).href, fo = d => ({ baseOptions: { modelAssetPath: fm, delegate: d }, runningMode: 'IMAGE', numFaces: this.C.maxPeople,   /* IMAGE: it takes turns over different squares, nothing to follow */ minFaceDetectionConfidence: .7, minFacePresenceConfidence: .7 });   /* 9 Dec 09:37: things taken for faces → .7 */
+      const fm = new URL('./vendor/models/face_landmarker.task', ROOT).href, fo = d => ({ baseOptions: { modelAssetPath: fm, delegate: d }, runningMode: 'IMAGE', numFaces: this.C.maxPeople,   /* IMAGE: it takes turns over different squares, nothing to follow */ minFaceDetectionConfidence: .7, minFacePresenceConfidence: .7 });   /* 9 Dec 09:37: things taken for faces → .7 */
       try { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('GPU')); } catch (_) { this.faceLm = await vision.FaceLandmarker.createFromOptions(fileset, fo('CPU')); }
       this.stats.faceAssist = 'on'; } catch (e){ console.warn('face assist off', e); this.stats.faceAssist = 'off'; }
   }

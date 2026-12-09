@@ -114,6 +114,16 @@ function stageStep() {
   if (S.state === 'idle') {
     const head = W.queue.length ? byId(W.queue[0]) : null;
     if (head && (head.state === 'wait' || head.state === 'go' || head.state === 'queue')) {
+      // (QA 10 Dec) two who left the camera together (pairId, from the camera's `together`) meet each other: the mate was still walking
+      // in or waiting in the queue, so each used to meet a stranger or go solo and the pairing was never used. The head waits a little
+      // for a mate who is still on the way (at most 25 s), then goes on as before.
+      if (head.pairId){
+        const mateOf = p => p && p !== head && (p.pairId === head.pairId || (p.pend && p.pend.pairId === head.pairId));
+        const ready = W.queue.map(byId).find(p => mateOf(p) && (p.state === 'wait' || p.state === 'go' || p.state === 'queue'));
+        const coming = !ready && (W.pending.some(a => a.pairId === head.pairId) || W.people.some(p => mateOf(p) && (p.pend || p.state === 'enterNew' || p.state === 'convert' || W.queue.includes(p.id))));
+        if (coming && t - (head.pairWait ??= t) < 25) return;
+        if (ready){ W.queue = W.queue.filter(id => id !== head.id && id !== ready.id); placeQueue(); [head, ready].forEach(p => { if (p.waitTold){ p.waitTold = false; onEvent('waiting', p, false); } }); begin(head, ready, true); return; }
+      }
       W.queue.shift(); placeQueue(); if (head.waitTold) { head.waitTold = false; onEvent('waiting', head, false); }
       const short = W.queue.length >= CFG.queueCap;                                 // the queue must never run away
       const partner = short ? null : nearestTo(wanderingAuras().filter(p => !p.isNew && t - (p.leftStage ?? -99) > CFG.partnerCooldown && !p.met.has(head.id)), ...MEET)[0];
@@ -718,17 +728,20 @@ function drawFooter(g) { g.fillStyle = INK(.7); g.font = '500 15px "IBM Plex Mon
 // ─────────────── persistence: a snapshot every few seconds; restore on load ───────────────
 const SNAP_V = 3;
 function snapshotData() { return { v: SNAP_V, savedAt: new Date().toISOString(), t: W.t, seen: [...W.seen].slice(-800),
-  people: auraHolders().map(p => ({ id: p.id, name: p.name, code: p.code || null, no: p.no ?? null, chart: p.chart, created: p.created, age: W.t - p.born, x: Math.round(p.x), y: Math.round(p.y), gifts: p.gifts, met: [...p.met].slice(-20), metList: p.metList || [], seed: p.seed, wide: p.wide, tall: p.tall })),
+  people: auraHolders().map(p => ({ id: p.id, name: p.name, code: p.code || null, no: p.no ?? null, chart: p.chart, created: p.created, age: W.t - p.born, x: Math.round(p.x), y: Math.round(p.y), gifts: p.gifts, met: [...p.met].slice(-20), metList: p.metList || [], seed: p.seed, wide: p.wide, tall: p.tall, pairId: p.pairId || null })),
   queue: W.queue.slice(), arriving: W.people.filter(p => p.pend).map(p => p.pend).concat(W.pending) }; }
 function saveSnapshot() { try { storage && storage.save(snapshotData()); } catch (e) { /* storage full or blocked: keep running */ } }
 function restoreSnapshot(data) {
+  // (QA 10 Dec) the world that was live is kept and put back if the snapshot fails halfway: it used to stay reset and empty, and 3 s later
+  // that empty world was saved over the good one
+  const prev = W;
   try { const d = data || (storage && storage.load()); if (!d || d.v !== SNAP_V) return false;
-    reset({ seed: Date.now() % 100000 }); d.seen.forEach(id => W.seen.add(id));
-    d.people.forEach(q => { const p = makeGrey(q.x, q.y, W.r() * TAU); Object.assign(p, { id: q.id, seed: q.seed ?? p.seed, wide: q.wide ?? p.wide, tall: q.tall ?? p.tall }); auraFrom(p, q.chart, q.name);
-      Object.assign(p, { created: q.created, born: -q.age, code: q.code || null, no: q.no ?? null, gifts: q.gifts || [], met: new Set(q.met || []), metList: q.metList || [], base: 1, s: 1, sT: 1 });
-      if (d.queue.includes(q.id)) { p.isNew = true; p.base = 1.2; p.s = p.sT = 1.5; p.state = 'go'; } W.people.push(p); });
-    W.queue = d.queue.filter(id => byId(id)); placeQueue(); (d.arriving || []).forEach(a => startArrival(a)); return true;
-  } catch (e) { console.warn('restore failed', e); return false; }
+    reset({ seed: Date.now() % 100000 }); (d.seen || []).forEach(id => W.seen.add(id));
+    (d.people || []).forEach(q => { const p = makeGrey(q.x, q.y, W.r() * TAU); Object.assign(p, { id: q.id, seed: q.seed ?? p.seed, wide: q.wide ?? p.wide, tall: q.tall ?? p.tall }); auraFrom(p, q.chart, q.name);
+      Object.assign(p, { created: q.created, born: -q.age, code: q.code || null, no: q.no ?? null, pairId: q.pairId || null, gifts: q.gifts || [], met: new Set(q.met || []), metList: q.metList || [], base: 1, s: 1, sT: 1 });
+      if ((d.queue || []).includes(q.id)) { p.isNew = true; p.base = 1.2; p.s = p.sT = 1.5; p.state = 'go'; } W.people.push(p); });
+    W.queue = (d.queue || []).filter(id => byId(id)); placeQueue(); (d.arriving || []).forEach(a => startArrival(a)); return true;
+  } catch (e) { console.warn('restore failed', e); if (prev) W = prev; return false; }
 }
 
 // ─────────────── the API the page uses ───────────────

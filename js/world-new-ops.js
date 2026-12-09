@@ -12,7 +12,7 @@ import { WORLD_MUSIC } from './world-music.js';
 import { createChannel } from './channel.js';
 import { loadSettings } from './settings.js';
 import { followNames, tellPhone } from './names.js';
-import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
+import { bindOperatorKeys, clearAndRestart, KEEP_ON_CLEAR } from './operator-keys.js';
 import { initWebMap } from './web-map.js';
 
 const QS = new URLSearchParams(location.search);
@@ -123,7 +123,7 @@ export function startWorld() {
 
   // ── operator keys, Shift+Alt+… (js/operator-keys.js · docs/OPERATOR-KEYS.md). T, L and R also reach the camera screen. ──
   const shared = act => adminCh.post({ type: 'op', act, from: 'world' });
-  const backupNow = () => fetch('/api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(backupData()) }).catch(() => {});
+  const backupNow = () => fetch('/api/backup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(backupData()), keepalive: true }).catch(() => {});   // keepalive: C reloads right after (QA 10 Dec)
   // (9 Dec 20:19) the world also leaves a backup on the computer every 5 minutes when its people changed, so a new profile or a lost
   // browser store still finds the latest crowd (the browser's own save, every 3 s, stays the first choice when it is newer)
   let lastBack = ''; setInterval(() => { try { const ps = world.snapshotData().people || [], sig = ps.length + ':' + (ps.length ? ps[ps.length - 1].id : ''); if (sig !== lastBack && world.W.t > 60){ lastBack = sig; backupNow(); } } catch (_) {} }, 5 * 60 * 1000);
@@ -143,7 +143,7 @@ export function startWorld() {
     reset: ({ remote }) => { if (!remote) shared('reset'); backupNow().finally(() => fetch('/api/set-aside', { method: 'POST' }).then(r => r.json()).then(j => toastLater('Today\'s record set aside → data/_set-aside/' + j.folder)).catch(() => {}));
       storage.clear(); world.reset({ seed: Date.now() % 100000 }); return remote ? null : 'Restarted from 0 visitors · today\'s record set aside (nothing deleted)'; },
     test: () => { testArrival(); return 'A random test visitor is arriving'; },
-    clear: () => { Promise.race([backupNow(), new Promise(r => setTimeout(r, 1500))]).then(() => clearAndRestart('world.html?fresh=1', ['uc-settings-b3', 'uc-day-count', 'uc-anon-count'])); return 'Clearing the cache and restarting…'; },
+    clear: () => { Promise.race([backupNow(), new Promise(r => setTimeout(r, 1500))]).then(() => clearAndRestart('world.html' + location.search + (location.search ? '&' : '?') + 'fresh=1', KEEP_ON_CLEAR)); return 'Clearing the cache and restarting…'; },   // (QA 10 Dec) keeps ?side= ?sound= ?theme=: the reload used to lose the TV's sound output
   }, { title: 'World' });
   const toastLater = t => import('./operator-keys.js').then(m => m.toast(t));
 
@@ -194,7 +194,8 @@ export function startWorld() {
      still opens on the latest crowd. Only Shift+Option+R (or ?fresh=1) starts from nobody. */
   if (QS.get('fresh') !== '1' && !(+QS.get('demo') > 0) && QS.get('script') !== '1') (async () => { try {
     const local = storage.load(), r = await fetch('/api/backup', { cache: 'no-store' }); if (!r.ok) return; const server = (await r.json()).snapshot;
-    if (server && (!local || String(server.savedAt) > String(local.savedAt)) && world.W.t < 30) world.restoreSnapshot(server); } catch (_) {} })();
+    const arrived = world.W.pending.length || world.W.people.some(p => p.pend || (p.isNew && p.born > 0));   // (QA 10 Dec) a visitor who came in these first seconds is not thrown away
+    if (server && (!local || String(server.savedAt) > String(local.savedAt)) && world.W.t < 30 && !arrived) world.restoreSnapshot(server); } catch (_) {} })();
   if (QS.has('debug')) world.dbg.on = true;
   const fpsCap = QS.get('fps') === '0' ? 0 : 1000 / 61;
   let prev = performance.now(), acc = 0, last = 0, fpsT = performance.now(), frames = 0;
@@ -216,6 +217,7 @@ export function startWorld() {
     } catch (err) {   // watchdog: log; restore the last snapshot; if it keeps failing, free the stage only
       console.error('[world] frame error', err); const W = world.W; W.errors.push(performance.now()); W.errors = W.errors.filter(x => performance.now() - x < 10000);
       if (W.errors.length >= 3) world.recover(); else { const errs = W.errors; if (world.restoreSnapshot()) world.W.errors = errs; }
+      try { if (g0.reset) g0.reset(); else { g0.globalCompositeOperation = 'source-over'; g0.filter = 'none'; g0.globalAlpha = 1; g0.shadowBlur = 0; } } catch (_) {}   // (QA 10 Dec) a throw mid-figure left multiply/filter on: every later frame drew nothing visible
       acc = 0;
     }
     frames++; if (now - fpsT > 1000) { world.dbg.fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; opStatus();

@@ -15,7 +15,7 @@ import { qiConfig } from './qi-config.js';
 import { readQR, findQRZones } from './pass-reader.js';
 import { createChannel, enterMessage } from './channel.js';
 import { loadSettings } from './settings.js';
-import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
+import { bindOperatorKeys, clearAndRestart, KEEP_ON_CLEAR } from './operator-keys.js';
 import { STEM, STEM_ORDER, ELEMENT_ORDER, relation } from './elements.js';
 import { newMotion, trackMotion, personaOf, motionSummary, autoName, nextDayNumber, readingReason } from './traits.js';
 import { newNameCode, followNames, phoneAddress, tellPhone, recordVisit, cleanName } from './names.js';
@@ -306,7 +306,7 @@ const runOp = bindOperatorKeys({
     return remote ? null : 'Restarted from 0 visitors (camera and world) · today\'s record and face memory set aside, nothing deleted'; },
   test: () => { if ((flow.state === 'name' || flow.state === 'birth') && testBirth()) return 'Test: a random birthday for the person being asked';
     const chart = randomChart(); channel.post(enterMessage({ id: 't' + Date.now().toString(36), name: null, chart, stem: chart.pillars.day[0] })); return 'Test: a random visitor sent to the world'; },
-  clear: () => { clearAndRestart('aura.html' + location.search, ['uc-settings-b3', 'uc-day-count', 'uc-anon-count']); return 'Clearing the cache and restarting…'; },
+  clear: () => { clearAndRestart('aura.html' + location.search, KEEP_ON_CLEAR); return 'Clearing the cache and restarting…'; },
 }, { title: 'Camera' });
 addEventListener('pointerdown', startSound);
 addEventListener('keydown', e => {
@@ -390,6 +390,14 @@ function seatPass(Q, sx, ts, text){ const P = Q.P, taken0 = new Set(flow.session
    is for) a QR visitor's face is remembered until tonight (js/face-id.js: numbers only, this page's memory, never a file, never sent).
    Seen again in front of the screen, they are seated as if they had shown their QR; a friend beside them joins as usual. ?facemem=0 = off */
 const faceId = q.get('facemem') === '0' ? null : createFaceId(vision), lastSeated = new Map(), fidHits = new Map(); let fidAt = 0; window.__faceId = faceId;   // tests only
+/* (QA 10 Dec) a visitor who deleted their page gets a fresh key on their phone, but this memory still held the old one: coming back
+   without showing the QR, they were seated under a record the service refuses (410) and their photos went nowhere. The computer keeps
+   the hashes of every key that is gone (/api/deleted); any remembered face under such a key is forgotten, so they are asked for their QR. */
+async function forgetDeleted(){ if (!faceId || !crypto.subtle) return; try {
+  const r = await fetch('/api/deleted', { cache: 'no-store' }); if (!r.ok) return; const gone = new Set((await r.json()).recs || []); if (!gone.size) return;
+  for (const key of faceId.keys()){ const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))), b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
+    if (gone.has(h)){ faceId.forget(key); console.info('[face-id] forgot a deleted record'); } } } catch (_) {} }
+setTimeout(forgetDeleted, 15000); setInterval(forgetDeleted, 10 * 60 * 1000);
 function faceOfPerson(p){ if (!faceId || !p || !p.geo || !p.geo.face) return null; const F = p.geo.face;
   let best = null, bd = 1e9; for (const f of faceId.facesNow()){ const d = Math.hypot(f.nose[0] - F.x, f.nose[1] - F.y); if (d < bd){ bd = d; best = f; } }
   return best && bd < Math.max(F.r * 1.8, 40) ? best : null; }

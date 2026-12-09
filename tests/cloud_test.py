@@ -125,6 +125,13 @@ print("cloud record (serve.py)")
 data = tempfile.mkdtemp()
 S = Server(data)
 LAN = lan_ip()
+if LAN:   # (QA 10 Dec) on a VPN / isolated subnet this machine cannot connect to its own LAN address: those cases are then skipped, not failed
+    try:
+        with socket.create_connection((LAN, S.port), timeout=3):
+            pass
+    except OSError:
+        print(f"  (this machine cannot reach its own address {LAN} — a VPN or an isolated network; the phone-from-the-LAN cases are skipped)")
+        LAN = None
 logs = []
 
 
@@ -398,7 +405,7 @@ def queue_survives_restart():
         st = A.json("GET", "/api/cloud/status")[1]
         assert st["mode"] == "cloud" and st["queue"] == 2, st      # the second record replaced the first
         assert st["lastError"] and "offline" in st["lastError"], st
-        assert A.call("GET", f"/cloud/r/{KEY}")[0] == 404           # no stand-in while a service is set
+        assert A.call("GET", f"/cloud/r/{KEY}")[0] == 404           # no stand-in while a service is set; the service is out of reach → "not here yet"
     finally:
         logs.append(A.stop())
     # the service comes back: a fake one that remembers what it was given
@@ -582,7 +589,7 @@ def health_and_recovery():
         assert h["ok"] and h["probe"]["ok"] and h["probe"]["status"] == 404, h
         out = subprocess.run([sys.executable, os.path.join(HERE, "..", "scripts", "qi-status.py"), str(C.port)], capture_output=True, text=True, timeout=30)
         assert out.returncode == 0 and "all well" in out.stdout, out.stdout
-        ip = lan_ip()
+        ip = LAN      # None when this machine cannot reach its own address
         if ip:
             assert C.call("GET", "/api/health", host=ip)[0] == 403, "a phone cannot read the health"
     finally:

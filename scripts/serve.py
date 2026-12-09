@@ -259,6 +259,12 @@ class Cloud:
         self.last_sent = None
         self.sent = 0
         self.dropped = 0
+        self.gone = set()                      # 12 hex of keys the service reported deleted / answered 410 (QA 10 Dec)
+        try:
+            with open(os.path.join(self.qdir, "deleted-recs"), encoding="ascii") as f:
+                self.gone = {r.strip() for r in f if REC_RE.fullmatch(r.strip())}
+        except OSError:
+            pass
         self.on = self._load_switch()
         self.hits = {}
         self.url_error = None
@@ -487,6 +493,8 @@ class Cloud:
             self._reached(err.code < 500, f"it answered {err.code}")
             if err.code in DROP_CODES:
                 # refused for good (bad record, too large, deleted by the visitor, kept and not to be rewritten, closed): do not loop
+                if err.code == 410:
+                    self._gone(key_hash(key)[:12])    # (QA 10 Dec) the camera's face memory still seats this visitor under the deleted key
                 self.dropped += 1
                 self.dropped_codes[str(err.code)] = self.dropped_codes.get(str(err.code), 0) + 1
                 print(f"The record service refused a {kind} ({err.code}). It will not be retried.", flush=True)
@@ -513,8 +521,21 @@ class Cloud:
             for old in glob.glob(os.path.join(self.qdir, f"*-{rec}-*.job")):
                 self._remove(old)
         self.local_deleted += 1
+        self._gone(rec)
         if self.on_deleted:
             self.on_deleted(rec)
+
+    def _gone(self, rec):
+        """remember a key the service will never take again (deleted by the visitor, 410), so the camera can forget that face"""
+        if rec in self.gone:
+            return
+        self.gone.add(rec)
+        try:
+            os.makedirs(self.qdir, exist_ok=True)
+            with open(os.path.join(self.qdir, "deleted-recs"), "a", encoding="ascii") as f:
+                f.write(rec + "\n")
+        except OSError:
+            pass
 
     def _since_path(self):
         return os.path.join(self.qdir, "deleted-since")
@@ -846,8 +867,8 @@ class Archive:
             job = self.q.get()
             try:
                 self._do(job)
-            except OSError as err:
-                print("Could not write the record:", err, flush=True)
+            except Exception as err:     # (QA 10 Dec) any error, not only OSError: the writer thread used to die and the day's record stopped silently
+                print("Could not write the record:", repr(err), flush=True)
             finally:
                 self.q.task_done()
 
@@ -1260,6 +1281,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(200, cloud.status())
         if url.path == "/api/health":
             return self.reply(200, health("probe" in query))
+        if url.path == "/api/deleted":        # the records that are gone for good (12 hex of their key's hash): the camera forgets those faces
+            return self.reply(200, {"recs": sorted(cloud.gone)})
         if url.path == "/api/lan":
             open_to_phones = self.server.server_address[0] != "127.0.0.1"
             return self.reply(200, {"ip": lan_ip() if open_to_phones else None, "port": self.server.server_address[1]})
@@ -1406,13 +1429,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.cloud_reply(404, {"error": "not found"})
             return None
         if cloud.url:
-            self.cloud_reply(404, {"error": "the record is kept in the cloud"})
-            return None
-        if not self.is_local() and cloud.limited(self.client_address[0]):
-            self.cloud_reply(429, {"error": "too many requests"})
+            # (QA 10 Dec) a phone that opened the page from this computer (the LAN address) used to be told 404 for good — "Not here
+            # yet" forever; its GET / DELETE is passed on to the service instead (no token: these are the phone's own calls)
+            self.cloud_forward()
             return None
         if not KEY_RE.fullmatch(m.group(1)):
             self.cloud_reply(400, {"error": "bad key"})
+            return None
+        # (QA 10 Dec, as the worker since 8 Dec) the limit never stands in front of a record that exists: behind a venue router every
+        # phone shares one address, and the waiting phones' misses used to lock out the ones whose photo was there
+        if not self.is_local() and not os.path.isdir(cloud._folder(m.group(1))) and cloud.limited(self.client_address[0]):
+            self.cloud_reply(429, {"error": "too many requests"})
             return None
         if QI_UNTIL < hk_today() and not deleting:          # deleting is always allowed (it removes whatever is left)
             self.cloud_reply(410, {"error": "the record has been closed after the show"})
@@ -1429,6 +1456,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not self.is_local():
             cloud.miss(self.client_address[0])
         return self.cloud_reply(404, body)
+
+    def cloud_forward(self):
+        """pass a phone's own GET / DELETE of /cloud/r/<key>[/photo][?v=] on to the record service, as it is"""
+        if self.command not in ("GET", "DELETE"):
+            return self.cloud_reply(405, {"error": "not available"})
+        u = urllib.parse.urlparse(self.path)
+        req = urllib.request.Request(f"{cloud.url}{u.path[len('/cloud'):]}" + (f"?{u.query}" if u.query else ""), method=self.command,
+                                     headers={"User-Agent": "qi-record-pc/1"})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as res:
+                return self.cloud_reply(res.status, body=res.read(), ctype=res.headers.get("Content-Type") or "application/json")
+        except urllib.error.HTTPError as err:
+            return self.cloud_reply(err.code, body=err.read() or b"{}", ctype=err.headers.get("Content-Type") or "application/json")
+        except (urllib.error.URLError, OSError, http.client.HTTPException):
+            # the service is out of reach (the venue is offline): the phone sees "not here yet", which is true — the record waits in the queue
+            return self.cloud_reply(404, {"error": "not here yet; the record service could not be reached"})
 
     def cloud_get(self, path):
         t = self.cloud_target(path)
@@ -1506,6 +1549,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except ValueError:
             length = -1
         if length <= 0 or length > limit:
+            # (QA 10 Dec) drain a bounded part of the body before answering: a phone or screen still sending an oversize body
+            # otherwise hits a closed socket (broken pipe) and never sees the 413
+            left = min(max(length, 0), 4 * MAX_PHOTO)
+            try:
+                while left > 0:
+                    chunk = self.rfile.read(min(left, 65536))
+                    if not chunk:
+                        break
+                    left -= len(chunk)
+            except OSError:
+                pass
             self.cloud_reply(413, {"error": "too large"})
             return None
         return self.rfile.read(length)

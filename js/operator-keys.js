@@ -49,7 +49,10 @@ export const exitFullscreen = () => { if (document.fullscreenElement) document.e
  * Clear what this browser keeps for the piece, except the operator's settings (and anything listed in keep), then reload `to`.
  * The server's record and backups live on disk (data/), not here, so they are untouched.
  */
-export async function clearAndRestart(to, keep = ['uc-settings']) {
+/** what Shift+Alt+C must keep: the operator's settings, the day's visitor numbers, the year-long face memory (QA 10 Dec: it was wiped,
+ * from either screen, since both share the browser's store) and the camera's mount settings (half-turn, rotation) */
+export const KEEP_ON_CLEAR = ['uc-settings-b3', 'uc-day-count', 'uc-anon-count', 'qi-face-mem', 'qi-face-mem-aside', 'qi-face-mean', 'qi-cam-flip', 'qi-cam-rotate'];
+export async function clearAndRestart(to, keep = KEEP_ON_CLEAR) {
   try { const saved = keep.map(k => [k, localStorage.getItem(k)]); localStorage.clear(); saved.forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); }); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}
   try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) {}

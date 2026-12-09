@@ -23,7 +23,7 @@ export function createFaceId(vision, { model = './vendor/models/face_id_mbf.onnx
   try { for (const [k, v] of JSON.parse(localStorage.getItem(STORE) || '[]')) if (Date.now() - v.at < YEAR) mem.set(k, { entry: v.entry, embs: v.embs.map(unpack), at: v.at }); } catch (_) {}
   let saveT = null; const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify([...mem].map(([k, v]) => [k, { entry: v.entry, at: v.at, embs: v.embs.map(pack) }]))); } catch (e){ console.warn('[face-id] not saved', e); } }, 1500); };
   const cv = document.createElement('canvas'); cv.width = cv.height = 112; const g = cv.getContext('2d', { willReadFrequently: true });
-  const abs = u => new URL(u, location.href).href;
+  const abs = u => new URL(u, new URL('../', import.meta.url)).href;   // (QA 10 Dec) from this module's folder, not the page's
   const ask = (x) => new Promise(ok => { const id = ++seq; waiting.set(id, ok); worker.postMessage({ id, x, model: abs(model), ortDir: abs(ortDir) }, x ? [x.buffer] : []); setTimeout(() => { if (waiting.has(id)){ waiting.delete(id); ok({ error: 'timeout' }); } }, 8000); });
   const load = () => loading || (loading = (async () => {   // the model runs in a worker: the page never waits for it
     worker = new Worker(new URL('./face-id-worker.js', import.meta.url), { type: 'module' });
@@ -66,5 +66,5 @@ export function createFaceId(vision, { model = './vendor/models/face_id_mbf.onnx
   function match(emb){ fresh(); if (!emb) return null; let best = null;
     for (const [key, m0] of mem) for (const e of m0.embs){ const s = cos(e, emb); if (!best || s > best.sim) best = { key, entry: m0.entry, sim: s }; }
     return best && best.sim >= FACE_MATCH ? best : null; }
-  return { load, facesNow, embedFor, remember, match, forget: key => { mem.delete(key); save(); }, clear: () => { mem.clear(); save(); }, get size(){ fresh(); return mem.size; }, get ready(){ return live; } };
+  return { load, facesNow, embedFor, remember, match, keys: () => { fresh(); return [...mem.keys()]; }, forget: key => { mem.delete(key); save(); }, clear: () => { mem.clear(); save(); }, get size(){ fresh(); return mem.size; }, get ready(){ return live; } };
 }

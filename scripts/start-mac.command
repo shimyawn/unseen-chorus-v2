@@ -60,7 +60,7 @@ echo "  → sound: World ${WS:-Mac output} · Aurascope ${AS:-Mac output}"
 # (Hayeon, 9 Dec 08:27: "QR로 체험한 사람한테 찍은 사진이 안 와") without this file nothing reaches the phones: the photos stay on this Mac.
 # A copy left on the Desktop or in Downloads (AirDrop) is moved into place, readable by this user only. Its contents are never printed.
 if [ ! -f "$HOME/.qi-cloud.env" ]; then for f in "$HOME/Desktop/qi-cloud.env" "$HOME/Desktop/.qi-cloud.env" "$HOME/Downloads/qi-cloud.env" "$HOME/Downloads/.qi-cloud.env"; do
-  [ -f "$f" ] && grep -q "QI_CLOUD_TOKEN=" "$f" && { cp "$f" "$HOME/.qi-cloud.env" && chmod 600 "$HOME/.qi-cloud.env" && echo "  → record service: key file moved into place from ${f/#$HOME/~}"; break; }; done; fi
+  [ -f "$f" ] && grep -q "QI_CLOUD_TOKEN=" "$f" && { cp "$f" "$HOME/.qi-cloud.env" && chmod 600 "$HOME/.qi-cloud.env" && rm -f "$f" && echo "  → record service: key file moved into place from ${f/#$HOME/~}"; break; }; done; fi
 [ -f "$HOME/.qi-cloud.env" ] && . "$HOME/.qi-cloud.env" && export QI_CLOUD_URL QI_CLOUD_TOKEN
 PROFILE="$HOME/.unseen-chorus-profile"      # keeps residents (IndexedDB) and settings between days
 URL="http://127.0.0.1:$PORT"
@@ -103,7 +103,7 @@ case "$CM" in
   *) echo "  → photos & records: NOT reaching phones ($CM) — put qi-cloud.env (from the Mac mini / AirDrop) on the Desktop and press START again";;
 esac
 
-caffeinate -dimsu &                          # no display sleep during the show
+nohup caffeinate -dimsu >/dev/null 2>&1 & disown 2>/dev/null || true   # no display sleep during the show (QA 10 Dec: this window closes itself 4 s later and took caffeinate with it)
 
 # (7 Dec 20:28, Mac mini: no camera picture, and only Terminal in Privacy › Camera) Chrome started from this script counts as Terminal for
 # macOS, so Chrome itself never asked for the camera. `open -na` starts it as its own app: macOS asks once "Google Chrome would like to access

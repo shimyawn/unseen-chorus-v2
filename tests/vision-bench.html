@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- 氣色 — camera-detection bench (QA 10 Dec). Runs js/vision.js exactly as aura.html configures it (square tiles, IMAGE mode, face assist,
+     the portrait screen's visible strip) on still pictures instead of the webcam, so thousands of staged visitor scenes can be scored offline.
+     Driven by tests/vision-bench.py (Playwright). A canvas stands in for the <video>: vision.js only needs videoWidth/videoHeight/readyState
+     and drawImage(). Nothing here is used by the exhibition. -->
+<html lang="en"><head><meta charset="utf-8"><title>vision bench</title>
+<style>body{margin:0;background:#222;color:#ddd;font:12px monospace}canvas{max-width:100%}</style></head>
+<body><pre id="log">loading…</pre><canvas id="view" width="480" height="270"></canvas>
+<script type="module">
+import { Vision, frameMatrix } from '../js/vision.js';
+import { readQR, findQRZones, readerKind } from '../js/pass-reader.js';
+import { readQRText } from '../js/pass.js';
+const q = new URLSearchParams(location.search);
+const SCREEN = { w: +(q.get('sw') || 1080), h: +(q.get('sh') || 1920) };   // the exhibition's portrait screen
+const ROT = +(q.get('rotate') || 0), MIRROR = q.get('mirror') !== '0';
+const log = m => { document.getElementById('log').textContent = m; };
+// the stand-in webcam
+const cam = document.createElement('canvas'); const cg = cam.getContext('2d');
+cam.videoWidth = 0; cam.videoHeight = 0; cam.readyState = 4;
+const img = new Image(); img.crossOrigin = 'anonymous';
+const vision = new Vision({ model: 'mediapipe', rotate: ROT, mirror: MIRROR, simLight: true,
+  config: { detectCrop: true, poseMode: 'IMAGE', tiles: true }, poseSize: q.get('pose') === 'full' ? 'full' : 'lite' });
+await vision.init(cam);
+let view = null;
+function fitView(){ if (!vision.fw) return; const W = SCREEN.w, H = SCREEN.h, S = Math.max(W / vision.fw, H / vision.fh); view = { S, ox: (W - vision.fw * S) / 2, oy: (H - vision.fh * S) / 2 };
+  vision.setVisible({ x: -view.ox / S, y: -view.oy / S, w: W / S, h: H / S }); }
+function resetTracking(){ vision.people = []; vision.nextId = 1; vision._fSeen = []; vision._fTrack = []; vision._faces = []; vision._fN = 0; vision.gains = [1, 1, 1]; vision._colourAt = -1e9; vision._lastDetect = -1e9; vision._lastTs = 0; vision.facelessUntil = 0; }
+async function loadImage(url){ await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('img ' + url)); img.src = url; });
+  if (cam.width !== img.naturalWidth || cam.height !== img.naturalHeight){ cam.width = img.naturalWidth; cam.height = img.naturalHeight; }
+  cam.videoWidth = cam.width; cam.videoHeight = cam.height; cg.drawImage(img, 0, 0); }
+let simNow = 1000;
+/** run one picture through the detector `steps` times (70 ms of simulated time apart) and report the people as camera-new.js sees them */
+window.__run = async (url, steps = 6, opts = {}) => {
+  await loadImage(url); if (!opts.keep) resetTracking();
+  if (opts.facelessUntil) vision.facelessUntil = 1e12;
+  vision._fitVideo(); fitView();
+  const per = []; const t0 = performance.now();
+  for (let i = 0; i < steps; i++){ simNow += 70; vision.step(simNow); per.push(vision.stats.found ?? -1); await new Promise(r => setTimeout(r, 0)); }
+  const ms = performance.now() - t0, fw = vision.fw, fh = vision.fh, V = vision.visible;
+  const people = vision.people.map(p => ({ id: p.id, present: p.present, faceSeen: !!(p.geo && p.geo.faceSeen), byPose: +(p.byPose ?? 1).toFixed(2),
+    cx: +(p.geo.cx).toFixed(1), cy: +(p.geo.cy).toFixed(1), bw: +(p.geo.bw).toFixed(1), face: { x: +p.geo.face.x.toFixed(1), y: +p.geo.face.y.toFixed(1), r: +p.geo.face.r.toFixed(1) },
+    handsUp: +(p.handsUp || 0).toFixed(2), stem: p.reading ? p.reading.stem : null, shirt: p.reading && p.reading.shirt ? p.reading.shirt : null, samples: p.samples || 0,
+    onScreen: V ? (p.geo.cx >= V.x && p.geo.cx <= V.x + V.w) : true }));
+  const faces = (vision._faces || []).length;
+  return { fw, fh, visible: V, people, foundPerStep: per, faceModelFaces: faces, ms: Math.round(ms), stats: { delegate: vision.stats.delegate, faceAssist: vision.stats.faceAssist, source: vision.stats.source, error: vision.stats.error } };
+};
+/** the QR reader on the same picture: full views (jsQR / BarcodeDetector) and the hand zones, as camera-new.js scanPass does */
+window.__qr = async (url, zones = null) => { await loadImage(url); const t0 = performance.now(); let hits = [];
+  for (let i = 0; i < 5; i++){ const h = await readQR(cam, 720, zones); if (h.length){ hits = h; break; } }   // readQR turns through its five views
+  const found = findQRZones(cam); const parsed = hits.map(h => { let P = null; try { P = readQRText(h.text); } catch (_) {} return { text: h.text.slice(0, 60), x: Math.round(h.x), y: Math.round(h.y), w: Math.round(h.w), pass: !!(P && P.P) }; });
+  return { reader: readerKind(), hits: parsed, zones: found.map(z => ({ x: Math.round(z.x), y: Math.round(z.y), s: Math.round(z.s) })), ms: Math.round(performance.now() - t0) }; };
+window.__frameMatrix = frameMatrix;
+window.__ready = true; log('ready · ' + JSON.stringify(vision.stats));
+</script></body></html>

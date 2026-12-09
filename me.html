@@ -534,8 +534,10 @@ let landing = false;
 // queue never got the photo. Now it never stops while the page is visible: every 8 s on the QR screen and 20 s elsewhere, once a
 // minute after 30 min without a touch, and errors back off to a minute at most (many phones share one venue address).
 const wakeUp = () => { const idle = Date.now() - born > 30 * 60e3; born = Date.now(); if (idle) poll(); };
-async function poll(){ clearTimeout(pollT); if (!pollable() || document.hidden) return;
-  const r = await fetchRecord(); applyRecord(r); if (r.state === 'gone' || r.state === 'nocloud') return;
+let pollGen = 0;   // (QA 10 Dec) one poll chain at a time: a second call while a fetch was in flight used to start a second chain for the rest of the day
+async function poll(){ clearTimeout(pollT); const gen = ++pollGen; if (!pollable() || document.hidden) return;
+  const r = await fetchRecord(); if (gen !== pollGen) return;   // a newer chain took over while this fetch was in flight
+  applyRecord(r); if (r.state === 'gone' || r.state === 'nocloud') return;
   const quiet = Date.now() - born > 30 * 60e3;
   pollEvery = r.state === 'ok' || r.state === 'none' ? (quiet ? 60000 : screen === 's5' ? 8000 : 20000) : Math.min(Math.max(pollEvery, 8000) * 2, 60000); pollT = setTimeout(poll, pollEvery); }
 for (const ev of ['pointerdown', 'keydown', 'focus']) addEventListener(ev, wakeUp, { passive: true });
