@@ -377,13 +377,25 @@ const faceId = q.get('facemem') === '0' ? null : createFaceId(vision), lastSeate
 function faceOfPerson(p){ if (!faceId || !p || !p.geo || !p.geo.face) return null; const F = p.geo.face;
   let best = null, bd = 1e9; for (const f of faceId.facesNow()){ const d = Math.hypot(f.nose[0] - F.x, f.nose[1] - F.y); if (d < bd){ bd = d; best = f; } }
   return best && bd < Math.max(F.r * 1.8, 40) ? best : null; }
-async function rememberFace(r){ if (!faceId || !r || !r.byPass || !r.Q) return; const f = faceOfPerson(personOf(r.id)); if (!f) return;
-  const e = await faceId.embedFor(f); if (e && r.qtext) faceId.remember(r.Q.key || r.qtext, { text: r.qtext }, e); }
-function faceRecognise(ts){ if (!faceId || !faceId.size || ts - fidAt < 1.1) return; const st = flow.state;
-  const open = st === 'idle' || st === 'loop' || (st === 'reading' && flow.passMode && flow.session.length < 2); if (!open || ts < (flow.restUntil || 0)) return; fidAt = ts;
-  const taken = new Set(flow.session.map(e => e.id)), ppl = vision.people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent && !taken.has(p.id));
-  for (const p of ppl){ const f = faceOfPerson(p); if (!f) continue;
-    faceId.embedFor(f).then(e => { const m = faceId.match(e); if (!m){ fidHits.delete(p.id); return; }
+async function rememberFace(r){ if (!faceId || !r || !r.stem || !(r.byPass || r.byStill)) return; const p = personOf(r.id), f = faceOfPerson(p); if (!f) return;
+  const e = await faceId.embedFor(f); if (!e) return;
+  if (r.byPass && r.qtext) faceId.remember(r.Q && r.Q.key || r.qtext, { text: r.qtext, stem: r.stem }, e);
+  else if (r.byStill){ const m = faceId.match(e); faceId.remember(m && !m.entry.text ? m.key : 'f:' + r.key, { stem: r.stem }, e); } }   // a face only: its spirit
+/* (Hayeon, 9 Dec 09:06: "생년월일 안 기록하고 얼굴만으로 하는 경우에도 같은 얼굴 다시 오면 같은 아우라 — 가급적 얼굴 특징으로 아우라 판별, 기억 다 하든지")
+   every face in front of the screen is looked at about once a second (one face a turn, off the page's thread): remembered → its
+   spirit as before (a QR visitor is seated again); new → its spirit from the face itself: ten fixed directions in the embedding, the
+   strongest picks the stem, so one face keeps one spirit. The waiting aura and a stand-still visit both use it. */
+const FACE_DIRS = (() => { const r = rng(20261209), D = []; for (let k = 0; k < 10; k++){ const v = new Float32Array(512); let n = 0; for (let i = 0; i < 512; i++){ const x = r() * 2 - 1; v[i] = x; n += x * x; } n = Math.sqrt(n); for (let i = 0; i < 512; i++) v[i] /= n; D.push(v); } return D; })();
+function stemFromFace(e){ let best = 0, bv = -9; FACE_DIRS.forEach((d, k) => { let s = 0; for (let i = 0; i < 512; i++) s += d[i] * e[i]; if (s > bv){ bv = s; best = k; } }); return STEM_ORDER[best]; }
+function faceRecognise(ts){ if (!faceId || ts - fidAt < .9) return; fidAt = ts; const st = flow.state;
+  const open = st === 'idle' || st === 'loop' || (st === 'reading' && flow.passMode && flow.session.length < 2);
+  const taken = new Set(flow.session.map(e => e.id)), ppl = vision.people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent && !taken.has(p.id))
+    .sort((a, b) => (a.fidAt || 0) - (b.fidAt || 0));   // the one looked at longest ago first
+  for (const p of ppl){ const f = faceOfPerson(p); if (!f) continue; p.fidAt = ts;
+    faceId.embedFor(f).then(e => { if (!e) return; p.fidEmb = e; const m = faceId.match(e);
+      p.fidStem = (m && m.entry.stem) || p.fidStem || stemFromFace(e);   // remembered, or the face's own
+      if (!m){ fidHits.delete(p.id); return; }
+      if (!m.entry.text || !open || nowSec() < (flow.restUntil || 0)) return;   // only a QR visitor is seated by their face
       if (nowSec() - (lastSeated.get(m.key) ?? -1e9) < 300) return;   // just here: not again for five minutes
       const h = (fidHits.get(p.id) || 0) + 1; fidHits.set(p.id, h); if (h < 2) return; fidHits.clear();
       let Q = null; try { Q = readQRText(m.entry.text); } catch (_) {} if (!Q || !Q.P) return;
@@ -408,7 +420,7 @@ function faceStem(p){ const r = p.reading; if (!r) return null; if (!p.faceF || 
   const cloth = ELEMENT_ORDER.map(el => { const q = (r.ratio || []).find(x => x[0] === el); return q ? q[1] : 0; });
   const mix = ELEMENT_ORDER.map((_, i) => .5 * cloth[i] + .5 * sc[i] / st); let top = 0; for (let i = 1; i < 5; i++) if (mix[i] > mix[top]) top = i;
   const yin = ELEMENT_ORDER[top] === r.element ? r.yin : zc < 0; return STEM_ORDER[top * 2 + (yin ? 1 : 0)]; }
-function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id), stem = override || faceStem(p) || null; if (!c || !stem) return false;
+function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id), stem = override || p.fidStem || faceStem(p) || null; if (!c || !stem) return false;
   const e = flow.pass(ts, c, null, '', stem, true); if (!e) return false; const rr = rec(e.id); rr.chart = null; rr.stem = stem; rr.born = false; rr.code = rr.code || newNameCode();
   rr.byStill = true; rr.byClothes = true; rr.key = newKey(); rr.vid = String(Date.now()); rr.showQR = true; rr.pass = null; rr.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); return true; }
 const isOpen = () => { const st = flow.state; return st === 'idle' || st === 'loop' || st === 'choose' || (st === 'reading' && flow.passMode && flow.session.length < 2); };
@@ -821,8 +833,7 @@ function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)
   // (21:44, Hayeon: the first line was cut at the right edge) one seat a line
   /* (Hayeon, 8 Dec 17:47) only what the flow needs: hold it close · or no QR. A QR alone now starts the visit, so no "lower your phone" */
   const sy = y + 150 * u; mono(g, 'hold it about 30 cm from the camera', x + 4 * u, sy, 20 * u, .7 * a);
-  mono(g, 'on your own, or two together — one QR after the other', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);
-  if (faceId) mono(g, 'with your QR we keep your face, as numbers, for a year — for this exhibition and research', x + 4 * u, sy + 60 * u, 15 * u, .55 * a);   /* (Hayeon, 9 Dec 09:00) told before anyone shows a QR */   /* (Hayeon, 8 Dec 17:54) said here, before anyone starts — not after a QR */   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
+  mono(g, 'on your own, or two together — one QR after the other', x + 4 * u, sy + 32 * u, 20 * u, .7 * a);   /* what is kept and for how long: the exhibition text and the phone page only — the screens stay clean (Hayeon, 9 Dec 09:06) */   /* (Hayeon, 8 Dec 17:54) said here, before anyone starts — not after a QR */   // 6 Dec: read best within 30–40 cm (tests/qr-e2e.py)
   void nobodyAt; if (noCamera) mono(g, 'no webcam — check its USB cable (it connects by itself)', x + 4 * u, sy + 108 * u, 20 * u, .8);   /* for whoever runs the room */
   else if (CONFIG.still){ mono(g, 'No QR? Stand still and face the screen.', x + 4 * u, sy + 108 * u, 24 * u, .9 * a);
     mono(g, 'get yours: scan the poster by the door', x + 4 * u, sy + 142 * u, 18 * u, .8 * a); }
@@ -987,7 +998,7 @@ const inFace = (x, y, faces) => faces.some(f => { const dx = (x - f.x) / (f.rx *
 // (7 Dec 21:44, Hayeon: "생년월일 없이 앞에 서면 — 아우라 측정보다는 얼굴에 따라 감지된 랜덤 아우라가 얼굴 주위 효과로 · 친구가 옆에 서도 · 5명 정도까지")
 // everyone in the picture wears an aura chosen from their face (and clothes) — faceStem — settled after a moment so it does not flicker,
 // drawn as the idle screen's orbs around the head (a halo behind and a few small orbs drifting), never over a face
-function idleStemOf(p){ const v = vision.people.find(q => q.id === p.id) || p; if (v.idleStem) return v.idleStem;
+function idleStemOf(p){ const v = vision.people.find(q => q.id === p.id) || p; if (v.fidStem) return v.fidStem; if (v.idleStem) return v.idleStem;
   const st = faceStem(v); if (st && v.faceN >= 30) v.idleStem = st; return st || STEM_ORDER[((p.id || 0) * 7) % 10]; }
 const haloCv = document.createElement('canvas'), haloG = haloCv.getContext('2d');
 // (8 Dec 00:33, Hayeon: "생년월일 없이 감지된 사람도 가능하면 전신 다 빛공이 꾸며주게 · 멀리 서서 전신 보일 때도") light orbs along the whole body:
