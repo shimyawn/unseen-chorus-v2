@@ -59,8 +59,8 @@ const REL = {
   signature: 'You two are a rare pair. The world has a dance just for you.' };
 const SHARED = {
   // (Hayeon, 9 Dec 09:46: "카메라 보이스 더 친절한 멘트 — Hi. I'm AURASCOPE 이런 식으로")
-  hello: 'Hi, there you are. I’m the Aurascope — I read the colour of your qi. Stay with me a moment.',
-  hello2: 'Hi, both of you! I’m the Aurascope — I read the colour of your qi. Stay with me a moment.',
+  hello: 'Hi, I’m the Aurascope — I read the colour of your qi. Stay a moment to see your aura.',   // 9 Dec 09:59: no 'there you are'
+  hello2: 'Hi, both of you! I’m the Aurascope — I read the colour of your qi. Stay a moment to see your auras.',
   own: 'And this — this is your own aura. Isn’t it lovely?',
   own2: 'These are your own auras — and the light between you.',
   left: 'You, on the left —',

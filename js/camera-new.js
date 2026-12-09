@@ -1215,7 +1215,7 @@ function drawReading(t, e){
   if (!(flow.passMode && ss.length && ss.every(r => r.byStill))) mono(g, 'READING YOUR AURA' + (ss.length > 1 ? 'S' : '') + ' ' + dots, x + 4 * u, Y(1170), 24 * u, .8 * ease(e / .3));   /* no birthday: no 'reading' */
   let y = Y(1250);
   if (flow.passMode){ const still = ss.length && ss.every(r => r.byStill), nm = ss.map(r => displayName(r)).join(' & ');
-    voice(g, ss.length > 1 ? `Got you both${still ? '' : ', ' + nm}.` : still ? 'There you are.' : `Hello, ${r0 ? displayName(r0) : ''}.`, x, y + 20 * u, 64 * u, ease(e / .4)); y += 70 * u;
+    voice(g, ss.length > 1 ? `Got you both${still ? '' : ', ' + nm}.` : still ? 'Stay a moment.' : `Hello, ${r0 ? displayName(r0) : ''}.`, x, y + 20 * u, 64 * u, ease(e / .4)); y += 70 * u;
     if (ss.length < 2){ const win = flow.session[0] && flow.session[0].still ? flow.C.look : flow.C.passRead, left = clamp(1 - e / win), k = ease((e - .6) / .5) * (left > 0 ? 1 : 0);   // FLOW §1: the second seat, with a ring that shrinks
       /* (Hayeon, 8 Dec 17:54: "내 거 찍었는데 2명도 할 수 있다고 하니까 엥 뭔가 잘못됐나") after a QR: just hello and the reading. A friend's QR
          is still taken in these seconds, silently; that two can come is said on the waiting screen */ void win; void left; void k; }
