@@ -771,7 +771,7 @@ function drawGhosts(g, ce, cyc, two, a){
 function drawWords(t, people){
   const st = flow.state, e = flow.t, fadeIn = d => ease(e / d), x = X(), pairN = flow.session.length > 1;
   if (st !== 'idle' && nowSec() - passFx.nextSaidAt < 5) mono(g, 'QR RECEIVED · YOU’RE NEXT — PLEASE WAIT A MOMENT', W / 2, 150 * u, 22 * u, .9 * clamp((5 - (nowSec() - passFx.nextSaidAt)) / .6), 'center');
-  if (st !== 'idle'){ mono(g, 'THE COLOUR OF QI', 60 * u, 84 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 60 * u, 84 * u, 20 * u, .6, 'right'); } /* (Hayeon, 8 Dec 17:47: no words the flow doesn't need) no step counter */
+  if (st !== 'idle'){ mono(g, 'THE COLOUR OF QI', 90 * u, 110 * u, 24 * u, .8); mono(g, 'everybody has their own aura', W - 110 * u, 110 * u, 20 * u, .6, 'right'); }   // (9 Dec 22:06: cut at the top right — TVs crop their edges) further in /* (Hayeon, 8 Dec 17:47: no words the flow doesn't need) no step counter */
   if (st === 'idle'){   // two invitations take turns (Hayeon, 9 Nov)
     const cyc = 6, k = Math.floor(e / cyc) % 2, ce = e % cyc, a = fadeIn(1) * ease(ce / .9) * (1 - ease((ce - cyc + .9) / .9));
     const [l1, sub] = k === 0 ? ['Come closer.', 'stand in front of the screen'] : ['Come with a friend.', 'stand close together — your auras meet'];

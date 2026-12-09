@@ -702,10 +702,10 @@ function drawScene(g, t, RS = 1) {
    camera's left) puts the Aurascope to the world's right. ?guide=0 hides it. */
 const GUIDE = (() => { if (typeof location === 'undefined') return null; const q = new URLSearchParams(location.search); if (q.get('guide') === '0') return null; return q.get('side') === 'right' ? 'left' : 'right'; })();
 function drawGuide(g, t) { if (!GUIDE) return; const right = GUIDE === 'right', br = .62 + .25 * Math.sin(t * 1.3), nudge = Math.sin(t * 2.2) * 6 * (right ? 1 : -1);
-  const txt = 'FIND YOUR AURA', fs = 24, x = right ? UW - 118 : 118, y = 74;
+  const txt = 'FIND YOUR AURA', fs = 24, x = right ? UW - 190 : 190, y = 120;   // (9 Dec 22:06) well inside the edge: TVs crop it
   g.save(); g.globalAlpha = br; g.fillStyle = INK(1); g.font = `600 ${fs}px "IBM Plex Mono", monospace`; g.letterSpacing = '4px'; g.textAlign = right ? 'right' : 'left';   /* (Hayeon, 9 Dec 15:09: "FIND YOUR AURA → 이렇게만") */
   g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = 16; g.fillText(txt, x, y); g.shadowBlur = 6; g.fillText(txt, x, y); g.shadowBlur = 0; g.fillText(txt, x, y);
-  const ax = right ? UW - 98 + nudge : 98 + nudge, d = right ? 1 : -1; g.strokeStyle = INK(1); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
+  const ax = right ? UW - 170 + nudge : 170 + nudge, d = right ? 1 : -1; g.strokeStyle = INK(1); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
   g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = 10; g.beginPath(); g.moveTo(ax, y - 9); g.quadraticCurveTo(ax + 22 * d, y - 13, ax + 46 * d, y - 9);
   g.moveTo(ax + 36 * d, y - 19); g.lineTo(ax + 47 * d, y - 9); g.lineTo(ax + 35 * d, y + 1); g.stroke(); g.restore(); }
 function drawFooter(g) { g.fillStyle = INK(.7); g.font = '500 15px "IBM Plex Mono", "Qi Title"'; g.fillText('氣色 THE COLOUR OF QI · everybody has their own aura', 40, UH - 36); g.textAlign = 'right'; g.fillText('SHIM YEON 심연', UW - 40, UH - 36); g.textAlign = 'left'; }
