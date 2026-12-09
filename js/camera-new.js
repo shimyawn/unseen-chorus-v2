@@ -1290,10 +1290,10 @@ function drawPhoto(t, e){
   // QA 2 Dec: the polaroid sits low and smaller, off the body; "Got you." beside it, not under it; the QR stays large enough to scan
   const pw = (ss.length > 1 ? 300 : 330) * u, cx = x + pw * .55, cy = H - 330 * u + (1 - drop) * 300 * u;
   polaroid(cx, cy, pw, drop, -.05 + (1 - drop) * .12, ss.map(r => displayName(r)).join(' & '), dev);
-  voice(g, 'Got you.', x + pw * 1.2, Y(1560), 70 * u, ease((e - .5) / .5));
+  voice(g, 'Got you.', x, Y(1330), 70 * u, ease((e - .5) / .5));   /* (Hayeon, 9 Dec 15:08: it sat under the photo QR) above the polaroid, clear of the QR */
   const qs = (ss.length > 1 ? 240 : 300) * u, qa = ease((e - .9) / .6);
   ss.forEach((r, i) => drawQRAt(r, W - 70 * u - qs, H - 110 * u - qs - i * (qs + 110 * u), qs, qa, 'YOUR QR'));
-  if (anyQR()) mono(g, 'scan within 30 min to keep your photo — or it is deleted', W - 90 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 19 * u, .7 * qa, 'right');
+  if (anyQR()) mono(g, 'scan to keep your photo', W - 70 * u, Y(1920 - 110 - (ss.length > 1 ? 2 : 1) * (qs / u + 110) - 10), 24 * u, .85 * qa, 'right');   /* (9 Dec 14:56) short */
   else mono(g, ss.length > 1 ? 'your photo goes to your pages' : 'your photo goes to your page', x + pw * 1.2 + 4 * u, Y(1610), 20 * u, .8 * qa);   // QA: not over a chest
 }
 // after the reveal (Hayeon, 20 Nov): the reading itself, large and clear over the camera — the season, the aura, who keeps you
