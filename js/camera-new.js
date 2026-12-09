@@ -790,7 +790,7 @@ function handPoints(p){ const out = []; if (!p.kp || !p.geo) return out; const r
 function handCrops(){ const out = []; for (const p of vision.people){ if (!p.present || p.ghost) continue; for (const h of handPoints(p)) out.push({ x: h.x, y: h.y, s: h.r * 2.4 });
     if (p.geo && p.geo.face) out.push({ x: p.geo.face.x, y: p.geo.face.y, s: p.geo.face.r * 2.2 }); }
   return out.sort((a, b) => b.s - a.s).slice(0, 4); }
-window.__handCrops = handCrops;   // tests
+window.__handCrops = handCrops; window.__anyQR = () => anyQR();   // tests
 function linkToSeat(Q, sx){ const hd = holderAt(sx), e0 = hd && flow.session.find(e => e.id === hd.id); if (!e0 || !Q || !Q.key) return false; const r0 = rec(e0.id);
   if (!r0.byStill || (r0.links || []).some(l => l.key === Q.key)) return false; (r0.links ||= []).push({ key: Q.key, pass: Q.pass }); claimSaid = nowSec(); claimMsg = 'Your photo will go to your page too ✓'; return true; }
 window.__link = (text, sx = W / 2) => linkToSeat(readQRText(text), sx);   // tests
@@ -1821,7 +1821,8 @@ function step(now, t, dt){
     } }
   const fc = phantom && !phantom.stop ? [...cands, { id: phantom.id, x: phantom.x }] : cands;
   const evs = flow.update(dt, ts, fc), done = evs.length; for (let i = 0; i < done; i++) onEvent(evs[i], ts);
-  if (cardHold){ const st = flow.state, e = ts - cardHold.at, here = seenNow().length > 0; if (here) cardHold.seen = ts;
+  if (cardHold && (flow.state === 'card' || flow.state === 'walk')) for (const x of flow.session) x.missing = 0;   // while the QR is held up for them, only the hold below decides when they have gone (QA 10 Dec: the flow's own 2.5 s ended it)
+  if (cardHold){ const st = flow.state, e = ts - cardHold.at, here = seenNow().length > 0 || vision.people.some(p => p.present && !p.ghost && p.geo && p.geo.faceSeen); if (here) cardHold.seen = ts;   // (QA 9 Dec 23:40) the pose people too: seenNow() is not kept up after the photo
     if (st !== 'card' && st !== 'walk') cardHold = null;
     else if (e > 30 || (e > 8 && ts - (cardHold.seen ?? cardHold.at) > 1.5)){ cardHold = null; for (const x of flow.session) flow._send(x, 'done', ts); } }
   scanPass(now, ts); dwellCheck(dt, ts); blessTick();
