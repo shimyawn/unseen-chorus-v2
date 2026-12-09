@@ -30,6 +30,11 @@ export function startWorld() {
     meeting(S) { if (!this.on || !S.ev) return; try { const A = { day: S.a.day, branch: S.a.branch || '子' }, B = { day: S.b.day, branch: S.b.branch || '子' };
       if (S.ev.inner) AURA_SOUND.meeting(S.ev, A, B); else AURA_SOUND.relation(S.ev.outer, A, B); } catch (e) { console.warn(e); } },
   };
+  /* (9 Dec 08:32) the world plays by itself: Chrome is started with the autoplay flag, so the sound starts with the page;
+     if this browser still wants a gesture, the first key or click starts it (S still turns it off and on) */
+  setTimeout(() => { if (!sound.on && !/[?&]sound=0/.test(location.search)) sound.toggle(); }, 1500);
+  const firstGesture = () => { if (!sound.on && !/[?&]sound=0/.test(location.search)) sound.toggle(); removeEventListener('pointerdown', firstGesture); };
+  addEventListener('pointerdown', firstGesture);
   const setVolume = () => { try { const v = Math.max(.001, (settings.vnew && settings.vnew.soundVolume) ?? settings.worldVolume ?? .7); window.Tone.Destination.volume.value = 20 * Math.log10(v); } catch (e) {} };
   // ── storage: a snapshot in localStorage (same Chrome as aura.html; small: ≤ ~100 people × ~0.4 kB) ──
   const storage = {

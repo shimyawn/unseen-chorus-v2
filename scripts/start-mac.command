@@ -137,8 +137,8 @@ on run argv
   if my findWin("Aura") is missing value or my findWin("World") is missing value then return "NOT FOUND"
   my moveTo("Aura", item 2 of argv)
   my moveTo("World", item 1 of argv)
-  set b to my full("Aura")
-  set a to my full("World")
+  set b to my goFull("Aura")
+  set a to my goFull("World")
   return "World " & a & " · Aura " & b
 end run
 on findWin(ttl)
@@ -168,7 +168,7 @@ on moveTo(ttl, r)
     set size of w2 to {((item 3 of p) as integer) - 120, ((item 4 of p) as integer) - 120}
   end tell
 end moveTo
-on full(ttl)
+on goFull(ttl)
   repeat 2 times
     set w2 to my findWin(ttl)
     tell application "System Events"
@@ -185,7 +185,7 @@ on full(ttl)
     end repeat
   end repeat
   return "NOT full screen (click it, then ctrl-cmd-F)"
-end full
+end goFull
 OSA
   RES=$(osascript "$AS" "$W_RECT" "$A_RECT" 2>&1) || RES="$RES — could not move them: allow Terminal in Privacy › Accessibility (and Automation › System Events), then run again"
   echo "  → windows: $RES"
