@@ -327,9 +327,12 @@ export class CameraAura {
       for (let i = 0; i < d.data.length; i += 4){ const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 14; } x.putImageData(d, 0, 0); this.grainPat = g.createPattern(c, 'repeat'); }
     g.fillStyle = this.grainPat; g.fillRect(0, 0, this.W, this.H); }
 }
-export function voice(g, txt, x, y, size, a = 1, align = 'left', col = INK){ if (a <= 0 || !txt) return; g.globalAlpha = clamp(a); g.fillStyle = col; g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; g.textAlign = align; g.fillText(txt, x, y); g.globalAlpha = 1; g.textAlign = 'left'; }
+/* (Hayeon, 9 Dec 14:56, the room seen through the webcam: white walls, black stands) every word on the camera screen stands on a soft white
+   halo, so it reads over a white wall and a black stand alike: the text is drawn twice in a blurred white shadow, then plainly on top */
+export function haloText(g, txt, x, y, size){ g.save(); g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = Math.max(6, size * .45); g.fillText(txt, x, y); g.shadowBlur = Math.max(3, size * .2); g.fillText(txt, x, y); g.restore(); g.fillText(txt, x, y); }
+export function voice(g, txt, x, y, size, a = 1, align = 'left', col = INK){ if (a <= 0 || !txt) return; g.globalAlpha = clamp(a); g.fillStyle = col; g.font = `italic ${size}px "Instrument Serif", Georgia, serif`; g.textAlign = align; haloText(g, txt, x, y, size); g.globalAlpha = 1; g.textAlign = 'left'; }
 // QA 2 Dec: small grey type was ~3:1 on the paper — alpha is scaled up (.55 now reads at .85); fades keep their shape
-export function mono(g, txt, x, y, size = 22, a = .7, align = 'left'){ if (a <= 0 || !txt) return; g.globalAlpha = clamp(a / .65); g.fillStyle = INK; g.font = `500 ${size}px "IBM Plex Mono", monospace`; g.textAlign = align; g.fillText(txt, x, y); g.globalAlpha = 1; g.textAlign = 'left'; }
+export function mono(g, txt, x, y, size = 22, a = .7, align = 'left'){ if (a <= 0 || !txt) return; g.globalAlpha = clamp(a / .65); g.fillStyle = INK; g.font = `600 ${size}px "IBM Plex Mono", monospace`; g.textAlign = align; haloText(g, txt, x, y, size * 1.6); g.globalAlpha = 1; g.textAlign = 'left'; }
 
 /** the one line under two people who are close (the prototype's pairLine) */
 export function pairLine(ev, na, nb, sa, sb){

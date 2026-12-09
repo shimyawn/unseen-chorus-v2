@@ -87,7 +87,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
   const wrap = document.createElement('div'); wrap.id = 'idle-screen';
   wrap.style.cssText = 'position:fixed;inset:0;z-index:40;opacity:0;pointer-events:none;transition:opacity 2.4s ease';
   const cv = document.createElement('canvas'); cv.style.cssText = 'display:block;width:100%;height:100%'; wrap.appendChild(cv);
-  let capEl = null, lineEl = null;
+  let capEl = null, lineEl = null, cornerEls = [];   // the corner QR is hidden during the walk-out wash (9 Dec 15:02)
   if (caption){ const c = document.createElement('div'); capEl = c; c.textContent = caption; c.style.cssText = 'position:absolute;left:0;right:0;bottom:4.2vh;text-align:center;color:#1A1E2B;font:500 clamp(15px,2.2vmin,44px)/1.4 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase'; wrap.appendChild(c); }
   if (corner){ const c = corner(); if (c){ const q = document.createElement('img'); q.src = c.toDataURL(); q.style.cssText = 'position:absolute;right:3.2vmin;bottom:3.2vmin;width:clamp(90px,7.5vmin,170px);height:auto;opacity:.9';
     const t = document.createElement('div'); t.textContent = 'write down your birthday here!!!'; t.style.cssText = 'position:absolute;right:3.2vmin;bottom:calc(3.2vmin + clamp(90px,7.5vmin,170px) + 8px);color:#1A1E2B;font:clamp(14px,1.6vmin,32px)/1 "Instrument Serif",Georgia,serif;text-shadow:0 0 12px rgba(255,252,245,.95),0 0 4px rgba(255,252,245,.95);white-space:nowrap';   /* 9 Dec 14:45: the camera's corner line, the same */
@@ -95,7 +95,7 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
     /* (QA 8 Dec) exactly where and as big as the camera screen's own corner QR, so nothing jumps when one hands over to the other */
     const place = () => { const uu = Math.min(innerWidth / 1080, innerHeight / 1920), S = 150 * uu, m = 60 * uu; q.style.width = S + 'px'; q.style.right = q.style.bottom = m + 'px'; t.style.right = (m - 20 * uu) + 'px'; t.style.bottom = (m + S + 26 * uu) + 'px'; t.style.fontSize = (30 * uu) + 'px'; const G = S * 2.1; glow.style.width = glow.style.height = G + 'px'; glow.style.right = glow.style.bottom = (m + S / 2 - G / 2) + 'px'; };
     place(); addEventListener('resize', place);
-    wrap.appendChild(glow); wrap.appendChild(q); wrap.appendChild(t); } }   // the visitor page's QR stays in its corner on the quiet screen too
+    wrap.appendChild(glow); wrap.appendChild(q); wrap.appendChild(t); cornerEls = [glow, q, t]; } }   // the visitor page's QR stays in its corner on the quiet screen too
   // (8 Dec 00:33, Hayeon: "화면 전체 물들일 때 단색보다 그 대기화면 컬러 아우라로 · 3–5초라도") the camera's walk-out wash: the same colour auras,
   // with the visitor's own spirit first (the biggest orb), arriving orb by orb, held, then leaving orb by orb; a pair's line sits in the middle
   lineEl = document.createElement('div'); lineEl.style.cssText = 'position:absolute;left:8vw;right:8vw;top:40%;text-align:center;color:#1A1E2B;opacity:0;transition:opacity .8s ease;font:italic clamp(28px,5.4vmin,120px)/1.1 "Instrument Serif",Georgia,serif;text-shadow:0 0 30px rgba(255,250,240,.6)'; wrap.appendChild(lineEl);
@@ -114,17 +114,22 @@ export function mountIdle({ role, quiet = () => true, people = null, sinceArriva
     const isQ = !!quiet(); if (!isQ){ quietSince = null; forced = false; } else if (quietSince === null) quietSince = t;
     waited = (auto || forced) && quietSince !== null && (now ? t - quietSince > 1500 : after != null ? t - quietSince > after * 1000 : t - quietSince > min * 60e3);   /* camera: `after` s of an empty room (8 Dec 15:18) */
     if (fl){ const e = (t - fl.at) / 1000, F = fl, L = F.inS + F.hold + F.outS;
-      if (e > L){ fl = null; if (lastPeople) idle.setPeople(lastPeople); if (capEl) capEl.style.opacity = ''; lineEl.style.opacity = '0'; ct = 0; }
+      if (e > L){ fl = null; if (lastPeople) idle.setPeople(lastPeople); if (capEl) capEl.style.opacity = ''; for (const el of cornerEls){ el.style.transition = 'opacity 1.2s ease 1.5s'; el.style.opacity = ''; } lineEl.style.opacity = '0'; ct = 0; }
       else { const k = e < F.inS ? e / F.inS : e < F.inS + F.hold ? 1 : 1 - (e - F.inS - F.hold) / F.outS;
-        if (!on){ on = true; shownAt = t; } wrap.style.transition = 'opacity .3s ease'; wrap.style.opacity = '1'; if (capEl) capEl.style.opacity = '0';
+        if (!on){ on = true; shownAt = t; } wrap.style.transition = 'opacity .3s ease'; wrap.style.opacity = '1'; if (capEl) capEl.style.opacity = '0'; for (const el of cornerEls) el.style.opacity = '0';
         lineEl.style.opacity = F.line && e > .8 && e < F.inS + F.hold ? '1' : '0';
         idle.setDissolve(k * k * (3 - 2 * k)); idle.frame(dt); window.__idleFlash = true; return; } }
     window.__idleFlash = false;
     let want;
     if (role === 'camera') want = waited && (after != null || (t - worldAt < 6000 ? worldShow : true));   /* with `after`, the Aurascope keeps its own rhythm; the world follows when it is calm */   // with the world open, wait for its teaser to finish: both screens change together
-    else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25)); want = calm && (heard ? camSays : waited && (!sinceArrival || now || sinceArrival() > min * 60));
+    else { const heard = t - camAt < 6000, calm = isQ && (!sinceArrival || sinceArrival() > (now ? 2 : 25));
+      /* (Hayeon, 9 Dec 14:56: "카메라 화면이 체험자 오래 없어서 대기로 넘어가면 월드 화면도 같이") with the camera heard, the world follows it at once:
+         its quiet screen comes and goes with the camera's (an arrival still being walked in holds it a moment); no teaser in between */
+      // the newest arrival keeps the world on for 45 s, so whoever just walked out can still find their Auravatar
+      want = heard ? isQ && camSays && (!sinceArrival || now || sinceArrival() > 45) : calm && waited && (!sinceArrival || now || sinceArrival() > min * 60);
       // (14:46, Hayeon) three quiet minutes → the world's own teaser plays once → then this screen, and it stays, moving, until someone comes
-      if (teaser){ if (!want){ if (phase !== 'off'){ phase = 'off'; teaser.auto(true); } }
+      if (teaser && heard){ if (phase === 'off' && want){ phase = 'show'; teaser.auto(false); } else if (!want && phase !== 'off'){ phase = 'off'; teaser.auto(true); } }
+      else if (teaser){ if (!want){ if (phase !== 'off'){ phase = 'off'; teaser.auto(true); } }
         else if (phase === 'off'){ if (t - lastTeaserAt > 10 * 60e3){ phase = 'teaser'; teaserAt = t; lastTeaserAt = t; teaser.play(); } else { phase = 'show'; teaser.auto(false); } }   /* the teaser at most every 10 minutes; otherwise straight to the colour */
         else if (phase === 'teaser' && t - teaserAt > 1500 && !teaser.on()){ phase = 'show'; teaser.auto(false); }
         want = phase === 'show'; } }

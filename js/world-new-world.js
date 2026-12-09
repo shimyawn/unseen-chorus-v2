@@ -688,6 +688,7 @@ function drawScene(g, t, RS = 1) {
   drawStageGag(g, t);
   if (!W.teaser.on) drawStageWords(g, t);
   if (W.welcome && !W.teaser.on) drawWelcome(g, t);
+  if (!W.teaser.on && !W.exportMode) drawGuide(g, t);
   if (W.teaser.on) drawTeaser(g, t);
   if (dbg.on) { g.fillStyle = INK(.82); g.font = '500 14px "IBM Plex Mono"'; const ev = S.ev, nA = auraHolders().length;
     [`t ${t.toFixed(1)} · ${dbg.fps.toFixed(0)} fps · frame ${dbg.frameMs.toFixed(1)} ms · lod ${W.lod} · grey ${W.people.length - nA} · aura ${nA}/${CFG.auraCap} · queue ${W.queue.length}${W.pending.length ? ' (+' + W.pending.length + ' held)' : ''}`,
@@ -696,6 +697,17 @@ function drawScene(g, t, RS = 1) {
       `teaser ${W.teaser.on ? 'playing' : 'next in ' + Math.max(0, CFG.teaserGap - (t - W.teaser.last)).toFixed(0) + ' s if quiet'} · errors ${W.errors.length} · sound ${SOUND.on ? 'on' : 'off'}`,
       'N newcomer · D this panel · S sound · Shift+Alt+O operator'].forEach((l, i) => g.fillText(l, 30, 44 + i * 21)); }
 }
+/* (Hayeon, 9 Dec 15:06: "월드 쪽에는 체험은 오른쪽에서! 라는 뜻의 문장과 화살표를 우측 상단에 살짝 계속") one quiet line in the corner nearest the
+   Aurascope, breathing, with a hand-drawn arrow nudging towards it, on a white halo. ?side= is the camera's: side=left (the world on the
+   camera's left) puts the Aurascope to the world's right. ?guide=0 hides it. */
+const GUIDE = (() => { const q = new URLSearchParams(location.search); if (q.get('guide') === '0') return null; return q.get('side') === 'right' ? 'left' : 'right'; })();
+function drawGuide(g, t) { if (!GUIDE) return; const right = GUIDE === 'right', br = .62 + .25 * Math.sin(t * 1.3), nudge = Math.sin(t * 2.2) * 6 * (right ? 1 : -1);
+  const txt = 'find your aura here', fs = 30, x = right ? UW - 118 : 118, y = 74;
+  g.save(); g.globalAlpha = br; g.fillStyle = INK(1); g.font = `${fs}px "Instrument Serif", Georgia, serif`; g.textAlign = right ? 'right' : 'left';
+  g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = 16; g.fillText(txt, x, y); g.shadowBlur = 6; g.fillText(txt, x, y); g.shadowBlur = 0; g.fillText(txt, x, y);
+  const ax = right ? UW - 98 + nudge : 98 + nudge, d = right ? 1 : -1; g.strokeStyle = INK(1); g.lineWidth = 2.4; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.shadowColor = 'rgba(255,252,246,.96)'; g.shadowBlur = 10; g.beginPath(); g.moveTo(ax, y - 9); g.quadraticCurveTo(ax + 22 * d, y - 13, ax + 46 * d, y - 9);
+  g.moveTo(ax + 36 * d, y - 19); g.lineTo(ax + 47 * d, y - 9); g.lineTo(ax + 35 * d, y + 1); g.stroke(); g.restore(); }
 function drawFooter(g) { g.fillStyle = INK(.7); g.font = '500 15px "IBM Plex Mono", "Qi Title"'; g.fillText('氣色 THE COLOUR OF QI · everybody has their own aura', 40, UH - 36); g.textAlign = 'right'; g.fillText('SHIM YEON 심연', UW - 40, UH - 36); g.textAlign = 'left'; }
 // ─────────────── persistence: a snapshot every few seconds; restore on load ───────────────
 const SNAP_V = 3;

@@ -36,7 +36,7 @@ import { mountIdle, IDLE_HSL, createAuraIdle } from './idle-screen.js';
 import { createQiField } from './qi-field.js';   // 7 Dec: the empty screen's ground (or js/aura-ink.js when it is there, see fieldSources)
 import { createAuravatarFX } from './camera-avatar.js';   // 7 Dec: the Auravatar of fine dots after the photo
 import { drawElementFace } from './camera-face.js';
-import { CameraAura, makeLayers, voice, mono, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK, TERM, dot, TAU, rng } from './camera-aura.js';
+import { CameraAura, makeLayers, voice, mono, haloText, pairLine, closeness, nextConnected, PAIR, ST, SPIRIT, ELHZ, EL, ease, lerp, lt, hsl, INK, TERM, dot, TAU, rng } from './camera-aura.js';
 
 const q = new URLSearchParams(location.search);
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -364,6 +364,8 @@ const passFx = { busy: false, at: 0, used: new Map(), pending: null, hintAt: -99
 let phantom = null, phantomN = 0;
 const bodiesNow = () => vision.people.filter(p => p.present && p.geo && !p.nwSent).map(p => { const G = geomOf(p); return { id: p.id, x: G ? G.cx : W / 2 }; });
 function seatPass(Q, sx, ts, text){ const P = Q.P, taken0 = new Set(flow.session.map(e => e.id)); let cands = seenNow();
+  // (QA 9 Dec) the same QR shown again in one visit (held up twice, or read twice) is the same person: never a second seat
+  if (flow.session.some(e => { const r = V.get ? V.get(e.id) : null; return (r && r.Q && r.Q.key && r.Q.key === Q.key) || (r && r.qtext === text); })) return true;
   if (!cands.some(c => !taken0.has(c.id))){ vision.facelessUntil = performance.now() + 8000; cands = bodiesNow(); }
   if (!cands.some(c => !taken0.has(c.id))){ const p0 = passFx.pending && passFx.pending.text === text ? passFx.pending : null;
     if (!p0 || ts - p0.ts < (CONFIG.phantomAfter ?? 1.5)){ if (!p0) passFx.pending = { Q, sx, ts, text }; passFx.hintAt = ts; return false; }
@@ -723,8 +725,8 @@ function drawWords(t, people){
     if (titleK > .5){ const al = fadeIn(1.2) * (titleK - .5) * 2; g.save(); g.globalAlpha = al; g.fillStyle = INK; g.font = `700 ${64 * u}px "Qi Title", "Noto Serif KR", serif`; g.fillText('氣色', 60 * u, 116 * u); g.restore(); mono(g, 'THE COLOUR OF QI', 214 * u, 92 * u, 22 * u, .8 * al); mono(g, 'everybody has their own aura', 214 * u, 122 * u, 18 * u, .6 * al); }
     if (!anyone && fieldK < .02) drawGhosts(g, ce, cyc, k === 1, a);   // with the aura ground on, the auras waiting there invite instead
     // the cue takes the place of the line (Hayeon, 9 Nov 12:55); one small line above it says what the camera sees
-    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [(n ? (n === 1 ? 'we see you' : `we see ${word} of you`) : 'almost —') + '  ·  ' + (n < seenBodies ? 'face the screen, so we can see your face' : n > 2 ? 'two at a time: show your QRs one after the other' : n > 1 ? 'two of you: show your QRs one after the other' : 'hold still a moment…'), .85];
-    if (anyone) mono(g, hint[0], x + 4 * u, Y(1470), 22 * u, .6 * hint[1]);   // above the start cue (QA 2 Dec); nobody there: no line (Hayeon, 9 Dec 14:45: only what is needed)
+    const hint = !anyone ? [l1.toLowerCase().replace('.', '') + '  ·  ' + sub, a] : [n < seenBodies ? 'face the screen' : n > 1 ? 'two of you: one QR, then the other' : 'hold still a moment…', .85]   /* (9 Dec 14:56) one short line */;
+    if (anyone) mono(g, hint[0], x + 4 * u, Y(1220), 28 * u, .8 * hint[1]);   // above the start cue (QA 2 Dec); nobody there: no line (Hayeon, 9 Dec 14:45: only what is needed)
     birthdayHead(t, fadeIn(1)); startCue(t, 1); drawDwell(1); }
   if (st === 'loop') birthdayHead(t, fadeIn(.8));
   if (st === 'loop'){ const beats = [['1', 'Show your QR —', 'or stay a while.'], ['2', 'Stand comfortably,', 'just as you are.'], ['3', 'Then step into the world', '— your aura goes first.']], L = flow.C.loop;
@@ -838,28 +840,21 @@ function captions(P, r, t, a0){
   g.restore(); }
 // (Hayeon, 8 Dec 17:52: "대기화면에서 뭘 해야 하는지 불분명 — '생년월일을 입력하면 당신의 아우라를 보여드립니다' 크게") the one thing to do, large,
 // whenever the camera shows (the idle screen and its loop); the colour screen keeps no words
-function birthdayHead(t, a){ const x = X(), mw = W - 2 * x; a *= 1 - scoreShow.k;   /* two people's chemistry takes the place */ fitVoice('Enter your birthday —', x, Y(1300), 92 * u, a, 'left', mw); fitVoice('we’ll show you your aura.', x, Y(1392), 92 * u, a, 'left', mw); }
+function birthdayHead(t, a){ const x = X(), mw = W - 2 * x; a *= 1 - scoreShow.k;   /* two people's chemistry takes the place */ fitVoice('Show your birthday QR', x, Y(1330), 96 * u, a, 'left', mw); fitVoice('or your face — see your aura.', x, Y(1426), 96 * u, a, 'left', mw); }   /* (9 Dec 14:56) what to do, then what it is */
 // 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
-function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1560), x = X();   // QA: everything ends ≥ 80 px above the bottom edge
-  g.save(); g.globalAlpha = a * br; g.fillStyle = INK; g.font = `500 ${54 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${6 * u}px`;
-  /* (Hayeon, 9 Dec 14:45: "30cm 이런 거 다 필요 없어 — 네 BIRTHDAY QR 가까이 보여주거나 네 얼굴을 보여줘. 친구와 같이 오면 케미 보여줄 거야.
-     이것만, 최대한 짧고 정확하게") two big lines and one small one; the corner QR says where a birthday QR comes from */
-  g.fillText('SHOW YOUR BIRTHDAY QR', x, y); g.fillText('OR YOUR FACE', x, y + 70 * u); g.restore();
-  g.fillStyle = `rgba(20,24,36,${.4 * a * br})`; g.fillRect(x + 2 * u, y + 100 * u, 420 * u, Math.max(1, 2.5 * u));
-  const sy = y + 150 * u; mono(g, 'Come with a friend — see your chemistry.', x + 4 * u, sy, 24 * u, .85 * a);
-  void nobodyAt; if (noCamera) mono(g, 'no webcam — check its USB cable (it connects by itself)', x + 4 * u, sy + 60 * u, 20 * u, .8); }   /* for whoever runs the room */
+function startCue(t, a){ const y = Y(1560), x = X();   // QA: everything ends ≥ 80 px above the bottom edge
+  /* (Hayeon, 9 Dec 14:45 → 14:56) one line under the action, large enough to read across the room; the corner QR says where a birthday QR comes from */
+  fitVoice('Come with a friend — see your chemistry.', x, y, 54 * u, a, 'left', W - 2 * x - 260 * u);
+  void nobodyAt; if (noCamera) mono(g, 'no webcam — check its USB cable (it connects by itself)', x + 4 * u, y + 70 * u, 22 * u, .8); }   /* for whoever runs the room */
 // the title, floating high on the idle screen (Hayeon, 9 Nov 12:55): CLOSER as on the posters, the subtitle, the artist
 let titleK = 0;
 function titleCard(t, a){ if (a <= .01) return; const x = X(), bob = Math.sin(t * .55) * 7 * u, y = Y(330) + bob;
-  g.save(); g.globalAlpha = a; g.fillStyle = INK; // (27 Nov 04:25, Hayeon: "氣色 · 기색 · The Colour of Qi 로 가자") the title is 氣色 — the colour of one's qi; the tools are the Aurascope (this screen), the Auravatar, the Auradex
-  g.font = `700 ${168 * u}px "Qi Title", "Noto Serif KR", serif`; g.letterSpacing = `${6 * u}px`; g.fillText('氣色', x - 4 * u, y - 58 * u);
-  g.letterSpacing = '0px'; g.font = `600 ${40 * u}px Inter, "Qi Title", sans-serif`; g.fillText('기색 · The Colour of Qi', x, y + 6 * u);
-  g.letterSpacing = '0px'; g.font = `400 ${44 * u}px Inter, sans-serif`; g.fillText('Everybody has their own aura.', x, y + 74 * u);
-  // 20 Nov (Hayeon): say what the work does — an aura reader: your birthday, read through the five elements of saju, painted as an artwork for you alone
-  g.font = `500 ${24 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${3 * u}px`; g.globalAlpha = a * .9; g.fillText('AURASCOPE · AURA MIRROR', x + 2 * u, y + 150 * u);
-  g.letterSpacing = '0px'; g.globalAlpha = a * .8; g.font = `italic ${36 * u}px "Instrument Serif", Georgia, serif`;
-  g.fillText('Reading your aura from the day you were born', x, y + 200 * u); g.fillText('or the colours you wear — and paint it:', x, y + 242 * u); g.fillText('an artwork made for you alone. Yours to keep.', x, y + 284 * u);
-  g.globalAlpha = a * .6; g.font = `500 ${20 * u}px "IBM Plex Mono", "Noto Sans KR", monospace`; g.letterSpacing = `${2 * u}px`; g.fillText('SHIM YEON  심연', x + 2 * u, y + 336 * u); g.restore(); }
+  /* (Hayeon, 9 Dec 14:56: "작게 쓴 글씨는 안 보이니까 — 컨셉상 필요한 것 말고는 중복 지우고 짧고 정확하게") the title, what it is, and nothing small:
+     the Aurascope line, the three-line paragraph and the artist line are gone (the exhibition text carries them); every line on a white halo */
+  g.save(); g.globalAlpha = a; g.fillStyle = INK;
+  g.font = `700 ${168 * u}px "Qi Title", "Noto Serif KR", serif`; g.letterSpacing = `${6 * u}px`; haloText(g, '氣色', x - 4 * u, y - 58 * u, 168 * u);
+  g.letterSpacing = '0px'; g.font = `600 ${44 * u}px Inter, "Qi Title", sans-serif`; haloText(g, '기색 · The Colour of Qi', x, y + 10 * u, 44 * u);
+  g.font = `italic ${52 * u}px "Instrument Serif", Georgia, serif`; haloText(g, 'Everybody has their own aura.', x, y + 90 * u, 52 * u); g.restore(); }
 // each seat's number floats above its head while there are two or more: bright for the one being asked, faint for the others
 // whose turn it is (Hayeon, 9 Nov 13:50): the orb of the person being asked lights up — a pop of warm yellow-green — the others stay pale;
 // the seat's number sits in the orb
@@ -1129,7 +1124,7 @@ function drawChemistryOld(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.
 // (21:44, Hayeon: "대기화면에서는 생년월일 입력하세요 페이지 QR이 상시로, 투명 배경으로 우측 하단에 작게") the visitor page's QR, ink on nothing
 const IDLE_QR_PX = 150; let idleQR = null;
 function idleQRCanvas(){ if (idleQR) return idleQR; const c = document.createElement('canvas'); try { if (!drawQRLink(c, QI.page, IDLE_QR_PX * 2, { dark: 'rgba(20,24,36,.82)', light: 'rgba(0,0,0,0)', minCell: 3 })) return null; } catch (_) { return null; } return (idleQR = c); }
-function drawIdleQR(){ const c = idleQRCanvas(); if (!c || window.__idleOn) return;   /* (QA 8 Dec) the quiet screen shows its own QR: never two */ const S = IDLE_QR_PX * u, x = W - 60 * u - S, y = H - 60 * u - S;
+function drawIdleQR(){ const c = idleQRCanvas(); if (!c || window.__idleOn || window.__idleFlash || flow.state !== 'idle' || flow.t < 1.5) return;   /* (Hayeon, 9 Dec 15:02: after the photo it came too early, over the last words) only on the waiting screen, a moment after it settles */   /* (QA 8 Dec) the quiet screen shows its own QR: never two */ const S = IDLE_QR_PX * u, x = W - 60 * u - S, y = H - 60 * u - S;
   /* (Hayeon, 9 Dec 14:45: "우측 하단 생일 QR코드에 흰 아우라 배경 — 잘 보이게 · 멘트는 write down your birthday here!!!") a soft white aura
      behind the code, so it stands out of any picture and scans well; the line above it in the voice, larger */
   const cx = x + S / 2, cy = y + S / 2, br = .9 + .1 * Math.sin(nowSec() * 1.6);
