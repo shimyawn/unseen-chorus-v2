@@ -391,7 +391,15 @@ async function rememberFace(r){ if (!faceId || !r || !r.stem || !(r.byPass || r.
    spirit as before (a QR visitor is seated again); new → its spirit from the face itself: ten fixed directions in the embedding, the
    strongest picks the stem, so one face keeps one spirit. The waiting aura and a stand-still visit both use it. */
 const FACE_DIRS = (() => { const r = rng(20261209), D = []; for (let k = 0; k < 10; k++){ const v = new Float32Array(512); let n = 0; for (let i = 0; i < 512; i++){ const x = r() * 2 - 1; v[i] = x; n += x * x; } n = Math.sqrt(n); for (let i = 0; i < 512; i++) v[i] /= n; D.push(v); } return D; })();
-function stemFromFace(e){ let best = 0, bv = -9; FACE_DIRS.forEach((d, k) => { let s = 0; for (let i = 0; i < 512; i++) s += d[i] * e[i]; if (s > bv){ bv = s; best = k; } }); return STEM_ORDER[best]; }
+/* (Hayeon, 9 Dec 21:23: "생일 없이 체험하는 사람들은 다 비슷한 오오라 — 나무에 불손?") faces are not spread evenly around zero: what all faces
+   share pulled most of them to the same two directions (QA, 40 people: 甲 and 己 took half). Each face is now read against the average
+   face, which starts from those 40 people and then learns the room's own (a running mean of every new face, kept in this browser):
+   the spirits spread over all ten (QA: nine of ten at once). A face remembered keeps the spirit it was given. */
+const FACE_MEAN = (() => { const v = new Float32Array(512), b = atob('JJjbJSEWCFnuxQvbE9jWVupW0vwXy9IKHfzU9QbP6sER+P65+CzmljHPQwvjNA/rOTUZGghe9s2b7k3r+1lC6P7+EMUd4hYG5g7v9yjARwSfLrT/0xchISoGAEdHiRxt+y4/9wTZ8L9NLWctuuALGfcFN9zWEcxN+mnl/isKxMINrirzPfQ/DE4ZNPC2PGYj3wAH+k3s4c4p9wbh8ysPBivc/yS+Gh0Ky+T/BiTBS+QfCLcDVMPKQQvHSkH/MZDjFPoQxygfKPjV4/a2TzUD9h3A6iwfAy8L0wE3KL5X+JeTCcoCJOQSlcYETOYB/PXCNjwCD7lEGwDp/g8/784hM9A01A+z3SHhNwnX08TR3+njDiUs+68YHB8rFfksGv8XMwEc4AI4Gh3TSAP9zu1K0isoHtLA5hBI6A/eGfL7BATgMjIT58IQH40VEAT7EvPvAkDWAdna7dq0A6x/xQnFNuUT9d3iOAABEytKujAB5ykP2+nEoyTFB8gsR9v8IiQEDS+63c06C+JC+879+OMUKvr79zbbLNfpKfkPLuAuZcJUAw7FCRwg/ua8AxgfGwE2ntxbtSEWIOcct9DG0RoK2BsEGCRjCCJCJ9kQKQkDEuvpJdXGHQz+81EUEfM0FNoCtrpL7ixQ5MXD9Pw0GlLvxbzI0RhXAQPgCgYhLRoS5AI='); for (let i = 0; i < 512; i++){ const c = b.charCodeAt(i); v[i] = (c > 127 ? c - 256 : c) * 0.0002856; }
+  let n = 40; try { const j = JSON.parse(localStorage.getItem('qi-face-mean') || 'null'); if (j && j.v && j.v.length === 512){ for (let i = 0; i < 512; i++) v[i] = j.v[i]; n = j.n || 40; } } catch (_) {} return { v, n }; })();
+function learnFaceMean(e){ const k = 1 / Math.min(FACE_MEAN.n + 1, 400); for (let i = 0; i < 512; i++) FACE_MEAN.v[i] += (e[i] - FACE_MEAN.v[i]) * k; FACE_MEAN.n++;
+  if (FACE_MEAN.n % 5 === 0) try { localStorage.setItem('qi-face-mean', JSON.stringify({ n: FACE_MEAN.n, v: Array.from(FACE_MEAN.v, x => +x.toFixed(5)) })); } catch (_) {} }
+function stemFromFace(e){ let best = 0, bv = -9; FACE_DIRS.forEach((d, k) => { let s = 0; for (let i = 0; i < 512; i++) s += d[i] * (e[i] - FACE_MEAN.v[i]); if (s > bv){ bv = s; best = k; } }); return STEM_ORDER[best]; }
 function faceRecognise(ts){ if (!faceId || ts - fidAt < .9) return; fidAt = ts; const st = flow.state;
   const open = st === 'idle' || st === 'loop' || (st === 'reading' && flow.passMode && flow.session.length < 2);
   const taken = new Set(flow.session.map(e => e.id)), ppl = vision.people.filter(p => p.present && p.geo && p.geo.faceSeen && !p.nwSent && !taken.has(p.id))
@@ -401,7 +409,7 @@ function faceRecognise(ts){ if (!faceId || ts - fidAt < .9) return; fidAt = ts; 
       // a new face's own spirit from the mean of its first three looks (QA 9 Dec, 40 people × 10 photos: one look agrees 66%, three 79%),
       // then kept for as long as the camera follows them; a remembered face takes its spirit at once
       if (!p.fidSum){ p.fidSum = new Float32Array(512); p.fidN = 0; } if (p.fidN < 3){ for (let i = 0; i < 512; i++) p.fidSum[i] += e[i]; p.fidN++; }
-      p.fidStem = (m && m.entry.stem) || p.fidStem || (p.fidN >= 3 ? stemFromFace(p.fidSum) : null);
+      const had = p.fidStem, avg = p.fidN >= 3 ? p.fidSum.map(x => x / p.fidN) : null; p.fidStem = (m && m.entry.stem) || p.fidStem || (avg ? stemFromFace(avg) : null); if (!had && avg && p.fidStem && !(m && m.entry.stem)) learnFaceMean(avg);
       if (!m){ fidHits.delete(p.id); return; }
       if (!m.entry.text || !open || nowSec() < (flow.restUntil || 0)) return;   // only a QR visitor is seated by their face
       if (nowSec() - (lastSeated.get(m.key) ?? -1e9) < 300) return;   // just here: not again for five minutes
@@ -428,7 +436,11 @@ function faceStem(p){ const r = p.reading; if (!r) return null; if (!p.faceF || 
   const cloth = ELEMENT_ORDER.map(el => { const q = (r.ratio || []).find(x => x[0] === el); return q ? q[1] : 0; });
   const mix = ELEMENT_ORDER.map((_, i) => .5 * cloth[i] + .5 * sc[i] / st); let top = 0; for (let i = 1; i < 5; i++) if (mix[i] > mix[top]) top = i;
   const yin = ELEMENT_ORDER[top] === r.element ? r.yin : zc < 0; return STEM_ORDER[top * 2 + (yin ? 1 : 0)]; }
-function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id), stem = override || p.fidStem || faceStem(p) || null; if (!c || !stem) return false;
+function seatStill(p, ts){ const c = seenNow().find(x => x.id === p.id);
+  // (9 Dec 21:23) with the face model working, a face's own spirit is waited for (three looks, about 3 s, at most 6 s) before the
+  // clothes are used: blue and green clothes (Wood) are everywhere, and made too many visitors alike
+  if (!override && !p.fidStem && faceId && faceId.ready && p.geo && p.geo.faceSeen){ p.stillWait = p.stillWait || ts; if (ts - p.stillWait < 6) return false; }
+  const stem = override || p.fidStem || faceStem(p) || null; if (!c || !stem) return false;
   const e = flow.pass(ts, c, null, '', stem, true); if (!e) return false; const rr = rec(e.id); rr.chart = null; rr.stem = stem; rr.born = false; rr.code = rr.code || newNameCode();
   rr.byStill = true; rr.byClothes = true; rr.key = newKey(); rr.vid = String(Date.now()); rr.showQR = true; rr.pass = null; rr.layers = makeLayers(null, stem, e.id * 31 + 5); nameBuf = ''; pad.clear(); return true; }
 const isOpen = () => { const st = flow.state; return st === 'idle' || st === 'loop' || st === 'choose' || (st === 'reading' && flow.passMode && flow.session.length < 2); };

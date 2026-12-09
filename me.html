@@ -390,7 +390,9 @@ let stg = null, crowdFx = null, waitFx = null;   // the canvases that move (js/m
 const stopFx = () => { for (const f of [stg, crowdFx, waitFx]) if (f) f.stop(); stg = crowdFx = waitFx = null; };
 const pupilsOf = P => P && P.chart ? ['year', 'month', 'day'].map(k => PUPIL[elOf(P.chart.pillars[k][0])]) : null;
 const FEED = { wood: 'water', fire: 'wood', earth: 'fire', metal: 'earth', water: 'metal' };   // 相生: the element that feeds this one
-const qrOpts = P => ({ ink: P ? INK[elOf(P.stem)] : '#141824', ink2: P ? INK[FEED[elOf(P.stem)]] : null, pupils: pupilsOf(P), orb: true });
+/* (Hayeon, 9 Dec 21:23: "생일 QR 인식이 너무 안 돼 — 아무리 들이대도") the QR shown to the Aurascope is now plain: near-black square modules, square eyes,
+   no colour gradient, no round eyes. A webcam a metre away through a phone screen's glare reads it far sooner than the drawn one. */
+const qrOpts = P => ({ ink: '#0d0f16', ink2: null, pupils: null, orb: false, round: false });
 
 // ── BEFORE / my aura ──
 function renderAura(relang = false){ if (!view) return; const P = decodeAny(view.pass); if (!P) return; const { stem, chart, name } = P, el = elOf(stem), ei = ELI(el), fl = fateLine(stem, lang), sp = SP[lang][stem], hz = EL[ei][1];
@@ -440,10 +442,10 @@ async function shareOrSave(blob, fileName, text){ const file = new File([blob], 
 
 // ── AT THE SHOW: the QR first ──
 function renderShow(){ if (!view) return; const P = decodeAny(view.pass);
-  drawLinkQR($('bigqr'), qrText(view), Math.max(150, Math.min(330, innerWidth - 76, innerHeight - 110)), Math.min(3, devicePixelRatio || 1), qrOpts(P)); $('other').hidden = !other;
+  drawLinkQR($('bigqr'), qrText(view), Math.max(150, Math.min(440, innerWidth - 36, innerHeight - 110)), Math.min(3, devicePixelRatio || 1), qrOpts(P)); $('other').hidden = !other;
   if (P){ $('sname').textContent = `${P.stem}${EL[ELI(elOf(P.stem))][1]}  ${P.name || ''}`; setLights(HSL[elOf(P.stem)], HSL[elOf(P.stem)], elOf(P.stem)); }
   const pu = pupilsOf(P), lab = lang === 'en' ? ['year', 'month', 'day'] : lang === 'ko' ? ['해', '달', '날'] : ['年', '月', '日'];
-  $('eyes').innerHTML = pu ? ['year', 'month', 'day'].map((k, i) => `<span><i style="background:${pu[i]}"></i>${P.chart.pillars[k][0]}${EL[ELI(elOf(P.chart.pillars[k][0]))][1]} ${lab[i]}</span>`).join('') : ''; }
+  $('eyes').innerHTML = '' && pu ? ['year', 'month', 'day'].map((k, i) => `<span><i style="background:${pu[i]}"></i>${P.chart.pillars[k][0]}${EL[ELI(elOf(P.chart.pillars[k][0]))][1]} ${lab[i]}</span>`).join('') : ''; }
 
 // ── AFTER: the record in the cloud (docs/FLOW.md §3) ──
 const cloudBase = () => CFG.cloud === null ? null : (CFG.cloud || (location.origin + '/cloud'));
