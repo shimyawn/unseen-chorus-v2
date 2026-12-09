@@ -142,6 +142,11 @@ on run argv
   set a to my goFull("World")
   set b to my goFull("Aura")
   if a is not "full screen" then set a to my goFull("World")
+  -- (Hayeon, 9 Dec 15:48: "월드 쪽은 전체화면 말고 자꾸 창 모드의 큰 화면") macOS may say "full screen" for a window that is only zoomed: the
+  -- World page is then asked itself — its window is brought to the front and given an F key press, which makes the page full screen
+  -- (js/cursor.js; nothing happens when it already is). The Aurascope gets the same.
+  my pressF("World")
+  my pressF("Aura")
   -- (Hayeon, 9 Dec 15:22: "World full screen" was reported, yet the big TV showed the Terminal windows) bring each full-screen window
   -- forward once more, so each display shows its Space and not the desktop the Terminal sits on
   try
@@ -164,6 +169,25 @@ on findWin(ttl)
   end tell
   return missing value
 end findWin
+on pressF(ttl)
+  try
+    tell application "System Events"
+      repeat with pr in (every process whose name is "Google Chrome")
+        repeat with w2 in windows of pr
+          if name of w2 starts with "CLOSER" and name of w2 contains ttl then
+            set frontmost of pr to true
+            perform action "AXRaise" of w2
+            delay 0.6
+            keystroke "f"
+            delay 1.2
+            return true
+          end if
+        end repeat
+      end repeat
+    end tell
+  end try
+  return false
+end pressF
 on waitFor(ttl)
   repeat 80 times
     if my findWin(ttl) is not missing value then return true

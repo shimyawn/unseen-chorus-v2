@@ -12,7 +12,7 @@ import { Vision, frameMatrix, bodyGeometry } from './vision.js';
 import { readQRText, newKey, passUrl, encodeClothesPass } from './pass.js';
 import { blessing, LINES as BLESS_LINES, seasonOfTerm } from './bless.js';
 import { qiConfig } from './qi-config.js';
-import { readQR } from './pass-reader.js';
+import { readQR, findQRZones } from './pass-reader.js';
 import { createChannel, enterMessage } from './channel.js';
 import { loadSettings } from './settings.js';
 import { bindOperatorKeys, clearAndRestart } from './operator-keys.js';
@@ -438,9 +438,23 @@ function scanPass(now, ts){ const st = flow.state, open = isOpen();
   if (passFx.next){ if (ts - passFx.next.at > flow.C.nextHold) passFx.next = null; else if (open && ts >= flow.restUntil && seatPass(passFx.next.Q, passFx.next.sx, ts, passFx.next.text)) passFx.next = null; }
   const busyRead = !open && flow.session.length && !passFx.next;
   if ((!open && !busyRead) || passFx.busy || now - passFx.at < (open ? 220 : 600) || !vision.video || !vision.video.videoWidth) return; passFx.at = now; passFx.busy = true;
-  readQR(vision.video).then(hits => { for (const h of hits){ const Q = readQRText(h.text); if (!Q) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same QR is not read twice in a row
+  readQR(vision.video).then(hits => { for (const h of hits){ if (h.w) addQRZone(h.x, h.y, h.w * .7); const Q = readQRText(h.text); if (!Q) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same QR is not read twice in a row
       const v = vision.video, { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror), [sx] = toScreen(m[0] * h.x + m[2] * h.y + m[4], m[1] * h.x + m[3] * h.y + m[5]);
       if (isOpen()) seatPass(Q, sx, t2, h.text); else if (!flow.session.some(e => rec(e.id).pass === Q.pass)){ passFx.next = { Q, sx, at: t2, text: h.text }; passFx.nextSaidAt = t2; passFx.used.set(h.text, t2); } } }).catch(() => {}).finally(() => { passFx.busy = false; }); }
+/* (Hayeon, 9 Dec 15:44: "QR 위에도 아우라가 떠서 곤란 — QR 비슷한 게 뜨면 완전히 인식하기 전에도 그 부분은 아우라 지워 줘") wherever something
+   QR-like is in the picture (its square eyes, js/pass-reader.js findQRZones), and wherever a QR was just read, the plain camera picture
+   is drawn back over the aura, a rounded square a little larger than the code; it stays 1.2 s after the code was last seen */
+let qrZones = [], qrZoneAt = 0;
+function addQRZone(fx, fy, fs){ const v = vision.video; if (!v || !v.videoWidth) return; const { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror);
+  const [x, y] = toScreen(m[0] * fx + m[2] * fy + m[4], m[1] * fx + m[3] * fy + m[5]), r = fs * Math.hypot(m[0], m[1]) * view.S * 1.15, until = nowSec() + 1.2;
+  const near = qrZones.find(z => Math.hypot(z.x - x, z.y - y) < Math.max(z.r, r)); if (near){ near.x += (x - near.x) * .5; near.y += (y - near.y) * .5; near.r += (r - near.r) * .5; near.until = until; } else qrZones.push({ x, y, r, until, k: 0 }); }
+function scanQRZones(){ const now = performance.now(); if (now - qrZoneAt < 160 || !vision.video || !vision.video.videoWidth || q.get('qrclear') === '0') return; qrZoneAt = now;
+  try { for (const z of findQRZones(vision.video)) addQRZone(z.x, z.y, z.s); } catch (_) {} }
+function clearQRZones(){ scanQRZones(); const t = nowSec(); qrZones = qrZones.filter(z => z.until > t - .5); if (!qrZones.length) return;
+  for (const z of qrZones) z.k = z.until > t ? 1 : clamp(1 - (t - z.until) / .5);   // by the clock, not by frames
+  for (const z of qrZones){ if (z.k <= 0) continue; g.save(); g.globalAlpha = z.k; g.beginPath(); g.roundRect(z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r, z.r * .25); g.clip(); vision.drawSource(g, view.S, view.ox, view.oy, 1); g.restore(); } }
+window.__qrZones = () => qrZones;   // tests
+
 window.__pass = (text, xn = .5) => { const Q = readQRText(text); if (!Q) return false; const ts = nowSec();   // test hook: a QR shown at this share of the screen's width
   if (isOpen()) return seatPass(Q, xn * W, ts, text); if (flow.session.length){ passFx.next = { Q, sx: xn * W, at: ts, text }; passFx.nextSaidAt = ts; return 'next'; } return false; };
 // the dwell (2 Dec): per camera person, how long their face has held still in the zone
@@ -1751,7 +1765,7 @@ function step(now, t, dt){
   if (shootNow){ snapPending = false; photoDone = true; snapshot(true); sendPhoto(); }
   avCover(avList, ts);
   if (exitFills.length) drawExitFills(g, performance.now() / 1000);
-  if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawAvPop(ts); drawBlessWords();
+  clearQRZones(); if (HAZE) R.paper(g, u); R.grain(g); drawWords(t, P); drawAvPop(ts); drawBlessWords();
   avFrame(avList, dt); stepField(dt);
   if (st === 'idle' && soundOn && ts - lastBreathe > 20){ lastBreathe = ts; snd(A => A.UI.breathe(Tone.now() + .05, 1)); }
 }

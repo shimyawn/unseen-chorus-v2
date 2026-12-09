@@ -26,3 +26,39 @@ export async function readQR(source, maxW = 720){ await engine(); const sw = sou
 // [left, width] as shares of the frame; null = the whole frame, shrunk. The middle comes twice: that is where a phone is held up.
 const TILES = [null, [.27, .46], [.02, .46], [.27, .46], [.52, .46]]; let tile = 0;
 export const readerKind = () => detector ? 'BarcodeDetector' : jsqr ? 'jsQR' : 'none';
+
+/* (Hayeon, 9 Dec 15:44: "QR을 열심히 들이대면 인식은 하는데 QR 위에도 아우라가 떠서 곤란 — QR 비슷한 게 뜨면 완전히 인식하기 전에도 그 부분은
+   아우라를 지워 줄 수 있나") something QR-like, found before it can be read: the three square "eyes" of a QR (finder patterns, dark:light
+   ratios 1:1:3:1:1 across and down) are looked for in a small grey copy of the frame; two or more eyes of one size close together make a
+   zone. Returns [{ x, y, s }] in the source's pixels (centre, half-size). A few ms a look. */
+const zc = document.createElement('canvas'), zg = zc.getContext('2d', { willReadFrequently: true });
+export function findQRZones(source, maxW = 720){   // 720: a phone QR held up is found (QA 9 Dec: 480 missed them), ≈ 6–15 ms
+  const sw = source.videoWidth || source.width, sh = source.videoHeight || source.height; if (!sw || !sh) return [];
+  const k = Math.min(1, maxW / sw), w = Math.round(sw * k), h = Math.round(sh * k); if (zc.width !== w || zc.height !== h){ zc.width = w; zc.height = h; }
+  zg.drawImage(source, 0, 0, w, h); const d = zg.getImageData(0, 0, w, h).data, n = w * h, Y = new Uint8Array(n), I = new Uint32Array((w + 1) * (h + 1));
+  for (let i = 0, p = 0; i < n; i++, p += 4) Y[i] = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8;
+  for (let y = 0; y < h; y++){ let row = 0; for (let x = 0; x < w; x++){ row += Y[y * w + x]; I[(y + 1) * (w + 1) + x + 1] = I[y * (w + 1) + x + 1] + row; } }
+  const R = 8, dark = new Uint8Array(n);
+  for (let y = 0; y < h; y++){ const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1); for (let x = 0; x < w; x++){ const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+    const s = I[y1 * (w + 1) + x1] - I[y0 * (w + 1) + x1] - I[y1 * (w + 1) + x0] + I[y0 * (w + 1) + x0], mean = s / ((x1 - x0) * (y1 - y0)); dark[y * w + x] = Y[y * w + x] < mean * .82 ? 1 : 0; } }
+  const ok = (c, m) => { const t = m * .7; return Math.abs(c[0] - m) < t && Math.abs(c[1] - m) < t && Math.abs(c[2] - 3 * m) < 3 * t && Math.abs(c[3] - m) < t && Math.abs(c[4] - m) < t; };
+  const vert = (x, y, m) => { if (!dark[y * w + x]) return false; let a = y; while (a > 0 && dark[(a - 1) * w + x]) a--; let b = y; while (b < h - 1 && dark[(b + 1) * w + x]) b++;
+    const mid = b - a + 1; if (mid < 1.6 * m || mid > 4.6 * m) return false; let la = 0, p = a - 1; while (p >= 0 && !dark[p * w + x] && la < 3 * m){ la++; p--; } let lb = 0; p = b + 1; while (p < h && !dark[p * w + x] && lb < 3 * m){ lb++; p++; }
+    return la > .3 * m && la < 2 * m && lb > .3 * m && lb < 2 * m ? (a + b) / 2 : false; };
+  const cand = [];
+  for (let y = 2; y < h - 2; y += 2){ const runs = [], st = []; let cur = dark[y * w], len = 0, x0 = 0;
+    for (let x = 0; x <= w; x++){ const v = x < w ? dark[y * w + x] : -1; if (v === cur) len++; else { runs.push(len); st.push([cur, x0]); cur = v; len = 1; x0 = x; } }
+    for (let i = 0; i + 4 < runs.length; i++){ if (st[i][0] !== 1) continue; const c = runs.slice(i, i + 5), tot = c[0] + c[1] + c[2] + c[3] + c[4], m = tot / 7; if (m < 1 || m > 30 || !ok(c, m)) continue;
+      const cx = Math.round(st[i + 2][1] + c[2] / 2), cy = vert(cx, y, m); if (cy === false) continue; cand.push({ x: cx, y: cy, m }); } }
+  const eyes = []; for (const c of cand){ const e = eyes.find(e => Math.hypot(e.x - c.x, e.y - c.y) < 2.5 * e.m); if (e){ e.n++; e.x += (c.x - e.x) / e.n; e.y += (c.y - e.y) / e.n; e.m += (c.m - e.m) / e.n; } else eyes.push({ ...c, n: 1 }); }
+  const good = eyes.filter(e => e.n >= 2), zones = [], used = new Set();
+  for (let i = 0; i < good.length; i++){ if (used.has(i)) continue; const grp = [good[i]];
+    for (let j = i + 1; j < good.length; j++){ if (used.has(j)) continue; const a = good[i], b = good[j], r = a.m / b.m, dd = Math.hypot(a.x - b.x, a.y - b.y) / ((a.m + b.m) / 2);
+      if (r > .6 && r < 1.65 && dd > 8 && dd < 80){ grp.push(b); used.add(j); } }
+    if (grp.length < 2) continue; used.add(i); const m = grp.reduce((s, e) => s + e.m, 0) / grp.length;
+    const xs = grp.map(e => e.x), ys = grp.map(e => e.y), x0 = Math.min(...xs) - 5 * m, x1 = Math.max(...xs) + 5 * m, y0 = Math.min(...ys) - 5 * m, y1 = Math.max(...ys) + 5 * m;
+    // two eyes only: the third is on the other side of the line between them — the square they span is taken whole
+    const s = Math.max(x1 - x0, y1 - y0) / 2 * (grp.length < 3 ? 1.5 : 1.1);
+    zones.push({ x: (x0 + x1) / 2 / k, y: (y0 + y1) / 2 / k, s: s / k }); }
+  return zones;
+}
