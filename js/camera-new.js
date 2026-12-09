@@ -489,7 +489,7 @@ function addQRZone(fx, fy, fs, guess = false){ const v = vision.video; if (!v ||
   if (guess && bgDiff(fx - fs, fy - fs, fx + fs, fy + fs) < 9) return;   // the empty room's own pattern (9 Dec 22:16)
   if (guess && !vision.people.some(p => p.present && !p.ghost && handPoints(p).some(h => Math.hypot(h.x - fx, h.y - fy) < h.r * 2.6 + fs))) return;   // only right at a hand (9 Dec 23:03)
   const near = qrZones.find(z => Math.hypot(z.x - x, z.y - y) < Math.max(z.r, r)); if (near){ near.x += (x - near.x) * .5; near.y += (y - near.y) * .5; near.r += (r - near.r) * .5; near.until = until; } else qrZones.push({ x, y, r, until, k: 0 }); return true; }
-function scanQRZones(){ const now = performance.now(); if (now - qrZoneAt < 160 || !vision.video || !vision.video.videoWidth || q.get('qrclear') === '0') return; qrZoneAt = now;
+function scanQRZones(){ const now = performance.now(); if (now - qrZoneAt < 250 || !vision.video || !vision.video.videoWidth || q.get('qrclear') === '0') return; qrZoneAt = now;
   try { const zs = findQRZones(vision.video).filter(z => addQRZone(z.x, z.y, z.s, true)); if (zs.length){ qrRaw = zs.sort((a, b) => b.s - a.s); qrRawAt = nowSec(); if (!qrSeenSince) qrSeenSince = qrRawAt; } else if (nowSec() - qrRawAt > 1.5) qrSeenSince = 0; } catch (_) {} }   // only squares in front of a person count (9 Dec 22:20)
 function clearQRZones(){ scanQRZones(); const t = nowSec(); qrZones = qrZones.filter(z => z.until > t - .5); if (!qrZones.length) return;
   for (const z of qrZones) z.k = z.until > t ? 1 : clamp(1 - (t - z.until) / .5);   // by the clock, not by frames
@@ -530,13 +530,14 @@ function bgDiff(fx0, fy0, fx1, fy1){ if (!bg || bgN < 20 || !bgCur || bg.length 
 function bgFilter(people, now){ if (now - bgAt < 400) { for (const p of people) if (p.bgLike || p.ghost) p.present = false; return; } try { localStorage.removeItem('qi-bg-old'); } catch (_) {} bgAt = now; bgCur = bgGrab(); if (!bgCur) return;
   const v = vision.video, k = BG_W / v.videoWidth, h = bgCur.length / BG_W, keep = [];   // keep: boxes not learned (people who move, people being read)
   for (const p of people){ if (!p.present || !p.geo) continue; const G = p.geo, r = Math.max(G.bw, G.face ? G.face.r * 2.5 : 0), top = G.face ? G.face.y - G.face.r : G.cy - r;
-    const c = [G.cx, G.cy]; if (!p.bgPrev || Math.hypot(c[0] - p.bgPrev[0], c[1] - p.bgPrev[1]) > v.videoWidth * .006) p.bgMovedAt = now; p.bgPrev = c;
+    const c = [G.cx, G.cy]; if (!p.bgPrev || Math.hypot(c[0] - p.bgPrev[0], c[1] - p.bgPrev[1]) > v.videoWidth * .006){ if (p.bgPrev) p.movedEver = true; p.bgMovedAt = now; } p.bgPrev = c;
     const inVisit = flow.session.some(e => e.id === p.id), d = bgDiff(G.cx - r, top, G.cx + r, G.cy + r * 1.2);
     p.bgLike = !inVisit && d < 9 && q.get('bgpeople') === '1';   // (9 Dec 22:36) the room model never hides people unless asked: it hid real visitors
     /* (Hayeon, 9 Dec 22:37, a photo of the empty room: the white pillars glowed as if someone stood there) a "person" that has never shown
        a face and has not moved for 4 s is a thing in the room — a pillar, a stand — and gets no aura; a real visitor shows a face or moves */
-    if (G.faceSeen) p.everFace = true; const still = now - (p.bgMovedAt || p.firstSeen || now) > 4000;
-    p.ghost = !inVisit && !p.everFace && still && q.get('ghosts') !== '1';
+    // a face the face model really finds (not only the pose model's guess of eyes, which a pillar can get) — QA 10 Dec
+    if (faceId ? faceOfPerson(p) : G.faceSeen) p.everFace = true; const still = now - (p.bgMovedAt || p.firstSeen || now) > 4000;
+    p.ghost = !inVisit && !p.everFace && !p.movedEver && still && q.get('ghosts') !== '1';   // a thing never moves; a visitor has moved at least once (walking in)
     if (p.bgLike || p.ghost) p.present = false;
     // a person who moved in the last 15 s, or is being read, is not learned into the room; something that never moves is
     if (inVisit || now - (p.bgMovedAt || 0) < 15000) keep.push([Math.floor((G.cx - r * 1.3) * k), Math.floor((top - r * .5) * k), Math.ceil((G.cx + r * 1.3) * k), h]); }
