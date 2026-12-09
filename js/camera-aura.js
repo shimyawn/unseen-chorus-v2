@@ -183,6 +183,12 @@ export class CameraAura {
       // two or more people (Hayeon, 9 Nov 13:36): a wider clear outline around each body — the mask stamped around a small circle
       const gr = F.maskGrow || 0; if (gr > 0) for (let i = 0; i < 8; i++){ const an = i / 8 * TAU; b.drawImage(F.mask, Math.cos(an) * gr, Math.sin(an) * gr, W, H); }
       b.globalCompositeOperation = 'source-over'; }
+    /* (Hayeon, 9 Dec 22:35: "사람 모양대로 아우라를 비키게 하는 기능 완전 없애 줘") no person-shaped cut: the aura lies over the body as it is;
+       only each face (and the hair above it) stays clear, a soft oval, so no light ever crosses a face */
+    else if (!F.cloud){ b.globalCompositeOperation = 'destination-out';
+      for (const P of people){ if (!P.face) continue; const f = P.face; b.save(); b.translate(f.x, f.y - f.ry * .12); b.scale(1, (f.ry * 1.25) / (f.rx * 1.15));
+        const rr = f.rx * 1.15, gq = b.createRadialGradient(0, 0, rr * .55, 0, 0, rr * 1.25); gq.addColorStop(0, 'rgba(0,0,0,1)'); gq.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = gq; b.beginPath(); b.arc(0, 0, rr * 1.25, 0, TAU); b.fill(); b.restore(); }
+      b.globalCompositeOperation = 'source-over'; }
     g.drawImage(this.B, 0, 0, W, H);
     // ── front ──
     for (const P of people){

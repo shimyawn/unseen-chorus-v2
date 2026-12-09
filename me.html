@@ -463,7 +463,7 @@ async function fetchRecord(){ if (!view) return { state: 'none' }; if (!cloudBas
 // 6 Dec: a v2 record lists every visit made with this QR (cloud/worker.js); a v1 record is one visit
 const visitsOf = r => !r ? [] : Array.isArray(r.visits) && r.visits.length ? r.visits.filter(v => v && typeof v === 'object') : [r];
 const shotKey = v => `${view.key}|${v.vid ?? ''}|${v.at ?? ''}`;
-async function loadPhotos(){ const key = view && view.key; for (const v of visitsOf(rec)){ if (!v.photo || shots.has(shotKey(v))) continue;
+async function loadPhotos(){ const key = view && view.key; for (const v of visitsOf(rec).slice().reverse()){ /* (Hayeon, 9 Dec 22:33) the newest photo loads first */ if (!v.photo || shots.has(shotKey(v))) continue;
   try { const q = /^[0-9]{1,16}$/.test(String(v.vid ?? '')) ? `?v=${v.vid}` : '';
     const r = await get(`${cloudBase()}/r/${key}/photo${q}`); if (!r.ok || !view || view.key !== key) continue;
     const b = await r.blob(); shots.set(shotKey(v), { url: URL.createObjectURL(b), blob: b }); renderVisit(); } catch (_) {} } }

@@ -473,6 +473,9 @@ function scanPass(now, ts){ const st = flow.state, open = isOpen();
   readQR(vision.video, 720, nowSec() - qrRawAt < 1 ? qrRaw : null).then(hits => { if (hits.length){ qrReadAt = nowSec(); qrSeenSince = 0; } for (const h of hits){ if (h.w) addQRZone(h.x, h.y, h.w * .7); const Q = readQRText(h.text); if (!Q) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same QR is not read twice in a row
       const v = vision.video, { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror), [sx] = toScreen(m[0] * h.x + m[2] * h.y + m[4], m[1] * h.x + m[3] * h.y + m[5]);
       const claimed = claimShot(Q, sx); if (claimed && !isOpen()){ passFx.used.set(h.text, t2); continue; }   // during the goodbye: only the photo
+      // (Hayeon, 9 Dec 22:33: "사진을 아직 안 찍은 사람이면?") the one holding it up is already being read without it: their photo, when it is
+      // taken, goes to this QR's page too — no second seat for the same person
+      if (linkToSeat(Q, sx)){ passFx.used.set(h.text, t2); continue; }
       if (isOpen()) seatPass(Q, sx, t2, h.text); else if (!flow.session.some(e => rec(e.id).pass === Q.pass)){ passFx.next = { Q, sx, at: t2, text: h.text }; passFx.nextSaidAt = t2; passFx.used.set(h.text, t2); } } }).catch(() => {}).finally(() => { passFx.busy = false; }); }
 /* (Hayeon, 9 Dec 15:44: "QR 위에도 아우라가 떠서 곤란 — QR 비슷한 게 뜨면 완전히 인식하기 전에도 그 부분은 아우라 지워 줘") wherever something
    QR-like is in the picture (its square eyes, js/pass-reader.js findQRZones), and wherever a QR was just read, the plain camera picture
@@ -499,7 +502,7 @@ let handUp = { id: null, since: 0 }, qrHintOn = false;
 function raisedHand(t){ if (flow.session.length) return null; let best = null;
   for (const p of vision.people){ if (!p.present || !p.geo || !p.geo.faceSeen || (p.byPose ?? 1) < .5 || p.bgLike) continue; const G = geomOf(p); if (!G) continue; const z = G.zones.find(z => z.up && z.y1 < G.face.y + G.face.ry * 1.6); if (z && (!best || z.y1 < best.y)) best = { id: p.id, x: z.x1, y: z.y1, r: G.face.rx * 1.1 }; }
   if (!best){ handUp = { id: null, since: 0 }; return null; } if (handUp.id !== best.id) handUp = { id: best.id, since: t }; return t - handUp.since > 2 ? best : null; }
-function drawClaim(){ const k = clamp(1 - (nowSec() - claimSaid - 3) / .8); if (k <= 0) return; voice(g, 'Your photo is on your page now ✓', W / 2, Y(1215), 46 * u, k, 'center'); }
+function drawClaim(){ const k = clamp(1 - (nowSec() - claimSaid - 3) / .8); if (k <= 0) return; voice(g, claimMsg, W / 2, Y(1215), 46 * u, k, 'center'); }
 function drawQRHint(){ drawClaim(); const t = nowSec(), st = flow.state; if (!(st === 'idle' || st === 'loop' || st === 'reading') || t - qrReadAt < 3) return;
   let z = null, k = 0;
   if (qrSeenSince && t - qrSeenSince >= 1.5 && qrZones.length){ z = qrZones.reduce((a, b) => (b.until > a.until || (b.until === a.until && b.r > a.r)) ? b : a); k = clamp((t - qrSeenSince - 1.5) / .5) * z.k; }
@@ -524,12 +527,17 @@ function bgGrab(){ const v = vision.video; if (!v || !v.videoWidth) return null;
 function bgDiff(fx0, fy0, fx1, fy1){ if (!bg || bgN < 20 || !bgCur || bg.length !== bgCur.length) return 99; const v = vision.video, k = BG_W / v.videoWidth, h = bgCur.length / BG_W;
   const x0 = Math.max(0, Math.floor(fx0 * k)), x1 = Math.min(BG_W - 1, Math.ceil(fx1 * k)), y0 = Math.max(0, Math.floor(fy0 * k)), y1 = Math.min(h - 1, Math.ceil(fy1 * k)); let s = 0, n = 0;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++){ const i = y * BG_W + x; s += Math.abs(bgCur[i] - bg[i]); n++; } return n ? s / n : 99; }
-function bgFilter(people, now){ if (now - bgAt < 400) { for (const p of people) if (p.bgLike) p.present = false; return; } bgAt = now; bgCur = bgGrab(); if (!bgCur) return;
+function bgFilter(people, now){ if (now - bgAt < 400) { for (const p of people) if (p.bgLike || p.ghost) p.present = false; return; } try { localStorage.removeItem('qi-bg-old'); } catch (_) {} bgAt = now; bgCur = bgGrab(); if (!bgCur) return;
   const v = vision.video, k = BG_W / v.videoWidth, h = bgCur.length / BG_W, keep = [];   // keep: boxes not learned (people who move, people being read)
   for (const p of people){ if (!p.present || !p.geo) continue; const G = p.geo, r = Math.max(G.bw, G.face ? G.face.r * 2.5 : 0), top = G.face ? G.face.y - G.face.r : G.cy - r;
     const c = [G.cx, G.cy]; if (!p.bgPrev || Math.hypot(c[0] - p.bgPrev[0], c[1] - p.bgPrev[1]) > v.videoWidth * .006) p.bgMovedAt = now; p.bgPrev = c;
     const inVisit = flow.session.some(e => e.id === p.id), d = bgDiff(G.cx - r, top, G.cx + r, G.cy + r * 1.2);
-    p.bgLike = !inVisit && d < 9; if (p.bgLike) p.present = false;
+    p.bgLike = !inVisit && d < 9 && q.get('bgpeople') === '1';   // (9 Dec 22:36) the room model never hides people unless asked: it hid real visitors
+    /* (Hayeon, 9 Dec 22:37, a photo of the empty room: the white pillars glowed as if someone stood there) a "person" that has never shown
+       a face and has not moved for 4 s is a thing in the room — a pillar, a stand — and gets no aura; a real visitor shows a face or moves */
+    if (G.faceSeen) p.everFace = true; const still = now - (p.bgMovedAt || p.firstSeen || now) > 4000;
+    p.ghost = !inVisit && !p.everFace && still && q.get('ghosts') !== '1';
+    if (p.bgLike || p.ghost) p.present = false;
     // a person who moved in the last 15 s, or is being read, is not learned into the room; something that never moves is
     if (inVisit || now - (p.bgMovedAt || 0) < 15000) keep.push([Math.floor((G.cx - r * 1.3) * k), Math.floor((top - r * .5) * k), Math.ceil((G.cx + r * 1.3) * k), h]); }
   if (q.get('bg') === '0') return;
@@ -772,17 +780,22 @@ const vidOf = r => r.vid || (r.vid = String(Date.now()));
 const shots = [];
 function keepShot(blob, people){ const embs = people.map(r => { const p = personOf(r.id); return p && p.fidEmb ? { emb: p.fidEmb, stem: r.stem, name: displayName(r) } : null; }).filter(Boolean);
   if (!embs.length) return; shots.push({ blob, at: nowSec(), embs, given: new Set() }); while (shots.length > 8 || (shots.length && nowSec() - shots[0].at > 900)) shots.shift(); }
+function linkToSeat(Q, sx){ const hd = holderAt(sx), e0 = hd && flow.session.find(e => e.id === hd.id); if (!e0 || !Q || !Q.key) return false; const r0 = rec(e0.id);
+  if (!r0.byStill || (r0.links || []).some(l => l.key === Q.key)) return false; (r0.links ||= []).push({ key: Q.key, pass: Q.pass }); claimSaid = nowSec(); claimMsg = 'Your photo will go to your page too ✓'; return true; }
+window.__link = (text, sx = W / 2) => linkToSeat(readQRText(text), sx);   // tests
+function holderAt(sx, needEmb = false){ let holder = null, best = 1e9; for (const p of vision.people){ if (!p.present || !p.geo || (needEmb && !p.fidEmb)) continue; const [px] = toScreen(p.geo.cx, p.geo.cy), d = Math.abs(px - sx); if (d < best){ best = d; holder = p; } }
+  return holder && best < W * .3 ? holder : null; }
 function claimShot(Q, sx){ const t = nowSec(); if (!Q || !Q.key || !shots.length) return false;
-  let holder = null, best = 1e9; for (const p of vision.people){ if (!p.present || !p.fidEmb || !p.geo) continue; const [px] = toScreen(p.geo.cx, p.geo.cy), d = Math.abs(px - sx); if (d < best){ best = d; holder = p; } }
-  if (!holder) return false; const cos = (a, b) => { let s2 = 0; for (let i = 0; i < a.length; i++) s2 += a[i] * b[i]; return s2; };
+  const holder = holderAt(sx, true); if (!holder) return false; const cos = (a, b) => { let s2 = 0; for (let i = 0; i < a.length; i++) s2 += a[i] * b[i]; return s2; };
   for (let i = shots.length - 1; i >= 0; i--){ const S = shots[i]; if (t - S.at > 900 || S.given.has(Q.key)) continue; const hit = S.embs.find(e => cos(e.emb, holder.fidEmb) >= .42); if (!hit) continue;
     S.given.add(Q.key); const vid = String(Date.now());
     cloudMod.then(m => { if (!m) return; m.sendPhoto(Q.key, S.blob, { hold: false, vid }); m.sendRecord(Q.key, m.buildRecord({ stem: hit.stem, name: hit.name, pass: Q.pass, byClothes: true, with: [], entered: false }), { hold: false, vid }); });
-    claimSaid = t; return true; }
+    claimSaid = t; claimMsg = 'Your photo is on your page now ✓'; return true; }
   return false; }
-let claimSaid = -99;
+let claimSaid = -99, claimMsg = '';
 window.__claim = (text, sx = W / 2) => claimShot(readQRText(text), sx);   // tests
-function cloudPhoto(blob, people){ cloudMod.then(m => { if (m) for (const r of people) if (r.key) m.sendPhoto(r.key, blob, { hold: held(r), vid: vidOf(r) }); }); }
+function cloudPhoto(blob, people){ cloudMod.then(m => { if (m) for (const r of people) if (r.key) m.sendPhoto(r.key, blob, { hold: held(r), vid: vidOf(r) });
+  if (m) for (const r of people) for (const l of r.links || []){ const vid = String(Date.now()); m.sendPhoto(l.key, blob, { hold: false, vid }); m.sendRecord(l.key, m.buildRecord({ stem: r.stem, name: displayName(r), pass: l.pass, byClothes: true, with: [], entered: false }), { hold: false, vid }); } }); }
 let m0 = null; cloudMod.then(m => { m0 = m; });
 function cloudRecord(r, entered){ if (!r || !r.key || !r.stem) return; const others = flow.session.map(e => rec(e.id)).filter(o => o !== r && o.stem);
   // the partner's name goes into your record only when they came with their own QR (they chose it, and were told)
@@ -1858,7 +1871,7 @@ function step(now, t, dt){
   const lightNow = LIGHT && revealK() > 0;   // (20 Nov) light and particles in place of the fill
   if (lightNow && !avFull) drawLight(P, ts, dt);
   if (flow.passMode && ['bloom', 'bless', 'count', 'click', 'photo', 'card', 'walk'].includes(st) && !avFull) drawSwarm(P, ts);   // the lights stay: the aura is these lights
-  R.draw(g, { noShutter: shootNow, t, u, people: lightNow ? P.map(x => ({ ...x, layers: null, k: { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 }, shimmer: 0 })) : P, cloud: CONFIG.cloud, veilRise: revealK() > 0 ? ease(Math.min(1, revealK() / .34)) : 1, hum: !CONFIG.orbsBefore, shimmer: !CONFIG.orbsBefore, mask: q.has('mask') ? maskQ : null, todayTerm: TODAY_TERM, veilA: lightNow || LIGHT ? 0 : CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16,   /* (27 Nov 15:19, Hayeon: "사람 제외한 배경을 채우는 반투명한 흰색 안개가 없어야") no veil over the room while waiting: the camera picture is shown as it is */ idle: (1 - presence) * (P.length ? (CONFIG.orbsBefore ? 0 : .45) : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
+  R.draw(g, { noShutter: shootNow, t, u, people: lightNow ? P.map(x => ({ ...x, layers: null, k: { veil: 0, above: 0, sides: 0, ground: 0, halo: 0, crown: 0, hands: 0 }, shimmer: 0 })) : P, cloud: CONFIG.cloud, veilRise: revealK() > 0 ? ease(Math.min(1, revealK() / .34)) : 1, hum: !CONFIG.orbsBefore, shimmer: !CONFIG.orbsBefore, mask: q.get('mask') === '0' ? null : maskQ, todayTerm: TODAY_TERM, veilA: lightNow || LIGHT ? 0 : CONFIG.groupOrbs && flow.session.length > 1 ? 0 : .16,   /* (27 Nov 15:19, Hayeon: "사람 제외한 배경을 채우는 반투명한 흰색 안개가 없어야") no veil over the room while waiting: the camera picture is shown as it is */ idle: (1 - presence) * (P.length ? (CONFIG.orbsBefore ? 0 : .45) : 1), links: revealK() > 0 ? 0 : 1, maskGrow: !CONFIG.groupOrbs && flow.session.length > 1 && revealK() > 0 ? 12 * u : 0, meeting: pairState.k > 0 && pairState.a ? { a: pairState.a, b: pairState.b, ev: pairState.ev, k: pairState.k, e: pairState.e } : null,
     walk: st === 'walk' ? ease(flow.t / 1) : st === 'cool' ? coolK : 0, worldSide: CONFIG.worldSide, finder: ['pose', 'count', 'click'].includes(st) ? (st === 'click' ? 1 - ease(flow.t / flow.C.click) * .3 : 1) : 0, flash });
   if (!(st === 'idle' || st === 'loop' || st === 'choose')) idleFx.parts.length = 0;
   if (flow.state === 'meet' && !LIGHT) meetWash(P, ts);   // the meeting floods the background with both colours (13:55)
