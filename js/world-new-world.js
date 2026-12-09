@@ -1,6 +1,7 @@
 // CLOSER · Version NEW — the world: grey crowd, arrivals, the centre stage and its queue, lifecycle, teaser.
 // Ported from design/version-new/world-proto.html (v2); spec BRIEF-2026-11-09.md (B3, B4, C). See docs/WORLD-NEW.md.
 // createWorld({ SAJU, sound, storage, onEvent }) → world. The page (world.html) owns the canvas, keys, channel and loop.
+import { pairScore } from './pair-score.js';   // 9 Dec: the pair's chemistry, as on the Aurascope
 import { ROLE } from './roles.js';
 import { figureOf, figureSprite, crowdSprite, interactionOf } from './figure.js';
 const FIG = new URLSearchParams(typeof location !== 'undefined' ? location.search : '').get('people') !== 'dots';   // (20 Nov) the people are the figures of light; world.html?people=dots = the dotted bodies of before
@@ -533,6 +534,12 @@ function drawStageWords(g, t) {
   S.wordsA = (S.wordsA ?? 0) + ((W.welcome ? 0 : 1) - (S.wordsA ?? 0)) * .06; k *= S.wordsA;   // after the welcome, never under it
   const cy = MEET[1] - STAGE_R * SQ - 90;   // above the stage: the queue waits below it
   dotE(g, [44, 30, 96], MEET[0], cy - 10, 560, 80, .75 * k, .2);   // a soft paper glow keeps the words legible
+  /* (Hayeon, 9 Dec 08:04: "궁합 점수 퍼센티지 — 카메라에서도, 월드에서도") the pair's chemistry, the same number as on the Aurascope
+     (js/pair-score.js), handwritten large above their words, counting up as the meeting begins */
+  if (S._scoreKey !== S.pick){ S._scoreKey = S.pick; try { S._score = pairScore(S.a.day, S.b.day, S.a.full ? S.a.chart : null, S.b.full ? S.b.chart : null); } catch (_) { S._score = 0; } }
+  if (S._score){ const up = S.state === 'part' ? 1 : ease(Math.min(1, Math.max(0, (e - B) / 2))), n = Math.round(S._score * up);
+    dotE(g, P[S.a.day], MEET[0] - 70, cy - 112, 220, 120, .35 * k, .1); dotE(g, P[S.b.day], MEET[0] + 70, cy - 112, 220, 120, .35 * k, .1);
+    g.globalAlpha = k * .9; g.font = 'italic 96px "Instrument Serif"'; g.fillText(n + '%', MEET[0], cy - 78); g.globalAlpha = k * .55; g.font = '500 13px "IBM Plex Mono"'; g.fillText('CHEMISTRY', MEET[0], cy - 160); }
   g.globalAlpha = k * .6; g.font = '500 13px "IBM Plex Mono"'; g.fillText(w.head, MEET[0], cy - 28);
   g.globalAlpha = S.state === 'part' ? k : k * win(e, B * 2.5, (S.len || 10) + 2, .9); g.font = 'italic 32px "Instrument Serif"'; let fs = 32; while (g.measureText(w.line).width > 860 && fs > 22) { fs -= 2; g.font = `italic ${fs}px "Instrument Serif"`; } g.fillText(w.line, MEET[0], cy + 16);
   g.globalAlpha = 1; g.textAlign = 'left';

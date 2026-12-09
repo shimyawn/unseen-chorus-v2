@@ -28,6 +28,7 @@ import { AURA_SOUND } from './aura-sound.js';
 import { CameraFlow, NEW_STEPS } from './camera-flow.js';
 import { questOf, fateLine } from './quest.js';
 import { chemistryOf } from './chemistry.js';
+import { pairScore } from './pair-score.js';   // 9 Dec: the same number on the camera and in the world
 import { identityOf } from './poems.js';
 import { figureOf, drawBody } from './figure.js';
 import { mountIdle, IDLE_HSL, createAuraIdle } from './idle-screen.js';
@@ -788,7 +789,7 @@ function captions(P, r, t, a0){
   g.restore(); }
 // (Hayeon, 8 Dec 17:52: "대기화면에서 뭘 해야 하는지 불분명 — '생년월일을 입력하면 당신의 아우라를 보여드립니다' 크게") the one thing to do, large,
 // whenever the camera shows (the idle screen and its loop); the colour screen keeps no words
-function birthdayHead(t, a){ const x = X(), mw = W - 2 * x; fitVoice('Enter your birthday —', x, Y(1300), 92 * u, a, 'left', mw); fitVoice('we’ll show you your aura.', x, Y(1392), 92 * u, a, 'left', mw); }
+function birthdayHead(t, a){ const x = X(), mw = W - 2 * x; a *= 1 - scoreShow.k;   /* two people's chemistry takes the place */ fitVoice('Enter your birthday —', x, Y(1300), 92 * u, a, 'left', mw); fitVoice('we’ll show you your aura.', x, Y(1392), 92 * u, a, 'left', mw); }
 // 'press space to start', breathing softly (Hayeon, 9 Nov 12:45: nothing starts by itself)
 function startCue(t, a){ const br = .5 + .5 * (.5 + .5 * Math.sin(t * TAU / 2.6)), y = Y(1560), x = X();   // QA: everything ends ≥ 80 px above the bottom edge
   g.save(); g.globalAlpha = a * br; g.fillStyle = INK; g.font = `500 ${54 * u}px "IBM Plex Mono", monospace`; g.letterSpacing = `${6 * u}px`;
@@ -1004,7 +1005,32 @@ function chemistryNow(live, ts){ let sum = 0, n = 0;
     try { const r = relation(a, b); base = REL_SCORE[r.type] ?? (r.rank <= 2 ? 88 : 70); } catch (_) {}
     const near = clamp(1 - (closeness(live[i], live[j]) - 1) / 3); sum += base + 7 * near + 3 * Math.sin(ts * .8 + i * 1.3 + j * 2.1); n++; }
   return n ? clamp(sum / n, 1, 99) : 0; }
-function drawChemistry(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face), on = live.length >= 2;
+/* (Hayeon, 9 Dec 08:04: "두 명 같이 서거나 같이 QR 보여줬을 때 궁합 점수처럼 퍼센티지로 + 상호작용 이펙트 화려하게 — 기운 섞이는 거, 상생 주는 거,
+   상극 주는 거") two people: their score, large, between them below the faces, counting up when it first shows; under it what their
+   relation does, in words. Waiting (from the colours they wear) and during a pair visit (from their birthdays). */
+const STEM_OF_EL = { '木': '甲', '火': '丙', '土': '戊', '金': '庚', '水': '壬' };
+function stemOfP(p){ return (p.r && p.r.stem) || idleStemOf(p); }
+function pairInfo(A, B){ const a = stemOfP(A), b = stemOfP(B), key = a + b + (A.r && A.r.chart ? 'c' : '') + (B.r && B.r.chart ? 'c' : '');
+  if (A._pi && A._pi.key === key && A._pi.with === B.id) return A._pi.v;
+  let rel = null; try { rel = relation(a, b); } catch (_) {}
+  const v = { a, b, rel, score: pairScore(a, b, A.r && A.r.chart, B.r && B.r.chart, rel) }; A._pi = { key, with: B.id, v }; return v; }
+let scoreShow = { k: 0, at: 0, key: '', n: 0 };
+function drawPairScore(pair, ts, on){ scoreShow.k = clamp(scoreShow.k + (on ? .04 : -.06)); if (scoreShow.k <= .01 || !pair){ if (!on) scoreShow.key = ''; return; }
+  const [A, B] = pair, info = pairInfo(A, B), key = A.id + ':' + B.id + ':' + info.score; if (key !== scoreShow.key){ scoreShow = { k: scoreShow.k, at: ts, key, n: 0 }; }
+  const up = ease((ts - scoreShow.at) / 1.8), n = Math.round(info.score * up), a = ease(scoreShow.k);
+  if (n > scoreShow.n && up < 1 && n % 7 === 0){ try { AURA_SOUND.tick && AURA_SOUND.tick(); } catch (_) {} } scoreShow.n = n;
+  const x = (A.heart[0] + B.heart[0]) / 2, faceLow = Math.max(A.face ? A.face.y + A.face.ry : A.heart[1], B.face ? B.face.y + B.face.ry : B.heart[1]), y = Math.max(faceLow + 170 * u, (A.heart[1] + B.heart[1]) / 2 + 60 * u);
+  const ca = ST[info.a] ? ST[info.a][0] : [40, 80, 60], cb = ST[info.b] ? ST[info.b][0] : [200, 80, 60];
+  dot(g, ca, x - 70 * u, y - 40 * u, 190 * u, .5 * a, .04); dot(g, cb, x + 70 * u, y - 40 * u, 190 * u, .5 * a, .04);   // the two colours behind the number
+  dot(g, [44, 30, 96], x, y - 30 * u, 230 * u, .55 * a, .1);
+  mono(g, 'CHEMISTRY', x, y - 150 * u, 20 * u, .75 * a, 'center');
+  g.save(); g.globalAlpha = a; g.fillStyle = INK; g.textAlign = 'center'; g.font = `italic ${170 * u}px "Instrument Serif", Georgia, serif`; g.fillText(`${n}%`, x, y + 20 * u); g.restore();
+  const line = info.rel && info.rel.text ? info.rel.text.en : ''; if (line) fitVoice(line, x, y + 84 * u, 46 * u, a * ease((ts - scoreShow.at - 1.2) / .8), 'center', W - 120 * u); }
+function chemPair(live){ if (live.length < 2) return null; let best = null, bc = 1e9;
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++){ const c = closeness(live[i], live[j]); if (c < bc){ bc = c; best = live[i].heart[0] <= live[j].heart[0] ? [live[i], live[j]] : [live[j], live[i]]; } }
+  return best; }
+function drawChemistry(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face && p.heart); drawPairScore(chemPair(live), ts, live.length >= 2); }
+function drawChemistryOld(P, ts){ const live = P.filter(p => p.shimmer > 0 && p.face), on = live.length >= 2;
   chemK = clamp(chemK + (on ? .03 : -.05)); if (chemK <= .01) return; if (on){ const v = chemistryNow(live, ts); chemShown += (v - chemShown) * (chemShown ? .04 : 1); }
   const x = W - 60 * u, y = H - 60 * u - IDLE_QR_PX * u - 40 * u, a = .5 * ease(chemK);
   mono(g, live.length > 2 ? `CHEMISTRY OF ${live.length}` : 'CHEMISTRY', x, y - 64 * u, 18 * u, a, 'right');
@@ -1026,16 +1052,32 @@ function drawExchange(P, ts, dt){ const live = P.filter(p => p.heart && (p.out ?
   const mix = (a, b, t) => { const q = Math.round(clamp(t) * 6) / 6, dh = ((b[0] - a[0] + 540) % 360) - 180; return [Math.round((a[0] + dh * q + 360) % 360), Math.round(lerp(a[1], b[1], q)), Math.round(lerp(a[2], b[2], q))]; };
   const seen = new Set();
   for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++){ const A = live[i], B = live[j], key = A.id + ':' + B.id; seen.add(key);
-    const c = closeness(A, B), want = clamp((3.4 - c) / 2.2), k = exK.get(key) ?? 0, kk = k + (want - k) * Math.min(1, dt * 1.6); exK.set(key, kk); if (kk < .02) continue;
+    const c = closeness(A, B), want = Math.max(clamp((3.4 - c) / 2.2), A.r && A.r.stem && B.r && B.r.stem ? .65 : 0),   /* a pair visit: always a full show */ k = exK.get(key) ?? 0, kk = k + (want - k) * Math.min(1, dt * 1.6); exK.set(key, kk); if (kk < .02) continue;
     const pa = A.heart, pb = B.heart, ca = exColour(A), cb = exColour(B), dx = pb[0] - pa[0], dy = pb[1] - pa[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-    const N = Math.round(6 + 30 * kk), sp = .16 + .5 * kk, bow = L * (.32 - .12 * kk);
+    /* (9 Dec 08:04) the exchange takes the shape of their relation: 生 one gives, the light flows one way and the other fills up ·
+       剋 one presses, quick straight darts that break into sparks · 合 the two turn into each other and become a third colour ·
+       沖 both rush to the middle and burst apart · 比和 / the rest: an even trade, as before */
+    const info = pairInfo(A, B), rel = info.rel || { type: '比和' }, T = rel.type, aFirst = rel.from === info.a;
+    const N = Math.round(8 + 34 * kk), sp = (.16 + .5 * kk) * (T === '剋' ? 1.7 : 1), bow = L * (T === '剋' ? .08 : .32 - .12 * kk);
+    const intoC = rel.into && STEM_OF_EL[rel.into] && ST[STEM_OF_EL[rel.into]] ? ST[STEM_OF_EL[rel.into]][0] : mix(ca, cb, .5);
     g.save();   /* source-over: on the light paper of the room, 'screen' washed them out */
-    for (let n = 0; n < N; n++){ const from = n % 2, ph = (ts * sp * (.8 + .4 * ((n * 7) % 5) / 4) + n / N) % 1, v = ease(ph), side = (n % 4 < 2 ? 1 : -1) * (.6 + .4 * ((n * 3) % 4) / 3);
-      const s0 = from ? pb : pa, s1 = from ? pa : pb, bx = (s0[0] + s1[0]) / 2 + nx * bow * side, by = (s0[1] + s1[1]) / 2 + ny * bow * side - 40 * u * kk;
-      const x = (1 - v) * (1 - v) * s0[0] + 2 * (1 - v) * v * bx + v * v * s1[0], y = (1 - v) * (1 - v) * s0[1] + 2 * (1 - v) * v * by + v * v * s1[1];
-      const col = from ? mix(cb, ca, v) : mix(ca, cb, v), r = (13 + 20 * kk) * u * (.7 + .3 * Math.sin(ph * Math.PI)), al = Math.min(1, .45 + .6 * kk) * Math.pow(Math.sin(ph * Math.PI), .6) * off(x, y);
-      dot(g, col, x, y, r * 2.2, al * .45, .05); dot(g, col, x, y, r, al, .3); dot(g, lt(col, 18), x, y, r * .35, al, .5); }
-    if (kk > .55){ const m = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2 - 30 * u], kc = ease((kk - .55) / .45), mc = mix(ca, cb, .5);   // very close: one cloud, both colours
+    const m = [(pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2 - 30 * u];
+    for (let n = 0; n < N; n++){ const ph = (ts * sp * (.8 + .4 * ((n * 7) % 5) / 4) + n / N) % 1, v = ease(ph), side = (n % 4 < 2 ? 1 : -1) * (.6 + .4 * ((n * 3) % 4) / 3);
+      let from = n % 2; if (T === '生' || T === '剋') from = aFirst ? 0 : 1;   // one way only
+      const s0 = from ? pb : pa, s1 = from ? pa : pb; let x, y, col, r = (13 + 20 * kk) * u * (.7 + .3 * Math.sin(ph * Math.PI)), al = Math.min(1, .45 + .6 * kk) * Math.pow(Math.sin(ph * Math.PI), .6);
+      if (T === '合'){ const an = ph * TAU * 1.5 + n * 2.4 + (from ? Math.PI : 0), rr = (L * .55) * (1 - v * .85) + 20 * u;   // spiralling in, turning into the third colour
+        x = m[0] + Math.cos(an) * rr; y = m[1] + Math.sin(an) * rr * .55; col = mix(from ? cb : ca, intoC, v); al = Math.min(1, .5 + .6 * kk) * (1 - Math.pow(v, 3) * .6); }
+      else if (T === '沖'){ const half = Math.min(1, v * 2), out = Math.max(0, v * 2 - 1), bx = m[0], by = m[1];   // to the middle, then flung apart
+        x = lerp(s0[0], bx, ease(half)) + nx * side * out * L * .5; y = lerp(s0[1], by, ease(half)) + ny * side * out * L * .5 - out * 60 * u; col = from ? cb : ca;
+        if (out > 0 && out < .25) dot(g, [44, 95, 82], bx, by, (40 + 90 * out) * u, .5 * (1 - out * 4) * kk * off(bx, by), .2); }
+      else { const bx = (s0[0] + s1[0]) / 2 + nx * bow * side, by = (s0[1] + s1[1]) / 2 + ny * bow * side - 40 * u * kk * (T === '剋' ? .2 : 1);
+        x = (1 - v) * (1 - v) * s0[0] + 2 * (1 - v) * v * bx + v * v * s1[0]; y = (1 - v) * (1 - v) * s0[1] + 2 * (1 - v) * v * by + v * v * s1[1];
+        col = T === '生' || T === '剋' ? (from ? cb : ca) : (from ? mix(cb, ca, v) : mix(ca, cb, v));
+        if (T === '剋' && ph > .86){ const q = (ph - .86) / .14; for (let sk = 0; sk < 5; sk++){ const an = sk * TAU / 5 + n; dot(g, lt(col, 22), s1[0] + Math.cos(an) * q * 70 * u, s1[1] + Math.sin(an) * q * 70 * u, 6 * u, (1 - q) * kk * off(s1[0], s1[1]), .5); } } }
+      al *= off(x, y); dot(g, col, x, y, r * 2.2, al * .45, .05); dot(g, col, x, y, r, al, .3); dot(g, lt(col, 18), x, y, r * .35, al, .5); }
+    if (T === '生'){ const rc = aFirst ? pb : pa, cc = aFirst ? ca : cb, pul = .5 + .5 * Math.sin(ts * 3);   // the one being fed fills with the giver's colour
+      dot(g, cc, rc[0], rc[1], (80 + 70 * kk + 20 * pul) * u, (.25 + .3 * kk) * off(rc[0], rc[1]), .04); }
+    if (kk > .55 || (T === '合' && kk > .3)){ const kc = ease((kk - (T === '合' ? .3 : .55)) / .45), mc = T === '合' ? intoC : mix(ca, cb, .5);   // very close: one cloud, both colours
       dot(g, mc, m[0], m[1], L * .55 * kc + 60 * u, .32 * kc * off(m[0], m[1]), .04);
       for (let n = 0; n < 14; n++){ const an = ts * (.7 + (n % 3) * .25) * (n % 2 ? 1 : -1) + n * TAU / 14, rr = (L * .28 + 30 * u) * (.5 + .5 * ((n * 5) % 7) / 6), x = m[0] + Math.cos(an) * rr, y = m[1] + Math.sin(an) * rr * .6;
         dot(g, n % 2 ? ca : cb, x, y, (10 + 8 * ((n * 3) % 4) / 3) * u, .8 * kc * off(x, y), .25); } }
@@ -1594,6 +1636,7 @@ function step(now, t, dt){
   if (!(st === 'idle' || st === 'loop' || st === 'choose')) idleFx.parts.length = 0;
   if (flow.state === 'meet' && !LIGHT) meetWash(P, ts);   // the meeting floods the background with both colours (13:55)
   if (st === 'reading' && flow.passMode) drawRoll(P, ts);
+  { const sp = flow.session.length > 1 && ['bless', 'count', 'meet', 'read', 'card'].includes(st) ? P.filter(p => p.heart && p.r && p.r.stem) : []; if (!['idle', 'loop', 'choose'].includes(st)) drawPairScore(sp.length >= 2 ? chemPair(sp) : null, ts, sp.length >= 2 && !avFull); }
   if (flow.session.length > 1 && revealK() > 0){ drawOrbs(P, ts); if (!avFull) drawExchange(P, ts, dt); }
   else if (st === 'idle' || st === 'loop' || st === 'choose'){ g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.setTransform(1, 0, 0, 1, 0, 0);   // (20 Nov) a big orb in each person's own colour, particles, and a line that mixes when two stand close
     drawIdle(P, ts, dt); }
