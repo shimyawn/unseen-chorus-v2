@@ -44,7 +44,7 @@ else
   W_POS="${WORLD_X:-0},0"; A_POS="${AURA_X:-1920},0"; W_RECT="${WORLD_X:-0},0,1920,1080"; A_RECT="${AURA_X:-1920},0,1080,1920"
 fi
 SIDE=${SIDE:-$( [ "${A_POS%%,*}" -ge "${W_POS%%,*}" ] 2>/dev/null && echo left || echo right )}
-EXTRA=${EXTRA:-${CAM:+&cam=$CAM}&rotate=${CAM_ROTATE:-90}}   # the webcam turned 90 deg for the portrait screen (7 Dec 21:32). Which webcam: any USB one, never the Mac own (9 Dec); CAM=<part of its name> picks one
+EXTRA=${EXTRA:-${CAM:+&cam=$CAM}&rotate=${CAM_ROTATE:-0}}   # the webcam mounted level again (9 Dec 08:23; it was turned 90 deg on 7 Dec). Which webcam: any USB one, never the Mac own (9 Dec); CAM=<part of its name> picks one
 enc(){ python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$1" 2>/dev/null; }
 # the sound: AURA_SOUND / WORLD_SOUND by hand (part of the TV's name, as in Sound settings), else the screen's own name; SOUND=0 = the Mac's output
 WS="${WORLD_SOUND:-${W_NAME%% (*}}"; AS="${AURA_SOUND:-${A_NAME%% (*}}"

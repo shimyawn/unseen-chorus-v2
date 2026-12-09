@@ -42,7 +42,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const stemParam = k => STEM[q.get(k)] ? q.get(k) : null;
 const CONFIG = {
   camera: { width: +(q.get('camw') || 1920), height: +(q.get('camh') || 1080) },   // (7 Dec 21:21, Mac mini: the face looked soft) the C615's full 1080p, not 720p; ?camw=1280&camh=720 for a slow PC
-  rotate: (() => { try { const v = localStorage.getItem('qi-cam-rotate'); if (v !== null) return +v; } catch (_) {} return q.has('rotate') ? +q.get('rotate') : 90; })(),   /* (8 Dec 17:02) Shift+Alt+U on site turns the picture half a turn (90 ↔ 270) and keeps it */   // (Hayeon, 7 Dec 21:54: "웹캠 90도 바로 반영") the exhibition webcam is mounted turned 90°; ?rotate=0 for a plain webcam
+  rotate: (() => { let r = q.has('rotate') ? +q.get('rotate') : 0; try { if (localStorage.getItem('qi-cam-flip') === '1') r += 180; } catch (_) {} return ((r % 360) + 360) % 360; })(),   /* (Hayeon, 9 Dec 08:23) the webcam is mounted level again: 0 by default. Shift+Alt+U turns it half a turn on site (kept) */
   mirror: q.get('mirror') !== '0',
   model: q.has('sim') ? 'sim' : (q.get('model') === 'movenet' ? 'movenet' : 'mediapipe'),
   sim: clamp(+(q.get('sim') || 1), 1, 5),
@@ -301,7 +301,7 @@ addEventListener('keydown', e => {
   const op = e.altKey && /^Digit([0-9])$/.exec(e.code || ''); if (op){ override = STEM_ORDER[(+op[1] + 9) % 10]; e.preventDefault(); return; }
   if (e.altKey && e.code === 'Backspace'){ override = null; return; }
   if (e.altKey && e.shiftKey && e.code === 'KeyV'){ tuneOn = !tuneOn; return; }
-  if (e.altKey && e.shiftKey && e.code === 'KeyU'){ try { localStorage.setItem('qi-cam-rotate', String((CONFIG.rotate + 180) % 360)); } catch (_) {} location.reload(); return; }   // the webcam upside down: half a turn, kept
+  if (e.altKey && e.shiftKey && e.code === 'KeyU'){ try { localStorage.setItem('qi-cam-flip', localStorage.getItem('qi-cam-flip') === '1' ? '0' : '1'); localStorage.removeItem('qi-cam-rotate'); } catch (_) {} location.reload(); return; }   // the webcam upside down: half a turn, kept
   if (e.altKey && e.code === 'KeyD' || (st !== 'name' && (k === 'd' || k === 'D'))){ debugOn = !debugOn; $('debug').classList.toggle('on', debugOn); return; }
   if (e.altKey && e.code === 'KeyM' || (st !== 'name' && st !== 'birth' && (k === 'm' || k === 'M'))){ muted = !muted; setVolume(); return; }
   if (e.altKey && e.code === 'KeyF' || (st !== 'name' && k === 'f')){ document.documentElement.requestFullscreen?.().catch(() => {}); return; }
