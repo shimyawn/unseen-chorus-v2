@@ -10,15 +10,23 @@ async function engine(){ if (detector || jsqr) return; if (loading) return loadi
 /* (Hayeon, 9 Dec 21:30: "카메라가 흐려서 해상도 엄청 낮은 QR — 카메라 자체에서 CV를 컨트롤해서 인식률을 높인다든지") where something QR-like was
    seen (findQRZones), that square is cut out of the full-resolution frame, enlarged about twice, turned grey and its contrast stretched
    (darkest 3 % → black, brightest 3 % → white: a phone screen's glare and a webcam's haze both lift), then read — before the usual views. */
+// QA 9 Dec: sharpening read fewer (3/75 against 6/75), so it is off
+export let SHARP = 0, GAMMA = 1; export function setGamma(v){ GAMMA = v; } export function setSharp(v){ SHARP = v; }
 const zcv = document.createElement('canvas'), zcx = zcv.getContext('2d', { willReadFrequently: true });
 async function readZones(source, zones, sw, sh){ const out = [];
-  for (const z of zones.slice(0, 2)){ const side = Math.min(Math.max(sw, sh), z.s * 2.3), x0 = Math.max(0, Math.round(z.x - side / 2)), y0 = Math.max(0, Math.round(z.y - side / 2)), cw = Math.min(sw - x0, Math.round(side)), ch = Math.min(sh - y0, Math.round(side));
+  for (const z of zones.slice(0, 5)){ const side = Math.min(Math.max(sw, sh), z.s * 2.3), x0 = Math.max(0, Math.round(z.x - side / 2)), y0 = Math.max(0, Math.round(z.y - side / 2)), cw = Math.min(sw - x0, Math.round(side)), ch = Math.min(sh - y0, Math.round(side));
     if (cw < 24 || ch < 24) continue; const k = Math.max(1, Math.min(3, 640 / Math.max(cw, ch))), w = Math.round(cw * k), h = Math.round(ch * k);
     if (zcv.width !== w || zcv.height !== h){ zcv.width = w; zcv.height = h; } zcx.imageSmoothingQuality = 'high'; zcx.drawImage(source, x0, y0, cw, ch, 0, 0, w, h);
     const im = zcx.getImageData(0, 0, w, h), d = im.data, n = w * h, Y = new Uint8Array(n), hist = new Uint32Array(256);
     for (let i = 0, p = 0; i < n; i++, p += 4){ const v = (d[p] * 77 + d[p + 1] * 150 + d[p + 2] * 29) >> 8; Y[i] = v; hist[v]++; }
     let lo = 0, hi = 255, acc = 0; for (; lo < 255; lo++){ acc += hist[lo]; if (acc > n * .03) break; } acc = 0; for (; hi > 0; hi--){ acc += hist[hi]; if (acc > n * .03) break; }
-    const sc = 255 / Math.max(24, hi - lo); for (let i = 0, p = 0; i < n; i++, p += 4){ const v = Math.max(0, Math.min(255, (Y[i] - lo) * sc)); d[p] = d[p + 1] = d[p + 2] = v; d[p + 3] = 255; }
+    const sc = 255 / Math.max(24, hi - lo), Z = new Float32Array(n); for (let i = 0; i < n; i++){ const v = (Y[i] - lo) * sc; Z[i] = GAMMA === 1 ? v : 255 * Math.pow(Math.max(0, Math.min(1, v / 255)), GAMMA); }
+    // unsharp (9 Dec 23:03): a soft webcam's QR edges pulled back — the picture minus its 5×5 blur, added again (amount SHARP)
+    const A = SHARP; if (A > 0){ const B = new Float32Array(n), T = new Float32Array(n), R2 = 2;
+      for (let y = 0; y < h; y++){ let acc = 0; for (let x = -R2; x <= R2; x++) acc += Z[y * w + Math.min(w - 1, Math.max(0, x))]; for (let x = 0; x < w; x++){ T[y * w + x] = acc / 5; acc += Z[y * w + Math.min(w - 1, x + R2 + 1)] - Z[y * w + Math.max(0, x - R2)]; } }
+      for (let x = 0; x < w; x++){ let acc = 0; for (let y = -R2; y <= R2; y++) acc += T[Math.min(h - 1, Math.max(0, y)) * w + x]; for (let y = 0; y < h; y++){ B[y * w + x] = acc / 5; acc += T[Math.min(h - 1, y + R2 + 1) * w + x] - T[Math.max(0, y - R2) * w + x]; } }
+      for (let i = 0; i < n; i++) Z[i] = Z[i] + A * (Z[i] - B[i]); }
+    for (let i = 0, p = 0; i < n; i++, p += 4){ const v = Math.max(0, Math.min(255, Z[i])); d[p] = d[p + 1] = d[p + 2] = v; d[p + 3] = 255; }
     zcx.putImageData(im, 0, 0);
     try { if (detector){ const r = await detector.detect(zcv); for (const b of r) out.push({ text: b.rawValue, x: x0 + (b.boundingBox.x + b.boundingBox.width / 2) / k, y: y0 + (b.boundingBox.y + b.boundingBox.height / 2) / k, w: b.boundingBox.width / k }); }
       else if (jsqr){ const r = jsqr(d, w, h, { inversionAttempts: 'attemptBoth' }); if (r && r.data){ const L = r.location; out.push({ text: r.data, x: x0 + (L.topLeftCorner.x + L.bottomRightCorner.x) / 2 / k, y: y0 + (L.topLeftCorner.y + L.bottomRightCorner.y) / 2 / k, w: Math.hypot(L.topRightCorner.x - L.topLeftCorner.x, L.topRightCorner.y - L.topLeftCorner.y) / k }); } } } catch (_) {}

@@ -470,7 +470,7 @@ function scanPass(now, ts){ const st = flow.state, open = isOpen();
   if (passFx.next){ if (ts - passFx.next.at > flow.C.nextHold) passFx.next = null; else if (open && ts >= flow.restUntil && seatPass(passFx.next.Q, passFx.next.sx, ts, passFx.next.text)) passFx.next = null; }
   const busyRead = !open && flow.session.length && !passFx.next;
   if ((!open && !busyRead) || passFx.busy || now - passFx.at < (open ? 220 : 600) || !vision.video || !vision.video.videoWidth) return; passFx.at = now; passFx.busy = true;
-  readQR(vision.video, 720, nowSec() - qrRawAt < 1 ? qrRaw : null).then(hits => { if (hits.length){ qrReadAt = nowSec(); qrSeenSince = 0; } for (const h of hits){ if (h.w) addQRZone(h.x, h.y, h.w * .7); const Q = readQRText(h.text); if (!Q) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same QR is not read twice in a row
+  readQR(vision.video, 720, [...handCrops(), ...(nowSec() - qrRawAt < 1 ? qrRaw : [])]).then(hits => { if (hits.length){ qrReadAt = nowSec(); qrSeenSince = 0; } for (const h of hits){ if (h.w) addQRZone(h.x, h.y, h.w * .7); const Q = readQRText(h.text); if (!Q) continue; const t2 = nowSec(); if (t2 - (passFx.used.get(h.text) ?? -1e9) < 90) continue;   // the same QR is not read twice in a row
       const v = vision.video, { m } = frameMatrix(v.videoWidth, v.videoHeight, CONFIG.rotate, CONFIG.mirror), [sx] = toScreen(m[0] * h.x + m[2] * h.y + m[4], m[1] * h.x + m[3] * h.y + m[5]);
       const claimed = claimShot(Q, sx); if (claimed && !isOpen()){ passFx.used.set(h.text, t2); continue; }   // during the goodbye: only the photo
       // (Hayeon, 9 Dec 22:33: "사진을 아직 안 찍은 사람이면?") the one holding it up is already being read without it: their photo, when it is
@@ -487,7 +487,7 @@ function addQRZone(fx, fy, fs, guess = false){ const v = vision.video; if (!v ||
      the aura was cut there: a square that was only guessed (not read) counts only in front of a person — between their shoulders'
      reach and above their hips — where a phone is actually held up */
   if (guess && bgDiff(fx - fs, fy - fs, fx + fs, fy + fs) < 9) return;   // the empty room's own pattern (9 Dec 22:16)
-  if (guess && !vision.people.some(p => { if (!p.present) return false; const G = geomOf(p); return G && Math.abs(x - G.cx) < G.bw * 1.5 && y > G.face.y - G.face.ry * 2.5 && y < G.cy + G.bw * 1.2; })) return;
+  if (guess && !vision.people.some(p => p.present && !p.ghost && handPoints(p).some(h => Math.hypot(h.x - fx, h.y - fy) < h.r * 2.6 + fs))) return;   // only right at a hand (9 Dec 23:03)
   const near = qrZones.find(z => Math.hypot(z.x - x, z.y - y) < Math.max(z.r, r)); if (near){ near.x += (x - near.x) * .5; near.y += (y - near.y) * .5; near.r += (r - near.r) * .5; near.until = until; } else qrZones.push({ x, y, r, until, k: 0 }); return true; }
 function scanQRZones(){ const now = performance.now(); if (now - qrZoneAt < 160 || !vision.video || !vision.video.videoWidth || q.get('qrclear') === '0') return; qrZoneAt = now;
   try { const zs = findQRZones(vision.video).filter(z => addQRZone(z.x, z.y, z.s, true)); if (zs.length){ qrRaw = zs.sort((a, b) => b.s - a.s); qrRawAt = nowSec(); if (!qrSeenSince) qrSeenSince = qrRawAt; } else if (nowSec() - qrRawAt > 1.5) qrSeenSince = 0; } catch (_) {} }   // only squares in front of a person count (9 Dec 22:20)
@@ -546,7 +546,7 @@ function bgFilter(people, now){ if (now - bgAt < 400) { for (const p of people) 
   if (keep.length){ mask = new Uint8Array(bg.length); for (const [x0, y0, x1, y1] of keep) for (let y = Math.max(0, y0); y < Math.min(h, y1); y++) for (let x = Math.max(0, x0); x < Math.min(BG_W, x1); x++) mask[y * BG_W + x] = 1; }
   for (let i = 0; i < bg.length; i++) if (!mask || !mask[i]) bg[i] += (bgCur[i] - bg[i]) * a; bgN++;
   if (bgN % 150 === 20) try { localStorage.setItem('qi-bg', JSON.stringify({ w: BG_W, v: Array.from(bg, x => Math.round(x)) })); } catch (_) {} }
-window.__bg = () => ({ n: bgN, people: vision.people.map(p => [p.id, !!p.bgLike]) });   // tests
+window.__bg = () => ({ n: bgN, people: vision.people.map(p => [p.id, p.present ? 'present' : '-', p.ghost ? 'ghost' : '', p.everFace ? 'face' : '']) });   // tests
 function greetCheck(){ const t = nowSec(), face = vision.people.some(p => p.present && p.geo && p.geo.faceSeen);
   if (!face){ if (!nobodySince) nobodySince = t; return; } const away = nobodySince ? t - nobodySince : 0; nobodySince = 0;
   if (flow.state !== 'idle' || flow.session.length || away < 4 || t - greetAt < 25 || q.get('greet') === '0') return; greetAt = t;
@@ -780,6 +780,17 @@ const vidOf = r => r.vid || (r.vid = String(Date.now()));
 const shots = [];
 function keepShot(blob, people){ const embs = people.map(r => { const p = personOf(r.id); return p && p.fidEmb ? { emb: p.fidEmb, stem: r.stem, name: displayName(r) } : null; }).filter(Boolean);
   if (!embs.length) return; shots.push({ blob, at: nowSec(), embs, given: new Set() }); while (shots.length > 8 || (shots.length && nowSec() - shots[0].at > 900)) shots.shift(); }
+/* (Hayeon, 9 Dec 23:03: "이상한 배경을 QR인 줄 아는 경우는 절대 없게, QR 인식률은 극단적으로 높이는 방법") a QR is held in a hand, so the reader looks
+   where the hands are: a square around each raised or forward wrist (and the face, for a phone held up over it) is cut out of the
+   full 1080p frame, enlarged and contrast-stretched, and read first, a few times a second (js/pass-reader.js readZones). A read is
+   always a real QR (its own checksum, then our pass format), so the room can never be read as one. A QR-like square that is only
+   guessed counts only right at a hand. */
+function handPoints(p){ const out = []; if (!p.kp || !p.geo) return out; const r = (p.geo.face && p.geo.face.r) || p.geo.bw * .35;
+  for (const n of ['lwr', 'rwr']){ const a = p.kp[n]; if (a && a.v >= .3) out.push({ x: a.x * vision.fw, y: a.y * vision.fh - r * .6, r }); } return out; }
+function handCrops(){ const out = []; for (const p of vision.people){ if (!p.present || p.ghost) continue; for (const h of handPoints(p)) out.push({ x: h.x, y: h.y, s: h.r * 2.4 });
+    if (p.geo && p.geo.face) out.push({ x: p.geo.face.x, y: p.geo.face.y, s: p.geo.face.r * 2.2 }); }
+  return out.sort((a, b) => b.s - a.s).slice(0, 4); }
+window.__handCrops = handCrops;   // tests
 function linkToSeat(Q, sx){ const hd = holderAt(sx), e0 = hd && flow.session.find(e => e.id === hd.id); if (!e0 || !Q || !Q.key) return false; const r0 = rec(e0.id);
   if (!r0.byStill || (r0.links || []).some(l => l.key === Q.key)) return false; (r0.links ||= []).push({ key: Q.key, pass: Q.pass }); claimSaid = nowSec(); claimMsg = 'Your photo will go to your page too ✓'; return true; }
 window.__link = (text, sx = W / 2) => linkToSeat(readQRText(text), sx);   // tests
