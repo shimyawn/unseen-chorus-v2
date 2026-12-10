@@ -522,7 +522,8 @@ let noneSince = 0;
 function noteNone(r){ if (!view || !isQ0(view)) return; const k = 'qi-none-' + view.key.slice(0, 8);
   if (r.state !== 'none'){ if (r.state === 'ok') ls.del(k); noneSince = 0; return; }
   noneSince = +ls.get(k) || Date.now(); ls.set(k, String(noneSince)); }
-function applyRecord(r){ noteNone(r); recState = r.state; if (r.state === 'ok'){ rec = r.rec; loadPhotos(); } else if (r.state !== 'offline' && r.state !== 'err'){ rec = null; }
+let quietOnce = false;   // after a birthday entered again on this phone: what the page already holds is not news (10 Dec 11:09)
+function applyRecord(r){ noteNone(r); if (quietOnce && r.state === 'ok' && view){ quietOnce = false; const n0 = visitsOf(r.rec).length; if (n0 > (view.seen || 0)){ view.seen = n0; if (view === me) saveMe(me); } } recState = r.state; if (r.state === 'ok'){ rec = r.rec; loadPhotos(); } else if (r.state !== 'offline' && r.state !== 'err'){ rec = null; }
   if (r.state === 'ok' && deleted && visitsOf(rec).length){ deleted = false; delete view.deleted; if (view === me) saveMe(me); }   // a new visit after a Delete
   const vs = r.state === 'ok' ? visitsOf(rec) : [], nv = vs.length, fresh = nv > seenOf() || (r.state === 'ok' && isQ0(view) && landing);
   if (fresh){ const photo = vs.some(v => v.photo); $('visitDot').hidden = screen === 's6'; $('photoHere').hidden = screen !== 's5' || !photo;
@@ -561,7 +562,10 @@ $('read').onclick = async () => { const y = fullYear($('y').value), m = +$('m').
   /* (Hayeon, 9 Dec 11:56: "본인 폰 QR에서 다시 하기 한 경우에는 그냥 덮어쓰기") another birthday on this phone overwrites the one before:
      the same key, so the same page — its photos stay and new ones join; the Aurascope remembers the face with the newest reading */
   const same = keep || me;
-  me = { pass, key: same ? same.key : newKey(), made: same ? same.made : Date.now() }; saveMe(me); view = me; other = null; addMode = false;
+  /* (Hayeon, 10 Dec 11:09: "생일 입력하고 QR 크게 하려고 누르면 내 사진으로 넘어가") the visits already on this page count as seen: the
+     page used to forget it and jumped from the QR to the photos as if they had just arrived */
+  const seen0 = same ? Math.max(same.seen || 0, rec && view && view.key === same.key && recState === 'ok' ? visitsOf(rec).length : 0) : 0;
+  me = { pass, key: same ? same.key : newKey(), made: same ? same.made : Date.now(), ...(seen0 ? { seen: seen0 } : {}) }; saveMe(me); quietOnce = !!same; view = me; other = null; addMode = false;
   const el = elOf(chart.pillars.day[0]); show('s3'); setLights(HSL[el], HSL[EL[(ELI(el) + 4) % 5][0]], el);
   const ps = [...$('s3').querySelectorAll('p')]; ps.forEach(p => p.className = ''); const quick = matchMedia('(prefers-reduced-motion: reduce)').matches || window.__fast;
   waitFx = stage($('fig3'), { stem: chart.pillars.day[0], chart }, { still: quick }); waitFx.set(0);

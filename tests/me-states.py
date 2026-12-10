@@ -105,6 +105,16 @@ async def main():
         await p.evaluate("dispatchEvent(new Event('online'))"); await p.wait_for_timeout(1500)
         if (await st(p))['screen'] != 's6': bad('repeat visit: the new photo does not open My visit')
         await shot(p, '17_two_visits', True)
+        # (Hayeon, 10 Dec 11:09) the birthday entered again on this phone: tapping the QR shows the big QR, not the photos already there
+        await p.evaluate("document.getElementById('again').click()"); await p.wait_for_timeout(300)
+        await p.fill('#y', '1990'); await p.select_option('#m', '7'); await p.select_option('#d', '4'); await p.click('#read'); await p.wait_for_timeout(1500)
+        await p.evaluate("dispatchEvent(new Event('online'))"); await p.wait_for_timeout(1500)
+        await p.click('#qrTile'); await p.wait_for_timeout(7500)
+        if (await st(p))['screen'] != 's5': bad(f'birthday again: the QR tap jumped to {(await st(p))["screen"]} (old photos taken for new)')
+        if (await st(p))['me']['key'] != key: bad('birthday again: the page key changed')
+        mock(key, {'record': {**rec(), 'v': 2, 'visits': [rec(photo=True, vid='1'), rec(photo=True, vid='2'), rec(at=NOW(), photo=True, vid='3')]}, 'photo': True})
+        await p.evaluate("dispatchEvent(new Event('online'))"); await p.wait_for_timeout(1500)
+        if (await st(p))['screen'] != 's6': bad('birthday again: a really new photo does not open My visit')
         # delete: the QR on this phone is renewed so a later visit still reaches this page
         await p.click('#vdel'); await shot(p, '18_delete_confirm'); await p.click('#vyes'); await p.wait_for_timeout(600)
         s = await st(p)
