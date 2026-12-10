@@ -374,6 +374,7 @@ const passFx = { busy: false, at: 0, used: new Map(), pending: null, hintAt: -99
    to the real person as soon as the camera finds them. */
 let phantom = null, phantomN = 0;
 const bodiesNow = () => vision.people.filter(p => p.present && p.geo && !p.nwSent).map(p => { const G = geomOf(p); return { id: p.id, x: G ? G.cx : W / 2 }; });
+let seatByFace = false;   // (Hayeon, 10 Dec 10:45) a seat made from face memory, not from a QR shown now
 function seatPass(Q, sx, ts, text){ const P = Q.P, taken0 = new Set(flow.session.map(e => e.id)); let cands = seenNow();
   // (QA 9 Dec) the same QR shown again in one visit (held up twice, or read twice) is the same person: never a second seat
   if (flow.session.some(e => { const r = V.get ? V.get(e.id) : null; return (r && r.Q && r.Q.key && r.Q.key === Q.key) || (r && r.qtext === text); })) return true;
@@ -384,7 +385,7 @@ function seatPass(Q, sx, ts, text){ const P = Q.P, taken0 = new Set(flow.session
   const taken = new Set(flow.session.map(e => e.id)), free = cands.filter(c => !taken.has(c.id)).sort((a, b) => Math.abs(a.x - sx) - Math.abs(b.x - sx))[0]; if (!free) return false;
   const e = flow.pass(ts, free, P.chart, P.name, P.stem); if (!e) return false; const rr = rec(e.id); rr.chart = P.chart; rr.stem = P.stem; rr.born = !!P.chart; rr.name = e.name; rr.code = rr.code || newNameCode();
   rr.Q = Q; rr.qtext = text; lastSeated.set(Q.key || text, nowSec());
-  rr.byPass = true; rr.byClothes = !P.chart; rr.pass = Q.pass; rr.key = Q.key || newKey(); rr.vid = String(Date.now()); rr.showQR = false;   /* (Hayeon, 8 Dec 17:47: "이미 QR로 체험한 사람한테 왜 또 QR") they already have theirs: the end shows the photo, never a QR */   // an old pass without a key gets one here, and its QR at the end
+  rr.byPass = true; rr.byFace = seatByFace; rr.byClothes = !P.chart; rr.pass = Q.pass; rr.key = Q.key || newKey(); rr.vid = String(Date.now()); rr.showQR = false;   /* (Hayeon, 8 Dec 17:47: "이미 QR로 체험한 사람한테 왜 또 QR") they already have theirs: the end shows the photo, never a QR */   // an old pass without a key gets one here, and its QR at the end
   rr.layers = makeLayers(P.chart, rr.stem, e.id * 31 + (P.chart ? P.chart.term.i * 7 : 3) + 11); if (P.chart) snd(A => A.UI.date(P.chart)); passFx.used.set(text, ts); passFx.pending = null; passFx.lastName = e.name; passFx.seenAt = ts; nameBuf = ''; pad.clear(); return true; }
 /* (Hayeon, 9 Dec 08:49–08:54: "한 번 코드 찍고 얼굴 찍었으면 얼굴 기억해서 다시 친구 데려오면 내 얼굴은 다시 인식" — told at the start, with what it
    is for) a QR visitor's face is remembered until tonight (js/face-id.js: numbers only, this page's memory, never a file, never sent).
@@ -438,7 +439,7 @@ function faceRecognise(ts){ if (!faceId || ts - fidAt < .9) return; fidAt = ts; 
       if (nowSec() - (lastSeated.get(m.key) ?? -1e9) < 300) return;   // just here: not again for five minutes
       const h = (fidHits.get(p.id) || 0) + 1; fidHits.set(p.id, h); if (h < 2) return; fidHits.clear();
       let Q = null; try { Q = readQRText(m.entry.text); } catch (_) {} if (!Q || !Q.P) return;
-      const G = geomOf(p); if (G && seatPass(Q, G.cx, nowSec(), m.entry.text)) console.info('[face-id] welcome back', m.sim.toFixed(2)); });
+      const G = geomOf(p); let ok = false; seatByFace = true; try { ok = G && seatPass(Q, G.cx, nowSec(), m.entry.text); } finally { seatByFace = false; } if (ok) console.info('[face-id] welcome back', m.sim.toFixed(2)); });
     break; } }   // one face a turn
 // standing still (2 Dec): seat a visitor with no QR; their stem comes from the colour of their clothes, and they get their QR at the end
 // (7 Dec 21:09, Hayeon: "생일 안 넣고 아우라 감지할 때 … 사람 얼굴 특징에 따라서 바뀌게 — 배경색이나 옷색이 다들 비슷해도 각각 다르게") with no birthday
@@ -808,7 +809,10 @@ window.__handCrops = handCrops; window.__anyQR = () => anyQR();   // tests
      taken) also goes to their QR's page, and the screen says so. */
 const RESTART_STATES = new Set(['reading', 'look', 'bloom', 'bless']);
 function linkToSeat(Q, sx, text){ const hd = holderAt(sx), e0 = hd && flow.session.find(e => e.id === hd.id); if (!e0 || !Q || !Q.key) return false; const r0 = rec(e0.id);
-  if (!r0.byStill || (r0.links || []).some(l => l.key === Q.key)) return false;
+  /* (Hayeon, 10 Dec 10:45: "생일QR 찍었으면 무조건 그 생일QR 정보가 나와야지, 얼굴 기억은 후순위") someone seated by face memory who shows a
+     QR of their own is treated like a face-only visitor: their QR wins (a birthday QR restarts the visit with it) */
+  if (r0.byFace && r0.Q && r0.Q.key === Q.key) return false;
+  if ((!r0.byStill && !r0.byFace) || (r0.links || []).some(l => l.key === Q.key)) return false;
   // (QA 10 Dec, S35/S36) only a birthday QR restarts, and only when the holder is still seen, so the new seat is sure before the old visit
   // is dropped: a phone over the face used to end the visit with nobody seated
   if (RESTART_STATES.has(flow.state) && flow.session.length === 1 && text && Q.P && Q.P.chart && (seenNow().some(c => c.id === e0.id) || bodiesNow().some(c => c.id === e0.id))){ const ts = nowSec();
@@ -816,6 +820,7 @@ function linkToSeat(Q, sx, text){ const hd = holderAt(sx), e0 = hd && flow.sessi
     flow.opReset(); V.delete(e0.id); passFx.used.delete(text); vision.facelessUntil = performance.now() + 8000; if (seatPass(Q, sx, ts, text)) return true; return false; }
   (r0.links ||= []).push({ key: Q.key, pass: Q.pass }); claimSaid = nowSec(); claimMsg = 'Your photo will go to your page too ✓'; return true; }
 window.__link = (text, sx = W / 2) => linkToSeat(readQRText(text), sx, text);   // tests
+window.__seatFace = (text, sx = W / 2) => { seatByFace = true; try { return seatPass(readQRText(text), sx, nowSec(), text); } finally { seatByFace = false; } };   // tests: a seat from face memory
 function holderAt(sx, needEmb = false){ let holder = null, best = 1e9; for (const p of vision.people){ if (!p.present || !p.geo || (needEmb && !p.fidEmb)) continue; const [px] = toScreen(p.geo.cx, p.geo.cy), d = Math.abs(px - sx); if (d < best){ best = d; holder = p; } }
   return holder && best < W * .3 ? holder : null; }
 function claimShot(Q, sx){ const t = nowSec(); if (!Q || !Q.key || !shots.length) return false;
