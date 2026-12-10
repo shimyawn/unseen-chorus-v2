@@ -50,7 +50,7 @@
   nav.tabs .seg{ display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:4px; border-radius:28px; background:rgba(255,255,255,.82); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); box-shadow:0 8px 22px -12px rgba(20,30,50,.45); }
   nav.tabs .seg button{ position:relative; display:flex; align-items:center; justify-content:center; gap:6px; min-height:46px; padding:0 6px; border:0; border-radius:24px; background:transparent; color:var(--ink); font:700 14.5px/1.1 var(--text); letter-spacing:0; cursor:pointer; white-space:nowrap; transition:background .2s ease, color .2s ease; }
   nav.tabs .seg button.on{ background:var(--ink); color:#fff; }
-  nav.tabs .restart{ align-self:flex-end; background:none; border:0; padding:8px 2px; min-height:40px; color:var(--ink); font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; cursor:pointer; } nav.tabs .restart::before{ content:"↺ "; }
+  nav.tabs .restart{ align-self:flex-end; background:none; border:0; padding:8px 2px; min-height:44px; color:var(--ink); font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; cursor:pointer; } nav.tabs .restart::before{ content:"↺ "; }
   nav.tabs b{ display:inline-block; width:8px; height:8px; border-radius:50%; background:#d2452f; box-shadow:0 0 0 3px rgba(210,69,47,.22); animation:ping 1.6s ease-in-out infinite; } nav.tabs b[hidden]{ display:none; }
   @keyframes ping{ 50%{ box-shadow:0 0 0 6px rgba(210,69,47,0); } }
   @media (max-width:360px){ nav.tabs .seg button{ font-size:13.5px; } }
@@ -442,10 +442,10 @@ async function shareOrSave(blob, fileName, text){ const file = new File([blob], 
 
 // ── AT THE SHOW: the QR first ──
 function renderShow(){ if (!view) return; const P = decodeAny(view.pass);
-  drawLinkQR($('bigqr'), view.pass + (view.key ? '~' + view.key : ''), Math.max(150, Math.min(440, innerWidth - 36, innerHeight - 110)), Math.min(3, devicePixelRatio || 1), qrOpts(P)); $('other').hidden = !other;
+  drawLinkQR($('bigqr'), view.pass + (view.key ? '~' + view.key : ''), Math.max(150, Math.min(440, innerWidth - 36, innerHeight - 330)), Math.min(3, devicePixelRatio || 1), qrOpts(P)); $('other').hidden = !other;
   if (P){ $('sname').textContent = `${P.stem}${EL[ELI(elOf(P.stem))][1]}  ${P.name || ''}`; setLights(HSL[elOf(P.stem)], HSL[elOf(P.stem)], elOf(P.stem)); }
   const pu = pupilsOf(P), lab = lang === 'en' ? ['year', 'month', 'day'] : lang === 'ko' ? ['해', '달', '날'] : ['年', '月', '日'];
-  $('eyes').innerHTML = '' && pu ? ['year', 'month', 'day'].map((k, i) => `<span><i style="background:${pu[i]}"></i>${P.chart.pillars[k][0]}${EL[ELI(elOf(P.chart.pillars[k][0]))][1]} ${lab[i]}</span>`).join('') : ''; }
+  $('eyes').innerHTML = ''; void pu; void lab; }   // the plain QR (9 Dec 21:23) has no coloured eyes to explain
 
 // ── AFTER: the record in the cloud (docs/FLOW.md §3) ──
 const cloudBase = () => CFG.cloud === null ? null : (CFG.cloud || (location.origin + '/cloud'));

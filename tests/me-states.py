@@ -88,7 +88,7 @@ async def main():
         if (await st(p))['screen'] != 's5': bad('the small QR does not open the big one')
         await shot(p, '14_show_qr')
         eyes = await txt(p, '#eyes')
-        if sum(f'{a}{b}' in eyes for a, b in zip('甲乙丙丁戊己庚辛壬癸', '木木火火土土金金水水')) < 1 or any(f'{a} ' in eyes for a in '甲乙丙丁戊己庚辛壬癸'): bad(f'QR screen: a stem without its element: {eyes}')
+        if eyes.strip(): bad(f'QR screen: the plain QR has no eyes to explain, yet: {eyes}')   # 9 Dec 21:23
         await p.click('#tabs button[data-go="s6"]'); await p.wait_for_timeout(600)
         if not await vis(p, '#vtoQR'): bad('My visit before the visit: no way back to the QR')
         if (await txt(p, '#vdate')).strip(): bad('My visit before the visit: a date where there is none')

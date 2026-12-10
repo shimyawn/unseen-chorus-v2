@@ -29,7 +29,10 @@ export function createFaceId(vision, { model = './vendor/models/face_id_mbf.onnx
     worker = new Worker(new URL('./face-id-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => { const ok = waiting.get(data.id); if (ok){ waiting.delete(data.id); ok(data); } };
     const r = await ask(null); if (r.error) throw new Error(r.error); return true; })().catch(e => { console.warn('[face-id] off', e); loading = Promise.resolve(false); return false; }));
-  const fresh = () => { const now = Date.now(); let gone = false; for (const [k, v] of mem) if (now - v.at > YEAR){ mem.delete(k); gone = true; } if (gone) save(); };   // a year after last seen: forgotten
+  /* (QA 10 Dec, S37) a remembered QR carries the visitor's pass (their birthday's pillars and their page's key). Once the pages close
+     (QI_PAGES_UNTIL, as the record service) it can open nothing, so it is dropped and only the face's spirit is kept for the rest of the year */
+  const PAGES_UNTIL = Date.parse('2027-01-19T00:00:00+08:00');
+  const fresh = () => { const now = Date.now(); let gone = false; for (const [k, v] of mem){ if (now - v.at > YEAR){ mem.delete(k); gone = true; } else if (now > PAGES_UNTIL && v.entry && v.entry.text){ v.entry = { stem: v.entry.stem }; gone = true; } } if (gone) save(); };   // a year after last seen: forgotten
 
   /** the faces the face model sees now, in frame pixels: [{ nose:[x,y], five:[[x,y]×5] }] */
   function facesNow(){ const L = vision._faces || [], V = vision.visible && vision.visible.w > 0 ? vision.visible : { x: 0, y: 0, w: vision.fw, h: vision.fh };

@@ -764,6 +764,12 @@ class Archive:
 
     def latest_backup(self):
         found = sorted(glob.glob(os.path.join(self.root, "*", "backups", "backup-*.json")))
+        # (QA 10 Dec) after Shift+Option+R the day starts from nobody: a backup from before that (yesterday's folder) is not offered back
+        try:
+            aside = os.path.getmtime(os.path.join(self.root, self.SET_ASIDE, ".last"))
+            found = [f for f in found if os.path.getmtime(f) > aside]
+        except OSError:
+            pass
         if not found:
             return None
         with open(found[-1], encoding="utf-8") as f:
@@ -942,6 +948,12 @@ class Archive:
                     dst = os.path.join(place, self.SET_ASIDE, name)
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
                     shutil.move(src, dst)
+            try:
+                os.makedirs(os.path.join(self.root, self.SET_ASIDE), exist_ok=True)
+                with open(os.path.join(self.root, self.SET_ASIDE, ".last"), "w", encoding="ascii") as f:
+                    f.write(name + "\n")
+            except OSError:
+                pass
             self.checked.clear()
             self.seen_scan.clear()
             self.last_summary = {}
@@ -1602,7 +1614,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         with lock:
             photos[code] = {"at": now, "data": data}
             sweep(now)
-        if keep and stem in "甲乙丙丁戊己庚辛壬癸":
+        if keep and len(stem) == 1 and stem in "甲乙丙丁戊己庚辛壬癸":   # (QA 10 Dec) "" is in every string: an empty stem saved a photo
             archive.photo(code, stem, data)
         return self.reply(200, {"ok": True})
 

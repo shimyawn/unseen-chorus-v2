@@ -51,7 +51,7 @@ export const exitFullscreen = () => { if (document.fullscreenElement) document.e
  */
 /** what Shift+Alt+C must keep: the operator's settings, the day's visitor numbers, the year-long face memory (QA 10 Dec: it was wiped,
  * from either screen, since both share the browser's store) and the camera's mount settings (half-turn, rotation) */
-export const KEEP_ON_CLEAR = ['uc-settings-b3', 'uc-day-count', 'uc-anon-count', 'qi-face-mem', 'qi-face-mem-aside', 'qi-face-mean', 'qi-cam-flip', 'qi-cam-rotate'];
+export const KEEP_ON_CLEAR = ['uc-settings-b3', 'uc-day-count', 'uc-anon-count', 'qi-face-mem', 'qi-face-mem-aside', 'qi-face-mean', 'qi-cam-flip', 'qi-cam-rotate', 'qi-bg'];   // qi-bg: the empty room (Shift+Alt+Z), QA 10 Dec
 export async function clearAndRestart(to, keep = KEEP_ON_CLEAR) {
   try { const saved = keep.map(k => [k, localStorage.getItem(k)]); localStorage.clear(); saved.forEach(([k, v]) => { if (v != null) localStorage.setItem(k, v); }); } catch (e) {}
   try { sessionStorage.clear(); } catch (e) {}

@@ -809,9 +809,11 @@ window.__handCrops = handCrops; window.__anyQR = () => anyQR();   // tests
 const RESTART_STATES = new Set(['reading', 'look', 'bloom', 'bless']);
 function linkToSeat(Q, sx, text){ const hd = holderAt(sx), e0 = hd && flow.session.find(e => e.id === hd.id); if (!e0 || !Q || !Q.key) return false; const r0 = rec(e0.id);
   if (!r0.byStill || (r0.links || []).some(l => l.key === Q.key)) return false;
-  if (RESTART_STATES.has(flow.state) && flow.session.length === 1 && text){ const ts = nowSec();
+  // (QA 10 Dec, S35/S36) only a birthday QR restarts, and only when the holder is still seen, so the new seat is sure before the old visit
+  // is dropped: a phone over the face used to end the visit with nobody seated
+  if (RESTART_STATES.has(flow.state) && flow.session.length === 1 && text && Q.P && Q.P.chart && (seenNow().some(c => c.id === e0.id) || bodiesNow().some(c => c.id === e0.id))){ const ts = nowSec();
     try { if (blessFx.audio) blessFx.audio.pause(); } catch (_) {} blessFx.steps = []; blessFx.i = -1; blessFx.next = 0;
-    flow.opReset(); V.delete(e0.id); passFx.used.delete(text); if (seatPass(Q, sx, ts, text)) return true; }
+    flow.opReset(); V.delete(e0.id); passFx.used.delete(text); vision.facelessUntil = performance.now() + 8000; if (seatPass(Q, sx, ts, text)) return true; return false; }
   (r0.links ||= []).push({ key: Q.key, pass: Q.pass }); claimSaid = nowSec(); claimMsg = 'Your photo will go to your page too ✓'; return true; }
 window.__link = (text, sx = W / 2) => linkToSeat(readQRText(text), sx, text);   // tests
 function holderAt(sx, needEmb = false){ let holder = null, best = 1e9; for (const p of vision.people){ if (!p.present || !p.geo || (needEmb && !p.fidEmb)) continue; const [px] = toScreen(p.geo.cx, p.geo.cy), d = Math.abs(px - sx); if (d < best){ best = d; holder = p; } }
