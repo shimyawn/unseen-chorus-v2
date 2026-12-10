@@ -497,12 +497,16 @@ function addQRZone(fx, fy, fs, guess = false){ const v = vision.video; if (!v ||
      reach and above their hips — where a phone is actually held up */
   if (guess && bgDiff(fx - fs, fy - fs, fx + fs, fy + fs) < 9) return;   // the empty room's own pattern (9 Dec 22:16)
   if (guess && !vision.people.some(p => p.present && !p.ghost && handPoints(p).some(h => Math.hypot(h.x - fx, h.y - fy) < h.r * 2.6 + fs))) return;   // only right at a hand (9 Dec 23:03)
-  const near = qrZones.find(z => Math.hypot(z.x - x, z.y - y) < Math.max(z.r, r)); if (near){ near.x += (x - near.x) * .5; near.y += (y - near.y) * .5; near.r += (r - near.r) * .5; near.until = until; } else qrZones.push({ x, y, r, until, k: 0 }); return true; }
+  const near = qrZones.find(z => Math.hypot(z.x - x, z.y - y) < Math.max(z.r, r)); if (near){ near.x += (x - near.x) * .5; near.y += (y - near.y) * .5; near.r += (r - near.r) * .5; near.until = until; } else qrZones.push({ x, y, r: guess ? Math.min(r, 150 * u) : r, until, k: 0, guess }); if (near && !guess) near.guess = false; if (near && near.guess) near.r = Math.min(near.r, 150 * u); return true; }
 function scanQRZones(){ const now = performance.now(); if (now - qrZoneAt < 250 || !vision.video || !vision.video.videoWidth || q.get('qrclear') === '0') return; qrZoneAt = now;
   try { const zs = findQRZones(vision.video).filter(z => addQRZone(z.x, z.y, z.s, true)); if (zs.length){ qrRaw = zs.sort((a, b) => b.s - a.s); qrRawAt = nowSec(); if (!qrSeenSince) qrSeenSince = qrRawAt; } else if (nowSec() - qrRawAt > 1.5) qrSeenSince = 0; } catch (_) {} }   // only squares in front of a person count (9 Dec 22:20)
 function clearQRZones(){ scanQRZones(); const t = nowSec(); qrZones = qrZones.filter(z => z.until > t - .5); if (!qrZones.length) return;
   for (const z of qrZones) z.k = z.until > t ? 1 : clamp(1 - (t - z.until) / .5);   // by the clock, not by frames
-  for (const z of qrZones){ if (z.k <= 0) continue; g.save(); g.globalAlpha = z.k; g.beginPath(); g.roundRect(z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r, z.r * .25); g.clip(); vision.drawSource(g, view.S, view.ox, view.oy, 1); g.restore(); } }
+  /* (Hayeon, 10 Dec 10:51: "아우라 감지되고 나서 셀카 찍으려고 폰 꺼내면 그 주위 효과가 너무 넓게 지워져") a square only guessed (not read)
+     clears the aura only while a QR is still asked for (the waiting screen and the reading), and never wider than a phone; a QR
+     actually read still clears where it is */
+  const asking = ['idle', 'loop', 'reading'].includes(flow.state);
+  for (const z of qrZones){ if (z.k <= 0 || (z.guess && !asking)) continue; g.save(); g.globalAlpha = z.k; g.beginPath(); g.roundRect(z.x - z.r, z.y - z.r, 2 * z.r, 2 * z.r, z.r * .25); g.clip(); vision.drawSource(g, view.S, view.ox, view.oy, 1); g.restore(); } }
 /* (Hayeon, 9 Dec 21:30: "QR 비슷한 게 나오면 화면 밝기를 높이고 더 가까이 보여 주세요 — 자막 + 아이콘") a QR-like square seen for 1.5 s and still
    not read: a small sun (brightness) and an arrow towards the camera above the code, and one line under it */
 /* a blurred QR shows no eyes to find: a hand held up in front of the body (forearm pointing up, the way a phone is shown) for 2 s on
