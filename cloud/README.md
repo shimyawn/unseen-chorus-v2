@@ -148,3 +148,8 @@ Never a birthday, a birthday pass or the pillars in it, a face colour, video or 
   on during the show.
 - Anyone who has a visitor's QR (a photo of their phone screen) can open their page. That is why the Aurascope shows a new QR only
   for a few seconds, and the page has *Delete*.
+
+## The Auraverse (12 Dec)
+A separate Worker, `qi-plaza` (`plaza-worker.js`, rules in `plaza-lib.js`, config `plaza.wrangler.toml`): one Durable Object per room,
+WebSockets, nothing stored, no token, no R2. It is **not deployed**; docs/AURAVERSE.md says how to run it on this Mac and how to open it
+(`npx wrangler deploy -c plaza.wrangler.toml`, then the `wss://` address into `QI_DEFAULTS.plaza`). This record service is untouched by it.

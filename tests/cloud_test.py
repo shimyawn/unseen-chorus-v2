@@ -770,7 +770,7 @@ def cloud_deleted_feed_reaches_local_photo():
         keep_photo(T, "del0code2", KEY6)
         keep_photo(T, "keep0code", "KeEpKeEpKeEpKeEpKeEp_7")          # someone else's photo stays
         assert wait_for(lambda: not photo_files(d, "del0code2") and not photo_files(b, "del0code2"), 120), "the local photo is still there"
-        assert photo_files(d, "keep0code") and photo_files(b, "keep0code"), "another visitor's photo was deleted"
+        assert wait_for(lambda: photo_files(d, "keep0code") and photo_files(b, "keep0code")), "another visitor's photo was deleted"   # (the second copy is written by the archive's thread: on a busy machine it can land late)
         assert asked and all(a == "Bearer " + TOKEN for _, a in asked) and asked[0][0] == "/deleted?since=0", asked
         assert wait_for(lambda: open(os.path.join(d, "cloud-queue", "deleted-since")).read().strip() == "1765000000123")
         assert wait_for(lambda: any(p == "/deleted?since=1765000000123" for p, _ in asked), 40), asked   # the next look starts from there

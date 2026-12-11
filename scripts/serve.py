@@ -46,7 +46,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-PHONE_FILES = {"/name.html", "/me.html", "/js/pass.js", "/js/qi-config.js", "/js/me-qr.js", "/vendor/qrcode-generator.js", "/js/qr.js", "/js/roles.js",
+PHONE_FILES = {"/plaza.html", "/cloud/plaza-lib.js",   # (12 Dec) the Auraverse, docs/AURAVERSE.md
+               "/name.html", "/me.html", "/js/pass.js", "/js/qi-config.js", "/js/me-qr.js", "/vendor/qrcode-generator.js", "/js/qr.js", "/js/roles.js",
                "/vendor/fonts/me-fonts.css", "/vendor/fonts/eb-garamond-latin-400-normal.woff2", "/vendor/fonts/eb-garamond-latin-400-italic.woff2", "/vendor/fonts/eb-garamond-latin-500-normal.woff2", "/vendor/fonts/eb-garamond-latin-500-italic.woff2", "/vendor/fonts/courier-prime-latin-400-normal.woff2", "/vendor/fonts/courier-prime-latin-700-normal.woff2", "/vendor/fonts/gowun-batang-korean-400-normal.woff2", "/vendor/fonts/gowun-batang-korean-700-normal.woff2", "/vendor/fonts/gowun-batang-latin-400-normal.woff2", "/vendor/fonts/gowun-batang-latin-700-normal.woff2",   # 9 Dec: the voice
                "/vendor/fonts/qi-hk-400.woff2", "/vendor/fonts/qi-hk-700.woff2", "/vendor/fonts/qi-sc-400.woff2", "/vendor/fonts/qi-sc-700.woff2",   # 27 Nov: the page that makes a pass (docs/QR-FIRST.md)
                 "/js/names.js", "/js/elements.js", "/js/stories.js",
@@ -1265,7 +1266,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.get_me(code)
         if url.path == "/api/photo":
             return self.get_photo(code, "dl" in query)
-        if url.path.startswith("/cloud/"):
+        if url.path.startswith("/cloud/") and url.path != "/cloud/plaza-lib.js":   # (the Auraverse's rules are a file the page imports)
             return self.cloud_get(url.path)
         if not self.is_local() and url.path not in PHONE_FILES:
             return self.reply(403, {"error": "not available"})
