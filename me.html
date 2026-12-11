@@ -58,7 +58,7 @@
   h1, .voice{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); letter-spacing:var(--v-ls); line-height:var(--v-lh); font-size:var(--h1); margin:0; text-wrap:balance; }
   h2{ font-family:var(--voice); font-style:var(--v-style); font-weight:var(--v-w); letter-spacing:var(--v-ls); line-height:1.15; font-size:var(--h2); margin:0; text-wrap:balance; }
   p{ margin:0 0 16px; text-wrap:pretty; }
-  .go{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:54px; padding:0 20px; border:0; border-radius:27px; background:var(--ink); color:#fff; font:700 15px var(--text); letter-spacing:.01em; cursor:pointer; text-decoration:none; } .go::after{ content:"→"; }
+  .go{ display:flex; align-items:center; justify-content:space-between; width:100%; min-height:54px; padding:0 20px; border:0; border-radius:27px; background:var(--ink); color:#fff; font:700 15px var(--text); letter-spacing:.01em; cursor:pointer; text-decoration:none; } .go::after{ content:"→"; } .plaza .go{ margin-top:12px; }
   .go:active{ transform:translateY(1px); } .go:disabled{ opacity:.4; }
   .ghost{ display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; padding:0 16px; border:0; border-radius:25px; background:rgba(255,255,255,.78); color:var(--ink); font:700 15px var(--text); cursor:pointer; }
   .link{ background:none; border:0; padding:12px 0; min-height:44px; color:var(--ink); font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; text-decoration:underline; text-underline-offset:3px; cursor:pointer; text-align:left; }
@@ -170,6 +170,7 @@
     <p class="voice" id="role"></p>
     <p class="cap soft" id="pname"></p>
     <div class="pass" id="passBlk"><button class="tile" id="qrTile" type="button" data-al="toQR"><canvas id="qr"></canvas></button><div><p class="cap soft" data-t="passK"></p><p class="voice" data-t="passP"></p><p class="cap soft" style="margin-top:8px" data-t="passMeta"></p></div></div>
+    <div class="plaza" id="plazaBlk" hidden><hr class="rule"><p class="soft" data-t="plazaP"></p><a class="go" id="toPlaza" data-t="plazaA" href="plaza.html"></a></div>   <!-- the Auraverse (11 Dec, docs/AURAVERSE.md): shown only when QI_DEFAULTS.plaza is set -->
     <button class="link more" id="toMore" data-t="moreA"></button>
 
     <div id="moreA">
@@ -223,7 +224,7 @@ import { stage, crowd, figureURL, bloomOn } from './js/me-stage.js';
 import { figureOf, drawBody } from './js/figure.js';
 import { fateLine } from './js/quest.js';
 import { encodePass, decodePass, decodeClothesPass, cleanPassName, newKey, passUrl, readQRText, KEY_RE } from './js/pass.js';
-import { qiConfig } from './js/qi-config.js';
+import { qiConfig, QI_DEFAULTS } from './js/qi-config.js';
 import { ROLE } from './js/roles.js';
 import { drawLinkQR } from './js/me-qr.js';
 import { COPY, tpl } from './js/copy.js';
@@ -240,7 +241,7 @@ const T = {
     r1: 'Reading the day you were born…', r2: 'Finding the season you were born into…', r3: 'Weighing your five elements…', r4: 'Painting your aura — for you alone.',
     kicker: 'Your Auravatar', auraOf: n => `Aura of ${n}`, yy2: ['Yang', 'Yin'], fig: n => `Fig. ${n}`, roleK: 'In the world, you', roleP: 'Watch it happen: when your Auravatar steps into the World of Auravatars at the exhibition, this is the first thing it does.',
     elK: 'Your five elements', bornIn: (p, s) => `${p}   ·   born in ${s}`, relK: 'Who to look for', feeds: 'feeds you', fed: 'grows by you', spark: 'sharpens you', twin: 'your twin',
-    dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your QR', passP: 'Show it to the Aurascope.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026',
+    dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your QR', passP: 'Show it to the Aurascope.', plazaA: 'Walk in the Auraverse', plazaP: 'Everyone who came today is in one garden. Find them, see what you are to each other, and give them your gift.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026',
     moreA: 'More about your aura', save: 'Save / share my Auravatar', again: 'Another birthday', forget: 'Forget me on this phone', forgetNote: 'This erases the QR saved here. It does not delete your photo — use “Delete” on My visit first.',
     clothesLine: 'Read from the colours you wore at the Aurascope.', addBirth: 'Add your birthday for your full chart',
     tabQR: 'My QR', tabAura: 'My aura', tabVisit: 'My photo', restart: 'Start again', toMine: 'Back to my aura',
@@ -262,7 +263,7 @@ const T = {
     r1: '태어난 날을 읽는 중…', r2: '태어난 계절을 찾는 중…', r3: '다섯 기운의 무게를 재는 중…', r4: '당신만을 위한 아우라를 그리는 중.',
     kicker: '나의 아우라바타', auraOf: n => `${n}의 아우라`, yy2: ['양', '음'], fig: n => `그림 ${n}`, roleK: '월드에서 당신은', roleP: '직접 보세요. 전시장에서 아우라바타가 아우라바타의 세계에 들어서는 순간, 가장 먼저 하는 일이에요.',
     elK: '나의 오행', bornIn: (p, s) => `${p}   ·   ${s}에 태어남`, relK: '찾아볼 사람', feeds: '나를 키워 줘요', fed: '내가 키워 줘요', spark: '나를 다듬어 줘요', twin: '나와 닮았어요',
-    dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 QR', passP: '아우라스코프에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일',
+    dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 QR', passP: '아우라스코프에 보여 주세요.', plazaA: 'Auraverse 걸어 보기', plazaP: '오늘 다녀간 사람들이 한 정원에 있어요. 찾아가서 서로 어떤 사이인지 보고, 내 선물을 건네 보세요.', passMeta: 'CityU CMC · 12월 10 – 18일',
     moreA: '내 아우라 더 보기', save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '이 폰에서 나를 잊기', forgetNote: '여기 저장된 QR만 지워요. 사진은 지워지지 않으니, 먼저 ‘내 방문’에서 삭제해 주세요.',
     clothesLine: '아우라스코프 앞에서 입은 옷의 색으로 읽었어요.', addBirth: '생일을 넣고 사주 전체 보기',
     tabQR: '내 QR', tabAura: '내 아우라', tabVisit: '내 사진', restart: '처음으로', toMine: '내 아우라로 돌아가기',
@@ -284,7 +285,7 @@ const T = {
     r1: '正在讀你出生的那一天…', r2: '正在找你出生的節氣…', r3: '正在秤你的五行…', r4: '正在畫只屬於你的氣場。',
     kicker: '你的 Auravatar', auraOf: n => `${n}的氣場`, yy2: ['陽', '陰'], fig: n => `圖 ${n}`, roleK: '在世界裡，你會', roleP: '親眼看看：在展場，你的 Auravatar 踏進 Auravatar 的世界時，第一件事就是這個。',
     elK: '你的五行', bornIn: (p, s) => `${p}   ·   生於${s}`, relK: '可以去找的人', feeds: '滋養你', fed: '由你滋養', spark: '磨亮你', twin: '和你相像',
-    dexK: 'Auradex · 10 之 1', dexP: '氣場共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的 QR', passP: '給 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
+    dexK: 'Auradex · 10 之 1', dexP: '氣場共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的 QR', passP: '給 Aurascope 看。', plazaA: '走進 Auraverse', plazaP: '今天來過的人都在同一個花園裡。找到他們，看看彼此的關係，把你的禮物送給他們。', passMeta: '城大 CMC · 12 月 10 – 18 日',
     moreA: '更多關於你的氣場', save: '儲存 · 分享我的 Auravatar', again: '換一個生日', forget: '在這部手機上忘記我', forgetNote: '只會清除存在這裡的 QR，不會刪除照片——請先在「我的到訪」刪除。',
     clothesLine: '這是在 Aurascope 前，從你身上衣服的顏色讀出的氣場。', addBirth: '加上生日，看完整命盤',
     tabQR: '我的 QR', tabAura: '我的氣場', tabVisit: '我的相片', restart: '重新開始', toMine: '回到我的氣場',
@@ -306,7 +307,7 @@ const T = {
     r1: '正在读你出生的那一天…', r2: '正在找你出生的节气…', r3: '正在称你的五行…', r4: '正在画只属于你的气场。',
     kicker: '你的 Auravatar', auraOf: n => `${n}的气场`, yy2: ['阳', '阴'], fig: n => `图 ${n}`, roleK: '在世界里，你会', roleP: '亲眼看看：在展场，你的 Auravatar 踏进 Auravatar 的世界时，第一件事就是这个。',
     elK: '你的五行', bornIn: (p, s) => `${p}   ·   生于${s}`, relK: '可以去找的人', feeds: '滋养你', fed: '由你滋养', spark: '磨亮你', twin: '和你相像',
-    dexK: 'Auradex · 10 之 1', dexP: '气场共有十种。你的已经收进来了，其余九种要到展场亲自遇见才能收集。', passK: '你的 QR', passP: '给 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
+    dexK: 'Auradex · 10 之 1', dexP: '气场共有十种。你的已经收进来了，其余九种要到展场亲自遇见才能收集。', passK: '你的 QR', passP: '给 Aurascope 看。', plazaA: '走进 Auraverse', plazaP: '今天来过的人都在同一个花园里。找到他们，看看彼此的关系，把你的礼物送给他们。', passMeta: '城大 CMC · 12 月 10 – 18 日',
     moreA: '更多关于你的气场', save: '保存 · 分享我的 Auravatar', again: '换一个生日', forget: '在这部手机上忘记我', forgetNote: '只会清除存在这里的 QR，不会删除照片——请先在“我的到访”删除。',
     clothesLine: '这是在 Aurascope 前，从你身上衣服的颜色读出的气场。', addBirth: '加上生日，看完整命盘',
     tabQR: '我的 QR', tabAura: '我的气场', tabVisit: '我的照片', restart: '重新开始', toMine: '回到我的气场',
@@ -417,6 +418,8 @@ function renderAura(relang = false){ if (!view) return; const P = decodeAny(view
     d.className = on ? '' : 'no'; im.alt = ''; im.src = figureURL(on ? { stem: s2, chart: s2 === stem ? chart : null } : null, on ? 200 : 120); a.textContent = `${s2}${EL[ELI(elOf(s2))][1]} · ${on ? SP[lang][s2] : '—'}`;
     w.className = 'who'; w.textContent = s2 === stem ? name : (met.get(s2) || ''); d.append(im, a, w); $('dex').append(d); }   // textContent: names come from other visitors
   const useful = chart && chart.useful && elOf(chart.useful) !== el ? HSL[elOf(chart.useful)] : HSL[EL[(ei + 4) % 5][0]]; setLights(HSL[el], useful, el);
+  { const on = /^wss:\/\//.test(QI_DEFAULTS.plaza || '') || (/^(localhost|127\.\d+\.\d+\.\d+)$/.test(location.hostname) && new URLSearchParams(location.search).has('plaza'));
+    $('plazaBlk').hidden = !on; if (on) $('toPlaza').href = 'plaza.html' + location.search + '#' + view.pass; }
   drawLinkQR($('qr'), qrText(view), Math.min(124, innerWidth - 230), Math.min(3, devicePixelRatio || 1), qrOpts(P));
   if (!relang || !stg){ if (stg) stg.stop(); stg = stage($('fig'), { stem, chart }, { still: matchMedia('(prefers-reduced-motion: reduce)').matches }); }
   $('save').onclick = async () => { const c = storyCard({ P, title: t('auraOf')(sp), line: ROLE[stem][lang] }), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); shareOrSave(blob, 'my-auravatar.jpg', `${t('auraOf')(sp)} — 氣色 The Colour of Qi`); }; }

@@ -6,7 +6,8 @@
 // The PHONE page cannot (security review, 2 Dec): a link with ?cloud=evil would hand the visitor's key to another server. On a phone
 // the service is QI_DEFAULTS.cloud, written here before me.html is put online; '' is allowed only when the page itself is served by
 // the exhibition computer (localhost or a private network address), where '' means that computer's stand-in.
-export const QI_DEFAULTS = { page: 'https://shimyawn.github.io/unseen-chorus-v2/me.html', cloud: 'https://qi-record.shimyeon.workers.dev' };   // 6 Dec: GitHub Pages (main). To move to shimhayeon.com/qi, change it here and in admin   // ← put the Worker address in `cloud` before hosting me.html (cloud/README.md)
+export const QI_DEFAULTS = { page: 'https://shimyawn.github.io/unseen-chorus-v2/me.html', cloud: 'https://qi-record.shimyeon.workers.dev',
+  plaza: '' };   // 11 Dec: the Auraverse (docs/AURAVERSE.md). '' = closed: me.html shows no way in. Put the wss:// address of cloud/plaza-worker.js here once it is deployed   // 6 Dec: GitHub Pages (main). To move to shimhayeon.com/qi, change it here and in admin   // ← put the Worker address in `cloud` before hosting me.html (cloud/README.md)
 const PRIVATE = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|[a-z0-9-]+\.local)$/i;
 export function qiConfig({ phone = false } = {}){
   if (phone){ const cloud = String(QI_DEFAULTS.cloud || '').replace(/\/+$/, '');

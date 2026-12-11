@@ -1,0 +1,24 @@
+# 氣色 — the Auraverse (docs/AURAVERSE.md). A separate Worker from the record service; it stores nothing.
+# NOT DEPLOYED. Local: npx wrangler dev -c plaza.wrangler.toml   ·   Deploy (only when Hayeon says so): npx wrangler deploy -c plaza.wrangler.toml
+name = "qi-plaza"
+main = "plaza-worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# no request logs: nothing about a phone is kept
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "PLAZA"
+class_name = "Plaza"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Plaza"]
+
+[vars]
+# the page's own address(es), comma separated — the only sites allowed to open a socket
+QI_ORIGIN = "https://shimyawn.github.io"
+# "1" also lets localhost pages in. Keep "0" here; local testing passes it: npx wrangler dev -c plaza.wrangler.toml --var PLAZA_DEV:1
+PLAZA_DEV = "0"
