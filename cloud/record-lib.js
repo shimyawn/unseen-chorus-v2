@@ -142,3 +142,44 @@ export async function sweep(env, now = Date.now()) {
   }
   return removed;
 }
+
+// ───────────────────────── the Plaza (11 Dec) ─────────────────────────
+// One room of the plaza (plaza.html): phones say where they stand and whom they gave a gift to, and get everyone back.
+// Nothing here is a key: a plaza id is a random 12-character label the phone made for itself. The exhibition computer's
+// stand-in (scripts/serve.py Plaza) runs the same step; js/plaza-rules.js explains the gift's power.
+export const PLAZA_ID_RE = /^[A-Za-z0-9_-]{12}$/, PLAZA_ROOM_RE = /^[a-z0-9-]{1,16}$/;
+export const PLAZA_TTL = 20_000, PLAZA_COOL = 6_000, PLAZA_KEEP = 120_000, PLAZA_MAX = 300;
+/** what a gift from stem a does to stem b: 合 3 · 生 a→b 3 · 生 b→a 2 · same element 2 · 剋 1 · 沖 1 */
+export function giftPower(a, b) {
+  const i = STEMS.indexOf(a), j = STEMS.indexOf(b), ea = i >> 1, eb = j >> 1;
+  if ((i + 5) % 10 === j) return 3;
+  if (i % 2 === j % 2 && Math.abs(i - j) === 6) return 1;
+  if (ea === eb) return 2;
+  if ((ea + 1) % 5 === eb) return 3;
+  if ((eb + 1) % 5 === ea) return 2;
+  return 1;
+}
+export const plazaName = v => [...text(v, 12).replace(/[~#]/g, '')].join('');
+/** one phone's word to a room → { status, body }. room = { people: Map, events: [], n, cool: Map }; d = the phone's json (or null to only look) */
+export function plazaStep(room, d, now = Date.now()) {
+  const { people, events } = room;
+  for (const [k, p] of people) if (now - p.at > PLAZA_TTL) people.delete(k);
+  while (events.length && now - events[0].t > PLAZA_KEEP) events.shift();
+  d = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+  if (d.id !== undefined) {
+    if (typeof d.id !== 'string' || !PLAZA_ID_RE.test(d.id)) return { status: 400, body: { error: 'bad id' } };
+    if (typeof d.stem !== 'string' || d.stem.length !== 1 || !STEMS.includes(d.stem)) return { status: 400, body: { error: 'bad stem' } };
+    if (!people.has(d.id) && people.size >= PLAZA_MAX) return { status: 503, body: { error: 'the plaza is full' } };
+    const p = people.get(d.id) || { id: d.id, qi: 0 }, num = (v, f) => Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : f;
+    Object.assign(p, { stem: d.stem, name: plazaName(d.name), x: num(d.x, .5), z: num(d.z, .5), face: d.face === -1 ? -1 : 1, at: now });
+    people.set(d.id, p);
+    const act = d.act;
+    if (act && typeof act === 'object' && act.kind === 'heal' && typeof act.to === 'string' && act.to !== d.id && people.has(act.to) && now - (room.cool.get(d.id) || 0) >= PLAZA_COOL) {
+      room.cool.set(d.id, now); room.n += 1; const q = people.get(act.to), power = giftPower(d.stem, q.stem); q.qi += power;
+      events.push({ n: room.n, t: now, kind: 'heal', from: d.id, to: act.to, stem: d.stem, power });
+    }
+  }
+  const since = Number.isFinite(Number(d.since)) ? Number(d.since) : 0;
+  const out = [...people.values()].map(p => ({ id: p.id, stem: p.stem, name: p.name, x: p.x, z: p.z, face: p.face, qi: p.qi }));
+  return { status: 200, body: { t: now, n: room.n, people: out, events: events.filter(e => e.n > since) } };
+}
