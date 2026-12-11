@@ -20,6 +20,23 @@ Auradex shows no way in until `QI_DEFAULTS.plaza` (js/qi-config.js) holds a `wss
    fills you slowly only if your chart lacks its element or asks for it (用神), and only up to 60: the rest only other people can give.
    At 100 you are **in full bloom**: a burst everyone sees, and *4 people brought you here*.
 
+6. **Two views** (12 Dec: *"만나면 줌인하되 기본 이동시에는 맵뷰/하이앵글뷰로 전지적시점처럼"*): walking, the camera is high and far,
+   a map of about 1400 floor units across seen almost from above (figures drawn larger than life so they stay readable), with faint
+   paths between the groves. Stand still next to someone (or let them, or a spirit, walk up to you) and the camera comes down close
+   (about 440 across, ~50°) on the two of you, and their card opens. Tapping someone far away opens their card and walks you to them;
+   the camera comes down when you arrive. Tap the ground to walk on: the map comes back. Close a card and no card opens by itself
+   until you walk again (or 25 s), so you can stand in a crowd and talk. A small *Close up / Map* button switches by hand.
+7. **Spirits** (12 Dec: *"NPC도 좀 넣어주면 좋겠고"*): five NPCs, one per grove — Sprout 乙木 (the Grove), Ember 丁火 (the Hearth),
+   Loam 己土 (the Field), Chime 辛金 (the Stones), Mist 癸水 (the Pond); KO 새싹, 불씨, 흙, 방울, 안개. They wander near home, walk up to
+   visitors within 520 units of their grove, give their gift with one spoken line (*Rest. Nothing to hurry for.*), and have the same
+   card as a person (chemistry, gift, question). They give more slowly (every 8 s, the same person every 45 s) and only up to 80:
+   full bloom still needs people. Their own light fades back to 35 unless people give to them: what each asks for (用神) is the
+   element that feeds theirs, so tending a spirit is something to do together. They do not count as people or take a place in a room,
+   and they stand still when nobody is there.
+8. **Words** (12 Dec: *"접속한 모든 사람이 볼 수 있는 채팅"*): a line at the bottom, *Say something to everyone…*. A line goes to everyone
+   in the room: a bubble over the speaker's head for 7 s and a log of the last four lines (gone after 30 s). On anyone's card,
+   *Hide their words* hides that person's words on this phone only.
+
 Only healing. Nothing harms, nobody loses, there is no ranking. A gift is never refused for being the "wrong" element: it is only smaller.
 
 ## How strong a gift is (cloud/plaza-lib.js `giftOf`, first match)
@@ -39,7 +56,11 @@ The giver always gets +2 (giving warms you too). Limits: one gift every 5 s; the
 - What leaves the phone: the **name** (cleaned, ≤ 12), the **three stems** (day, month, year), the **useful stem**, strong/gentle,
   and **which of the five elements the chart holds (yes/no)**. Never the branches, the solar term, the pass, the key or the birthday:
   stems alone do not point back to a date (the record's own rule keeps the pillars out for the same reason).
-- No free text. The only words that pass between phones are the fixed questions in js/gifts.js.
+- Words (since 12 Dec): one chat line goes to everyone in the same room and is not stored or logged anywhere — no history, so a phone
+  that comes in later sees nothing said before. At most 80 characters, one line every 3 s. The server masks links, web addresses,
+  e-mail addresses, @handles and phone-like numbers (7+ digits) as `···`, and a few strong swear words (EN/KO) as dots; a line that
+  is nothing but a mask is dropped. Each phone can hide one person's words. This is a light filter, not moderation: someone on site
+  should know the garden has open words (see "To open it").
 - Nothing is stored. A room lives in a Durable Object's memory and is empty when the last phone leaves. Workers logs are off.
   No address is read or kept. A phone silent for 5 minutes is let go.
 - Only the page's own site can open a socket (`QI_ORIGIN`); `PLAZA_DEV=1` lets localhost in for tests and is "0" in the config.
@@ -48,7 +69,7 @@ The giver always gets +2 (giving warms you too). Limits: one gift every 5 s; the
 - 40 people per room, 12 rooms (480 at once). A full room answers `full`; the phone tries the next one.
 - Messages are small: walking sends one `go` per tap (the target), and every phone walks the same path itself, so nothing is sent per frame.
   In the crowd test a phone received ~16 KB over its whole visit.
-- At most 12 messages a second from one phone; more are dropped.
+- At most 12 messages a second from one phone; more are dropped. Spirits add a `go` every 6–22 s each and a gift now and then.
 
 ## Files
 | File | What |
@@ -61,7 +82,7 @@ The giver always gets +2 (giving warms you too). Limits: one gift every 5 s; the
 | `js/qi-config.js` | `QI_DEFAULTS.plaza: ''` — closed |
 | `tests/plaza-lib.test.mjs` | the rules (in `scripts/check-all.sh` with the other unit tests) |
 | `tests/plaza-crowd.mjs` | 60 phones against a running server: rooms, a gift at both ends, a bloom, leaving, the wrong site refused |
-| `tests/plaza-bots.mjs` | wandering visitors who give now and then, to see the garden alive |
+| `tests/plaza-bots.mjs` | wandering visitors who give and talk now and then, to see the garden alive |
 
 ## Try it on this Mac (nothing goes online)
 ```
@@ -76,12 +97,16 @@ Open `http://localhost:8093/plaza.html?plaza=ws://127.0.0.1:8791&demo=丙&u=壬&
 1. `cd cloud && npx wrangler deploy -c plaza.wrangler.toml` (Durable Objects on the free plan use `new_sqlite_classes`, as configured).
 2. Put `wss://qi-plaza.<account>.workers.dev` in `QI_DEFAULTS.plaza` (js/qi-config.js), merge into `version-new`, and push `main`
    (GitHub Pages). Until then the live Auradex is unchanged.
-3. The notice (docs/NOTICE.md and the page) should add one line: in the Auraverse others see your name and your spirit; nothing is kept.
+3. The notice (docs/NOTICE.md and the page) should add one line: in the Auraverse others see your name, your spirit and what you say;
+   nothing is kept. With open words, decide who watches the garden during opening hours (a phone in the room is enough) — or switch
+   words off before opening if that is not wanted.
 
 ## Not done yet / open
 - The projected World does not show the garden's gifts. A natural next step: a gift in the Auraverse sends a faint stream between the two
   Auravatars on the wall (the World already shows *find me* from phones).
-- People pass through each other; the garden has no paths or objects beyond the five groves.
+- People pass through each other; the garden has no objects beyond the five groves and the drawn paths.
+- Bubbles of people standing close can overlap. No way yet to report someone to the room's host, and no switch to turn words off
+  without a code change.
 - 中文 copy for the page's own lines; a native read of the Korean.
 - Sound is off on the phone (the World's sound engine could give each gift its relation's shape).
 - A real test on phones over mobile data, and on the venue Wi-Fi.

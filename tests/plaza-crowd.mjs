@@ -60,7 +60,7 @@ const leaver = r1[r1.length - 1]; leaver.ws.close(); await sleep(500);
 assert.ok(!a.people.has(leaver.me.id), 'the others see them go');
 
 // 6. nothing a phone receives ever carries more than the look
-for (const m of a.inbox) { const ps = m.t === 'hi' ? m.people : m.t === 'in' ? [m.p] : []; for (const q of ps) for (const k of Object.keys(q)) assert.ok(['id', 'stem', 'month', 'year', 'useful', 'strong', 'has', 'name', 'x', 'y', 'tx', 'ty', 'glow'].includes(k), k); }
+for (const m of a.inbox) { const ps = m.t === 'hi' ? m.people : m.t === 'in' ? [m.p] : []; for (const q of ps) for (const k of Object.keys(q)) assert.ok(['npc', 'id', 'stem', 'month', 'year', 'useful', 'strong', 'has', 'name', 'x', 'y', 'tx', 'ty', 'glow'].includes(k), k); }
 const bytes = a.inbox.reduce((s, m) => s + JSON.stringify(m).length, 0);
 console.log(`  phone a received ${a.inbox.length} messages, ${(bytes / 1024).toFixed(1)} KB`);
 for (const p of phones) try { p.ws.close(); } catch (_) {}

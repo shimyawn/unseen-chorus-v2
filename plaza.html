@@ -26,7 +26,7 @@
   .toast p{ margin:0 0 6px; font-family:var(--voice); font-size:20px; line-height:1.22; opacity:0; transform:translateY(-6px); transition:opacity .5s ease, transform .5s ease; text-wrap:balance; }
   .toast p small{ display:block; font-family:var(--text); font-size:13px; color:var(--soft); margin-top:3px; font-style:normal; }
   .toast p.on{ opacity:1; transform:none; }
-  .hint{ position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 22px); text-align:center; font-family:var(--voice); font-size:18px; color:var(--soft); pointer-events:none; transition:opacity .8s ease; padding:0 30px; }
+  .hint{ position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 136px); text-align:center; font-family:var(--voice); font-size:18px; color:var(--soft); pointer-events:none; transition:opacity .8s ease; padding:0 30px; }
   .sheet{ position:fixed; left:0; right:0; bottom:0; background:rgba(246,244,239,.94); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-top:1px solid var(--line);
     padding:18px 20px calc(env(safe-area-inset-bottom) + 18px); transform:translateY(105%); transition:transform .35s cubic-bezier(.2,.8,.2,1); max-height:62svh; overflow:auto; }
   .sheet.on{ transform:none; }
@@ -42,6 +42,16 @@
   .gate{ position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px; gap:14px; background:var(--paper); }
   .gate h1{ font-family:var(--voice); font-weight:400; font-size:34px; line-height:1.1; margin:0; text-wrap:balance; } .gate p{ margin:0; color:var(--soft); max-width:30ch; }
   .gate button, .gate a{ margin-top:8px; min-height:46px; padding:0 26px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); font-family:var(--voice); font-size:19px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+  .zoom{ pointer-events:auto; margin-top:8px; border:1px solid var(--line); background:rgba(246,244,239,.8); border-radius:999px; padding:5px 11px; font-family:var(--mono); font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--soft); cursor:pointer; }
+  .log{ position:fixed; left:14px; right:70px; bottom:calc(env(safe-area-inset-bottom) + 66px); pointer-events:none; display:flex; flex-direction:column; gap:3px; }
+  .log p{ margin:0; font-size:13px; line-height:1.3; color:var(--ink); transition:opacity 1s ease; text-shadow:0 0 6px #F6F4EF, 0 0 2px #F6F4EF; overflow-wrap:anywhere; }
+  .log p b{ font-family:var(--mono); font-weight:500; font-size:10.5px; letter-spacing:.06em; color:var(--soft); margin-right:6px; }
+  .log p.old{ opacity:0; }
+  .say{ position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); display:flex; gap:8px; }
+  .say input{ flex:1; min-width:0; height:44px; border:1px solid var(--line); border-radius:999px; background:rgba(246,244,239,.92); padding:0 16px; font:16px var(--text); color:var(--ink); outline:none; }
+  .say input:focus{ border-color:var(--ink); }
+  .say button{ height:44px; padding:0 18px; border-radius:999px; border:1px solid var(--ink); background:var(--ink); color:var(--paper); font-family:var(--voice); font-size:17px; cursor:pointer; }
+  .mute{ margin-top:10px; border:0; background:none; padding:4px 0; font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--soft); text-decoration:underline; cursor:pointer; }
   [hidden]{ display:none !important; }
 </style>
 </head>
@@ -49,10 +59,12 @@
 <canvas id="g"></canvas>
 <div class="top">
   <div><div class="k" id="title">Auraverse</div><div class="me"><div class="bar"><i id="bar"></i></div><span class="k" id="light"></span></div></div>
-  <div style="text-align:right"><a class="back" id="back" href="me.html"></a><div class="k" id="count"></div></div>
+  <div style="text-align:right"><a class="back" id="back" href="me.html"></a><div class="k" id="count"></div><button class="zoom" id="zoom"></button></div>
 </div>
 <div class="toast" id="toast"></div>
 <div class="hint" id="hint"></div>
+<div class="log" id="log" aria-live="polite"></div>
+<form class="say" id="say" autocomplete="off"><input id="sayIn" maxlength="80" enterkeyhint="send" autocomplete="off" autocorrect="off"><button id="sayB"></button></form>
 <div class="sheet" id="sheet" role="dialog" aria-modal="false"><button class="x" id="close" aria-label="Close">×</button><div id="card"></div></div>
 <div class="gate" id="gate" hidden><h1 id="gateH"></h1><p id="gateP"></p><button id="gateB" hidden></button></div>
 
@@ -73,7 +85,7 @@ const PRIVATE = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|10\.\d+\.\d+\.\d+|192\.1
 let LANG = 'en'; try { LANG = q.get('lang') || localStorage.getItem('qi-lang') || (navigator.language || 'en'); } catch (_) {}
 LANG = /^ko/.test(LANG) ? 'ko' : /^zh/.test(LANG) ? 'zh' : 'en'; document.documentElement.lang = LANG === 'zh' ? 'zh-Hant' : LANG;
 const T = {
-  en: { title: 'Auraverse', back: '← Auradex', here: n => `${n} here`, light: n => `light ${n}`, hint: 'Tap the ground to walk. Tap someone to see what you are to each other.',
+  en: { title: 'Auraverse', back: '← Auradex', here: n => `${n} here`, light: n => `light ${n}`, hint: 'Tap the ground to walk. Tap someone to go and meet them.',
     give: s => `Give ${s}`, far: 'Walk closer to give', wait: n => `Breathe… ${n}`, again: n => `You gave them this a moment ago · ${n}`, you: 'This is you',
     yourGift: (s, k, n) => `Your gift is ${s}. For them it is ${k} (+${n}).`, mine: s => `Your gift is ${s}. Give it to someone standing close.`, ask: 'If you meet, ask', someone: 'Someone',
     kinds: { needed: 'exactly what their chart asks for', union: 'a union — you both glow', feeds: 'what they grow on', same: 'the same beat — you both glow', missing: 'something their chart has none of', shapes: 'a gentle shape', gentle: 'a small warmth' },
@@ -82,8 +94,13 @@ const T = {
     groveFill: g => `${g} fills you a little`,
     gateNo: 'Open the Auraverse from your Auradex', gateNoP: 'It walks in with your aura. Make yours first, then come back from your page.', gateMake: 'Make my aura',
     gateSoon: 'The Auraverse opens soon', gateSoonP: 'The garden is not open yet. Your aura is safe on your page.', gateFull: 'Every garden is full', gateFullP: 'Try again in a minute.',
-    gateIdle: 'You stood still a long time', gateIdleP: 'Your aura stepped out of the garden.', gateBack: 'Walk back in', lost: 'Finding the garden again…', retry: 'Try again', self: 'Your own light' },
-  ko: { title: 'Auraverse', back: '← Auradex', here: n => `${n}명`, light: n => `빛 ${n}`, hint: '바닥을 누르면 걸어가요. 사람을 누르면 둘이 어떤 사이인지 보여요.',
+    gateIdle: 'You stood still a long time', gateIdleP: 'Your aura stepped out of the garden.', gateBack: 'Walk back in', lost: 'Finding the garden again…', retry: 'Try again', self: 'Your own light',
+    map: 'Map', near: 'Close up', say: 'Say something to everyone…', send: 'Send', hush: n => `One line every few seconds… ${n}`, mute: 'Hide their words', unmute: 'Show their words again',
+    npc: { wood: 'Sprout', fire: 'Ember', earth: 'Loam', metal: 'Chime', water: 'Mist' }, spirit: g => `A spirit of ${g}`,
+    npcAbout: 'It lives here and gives to anyone who comes close. Its light fades unless people give to it.',
+    npcSays: { wood: 'Grow a little today.', fire: 'There — a little warmer.', earth: 'Stand here a while.', metal: 'Breathe. It is clearer now.', water: 'Rest. Nothing to hurry for.' },
+    groveOf: { wood: 'the Grove', fire: 'the Hearth', earth: 'the Field', metal: 'the Stones', water: 'the Pond' } },
+  ko: { title: 'Auraverse', back: '← Auradex', here: n => `${n}명`, light: n => `빛 ${n}`, hint: '바닥을 누르면 걸어가요. 사람을 누르면 만나러 가요.',
     give: s => `${s} 건네기`, far: '조금 더 가까이 가야 건넬 수 있어요', wait: n => `숨 고르는 중… ${n}`, again: n => `방금 이 사람에게 건넸어요 · ${n}`, you: '나예요',
     yourGift: (s, k, n) => `내 선물은 ${s}. 이 사람에게는 ${k} (+${n})`, mine: s => `내 선물은 ${s}. 가까이 선 사람에게 건네 보세요.`, ask: '만나면 물어보세요', someone: '누군가',
     kinds: { needed: '사주가 찾던 바로 그것', union: '합 — 둘 다 빛나요', feeds: '자라는 데 필요한 것', same: '같은 박자 — 둘 다 빛나요', missing: '사주에 하나도 없는 것', shapes: '부드러운 다듬음', gentle: '작은 온기' },
@@ -92,7 +109,12 @@ const T = {
     groveFill: g => `${g}이(가) 조금 채워 줘요`,
     gateNo: 'Auradex에서 열어 주세요', gateNoP: '내 아우라와 함께 들어가는 곳이에요. 먼저 아우라를 만들고 내 페이지에서 들어와요.', gateMake: '내 아우라 만들기',
     gateSoon: 'Auraverse가 곧 열려요', gateSoonP: '정원이 아직 열리지 않았어요. 내 아우라는 내 페이지에 그대로 있어요.', gateFull: '정원이 모두 찼어요', gateFullP: '1분 뒤에 다시 들어와 주세요.',
-    gateIdle: '오래 멈춰 있었어요', gateIdleP: '아우라가 정원 밖으로 잠깐 나갔어요.', gateBack: '다시 들어가기', lost: '정원을 다시 찾는 중…', retry: '다시 시도', self: '내 빛' },
+    gateIdle: '오래 멈춰 있었어요', gateIdleP: '아우라가 정원 밖으로 잠깐 나갔어요.', gateBack: '다시 들어가기', lost: '정원을 다시 찾는 중…', retry: '다시 시도', self: '내 빛',
+    map: '지도', near: '가까이', say: '모두에게 한마디…', send: '보내기', hush: n => `몇 초에 한 줄씩… ${n}`, mute: '이 사람 말 숨기기', unmute: '이 사람 말 다시 보기',
+    npc: { wood: '새싹', fire: '불씨', earth: '흙', metal: '방울', water: '안개' }, spirit: g => `${g}의 정령`,
+    npcAbout: '여기 살면서 가까이 온 사람에게 선물을 건네요. 사람들이 건네주지 않으면 빛이 조금씩 흐려져요.',
+    npcSays: { wood: '오늘 조금만 자라 봐요.', fire: '자, 조금 더 따뜻하게.', earth: '여기 잠깐 서 있어요.', metal: '숨 쉬어요. 이제 좀 맑죠.', water: '쉬어요. 서두를 거 없어요.' },
+    groveOf: { wood: '숲', fire: '화덕', earth: '들판', metal: '돌밭', water: '연못' } },
 };
 T.zh = T.en; const t = T[LANG];
 const SK = { en: SKILL, ko: { wood: '자람', fire: '기쁨', earth: '든든함', metal: '분명함', water: '쉼' }, zh: SKILL }[LANG];
@@ -115,8 +137,11 @@ function plazaURL() {
 
 // ── the picture
 const cv = $('g'), g = cv.getContext('2d'); let W = 0, H = 0, DPR = 1, S = 1;
-const K = .72;   // the floor seen at about 50°: depth is shortened
-function size() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); S = Math.min(W / 440, H / 640); }   // the phone shows about 440 floor units across
+// Two views (Hayeon, 12 Dec: "만나면 줌인하되 기본 이동시에는 맵뷰/하이앵글뷰로 전지적시점처럼"): walking, the camera is high and far (the map,
+// about 1400 floor units across, the floor seen almost from above); meeting someone, it comes down and close (about 440 across, ~50°).
+const KMAP = .92, KNEAR = .72; let K = KMAP, Z = 0, E = 0, U = 1, closeUp = false;   // Z: 0 map → 1 close; E: eased Z; U: how big a figure is drawn
+const sMap = () => Math.min(W / 1400, H / 2000), sNear = () => Math.min(W / 440, H / 640);
+function size() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR); S = sMap() + (sNear() - sMap()) * E; }
 addEventListener('resize', size); size();
 const col = (c, a = 1) => `hsla(${c[0]},${c[1]}%,${c[2]}%,${a})`, ELST = { wood: '甲', fire: '丙', earth: '戊', metal: '庚', water: '壬' };
 const elCol = (el, i = 0) => ST[ELST[el]][i];
@@ -127,8 +152,10 @@ const mote = (c, x, y, r, a) => { if (a <= .01) return; g.globalAlpha = Math.min
 
 let me = null, my = null, people = new Map(), groves = [], cfg = { W: 2400, H: 1600, reach: 170, giveEvery: 5, pairEvery: 40, full: 100 };
 let cam = { x: 1200, y: 800 }, selected = null, fx = [], lastGiveAt = -1e9, gaveTo = new Map(), clock = 0;
-const SPEED = 260;
-let VY = .56;   // where the floor's centre sits on screen: higher while a card is open, so the two of you stay in view
+const SPEED = 260; let NPC_SPEED = 140;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const isNear = () => { const M = people.get(me), O = selected && selected !== me ? people.get(selected) : null; return !!(M && O && dist(M, O) <= cfg.reach * 1.5); };
+let VY = .5;   // where the floor's centre sits on screen: higher while a card is open, so the two of you stay in view
 const toScreen = (x, y) => [(x - cam.x) * S + W / 2, (y - cam.y) * S * K + H * VY];
 const toFloor = (sx, sy) => [(sx - W / 2) / S + cam.x, (sy - H * VY) / (S * K) + cam.y];
 function spriteOf(P) { if (P.sprite) return P.sprite;
@@ -139,16 +166,25 @@ function spriteOf(P) { if (P.sprite) return P.sprite;
 // walking is stepped on its own clock, so positions stay right even when the page is not drawing (a hidden tab draws nothing)
 let stepAt = 0;
 function step() { const now = performance.now() / 1000, dt = Math.min(.5, now - (stepAt || now)); stepAt = now;
-  for (const P of people.values()) if (P.tx != null) { const dx = P.tx - P.x, dy = P.ty - P.y, d = Math.hypot(dx, dy), s = SPEED * dt; if (d <= s) { P.x = P.tx; P.y = P.ty; P.tx = P.ty = null; } else { P.x += dx / d * s; P.y += dy / d * s; } } }
+  for (const P of people.values()) if (P.tx != null) { const dx = P.tx - P.x, dy = P.ty - P.y, d = Math.hypot(dx, dy), s = (P.npc ? NPC_SPEED : SPEED) * dt; if (d <= s) { P.x = P.tx; P.y = P.ty; P.tx = P.ty = null; } else { P.x += dx / d * s; P.y += dy / d * s; } } }
 setInterval(step, 100);
 function draw() {
   const now = performance.now() / 1000, dt = Math.min(.1, now - (clock || now)); clock = now; step();
+  Z += ((isNear() || closeUp ? 1 : 0) - Z) * Math.min(1, dt * 2.2); E = Z * Z * (3 - 2 * Z);
+  S = sMap() + (sNear() - sMap()) * E; K = KMAP + (KNEAR - KMAP) * E; U = S * (1 + 1.1 * (1 - E));   // in the map the figures stay readable
+  $('zoom').textContent = closeUp || isNear() ? t.map : t.near;
   if (me) { const M = people.get(me), O = selected && selected !== me ? people.get(selected) : null;   // with a card open, frame the two of you
     if (M) { const fx0 = O ? (M.x + O.x) / 2 : M.x, fy0 = O ? (M.y + O.y) / 2 : M.y; cam.x += (fx0 - cam.x) * Math.min(1, dt * 3); cam.y += (fy0 - cam.y) * Math.min(1, dt * 3); } }
-  { const hx = W / 2 / S, hy0 = H * .56 / (S * K), hy1 = H * .44 / (S * K);   // keep the view inside the garden: its edge is never seen
+  { const hx = W / 2 / S, hy0 = H * VY / (S * K), hy1 = H * (1 - VY) / (S * K);   // keep the view inside the garden (in the map, a garden smaller than the screen is centred)
     cam.x = Math.max(Math.min(hx, cfg.W / 2), Math.min(Math.max(cfg.W - hx, cfg.W / 2), cam.x)); cam.y = Math.max(Math.min(hy0, cfg.H / 2), Math.min(Math.max(cfg.H - hy1, cfg.H / 2), cam.y)); }
-  VY += ((selected ? .4 : .56) - VY) * Math.min(1, dt * 5);
+  VY += ((selected ? .38 : .5) - VY) * Math.min(1, dt * 5);
   g.setTransform(DPR, 0, 0, DPR, 0, 0); g.fillStyle = '#F6F4EF'; g.fillRect(0, 0, W, H);
+  // the ground, seen from above: a faint field, and paths between the groves (the Field in the middle)
+  { const [x0, y0] = toScreen(0, 0), [x1, y1] = toScreen(cfg.W, cfg.H), r = 60 * S; g.fillStyle = 'rgba(20,24,36,.035)'; g.beginPath(); g.roundRect ? g.roundRect(x0, y0, x1 - x0, y1 - y0, r) : g.rect(x0, y0, x1 - x0, y1 - y0); g.fill();
+    if (groves.length) { const mid = groves.find(G => G.el === 'earth') || groves[0]; g.save(); g.setLineDash([2, 7]); g.lineWidth = 1.4; g.strokeStyle = `rgba(20,24,36,${.08 + .06 * (1 - E)})`; g.beginPath();
+      for (const G of groves) if (G !== mid) { const [a, b] = toScreen(mid.x, mid.y), [c, d] = toScreen(G.x, G.y); g.moveTo(a, b); g.quadraticCurveTo((a + c) / 2 + (d - b) * .12, (b + d) / 2 - (c - a) * .12, c, d); }
+      const ring = groves.filter(G => G !== mid); for (let i = 0; i < ring.length; i++) { const A = ring[i], B = ring[(i + 1) % ring.length]; if (Math.abs(A.x - B.x) > 10 && Math.abs(A.y - B.y) > 10) continue; const [a, b] = toScreen(A.x, A.y), [c, d] = toScreen(B.x, B.y); g.moveTo(a, b); g.lineTo(c, d); }
+      g.stroke(); g.restore(); } }
   // the garden's edge, faintly, and the groves as soft fields of colour
   for (const G of groves) { const [x, y] = toScreen(G.x, G.y), r = G.r * S; g.save(); g.translate(x, y); g.scale(1, K);
     const gr = g.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, col(elCol(G.el, 1), .55)); gr.addColorStop(.6, col(elCol(G.el, 1), .22)); gr.addColorStop(1, col(elCol(G.el, 1), 0)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); g.restore();
@@ -158,34 +194,60 @@ function draw() {
   // people, back to front
   const list = [...people.values()].sort((a, b) => a.y - b.y);
   for (const P of list) { const [x, y] = toScreen(P.x, P.y); if (x < -120 || x > W + 120 || y < -200 || y > H + 120) continue;
-    const c = ST[P.stem][0], glow = (P.glow || 0) / 100, pr = (26 + 40 * glow) * S * (P.bloom ? 1.4 : 1);
+    const c = ST[P.stem][0], glow = (P.glow || 0) / 100, pr = (26 + 40 * glow) * U * (P.bloom ? 1.4 : 1);
     g.save(); g.translate(x, y); g.scale(1, K * .55); const gr = g.createRadialGradient(0, 0, 0, 0, 0, pr * 2); gr.addColorStop(0, col(ST[P.stem][1], .35 + .45 * glow)); gr.addColorStop(1, col(ST[P.stem][1], 0)); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, pr * 2, 0, TAU); g.fill(); g.restore();
-    const sp = spriteOf(P); if (sp) { const k = .44 * S * (P.id === me ? 1.08 : 1), bob = P.tx != null ? Math.abs(Math.sin(now * 8 + P.x)) * 3 : 0;
+    const sp = spriteOf(P); if (sp) { const k = .44 * U * (P.id === me ? 1.08 : 1) * (P.npc ? .82 : 1), bob = P.tx != null ? Math.abs(Math.sin(now * 8 + P.x)) * 3 : 0;
       g.globalAlpha = .55 + .45 * Math.max(.35, glow); g.drawImage(sp.c, x - sp.w * k / 2, y - sp.footY * k - bob, sp.w * k, sp.h * k); g.globalAlpha = 1;
-      for (let i = 0; i < Math.round(3 + 9 * glow); i++) { const ph = (now * (.15 + (i % 3) * .05) + i * .37) % 1; mote(i % 2 ? c : ST[P.stem][1], x + Math.sin(i * 2.1 + now) * 22 * S, y - ph * 90 * S, (1.5 + glow * 2.5) * S, Math.sin(ph * Math.PI) * (.4 + .5 * glow)); } }
-    if (P.id === selected || P.id === me) { g.save(); g.translate(x, y); g.scale(1, K * .55); g.strokeStyle = P.id === me ? 'rgba(20,24,36,.5)' : col(c, .8); g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 34 * S, 0, TAU); g.stroke(); g.restore(); }
-    if (P.name) { g.font = `500 ${Math.round(10 * Math.max(.9, S))}px "IBM Plex Mono", monospace`; g.textAlign = 'center'; g.fillStyle = 'rgba(20,24,36,.55)'; g.fillText(P.name, x, y + 18 * S); } }
+      for (let i = 0; i < Math.round(3 + 9 * glow); i++) { const ph = (now * (.15 + (i % 3) * .05) + i * .37) % 1; mote(i % 2 ? c : ST[P.stem][1], x + Math.sin(i * 2.1 + now) * 22 * U, y - ph * 90 * U, (1.5 + glow * 2.5) * U, Math.sin(ph * Math.PI) * (.4 + .5 * glow)); }
+      P.head = y - sp.footY * k - 6; }
+    if (P.npc) { g.save(); g.translate(x, y); g.scale(1, K * .55); g.setLineDash([2, 4]); g.strokeStyle = col(c, .55); g.lineWidth = 1; g.beginPath(); g.arc(0, 0, 30 * U, 0, TAU); g.stroke(); g.restore(); }
+    if (P.id === selected || P.id === me) { g.save(); g.translate(x, y); g.scale(1, K * .55); g.strokeStyle = P.id === me ? 'rgba(20,24,36,.5)' : col(c, .8); g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, 34 * U, 0, TAU); g.stroke(); g.restore(); }
+    const nm = P.npc ? '✦ ' + t.npc[P.npc] : P.name; if (nm) { g.font = `500 ${Math.round(10 * Math.max(.9, S))}px "IBM Plex Mono", monospace`; g.textAlign = 'center'; g.fillStyle = 'rgba(20,24,36,.55)'; g.fillText(nm, x, y + 18 * U); } }
+  // words: a bubble over the speaker's head for a few seconds
+  for (const [id, b] of bubbles) { const P = people.get(id), age = now - b.t0; if (!P || age > 7 || muted.has(id)) { bubbles.delete(id); continue; }
+    const [x, y] = toScreen(P.x, P.y), hy = (P.head ?? y - 80 * U) - 8, a = Math.min(1, age * 4, (7 - age) * 1.5); bubble(b.text, x, hy, a, P.npc); }
   // gifts in the air: motes from the giver's chest arc over to the other, who blooms a little
   fx = fx.filter(f => now - f.t0 < f.len);
   for (const f of fx) { const A = people.get(f.from), B = people.get(f.to); if (f.kind === 'bloom') { const P = people.get(f.id); if (!P) continue; const [x, y] = toScreen(P.x, P.y), k = (now - f.t0) / f.len;
-      for (let i = 0; i < 28; i++) { const a = i / 28 * TAU + k * 2, d = (20 + 120 * k) * S; mote(i % 2 ? ST[P.stem][0] : [46, 100, 68], x + Math.cos(a) * d, y - 40 * S + Math.sin(a) * d * .6, 4 * S, 1 - k); } continue; }
+      for (let i = 0; i < 28; i++) { const a = i / 28 * TAU + k * 2, d = (20 + 120 * k) * U; mote(i % 2 ? ST[P.stem][0] : [46, 100, 68], x + Math.cos(a) * d, y - 40 * U + Math.sin(a) * d * .6, 4 * U, 1 - k); } continue; }
     if (!A || !B) continue; const [ax, ay] = toScreen(A.x, A.y), [bx, by] = toScreen(B.x, B.y), c = elCol(f.el, 0), c2 = elCol(f.el, 1), k = (now - f.t0) / f.len;
-    for (let i = 0; i < 18; i++) { const v = Math.max(0, Math.min(1, k * 1.6 - i / 30)); if (v <= 0 || v >= 1) continue; const xx = ax + (bx - ax) * v, yy = (ay - 46 * S) + ((by - 46 * S) - (ay - 46 * S)) * v - Math.sin(v * Math.PI) * 70 * S;
-      mote(i % 3 ? c : c2, xx + Math.sin(now * 5 + i) * 4, yy, (3 + 2 * Math.sin(v * Math.PI)) * S, Math.sin(v * Math.PI)); }
-    if (k > .55) { const kk = (k - .55) / .45; g.save(); g.translate(bx, by); g.scale(1, K * .55); g.strokeStyle = col(c2, (1 - kk) * .9); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, (30 + 70 * kk) * S, 0, TAU); g.stroke(); g.restore(); } }
+    for (let i = 0; i < 18; i++) { const v = Math.max(0, Math.min(1, k * 1.6 - i / 30)); if (v <= 0 || v >= 1) continue; const xx = ax + (bx - ax) * v, yy = (ay - 46 * U) + ((by - 46 * U) - (ay - 46 * U)) * v - Math.sin(v * Math.PI) * 70 * U;
+      mote(i % 3 ? c : c2, xx + Math.sin(now * 5 + i) * 4, yy, (3 + 2 * Math.sin(v * Math.PI)) * U, Math.sin(v * Math.PI)); }
+    if (k > .55) { const kk = (k - .55) / .45; g.save(); g.translate(bx, by); g.scale(1, K * .55); g.strokeStyle = col(c2, (1 - kk) * .9); g.lineWidth = 2; g.beginPath(); g.arc(0, 0, (30 + 70 * kk) * U, 0, TAU); g.stroke(); g.restore(); } }
   requestAnimationFrame(draw);
 }
 
+// ── words: bubbles on the canvas, a short log above the line you type in. Nothing is kept: the log forgets after 30 s.
+const bubbles = new Map(), muted = new Set();
+function bubble(text, x, y, a, npc) {
+  g.font = `${npc ? 'italic ' : ''}14px ${npc ? getComputedStyle(document.body).getPropertyValue('--voice') : 'Inter, system-ui, sans-serif'}`; const maxW = Math.min(220, W * .6), lines = [];
+  let line = ''; for (const ch of [...text]) { if (g.measureText(line + ch).width > maxW && line) { lines.push(line); line = ''; if (lines.length === 2) break; } line += ch; } if (lines.length < 2 && line) lines.push(line); else if (line && lines.length === 2) lines[1] = lines[1].slice(0, -1) + '…';
+  const w = Math.max(...lines.map(l => g.measureText(l).width)) + 18, h = lines.length * 18 + 10, bx = Math.max(6, Math.min(W - w - 6, x - w / 2)), by = y - h - 6;
+  g.globalAlpha = a; g.fillStyle = npc ? 'rgba(246,244,239,.92)' : 'rgba(255,255,255,.94)'; g.strokeStyle = 'rgba(20,24,36,.16)'; g.lineWidth = 1;
+  g.beginPath(); g.roundRect ? g.roundRect(bx, by, w, h, 10) : g.rect(bx, by, w, h); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(x - 5, by + h); g.lineTo(x, by + h + 6); g.lineTo(x + 5, by + h); g.fill();
+  g.fillStyle = '#141824'; g.textAlign = 'left'; lines.forEach((l, i) => g.fillText(l, bx + 9, by + 19 + i * 18)); g.globalAlpha = 1; }
+function said(id, text) { const P = people.get(id); if (!P || muted.has(id)) return; bubbles.set(id, { text, t0: performance.now() / 1000 });
+  if (P.npc) return; const p = document.createElement('p'), b = document.createElement('b'); b.textContent = id === me ? (my.look.name || t.you) : nameOf(P); p.append(b, text); p.dataset.id = id; $('log').append(p);
+  while ($('log').children.length > 4) $('log').firstChild.remove(); setTimeout(() => { p.classList.add('old'); setTimeout(() => p.remove(), 1100); }, 30000); }
+let hushUntil = 0;
+$('sayIn').placeholder = t.say; $('sayB').textContent = t.send;
+$('say').addEventListener('submit', e => { e.preventDefault(); const v = $('sayIn').value.trim(); if (!v || !me) return;
+  if (performance.now() / 1000 < hushUntil) return; send({ t: 'say', text: v.slice(0, cfg.chatMax || 80) }); $('sayIn').value = ''; $('sayIn').blur(); });
+setInterval(() => { const n = Math.ceil(hushUntil - performance.now() / 1000); $('sayIn').placeholder = n > 0 ? t.hush(n) : t.say; }, 300);
+$('zoom').onclick = () => { closeUp = !(closeUp || isNear()); if (!closeUp && isNear()) { selected = null; $('sheet').classList.remove('on'); calmUntil = performance.now() / 1000 + 25; } };
+
 // ── the HUD, the card, the toasts
-function hud() { const M = people.get(me); if (!M) return; $('bar').style.width = Math.round(M.glow) + '%'; $('bar').style.background = col(ST[M.stem][0]); $('light').textContent = t.light(Math.round(M.glow)); $('count').textContent = t.here(people.size); }
+function hud() { const M = people.get(me); if (!M) return; $('bar').style.width = Math.round(M.glow) + '%'; $('bar').style.background = col(ST[M.stem][0]); $('light').textContent = t.light(Math.round(M.glow)); $('count').textContent = t.here([...people.values()].filter(P => !P.npc).length); }
 function toast(main, sub = '') { const p = document.createElement('p'); p.innerHTML = ''; p.append(main); if (sub) { const s = document.createElement('small'); s.textContent = sub; p.append(s); } $('toast').prepend(p);
   requestAnimationFrame(() => p.classList.add('on')); setTimeout(() => { p.classList.remove('on'); setTimeout(() => p.remove(), 600); }, 5200); while ($('toast').children.length > 3) $('toast').lastChild.remove(); }
-const nameOf = P => P && P.name ? P.name : t.someone;
+const nameOf = P => P && P.npc ? t.npc[P.npc] : P && P.name ? P.name : t.someone;
 function card() {
   const P = people.get(selected), M = people.get(me); if (!P || !M) { $('sheet').classList.remove('on'); return; }
   const el = $('card'); el.textContent = '';
   const add = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; el.append(e); return e; };
-  add('div', 'sp', `${SPIRIT(P.stem)} · ${AURA_NAME[P.stem] || ''}`); add('h2', '', P.id === me ? t.you : nameOf(P));
+  add('div', 'sp', `${SPIRIT(P.stem)} · ${P.npc ? t.spirit(t.groveOf[P.npc]) : AURA_NAME[P.stem] || ''}`); add('h2', '', P.id === me ? t.you : nameOf(P));
+  if (P.npc) add('p', '', t.npcAbout);
   if (P.id === me) { add('p', '', t.mine(SK[stemEl(M.stem)])); add('p', '', t.hint); $('sheet').classList.add('on'); return; }
   const ch = chemistryOf({ stem: M.stem, key: me }, { stem: P.stem, key: P.id }, LANG), X = interactionOf(M.stem, P.stem), KW = KIND_WORDS[LANG] || KIND_WORDS.en;
   add('div', 'rel', `${ch.name} — ${KW[X.kind]}`); add('p', '', ch.gist);
@@ -193,6 +255,7 @@ function card() {
   const gi = giftsOf({ stem: M.stem, key: me }, { stem: P.stem, key: P.id }, LANG, my.useful); if (gi.forYou) add('p', '', gi.forYou);
   const qq = add('div', 'q'); const b = document.createElement('b'); b.textContent = t.ask; const s = document.createElement('span'); s.textContent = gi.mine.q; qq.append(b, s);
   const btn = add('button', 'give'); btn.id = 'give'; btn.onclick = () => { send({ t: 'give', to: P.id }); };
+  if (!P.npc) { const mu = add('button', 'mute', muted.has(P.id) ? t.unmute : t.mute); mu.onclick = () => { if (muted.has(P.id)) muted.delete(P.id); else { muted.add(P.id); bubbles.delete(P.id); for (const p of [...$('log').children]) if (p.dataset.id === P.id) p.remove(); } mu.textContent = muted.has(P.id) ? t.unmute : t.mute; }; }
   refreshGive(); $('sheet').classList.add('on');
 }
 function refreshGive() {
@@ -201,14 +264,25 @@ function refreshGive() {
   btn.disabled = far || wait > 0 || again > 0; btn.textContent = again > 0 ? t.again(again) : wait > 0 ? t.wait(wait) : far ? t.far : t.give(SK[stemEl(M.stem)]);
 }
 setInterval(refreshGive, 250); setInterval(hud, 500);
-$('close').onclick = () => { selected = null; $('sheet').classList.remove('on'); };
+// meeting: stand still close to someone (or let a spirit come to you) and the camera comes down to the two of you, with their card.
+// Close it and they won't open again until you have walked apart.
+const met = new Set(); let calmUntil = 0;   // after you close a card, no card opens by itself until you walk again (or 25 s): in a crowd you can stand and talk
+setInterval(() => { const M = people.get(me); if (!M) return;
+  for (const id of met) { const P = people.get(id); if (!P || dist(M, P) > cfg.reach * 1.6) met.delete(id); }
+  if (M.tx != null || isNear() || document.activeElement === $('sayIn') || performance.now() / 1000 < calmUntil) return;
+  let best = null, bd = cfg.reach * .95; for (const P of people.values()) if (P.id !== me && !met.has(P.id) && dist(M, P) < bd) { best = P; bd = dist(M, P); }
+  if (best) { met.add(best.id); selected = best.id; card(); buzz(15); } }, 300);
+$('close').onclick = () => { selected = null; $('sheet').classList.remove('on'); calmUntil = performance.now() / 1000 + 25; };
 
 // ── touch: someone under the finger → their card; the ground → walk there
 let touched = false; const buzz = p => { if (touched && navigator.vibrate) navigator.vibrate(p); };
 cv.addEventListener('pointerdown', e => {
   touched = true; if (!me) return; const [fx0, fy0] = toFloor(e.clientX, e.clientY);
-  let best = null, bd = 1e9; for (const P of people.values()) { const [x, y] = toScreen(P.x, P.y), d = Math.hypot(e.clientX - x, (e.clientY - (y - 30 * S)) * .8); if (d < 34 * Math.max(1, S) && d < bd) { best = P; bd = d; } }
-  if (best) { selected = best.id; card(); return; }
+  let best = null, bd = 1e9; for (const P of people.values()) { const [x, y] = toScreen(P.x, P.y), d = Math.hypot(e.clientX - x, (e.clientY - (y - 30 * U)) * .8); if (d < Math.max(30, 34 * U) && d < bd) { best = P; bd = d; } }
+  if (best) { selected = best.id; card(); met.add(best.id); closeUp = false;
+    const M = people.get(me); if (M && best.id !== me && dist(M, best) > cfg.reach * .8) { const d = dist(M, best), x = best.x + (M.x - best.x) / d * 100, y = best.y + (M.y - best.y) / d * 100; send({ t: 'go', x, y }); M.tx = x; M.ty = y; }
+    return; }
+  closeUp = false; calmUntil = 0;
   if ($('sheet').classList.contains('on')) { $('sheet').classList.remove('on'); selected = null; }
   const x = Math.max(0, Math.min(cfg.W, fx0)), y = Math.max(0, Math.min(cfg.H, fy0)); send({ t: 'go', x, y });
   const M = people.get(me); if (M) { M.tx = x; M.ty = y; } $('hint').style.opacity = 0;
@@ -223,7 +297,7 @@ function connect(url) {
   ws = new WebSocket(`${url}/plaza?room=${room}`);
   ws.onopen = () => { tries = 0; send({ t: 'join', look: my.look }); };
   ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
-    if (m.t === 'hi') { $('gate').hidden = true; me = m.you.id; groves = m.groves; Object.assign(cfg, m.cfg); people = new Map(m.people.map(p => [p.id, p])); const M = people.get(me); cam.x = M.x; cam.y = M.y; hud(); $('hint').textContent = t.hint; $('hint').style.opacity = 1; setTimeout(() => { $('hint').style.opacity = 0; }, 9000); }
+    if (m.t === 'hi') { $('gate').hidden = true; me = m.you.id; groves = m.groves; Object.assign(cfg, m.cfg); people = new Map(m.people.map(p => [p.id, p])); if (m.cfg.npcSpeed) NPC_SPEED = m.cfg.npcSpeed; const M = people.get(me); cam.x = M.x; cam.y = M.y; hud(); $('hint').textContent = t.hint; $('hint').style.opacity = 1; setTimeout(() => { $('hint').style.opacity = 0; }, 9000); }
     else if (m.t === 'full') { ended = true; room++; if (room > 12) { gate(t.gateFull, t.gateFullP, t.retry, () => { room = 1; ended = false; $('gate').hidden = true; connect(url); }); return; } ended = false; setTimeout(() => connect(url), 50); }
     else if (m.t === 'no') { ended = true; gate(t.gateNo, t.gateNoP); }
     else if (m.t === 'in') people.set(m.p.id, m.p);
@@ -232,9 +306,11 @@ function connect(url) {
     else if (m.t === 'glow') { const P = people.get(m.id); if (P) P.glow = m.glow; if (m.id === me && m.glow % 10 === 0) toast(t.groveFill(t.grove[m.grove])); }
     else if (m.t === 'gift') { for (const [id, v] of Object.entries(m.glow)) { const P = people.get(id); if (P) P.glow = v; } fx.push({ from: m.from, to: m.to, el: m.el, t0: performance.now() / 1000, len: 2.2 });
       const A = people.get(m.from), B = people.get(m.to), sk = (SK[m.el] || m.skill);
-      if (m.to === me && A) { const gi = giftsOf({ stem: B.stem, key: me }, { stem: A.stem, key: A.id }, LANG); toast(t.got(nameOf(A), sk), `${t.carry} ${gi.mine.q}`); buzz(30); }
+      if (m.to === me && A) { const gi = giftsOf({ stem: B.stem, key: me }, { stem: A.stem, key: A.id }, LANG); toast(t.got(nameOf(A), sk), `${t.carry} ${gi.mine.q}`); buzz(30); if (A.npc) said(A.id, t.npcSays[A.npc]); }
       if (m.from === me && B) { lastGiveAt = performance.now() / 1000; gaveTo.set(B.id, lastGiveAt); toast(t.gave(sk, nameOf(B)), `+${m.gain} · ${t.kinds[m.kind]}`); }
       hud(); refreshGive(); }
+    else if (m.t === 'say') said(m.id, String(m.text || '').slice(0, 120));
+    else if (m.t === 'cant' && m.why === 'hush') hushUntil = performance.now() / 1000 + m.sec;
     else if (m.t === 'cant') { if (m.why === 'wait') lastGiveAt = performance.now() / 1000 - cfg.giveEvery + m.sec; refreshGive(); }
     else if (m.t === 'bloom') { fx.push({ kind: 'bloom', id: m.id, t0: performance.now() / 1000, len: 3 }); const P = people.get(m.id); if (P) P.bloom = true;
       if (m.id === me) { toast(t.bloom, t.bloomBy(m.by)); buzz([40, 60, 40]); } else if (P) toast(t.theyBloom(nameOf(P))); }
@@ -248,7 +324,7 @@ my = whoAmI(); const url = plazaURL();
 if (!my || !my.look) gate(t.gateNo, t.gateNoP, t.gateMake, () => { location.href = 'me.html'; });
 else if (!url) gate(t.gateSoon, t.gateSoonP);
 else { connect(url); requestAnimationFrame(draw); }
-window.__plaza = { people: () => people, me: () => me, send, select: id => { selected = id; card(); } };   // test hook
+window.__plaza = { people: () => people, me: () => me, send, select: id => { selected = id; card(); }, view: () => ({ Z, S, K }) };   // test hook
 </script>
 </body>
 </html>
