@@ -32,7 +32,6 @@
 import {
   KEY_RE, STEMS, MAX_PHOTO, MAX_RECORD, RELATIONS, DEFAULT_UNTIL, RATE_WINDOW, RATE_MAX, REWRITE_MIN, MAX_VISITS, VID_RE, hits, notYetLimited, notYet, BASE_HEADERS, today, holdMin, uploadedMs, enc, text, isDate, cleanRecord, sha256hex, sameText, origins, reply, limited, miss, readLimited, listAll, vidOf, claim, sweep,
 } from './record-lib.js';
-import { plazaStep } from './record-lib.js';
 
 
 const service = {
@@ -55,7 +54,7 @@ const service = {
     if (origin) { if (!allowed.includes(origin)) return reply(403, { error: 'origin not allowed' }); cors = origin; }
     if (req.method === 'OPTIONS') {
       if (!cors) return reply(403, { error: 'origin not allowed' });
-      return reply(204, null, { 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' }, cors);
+      return reply(204, null, { 'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '600' }, cors);
     }
     const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
     const auth = req.headers.get('Authorization') || '', token = String(env.QI_CLOUD_TOKEN || '');
@@ -84,18 +83,6 @@ const service = {
         for (const o of page.objects){ const at = Number(o.customMetadata && o.customMetadata.deletedAt) || uploadedMs(o); if (at >= since) recs.push(o.key.slice(2, 14)); }
       } while (cursor);
       return reply(200, { recs, now }, {}, cors);
-    }
-
-    // 11 Dec: the plaza (plaza.html) — one Durable Object per room relays where phones stand and the gifts they give.
-    // No key, no token, nothing stored: a room forgets a phone 20 s after its last word (record-lib.js plazaStep).
-    const pm = /^\/plaza\/([a-z0-9-]{1,16})$/.exec(url.pathname);
-    if (pm) {
-      if (req.method !== 'POST' && req.method !== 'GET') return reply(405, { error: 'method not allowed' }, {}, cors);
-      if (!env.PLAZA) return reply(503, { error: 'the plaza is not set up' }, {}, cors);
-      const body = req.method === 'POST' ? await readLimited(req, 2048) : null;
-      if (req.method === 'POST' && !body) return reply(413, { error: 'too large' }, {}, cors);
-      const res = await env.PLAZA.get(env.PLAZA.idFromName(pm[1])).fetch('https://plaza/step', { method: 'POST', body: body || '{}', headers: { 'Content-Type': 'application/json' } });
-      return reply(res.status, await res.json(), {}, cors);
     }
 
     const m = /^\/r\/([^/]+)(\/photo)?$/.exec(url.pathname);
@@ -188,13 +175,3 @@ const service = {
   },
 };
 export default service;
-
-/** one room of the plaza: the people in it and the last two minutes of gifts, in memory (a Durable Object, binding PLAZA) */
-export class PlazaRoom {
-  constructor() { this.room = { people: new Map(), events: [], n: 0, cool: new Map() }; }
-  async fetch(req) {
-    let d = null; try { d = await req.json(); } catch (_) { d = null; }
-    const r = plazaStep(this.room, d);
-    return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'Content-Type': 'application/json' } });
-  }
-}

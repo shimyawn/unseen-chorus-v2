@@ -148,9 +148,3 @@ Never a birthday, a birthday pass or the pillars in it, a face colour, video or 
   on during the show.
 - Anyone who has a visitor's QR (a photo of their phone screen) can open their page. That is why the Aurascope shows a new QR only
   for a few seconds, and the page has *Delete*.
-
-## The plaza (11 Dec, `plaza.html`)
-The plaza needs one more thing in the Worker: a *Durable Object* (`PlazaRoom` in `worker.js`), already named in `wrangler.toml`
-(binding `PLAZA`, migration `v2-plaza`). It is the SQLite-backed kind, which the free plan allows. The next `npx wrangler deploy`
-from this folder applies the migration and the plaza is on; until then the hosted page's plaza says it cannot be reached and
-shows only the three spirits. Nothing is stored: a room keeps the people who spoke in the last 20 s, in memory. docs/PLAZA.md.

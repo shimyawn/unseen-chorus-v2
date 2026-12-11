@@ -25,13 +25,3 @@ QI_HOLD_MIN = "30"
 # hourly: delete unclaimed holds; after QI_UNTIL, delete everything (worker.js sweep)
 [triggers]
 crons = ["17 * * * *"]
-
-# 11 Dec: the plaza (plaza.html) — one Durable Object per room, in memory only (nothing is stored; the free plan's SQLite-backed kind).
-# The first deploy after adding this needs the migration below; `npx wrangler deploy` applies it.
-[[durable_objects.bindings]]
-binding = "PLAZA"
-class_name = "PlazaRoom"
-
-[[migrations]]
-tag = "v2-plaza"
-new_sqlite_classes = ["PlazaRoom"]

@@ -46,8 +46,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-PHONE_FILES = {"/plaza.html", "/js/plaza-rules.js",   # (11 Dec) the plaza
-               "/name.html", "/me.html", "/js/pass.js", "/js/qi-config.js", "/js/me-qr.js", "/vendor/qrcode-generator.js", "/js/qr.js", "/js/roles.js",
+PHONE_FILES = {"/name.html", "/me.html", "/js/pass.js", "/js/qi-config.js", "/js/me-qr.js", "/vendor/qrcode-generator.js", "/js/qr.js", "/js/roles.js",
                "/vendor/fonts/me-fonts.css", "/vendor/fonts/eb-garamond-latin-400-normal.woff2", "/vendor/fonts/eb-garamond-latin-400-italic.woff2", "/vendor/fonts/eb-garamond-latin-500-normal.woff2", "/vendor/fonts/eb-garamond-latin-500-italic.woff2", "/vendor/fonts/courier-prime-latin-400-normal.woff2", "/vendor/fonts/courier-prime-latin-700-normal.woff2", "/vendor/fonts/gowun-batang-korean-400-normal.woff2", "/vendor/fonts/gowun-batang-korean-700-normal.woff2", "/vendor/fonts/gowun-batang-latin-400-normal.woff2", "/vendor/fonts/gowun-batang-latin-700-normal.woff2",   # 9 Dec: the voice
                "/vendor/fonts/qi-hk-400.woff2", "/vendor/fonts/qi-hk-700.woff2", "/vendor/fonts/qi-sc-400.woff2", "/vendor/fonts/qi-sc-700.woff2",   # 27 Nov: the page that makes a pass (docs/QR-FIRST.md)
                 "/js/names.js", "/js/elements.js", "/js/stories.js",
@@ -237,102 +236,6 @@ def clean_photo(data):
         return None
     return None
 
-
-
-# ───────────────────────── the Plaza (11 Dec) ─────────────────────────
-# Phones in the plaza (plaza.html) tell this computer where they stand and whom they gave a gift to, two or three times a second,
-# and get everyone else back. Nothing is kept on disk and nothing is a key: a plaza id is a random 12-character label the phone
-# made for itself. The same rules run in the cloud (cloud/worker.js PlazaRoom) when the page is hosted; js/plaza-rules.js
-# explains the gift's power (the two day stems' relation).
-PLAZA_ID_RE = re.compile(r"^[A-Za-z0-9_-]{12}$")
-PLAZA_ROOM_RE = re.compile(r"^[a-z0-9-]{1,16}$")
-PLAZA_TTL = 20          # seconds without a word before a phone has left
-PLAZA_COOL = 6          # seconds between two gifts from one phone
-PLAZA_KEEP = 120        # seconds an event is handed out
-PLAZA_MAX = 300         # people a room holds
-_EL = {s: i // 2 for i, s in enumerate(STEMS)}         # wood fire earth metal water
-
-
-def gift_power(a, b):
-    """what a gift from stem a does to stem b: 合 3 · 生 a→b 3 · 生 b→a 2 · same element 2 · 剋 1 · 沖 1 (js/plaza-rules.js healPower)"""
-    i, j = STEMS.index(a), STEMS.index(b)
-    if (i + 5) % 10 == j:
-        return 3
-    if i % 2 == j % 2 and abs(i - j) == 6:
-        return 1
-    ea, eb = _EL[a], _EL[b]
-    if ea == eb:
-        return 2
-    if (ea + 1) % 5 == eb:
-        return 3
-    if (eb + 1) % 5 == ea:
-        return 2
-    return 1
-
-
-def _clean_name(v):
-    return "".join(ch for ch in _text(v, 12) if ch not in "~#")
-
-
-class Plaza:
-    def __init__(self):
-        self.rooms = {}
-        self.lock = threading.Lock()
-
-    def _room(self, name):
-        r = self.rooms.get(name)
-        if r is None:
-            r = self.rooms[name] = {"people": {}, "events": [], "n": 0, "cool": {}}
-        return r
-
-    def step(self, room, d, now=None):
-        """one phone's word → (status, the room as it answers)"""
-        now = time.time() if now is None else now
-        if not PLAZA_ROOM_RE.fullmatch(room or ""):
-            return 404, {"error": "no such plaza"}
-        if not isinstance(d, dict):
-            d = {}
-        pid = d.get("id")
-        with self.lock:
-            r = self._room(room)
-            people, events = r["people"], r["events"]
-            for k in [k for k, p in people.items() if now - p["at"] > PLAZA_TTL]:
-                del people[k]
-            del events[:len([e for e in events if now - e["t"] > PLAZA_KEEP])]
-            if pid is not None:
-                if not isinstance(pid, str) or not PLAZA_ID_RE.fullmatch(pid):
-                    return 400, {"error": "bad id"}
-                stem = d.get("stem")
-                if not isinstance(stem, str) or stem not in STEMS:
-                    return 400, {"error": "bad stem"}
-                if pid not in people and len(people) >= PLAZA_MAX:
-                    return 503, {"error": "the plaza is full"}
-                p = people.get(pid) or {"id": pid, "qi": 0}
-                try:
-                    x, z = float(d.get("x", .5)), float(d.get("z", .5))
-                except (TypeError, ValueError):
-                    x, z = .5, .5
-                if x != x or z != z:
-                    x, z = .5, .5
-                p.update(stem=stem, name=_clean_name(d.get("name")), x=min(1.0, max(0.0, x)), z=min(1.0, max(0.0, z)),
-                         face=-1 if d.get("face") == -1 else 1, at=now)
-                people[pid] = p
-                act = d.get("act")
-                if isinstance(act, dict) and act.get("kind") == "heal":
-                    to = act.get("to")
-                    q = people.get(to) if isinstance(to, str) else None
-                    if q is not None and to != pid and now - r["cool"].get(pid, 0) >= PLAZA_COOL:
-                        r["cool"][pid] = now
-                        r["n"] += 1
-                        power = gift_power(stem, q["stem"])
-                        q["qi"] += power
-                        events.append({"n": r["n"], "t": now, "kind": "heal", "from": pid, "to": to, "stem": stem, "power": power})
-            try:
-                since = int(d.get("since", 0))
-            except (TypeError, ValueError):
-                since = 0
-            out = [{"id": p["id"], "stem": p["stem"], "name": p["name"], "x": p["x"], "z": p["z"], "face": p["face"], "qi": p["qi"]} for p in people.values()]
-            return 200, {"t": now, "n": r["n"], "people": out, "events": [e for e in events if e["n"] > since]}
 
 class Cloud:
     """Sends each visitor's photo and record to the record service, or keeps them here as its stand-in.
@@ -826,7 +729,6 @@ class Cloud:
 
 
 cloud = None
-plaza = Plaza()          # (11 Dec) the plaza's room(s), in memory only
 
 
 class Archive:
@@ -1363,8 +1265,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.get_me(code)
         if url.path == "/api/photo":
             return self.get_photo(code, "dl" in query)
-        if url.path.startswith("/cloud/plaza/"):
-            return self.post_plaza(url.path, look=True)
         if url.path.startswith("/cloud/"):
             return self.cloud_get(url.path)
         if not self.is_local() and url.path not in PHONE_FILES:
@@ -1465,8 +1365,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path)
         if path.path == "/api/phone":
             return self.post_phone()
-        if path.path.startswith("/cloud/plaza/"):
-            return self.post_plaza(path.path)
         if not self.is_local():
             return self.reply(403, {"error": "not available"})
         if path.path == "/api/photo":
@@ -1571,13 +1469,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             cloud.miss(self.client_address[0])
         return self.cloud_reply(404, body)
 
-    def cloud_forward(self, body=None):
-        """pass a phone's own GET / DELETE of /cloud/r/<key>[/photo][?v=], or its POST to /cloud/plaza/<room>, on to the record service, as it is"""
-        if self.command not in ("GET", "DELETE") and not (self.command == "POST" and body is not None):
+    def cloud_forward(self):
+        """pass a phone's own GET / DELETE of /cloud/r/<key>[/photo][?v=] on to the record service, as it is"""
+        if self.command not in ("GET", "DELETE"):
             return self.cloud_reply(405, {"error": "not available"})
         u = urllib.parse.urlparse(self.path)
-        req = urllib.request.Request(f"{cloud.url}{u.path[len('/cloud'):]}" + (f"?{u.query}" if u.query else ""), method=self.command, data=body,
-                                     headers={"User-Agent": "qi-record-pc/1", **({"Content-Type": "application/json"} if body is not None else {})})
+        req = urllib.request.Request(f"{cloud.url}{u.path[len('/cloud'):]}" + (f"?{u.query}" if u.query else ""), method=self.command,
+                                     headers={"User-Agent": "qi-record-pc/1"})
         try:
             with urllib.request.urlopen(req, timeout=20) as res:
                 return self.cloud_reply(res.status, body=res.read(), ctype=res.headers.get("Content-Type") or "application/json")
@@ -1586,18 +1484,6 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         except (urllib.error.URLError, OSError, http.client.HTTPException):
             # the service is out of reach (the venue is offline): the phone sees "not here yet", which is true — the record waits in the queue
             return self.cloud_reply(404, {"error": "not here yet; the record service could not be reached"})
-
-    def post_plaza(self, path, look=False):
-        """/cloud/plaza/<room>: a phone in the plaza says where it is (POST, json) or only looks (GET); the room answers"""
-        room = path[len("/cloud/plaza/"):]
-        if cloud.url:                                   # hosted: the service's own plaza, so phones here and elsewhere share one
-            self.cloud_forward(body=None if look else self.read_body(2048))
-            return None
-        d = {} if look else self.read_json(2048)
-        if d is None:
-            return None
-        status, body = plaza.step(room, d)
-        return self.cloud_reply(status, body)
 
     def cloud_get(self, path):
         t = self.cloud_target(path)

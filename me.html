@@ -62,7 +62,6 @@
   .go:active{ transform:translateY(1px); } .go:disabled{ opacity:.4; }
   .ghost{ display:flex; align-items:center; justify-content:center; width:100%; min-height:50px; padding:0 16px; border:0; border-radius:25px; background:rgba(255,255,255,.78); color:var(--ink); font:700 15px var(--text); cursor:pointer; }
   .link{ background:none; border:0; padding:12px 0; min-height:44px; color:var(--ink); font:500 10.5px var(--mono); letter-spacing:.08em; text-transform:uppercase; text-decoration:underline; text-underline-offset:3px; cursor:pointer; text-align:left; }
-  .plaza{ margin-top:24px; } .plaza p{ margin-bottom:12px; } a.go, a.ghost{ text-decoration:none; }
   .link.warn{ color:var(--warn); } .acts{ display:flex; flex-direction:column; gap:10px; margin-top:24px; }
   .rule{ border:0; border-top:1px solid var(--line); margin:40px 0 14px; }
   .rise{ animation:rise .5s cubic-bezier(.2,.8,.2,1) both; } @keyframes rise{ from{ opacity:0; transform:translateY(10px); } }
@@ -171,7 +170,6 @@
     <p class="voice" id="role"></p>
     <p class="cap soft" id="pname"></p>
     <div class="pass" id="passBlk"><button class="tile" id="qrTile" type="button" data-al="toQR"><canvas id="qr"></canvas></button><div><p class="cap soft" data-t="passK"></p><p class="voice" data-t="passP"></p><p class="cap soft" style="margin-top:8px" data-t="passMeta"></p></div></div>
-    <div class="plaza"><p class="soft" data-t="plazaP"></p><a class="go" id="toPlaza" href="plaza.html"><span data-t="plaza"></span><span>→</span></a></div>   <!-- 11 Dec: the plaza -->
     <button class="link more" id="toMore" data-t="moreA"></button>
 
     <div id="moreA">
@@ -214,7 +212,7 @@
       <div class="confirm" id="vconfirm" hidden><p data-t="delQ"></p><div class="acts"><button class="go warn" id="vyes" data-t="delYes"></button><button class="ghost" id="vno" data-t="delNo"></button></div></div>
     </div>
     <p class="msg" id="vmsg" aria-live="polite"></p><p class="note2" id="vnote" hidden></p>
-    <div class="acts" id="vgo"><button class="go" id="vtoQR" data-t="toQR" hidden></button><button class="ghost" id="vtoAura" data-t="seeAura"></button><a class="ghost" id="vtoPlaza" href="plaza.html" data-t="plaza"></a><button class="go" id="vstart" data-t="startOver" hidden></button></div>
+    <div class="acts" id="vgo"><button class="go" id="vtoQR" data-t="toQR" hidden></button><button class="ghost" id="vtoAura" data-t="seeAura"></button><button class="go" id="vstart" data-t="startOver" hidden></button></div>
     <div class="ctl"><button id="vforget" class="link" data-t="forget"></button><p class="cap fine" data-t="forgetNote"></p></div>
   </section>
 </main>
@@ -245,7 +243,7 @@ const T = {
     dexK: 'Auradex · 1 of 10', dexP: 'Ten auras exist. Yours is in. The other nine are collected at the exhibition, by meeting them.', passK: 'Your QR', passP: 'Show it to the Aurascope.', passMeta: 'CMC, CityU · 10 – 18 Dec 2026',
     moreA: 'More about your aura', save: 'Save / share my Auravatar', again: 'Another birthday', forget: 'Forget me on this phone', forgetNote: 'This erases the QR saved here. It does not delete your photo — use “Delete” on My visit first.',
     clothesLine: 'Read from the colours you wore at the Aurascope.', addBirth: 'Add your birthday for your full chart',
-    tabQR: 'My QR', tabAura: 'My aura', tabVisit: 'My photo', restart: 'Start again', toMine: 'Back to my aura', plaza: 'Enter the Plaza', plazaP: 'Walk your Auravatar about with everyone else’s, read who stands next to you, and give them what your element carries.',
+    tabQR: 'My QR', tabAura: 'My aura', tabVisit: 'My photo', restart: 'Start again', toMine: 'Back to my aura',
     showK: 'Your QR · 氣色', showP: 'Turn your brightness up and hold this close to the Aurascope’s camera — about 30 cm.', showTwo: 'Came together? Show yours one after the other.', toAura: 'See my aura',
     otherP: 'This is not the QR saved on this phone.', otherSave: 'Save this one here', otherBack: 'Back to mine', photoHere: 'Your photo is here — see it',
     visitK: 'Your visit', place: 'Aurascope · CMC, CityU', readWith: n => `Read with ${n}`, visitN: n => `Visit ${n}`, visitsN: n => `${n} visits`, entered: 'Your Auravatar walked into the World of Auravatars.',
@@ -267,7 +265,7 @@ const T = {
     dexK: '아우라덱스 · 10개 중 1개', dexP: '아우라는 모두 열 가지. 내 것은 채워졌어요. 나머지 아홉은 전시장에서 직접 만나야 모을 수 있어요.', passK: '나의 QR', passP: '아우라스코프에 보여 주세요.', passMeta: 'CityU CMC · 12월 10 – 18일',
     moreA: '내 아우라 더 보기', save: '아우라바타 저장 · 공유', again: '다른 생일로', forget: '이 폰에서 나를 잊기', forgetNote: '여기 저장된 QR만 지워요. 사진은 지워지지 않으니, 먼저 ‘내 방문’에서 삭제해 주세요.',
     clothesLine: '아우라스코프 앞에서 입은 옷의 색으로 읽었어요.', addBirth: '생일을 넣고 사주 전체 보기',
-    tabQR: '내 QR', tabAura: '내 아우라', tabVisit: '내 사진', restart: '처음으로', toMine: '내 아우라로 돌아가기', plaza: '氣의 광장에 들어가기', plazaP: '내 아우라바타를 다른 사람들 사이로 데리고 다녀요. 옆에 선 사람과의 궁합을 읽고, 내 기운이 가진 것을 건네요.',
+    tabQR: '내 QR', tabAura: '내 아우라', tabVisit: '내 사진', restart: '처음으로', toMine: '내 아우라로 돌아가기',
     showK: '나의 QR · 氣色', showP: '화면 밝기를 올리고, 아우라스코프 카메라 가까이(약 30cm) 보여 주세요.', showTwo: '함께 왔나요? 한 사람씩 차례로 보여 주세요.', toAura: '내 아우라 보기',
     otherP: '이 폰에 저장된 QR과 다른 QR이에요.', otherSave: '이걸로 저장하기', otherBack: '내 것으로 돌아가기', photoHere: '사진이 도착했어요 — 보기',
     visitK: '나의 방문', place: '아우라스코프 · CityU CMC', readWith: n => `함께 읽은 사람 · ${n}`, visitN: n => `${n}번째 방문`, visitsN: n => `방문 ${n}번`, entered: '아우라바타가 아우라바타의 세계로 걸어 들어갔어요.',
@@ -289,7 +287,7 @@ const T = {
     dexK: 'Auradex · 10 之 1', dexP: '氣場共有十種。你的已經收進來了，其餘九種要到展場親自遇見才能收集。', passK: '你的 QR', passP: '給 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
     moreA: '更多關於你的氣場', save: '儲存 · 分享我的 Auravatar', again: '換一個生日', forget: '在這部手機上忘記我', forgetNote: '只會清除存在這裡的 QR，不會刪除照片——請先在「我的到訪」刪除。',
     clothesLine: '這是在 Aurascope 前，從你身上衣服的顏色讀出的氣場。', addBirth: '加上生日，看完整命盤',
-    tabQR: '我的 QR', tabAura: '我的氣場', tabVisit: '我的相片', restart: '重新開始', toMine: '回到我的氣場', plaza: '進入氣之廣場', plazaP: '帶著你的氣場化身走到大家之間，讀讀身邊的人，把你的元素帶著的送出去。',
+    tabQR: '我的 QR', tabAura: '我的氣場', tabVisit: '我的相片', restart: '重新開始', toMine: '回到我的氣場',
     showK: '你的 QR · 氣色', showP: '調高螢幕亮度，拿到 Aurascope 鏡頭前約 30 厘米。', showTwo: '一起來的？請一個接一個出示。', toAura: '看我的氣場',
     otherP: '這不是存在這部手機上的 QR。', otherSave: '改存這一個', otherBack: '回到我的', photoHere: '你的照片到了——去看看',
     visitK: '你的到訪', place: 'Aurascope · 城大 CMC', readWith: n => `一起被讀到 · ${n}`, visitN: n => `第 ${n} 次到訪`, visitsN: n => `到訪 ${n} 次`, entered: '你的 Auravatar 已經走進 Auravatar 的世界。',
@@ -311,7 +309,7 @@ const T = {
     dexK: 'Auradex · 10 之 1', dexP: '气场共有十种。你的已经收进来了，其余九种要到展场亲自遇见才能收集。', passK: '你的 QR', passP: '给 Aurascope 看。', passMeta: '城大 CMC · 12 月 10 – 18 日',
     moreA: '更多关于你的气场', save: '保存 · 分享我的 Auravatar', again: '换一个生日', forget: '在这部手机上忘记我', forgetNote: '只会清除存在这里的 QR，不会删除照片——请先在“我的到访”删除。',
     clothesLine: '这是在 Aurascope 前，从你身上衣服的颜色读出的气场。', addBirth: '加上生日，看完整命盘',
-    tabQR: '我的 QR', tabAura: '我的气场', tabVisit: '我的照片', restart: '重新开始', toMine: '回到我的气场', plaza: '进入气之广场', plazaP: '带着你的气场化身走到大家之间，读读身边的人，把你的元素带着的送出去。',
+    tabQR: '我的 QR', tabAura: '我的气场', tabVisit: '我的照片', restart: '重新开始', toMine: '回到我的气场',
     showK: '你的 QR · 氣色', showP: '调高屏幕亮度，拿到 Aurascope 镜头前约 30 厘米。', showTwo: '一起来的？请一个接一个出示。', toAura: '看我的气场',
     otherP: '这不是存在这部手机上的 QR。', otherSave: '改存这一个', otherBack: '回到我的', photoHere: '你的照片到了——去看看',
     visitK: '你的到访', place: 'Aurascope · 城大 CMC', readWith: n => `一起被读到 · ${n}`, visitN: n => `第 ${n} 次到访`, visitsN: n => `到访 ${n} 次`, entered: '你的 Auravatar 已经走进 Auravatar 的世界。',
